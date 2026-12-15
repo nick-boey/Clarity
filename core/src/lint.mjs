@@ -125,6 +125,9 @@ export function lint(model, areRelated) {
   for (const sharing of byName.values()) {
     const contexts = [...new Set(sharing.map((t) => t.context))];
     if (contexts.length > 1) {
+      // Reported once, against the same term whatever order the files were read in.
+      contexts.sort();
+      sharing.sort((a, b) => a.context.localeCompare(b.context));
       report("info", "shared-name", `"${sharing[0].name}" is defined in ${contexts.map(contextName).join(" and ")}, each with its own meaning.`, sharing[0]);
     }
   }

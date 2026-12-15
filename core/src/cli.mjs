@@ -168,7 +168,7 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
       let bytes = 0;
       const rows = files.map((f) => {
         const content = readFileSync(f, "utf8");
-        const n = content.split("\n").length;
+        const n = content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
         lines += n;
         bytes += Buffer.byteLength(content);
         return { file: relative(modelDir, f), lines: n, bytes: Buffer.byteLength(content) };
@@ -222,6 +222,11 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
 
 /** For a prototype's bin file: run and exit with the command's code. */
 export async function main(options) {
+  // Piping into `head` closes stdout early; that is not an error.
+  process.stdout.on("error", (error) => {
+    if (error.code === "EPIPE") process.exit(0);
+    throw error;
+  });
   try {
     const code = await runCli(options);
     if (code !== undefined) process.exitCode = code;
