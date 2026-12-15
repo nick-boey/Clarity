@@ -1,0 +1,14 @@
+{
+  "name": "@clarity/prototype-03-glossary-mermaid",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GLOSSARY.md for the terms, Mermaid class diagrams for the relations between them.",
+  "scripts": {
+    "test": "node --test",
+    "mermaid-check": "node clarity.mjs mermaid-check"
+  },
+  "devDependencies": {
+    "mermaid": "^11.0.0"
+  }
+}

@@ -1,0 +1,104 @@
+// The Context Map: the picture, each relationship as a sentence, and the contexts with what needs attention in each.
+
+import { h } from "../dom.mjs";
+import { contextHref, contextMapGraph } from "../graphs.mjs";
+import { contextLink, finding, linkTermNames, plural, relationshipSentence, roleBadge, sourceRef } from "../ui.mjs";
+import { contextMapMermaid } from "/core/render.mjs";
+
+export function relationshipList(app, relationships) {
+  return h(
+    "ol",
+    { class: "claims relationships" },
+    relationships.map((r) => {
+      const { head, crossing } = relationshipSentence(app, r);
+      return h(
+        "li",
+        {},
+        h("div", { class: "claim-line" }, head, h("span", { class: "claim-meta" }, sourceRef(app, r.source))),
+        crossing ? h("p", { class: "crossing" }, h("span", { class: "crossing-label" }, "Crosses the boundary"), linkTermNames(app, crossing, [r.upstream, r.downstream])) : null,
+      );
+    }),
+  );
+}
+
+const count = (n, cls) => h("td", { class: ["num", n ? cls : "zero"] }, n || "–");
+
+export function overview(app) {
+  const { model } = app;
+  const loose = app.looseFindings.filter((d) => d.severity !== "info");
+  return h(
+    "div",
+    { class: "view overview" },
+    h("p", { class: "eyebrow" }, "Domain"),
+    h("h1", {}, model.name),
+    model.summary ? h("p", { class: "lede" }, model.summary) : null,
+
+    h(
+      "section",
+      {},
+      h("h2", {}, "Context Map"),
+      model.contexts.length || model.externalSystems.length
+        ? app.diagram(contextMapGraph(model), {
+            label: "The Context Map",
+            caption: "Arrows run from the upstream side to the downstream side. A line without an arrowhead is a symmetric relationship. Dashed boxes are external systems.",
+            mermaid: () => contextMapMermaid(model),
+          })
+        : h("p", { class: "empty" }, "The model has no contexts yet."),
+    ),
+
+    h(
+      "section",
+      {},
+      h("h2", {}, "Relationships ", h("span", { class: "tally" }, model.contextRelationships.length)),
+      h("p", { class: "hint" }, "Each line is a claim about how two parts of the business depend on each other. Read it aloud: is it true?"),
+      model.contextRelationships.length ? relationshipList(app, model.contextRelationships) : h("p", { class: "empty" }, "No relationships between contexts are recorded."),
+      loose.length ? h("div", { class: "findings" }, loose.map((d) => finding(app, d))) : null,
+    ),
+
+    h(
+      "section",
+      {},
+      h("h2", {}, "Bounded Contexts ", h("span", { class: "tally" }, model.contexts.length)),
+      h(
+        "table",
+        { class: "contexts" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Context"), h("th", {}, "Role"), h("th", { class: "num" }, "Terms"), h("th", { class: "num" }, "Proposed"), h("th", { class: "num" }, "Deprecated"), h("th", { class: "num" }, "Errors"), h("th", { class: "num" }, "Warnings"))),
+        h(
+          "tbody",
+          {},
+          model.contexts.map((c) => {
+            const stats = app.contextStats.get(c.id);
+            return h(
+              "tr",
+              { class: "row-link", onclick: (event) => { if (!event.target.closest("a")) location.hash = contextHref(c.id); } },
+              h("td", {}, h("a", { class: "context-name", href: contextHref(c.id) }, c.name), c.summary ? h("p", { class: "cell-summary" }, c.summary) : null),
+              h("td", {}, roleBadge(c.role)),
+              h("td", { class: "num" }, stats.terms),
+              count(stats.proposed, "proposed"),
+              count(stats.deprecated, "deprecated"),
+              count(stats.errors, "error"),
+              count(stats.warnings, "warning"),
+            );
+          }),
+        ),
+      ),
+    ),
+
+    model.externalSystems.length
+      ? h(
+          "section",
+          {},
+          h("h2", {}, "External systems ", h("span", { class: "tally" }, model.externalSystems.length)),
+          h("dl", { class: "externals" }, model.externalSystems.map((x) => [h("dt", {}, x.name), h("dd", {}, x.summary, " ", neighbours(app, x.id))])),
+        )
+      : null,
+  );
+}
+
+function neighbours(app, id) {
+  const ends = app.model.contextRelationships.filter((r) => r.upstream === id || r.downstream === id).map((r) => (r.upstream === id ? r.downstream : r.upstream));
+  if (!ends.length) return null;
+  return h("span", { class: "muted" }, "Talks to ", [...new Set(ends)].map((end, i) => [i ? ", " : null, contextLink(app, end)]), ".");
+}
+
+export { plural };

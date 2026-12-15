@@ -1,0 +1,15 @@
+{
+  "name": "@clarity/prototype-glossary-likec4",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototype 04: GLOSSARY.md for the terms, a LikeC4 model for the relations.",
+  "scripts": {
+    "test": "node --test",
+    "likec4:validate": "likec4 validate model",
+    "likec4:start": "likec4 start model --port 4614"
+  },
+  "dependencies": {
+    "likec4": "1.61.1"
+  }
+}
