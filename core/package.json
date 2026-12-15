@@ -1,0 +1,14 @@
+{
+  "name": "@clarity/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Clarity model, its generic lint rules, the CLI and the local site shared by every prototype.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "elkjs": "^0.12.2",
+    "yaml": "^2.8.0"
+  }
+}

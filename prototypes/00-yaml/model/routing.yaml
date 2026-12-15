@@ -1,0 +1,116 @@
+context: routing
+terms:
+  - name: Itinerary
+    group: Itineraries
+    kind: value
+    definition: >-
+      The planned journey of one **Cargo**: an ordered chain of **Leg**s that begins at its
+      **Origin** and ends at its **Destination**. An Itinerary is only a plan; it says nothing
+      about what has actually happened to the cargo.
+    avoid: [Route Plan, Journey, Trip]
+    relations:
+      - { type: has, target: Leg, cardinality: "1..*" }
+      - { type: has, target: Transshipment, cardinality: "0..*" }
+
+  - name: Leg
+    group: Itineraries
+    kind: value
+    definition: >-
+      One stretch of an **Itinerary** on which the **Cargo** stays aboard a single **Voyage**, from
+      the **Location** where it is loaded to the Location where it is unloaded, each with a planned
+      time. A Leg may span several **Carrier Movement**s of that Voyage.
+    avoid: [Segment, Hop, Stage]
+    relations:
+      - { type: references, target: voyages/Voyage, label: is sailed on, cardinality: "1" }
+      - { type: references, target: locations/Location, label: loads at, cardinality: "1" }
+      - { type: references, target: locations/Location, label: unloads at, cardinality: "1" }
+
+  - name: Transshipment
+    group: Itineraries
+    kind: concept
+    definition: >-
+      The moving of a **Cargo** from one **Voyage** to another at the **Location** where one
+      **Leg** ends and the next begins. An **Itinerary** with a single Leg has none.
+    avoid: [Transfer, Connection, Stopover]
+    relations:
+      - { type: references, target: Leg, label: joins two }
+
+  - name: Minimum Connection Time
+    group: Itineraries
+    kind: policy
+    status: proposed
+    definition: >-
+      The shortest gap allowed at a **Transshipment** between unloading from one **Leg** and
+      loading onto the next. Proposed: a **Route Candidate** with a tighter gap would not be
+      offered, but how long the gap must be has not been agreed.
+    relations:
+      - { type: references, target: Transshipment, label: limits }
+
+  - name: Route Candidate
+    group: Routing
+    kind: value
+    definition: >-
+      An **Itinerary** put forward as one possible way to meet a **Route Specification**, before
+      anyone has chosen it. Several are usually offered for one **Cargo**, and only those that pass
+      **Satisfies** are offered at all.
+    relations:
+      - { type: is-a, target: Itinerary }
+
+  - name: Satisfies
+    group: Routing
+    kind: policy
+    definition: >-
+      The rule that decides whether an **Itinerary** meets a **Route Specification**: its first
+      **Leg** must load at the **Origin**, its last Leg must unload at the **Destination**, and
+      that unloading must be planned no later than the **Arrival Deadline**.
+    relations:
+      - { type: references, target: Itinerary, label: tests }
+      - { type: references, target: booking/Route Specification, label: tests against }
+
+  - name: Route
+    group: Routing
+    kind: action
+    definition: >-
+      To choose one **Route Candidate** and assign it to a **Cargo** as its **Itinerary**. From
+      then on the Cargo is **Routed**.
+    avoid: [Assign, Plan, Dispatch]
+    relations:
+      - { type: references, target: Route Candidate, cardinality: "1" }
+      - { type: produces, target: Itinerary }
+
+  - name: Reroute
+    group: Routing
+    kind: action
+    definition: >-
+      To **Route** a **Cargo** again, replacing the **Itinerary** it had. It is called for when the
+      Cargo is **Misrouted** or **Misdirected**.
+    relations:
+      - { type: is-a, target: Route }
+
+  - name: Unrouted
+    group: Routing States
+    kind: state
+    definition: >-
+      A **Cargo** that has no **Itinerary**. Every Cargo is Unrouted from the moment it is booked
+      until someone performs **Route**.
+    relations:
+      - { type: state-of, target: booking/Cargo }
+
+  - name: Routed
+    group: Routing States
+    kind: state
+    definition: >-
+      A **Cargo** whose **Itinerary** passes **Satisfies** for its current
+      **Route Specification**.
+    relations:
+      - { type: state-of, target: booking/Cargo }
+
+  - name: Misrouted
+    group: Routing States
+    kind: state
+    definition: >-
+      A **Cargo** whose **Itinerary** no longer passes **Satisfies**, usually because of
+      **Change Destination**. Here the plan itself is wrong; compare **Misdirected**, where the
+      plan is sound but the cargo has strayed from it.
+    relations:
+      - { type: state-of, target: booking/Cargo }

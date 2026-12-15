@@ -1,0 +1,145 @@
+# The Clarity model
+
+Every prototype in this repository stores a domain model in a different format on disk.
+Each one is read by an adapter into the same in-memory shape, the **Clarity model**, and everything a person or an agent looks at (lint output, the CLI, the local site) is drawn from that shape.
+This keeps the comparison honest: the views are identical, so the only thing that differs between prototypes is what it is like to write, read, diff and lint the files themselves.
+
+```
+ files on disk            adapter              Clarity model          views
+ (CML, GLOSSARY.md,  ->   load(dir)      ->    (this document)   ->   lint · CLI · local site
+  Mermaid, LikeC4…)       + format lint        + generic lint
+```
+
+## Shape
+
+The model is plain JSON.
+`clarity export` prints it.
+
+```jsonc
+{
+  "name": "Cargo Shipping",
+  "summary": "One paragraph on what the domain is.",
+
+  "contexts": [
+    {
+      "id": "booking",                 // slug, unique
+      "name": "Booking",
+      "summary": "What this Bounded Context holds.",
+      "role": "core",                  // core | supporting | generic (the kind of subdomain)
+      "groups": ["Cargo", "Customers"] // headings its terms are listed under, in reading order
+    }
+  ],
+
+  "externalSystems": [
+    { "id": "port-terminal-system", "name": "Port Terminal System", "summary": "…" }
+  ],
+
+  // The Context Map. Ends are ids of contexts or external systems.
+  "contextRelationships": [
+    {
+      "upstream": "booking",
+      "downstream": "tracking",
+      "pattern": "customer-supplier",
+      "description": "Cargo and its Route Specification"   // what crosses the boundary
+    }
+  ],
+
+  "terms": [
+    {
+      "id": "booking/cargo",           // "<context id>/<slug of name>", assigned by the core
+      "context": "booking",
+      "name": "Cargo",
+      "group": "Cargo",                // one of the context's groups, or null
+      "kind": "entity",                // optional, see below
+      "status": "accepted",            // accepted | proposed | deprecated
+      "definition": "Markdown. Other terms are written in **bold**.",
+      "avoid": ["Shipment", "Consignment"],   // words that must not be used for this term
+      "replacedBy": null,              // for a deprecated term: the id of the term to use instead
+      "relations": [
+        {
+          "type": "has",
+          "target": "booking/route-specification",
+          "label": "is booked against",   // optional: the domain's own verb
+          "cardinality": "1"              // optional: 1 | 0..1 | 0..* | 1..*
+        }
+      ],
+      "source": { "file": "model/booking.yaml", "line": 12 }   // where it was read from
+    }
+  ]
+}
+```
+
+### Term kinds
+
+`kind` is optional and says what sort of word the term is.
+It is deliberately about language, not code.
+
+| Kind | Meaning |
+| --- | --- |
+| `entity` | A thing with identity that persists and changes. |
+| `value` | A description with no identity of its own. |
+| `event` | Something that happened. |
+| `action` | Something done, usually a verb. |
+| `state` | A condition a thing can be in, usually an adjective. |
+| `role` | A part a person or system plays. |
+| `policy` | A rule that decides. |
+| `concept` | Anything else. The default. |
+
+### Relation types
+
+A relation is a directed association from the term that declares it to its `target`.
+The set is closed and small so that every relation can be read back as a sentence.
+
+| Type | Read as | Example |
+| --- | --- | --- |
+| `is-a` | *A* is a kind of *B* | A Receive is a kind of Handling Event. |
+| `has` | *A* has *B* (whole and part, with a cardinality) | An Itinerary has one or more Legs. |
+| `references` | *A* refers to *B* without owning it | A Leg refers to a Voyage. |
+| `state-of` | *A* is a state of *B* | Misdirected is a state of a Cargo. |
+| `produces` | *A* produces *B* | Book produces a Cargo. |
+
+A `label` replaces the default verb with the domain's own: `{type: references, label: "is loaded onto", target: Voyage}` reads "A Leg is loaded onto a Voyage".
+
+### Context relationship patterns
+
+`customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`.
+For the two symmetric patterns (`shared-kernel`, `partnership`) the order of `upstream` and `downstream` carries no meaning.
+
+## What an adapter hands over
+
+An adapter is a module that exports one function:
+
+```js
+/** @returns {Promise<{ model: RawModel, diagnostics: Diagnostic[] }>} */
+export async function load(dir) { … }
+```
+
+The raw model is the shape above with three relaxations, so adapters stay small:
+
+- `id` on a term is omitted. The core assigns it.
+- A relation `target`, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name, resolved in the declaring term's context first, then in any other context if exactly one defines it) or `"routing/Itinerary"` (context id or name, a slash, then the term name).
+- `status` defaults to `accepted`, `kind` to `concept`, `avoid` and `relations` to empty.
+
+A diagnostic is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
+The adapter reports what only it can know (syntax errors, a diagram that names a term the glossary lacks).
+The core then normalises the model and applies the generic rules below.
+
+## Generic lint rules
+
+| Code | Severity | Fires when |
+| --- | --- | --- |
+| `duplicate-term` | error | A context defines the same term twice. |
+| `unknown-context` | error | A term or a context relationship names a context that does not exist. |
+| `dangling-relation` | error | A relation's target does not resolve to a term. |
+| `ambiguous-target` | error | A loosely written target matches terms in several contexts. |
+| `missing-definition` | error | A term has no definition. |
+| `invalid-value` | error | A `kind`, `status`, relation `type`, `cardinality` or `pattern` is not one of the allowed values. |
+| `deprecated-without-replacement` | warning | A deprecated term names no `replacedBy`. |
+| `uses-deprecated` | warning | A relation targets, or a definition mentions, a deprecated term. |
+| `undefined-mention` | warning | A definition puts a word in **bold** that is not a term anywhere in the model. |
+| `unrelated-mention` | warning | A definition mentions, or a relation targets, a term of a context that the Context Map does not relate to this one. |
+| `avoid-collides` | warning | A word listed under `avoid` is itself a term in the same context. |
+| `orphan-term` | warning | A term takes part in no relation and no definition mentions it. |
+| `is-a-cycle` | error | `is-a` relations form a loop. |
+| `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
+| `proposed-term` | info | A term is still `proposed`. |

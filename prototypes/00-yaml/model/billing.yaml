@@ -1,0 +1,127 @@
+context: billing
+terms:
+  - name: Customer
+    group: Customers
+    kind: role
+    definition: >-
+      The party that is sent the **Invoice** and must pay it. It need not be the party that made
+      the **Booking**: one paying Customer here may stand behind several of the customers known to
+      Booking.
+    avoid: [Payer, Debtor, Account]
+    relations:
+      - { type: has, target: Payment Terms, cardinality: "1" }
+      - { type: references, target: booking/Customer, label: pays on behalf of, cardinality: "1..*" }
+
+  - name: Payment Terms
+    group: Customers
+    kind: value
+    definition: >-
+      The agreement with a **Customer** on how many days after an **Invoice** is issued it must be
+      paid.
+
+  - name: Credit Hold
+    group: Customers
+    kind: state
+    definition: >-
+      The condition of a **Customer** who has not paid within their **Payment Terms**. While it
+      lasts, no new **Booking** is accepted on their behalf.
+    relations:
+      - { type: state-of, target: Customer }
+
+  - name: Invoice
+    group: Invoices
+    kind: entity
+    definition: >-
+      A demand for payment sent to a **Customer**, listing every **Charge** for one **Booking**. It
+      falls due according to the Customer's **Payment Terms**.
+    avoid: [Bill, Statement]
+    relations:
+      - { type: has, target: Charge, cardinality: "1..*" }
+      - { type: references, target: Customer, label: is addressed to, cardinality: "1" }
+      - { type: references, target: booking/Booking, cardinality: "1" }
+
+  - name: Issue Invoice
+    group: Invoices
+    kind: action
+    definition: >-
+      To draw up the **Invoice** for a **Booking** from the **Tariff** and send it to the
+      **Customer**. It is done once all the **Cargo** in the Booking has been collected.
+    relations:
+      - { type: produces, target: Invoice }
+
+  - name: Overdue
+    group: Invoices
+    kind: state
+    status: proposed
+    definition: >-
+      An **Invoice** that has not been paid within its **Payment Terms**. Proposed: it is still to
+      be agreed whether a single Overdue Invoice is enough to put the **Customer** on
+      **Credit Hold**.
+    relations:
+      - { type: state-of, target: Invoice }
+
+  - name: Claim
+    group: Invoices
+    kind: entity
+    definition: >-
+      A **Customer**'s demand for compensation for **Cargo** that was lost, damaged or late. A
+      Claim that is upheld is settled with a **Credit Note**. It has nothing to do with the
+      collecting of cargo that Handling calls by the same name.
+    relations:
+      - { type: references, target: booking/Cargo, cardinality: "1" }
+      - { type: produces, target: Credit Note, label: is settled with, cardinality: "0..1" }
+
+  - name: Credit Note
+    group: Invoices
+    kind: concept
+    definition: >-
+      An amount taken off what a **Customer** owes on an **Invoice**, issued when a **Claim** is
+      upheld or a **Charge** was made in error.
+    relations:
+      - { type: references, target: Invoice, label: reduces, cardinality: "1" }
+
+  - name: Charge
+    group: Charges
+    kind: value
+    definition: >-
+      One amount on an **Invoice**, owed for one stated reason and worked out from the **Tariff**.
+    avoid: [Fee, Cost, Line Item]
+    relations:
+      - { type: references, target: Tariff, label: is priced by, cardinality: "1" }
+
+  - name: Tariff
+    group: Charges
+    kind: policy
+    definition: >-
+      The published rules and prices from which every **Charge** is worked out, including how many
+      free days pass before **Demurrage** begins.
+
+  - name: Freight Charge
+    group: Charges
+    kind: value
+    definition: >-
+      The **Charge** for carrying one **Cargo** from its **Origin** to its **Destination**.
+    relations:
+      - { type: is-a, target: Charge }
+      - { type: references, target: booking/Cargo, cardinality: "1" }
+
+  - name: Demurrage
+    group: Charges
+    kind: value
+    definition: >-
+      The **Charge** for each day a **Cargo** waits to be collected at its **Destination** after
+      the free days in the **Tariff** have run out.
+    avoid: [Storage Fee, Detention, Late Fee]
+    relations:
+      - { type: is-a, target: Charge }
+      - { type: references, target: handling/Unload, label: is counted from }
+
+  - name: Surcharge
+    group: Charges
+    kind: value
+    status: deprecated
+    definition: >-
+      An extra **Charge** added to an **Invoice** without saying what it was for. Retired because
+      every Charge must now state its reason; no single term takes its place.
+    relations:
+      - { type: is-a, target: Charge }
