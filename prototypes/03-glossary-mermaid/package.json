@@ -9,6 +9,7 @@
     "mermaid-check": "node clarity.mjs mermaid-check"
   },
   "devDependencies": {
+    "jsdom": "^26.0.0",
     "mermaid": "^11.0.0"
   }
 }

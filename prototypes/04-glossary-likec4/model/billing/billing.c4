@@ -1,0 +1,60 @@
+// Billing: what kind of word each term is, and how the terms relate.
+// What the words mean is in GLOSSARY.md beside this file; every term there has one element here.
+
+model {
+  extend billing {
+    customer = role 'Customer' {
+      -[has]-> payment-terms { technology '1' }
+      -[references]-> booking.customer 'pays on behalf of' { technology '1..*' }
+    }
+
+    payment-terms = value 'Payment Terms'
+
+    credit-hold = state 'Credit Hold' {
+      -[state-of]-> customer
+    }
+
+    invoice = entity 'Invoice' {
+      -[has]-> charge { technology '1..*' }
+      -[references]-> customer 'is addressed to' { technology '1' }
+      -[references]-> booking.booking { technology '1' }
+    }
+
+    issue-invoice = action 'Issue Invoice' {
+      -[produces]-> invoice
+    }
+
+    overdue = state 'Overdue' {
+      -[state-of]-> invoice
+    }
+
+    claim = entity 'Claim' {
+      -[references]-> booking.cargo { technology '1' }
+      -[produces]-> credit-note 'is settled with' { technology '0..1' }
+    }
+
+    credit-note = concept 'Credit Note' {
+      -[references]-> invoice 'reduces' { technology '1' }
+    }
+
+    charge = value 'Charge' {
+      -[references]-> tariff 'is priced by' { technology '1' }
+    }
+
+    tariff = policy 'Tariff'
+
+    freight-charge = value 'Freight Charge' {
+      -[is-a]-> charge
+      -[references]-> booking.cargo { technology '1' }
+    }
+
+    demurrage = value 'Demurrage' {
+      -[is-a]-> charge
+      -[references]-> handling.unload 'is counted from'
+    }
+
+    surcharge = value 'Surcharge' {
+      -[is-a]-> charge
+    }
+  }
+}

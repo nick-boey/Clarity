@@ -1,0 +1,159 @@
+// The Context Map of Cargo Shipping: its Bounded Contexts, the external systems around them and
+// the relationships between them. The terms of each context are in <context>/<context>.c4.
+
+model {
+  booking = context 'Booking' { #core; descriptionFile ./booking/GLOSSARY.md }
+  routing = context 'Routing' { #core; descriptionFile ./routing/GLOSSARY.md }
+  voyages = context 'Voyage Scheduling' { #supporting; descriptionFile ./voyages/GLOSSARY.md }
+  handling = context 'Handling' { #core; descriptionFile ./handling/GLOSSARY.md }
+  tracking = context 'Tracking' { #core; descriptionFile ./tracking/GLOSSARY.md }
+  billing = context 'Billing' { #generic; descriptionFile ./billing/GLOSSARY.md }
+  locations = context 'Locations' { #supporting; descriptionFile ./locations/GLOSSARY.md }
+
+  port-terminal-system = external 'Port Terminal System' {
+    description '''
+      The operating systems run by terminal operators, each with its own message format and its own words.
+      They report what was done to cargo on the quay.
+    '''
+  }
+
+  carrier-schedule-feed = external 'Carrier Schedule Feed' {
+    description '''
+      The sailing schedules that carriers publish for their vessels, with later corrections when a sailing runs early or late.
+    '''
+  }
+
+  customs-authority = external 'Customs Authority' {
+    description '''
+      The government body that decides whether cargo may enter or leave a country.
+      It sends notices releasing cargo or ordering it held.
+    '''
+  }
+
+  accounting-system = external 'Accounting System' {
+    description '''
+      The company ledger in which invoices are posted and incoming payments are matched to them.
+      It reports which invoices have been paid.
+    '''
+  }
+
+  booking -[customer-supplier]-> routing {
+    description '''
+      Cargo and its Route Specification go to Routing, which hands back the Itinerary assigned to the Cargo.
+      Change Destination in Booking can leave a Cargo Misrouted.
+    '''
+  }
+
+  voyages -[open-host-service]-> routing {
+    description '''
+      Voyage, Carrier Movement and Schedule, offered in one form to whoever needs to plan against them.
+      Routing builds every Leg on a Voyage.
+    '''
+  }
+
+  booking -[customer-supplier]-> tracking {
+    description '''
+      Cargo, Tracking ID and Route Specification, so that a Tracking Query can be answered and a Cargo recognised as Unloaded At Destination.
+    '''
+  }
+
+  routing -[customer-supplier]-> tracking {
+    description '''
+      Itinerary and Leg, against which Tracking decides Misdirected, Next Expected Activity and Estimated Time of Arrival.
+      A Misdirected Cargo in turn calls for a Reroute.
+    '''
+  }
+
+  handling -[published-language]-> tracking {
+    description '''
+      Handling Event and its kinds, Handling History and Handling Activity, published in one fixed form from which Tracking derives each Delivery.
+    '''
+  }
+
+  booking -[customer-supplier]-> handling {
+    description '''
+      Cargo and Tracking ID, so that a Handling Report can be matched to booked Cargo; Customer, Origin and Destination, which give Receive and Claim their meaning.
+    '''
+  }
+
+  voyages -[customer-supplier]-> handling {
+    description '''
+      Voyage, Voyage Number and Vessel, which every Load and Unload names.
+    '''
+  }
+
+  booking -[customer-supplier]-> billing {
+    description '''
+      Booking and Cargo with its Origin and Destination, to be priced and invoiced.
+      Booking's Customer crosses too and is mapped to Billing's own, different Customer.
+    '''
+  }
+
+  port-terminal-system -[anticorruption-layer]-> handling {
+    description '''
+      Terminal messages in each operator's own format, translated into Handling Reports so that no terminal's wording reaches a Handling Event.
+    '''
+  }
+
+  carrier-schedule-feed -[conformist]-> voyages {
+    description '''
+      Voyage Number, Port Call, Arrival and Departure, taken over exactly as each Carrier publishes them.
+    '''
+  }
+
+  customs-authority -[conformist]-> handling {
+    description '''
+      Release and hold notices, recorded as Customs events in the authority's own terms.
+    '''
+  }
+
+  accounting-system -[anticorruption-layer]-> billing {
+    description '''
+      Payments received and balances outstanding, translated into Billing's Invoice, Overdue and Credit Hold.
+    '''
+  }
+
+  locations -[shared-kernel]<-> booking {
+    description '''
+      Location, which every Origin and Destination names.
+    '''
+  }
+
+  locations -[shared-kernel]<-> routing {
+    description '''
+      Location, where each Leg loads and unloads and where a Transshipment takes place.
+    '''
+  }
+
+  locations -[shared-kernel]<-> voyages {
+    description '''
+      Port, which every Port Call visits.
+    '''
+  }
+
+  locations -[shared-kernel]<-> handling {
+    description '''
+      Location, where each Handling Event happened; Port and Terminal, from which Handling Reports are sent.
+    '''
+  }
+
+  locations -[shared-kernel]<-> tracking {
+    description '''
+      Location, as the Last Known Location of a Cargo; Port, for a Cargo that is In Port.
+    '''
+  }
+}
+
+views {
+  // The landing view. Its title and description are the name and summary of the whole domain.
+  view index {
+    title 'Cargo Shipping'
+    description '''
+      A shipping line moves cargo between ports on behalf of its customers.
+      A customer books cargo with an origin, a destination and a deadline; the line plans the journey over scheduled voyages, records what is done to the cargo at each port, tells the customer how far it has got, and invoices for the carriage.
+      The model is split into seven Bounded Contexts because different parts of the business use the same words, such as Customer and Claim, for different things.
+    '''
+    global predicate context-map
+    global style context-roles
+  }
+}

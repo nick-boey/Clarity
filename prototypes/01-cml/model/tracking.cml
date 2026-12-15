@@ -1,0 +1,123 @@
+import "./domain.cml"
+import "./booking.cml"
+import "./routing.cml"
+import "./handling.cml"
+import "./locations.cml"
+
+BoundedContext Tracking implements Tracking {
+	domainVisionStatement = "How far each Cargo has got and what should happen to it next.
+		Everything here is derived by comparing what was planned in Routing with what was recorded
+		in Handling."
+
+	Aggregate Delivery {
+		"The current picture of how far a **Cargo** has got, worked out afresh from its
+		 **Handling History** and its **Itinerary** whenever either changes. Despite its name it is
+		 not the handing over of the cargo, which is a **Claim**."
+		ValueObject Delivery {
+			hint = "kind=concept, avoid=Status|Progress|Tracking Record"
+			- Cargo cargo required -- "describes"
+			- HandlingHistory handlingHistory required -- "is derived from"
+			- Itinerary itinerary nullable -- "is compared with"
+			- TransportStatus transportStatus required hint="has"
+			- LastKnownLocation lastKnownLocation nullable hint="has"
+			- NextExpectedActivity nextExpectedActivity nullable hint="has"
+			- EstimatedTimeOfArrival estimatedTimeOfArrival nullable hint="has"
+		}
+
+		"The **Location** of the latest **Handling Event** in a **Cargo**'s **Handling History**. It
+		 is empty until the Cargo is first received, and for a Cargo that is **Onboard Carrier** it
+		 is the place where it was loaded."
+		ValueObject LastKnownLocation {
+			hint = "avoid=Current Location|Position"
+			- Location location nullable
+		}
+
+		"A request to see the **Delivery** of one **Cargo**, made by quoting its **Tracking ID**.
+		 Anyone who holds the Tracking ID may ask, though it is mostly the **Customer** who does."
+		Command TrackingQuery {
+			- TrackingID trackingID required -- "quotes"
+			- Delivery delivery required -- "is answered with"
+		}
+
+		"How long a **Cargo** has been **In Port** since its latest **Handling Event**."
+		ValueObject DwellTime
+	}
+
+	Aggregate TransportStatus {
+		"Where a **Cargo** is in the broadest terms, read from the latest **Handling Event** in its
+		 **Handling History**. It is always exactly one of **Not Received**, **In Port**,
+		 **Onboard Carrier**, **Claimed** and **Unknown**."
+		ValueObject TransportStatus {
+			hint = "kind=concept"
+		}
+
+		"The **Transport Status** of a **Cargo** that has been booked but not yet handed over: its
+		 **Handling History** holds no **Receive**."
+		ValueObject NotReceived extends @TransportStatus {
+			hint = "kind=state"
+		}
+
+		"The **Transport Status** of a **Cargo** that is ashore at a **Port**: its latest
+		 **Handling Event** is a **Receive**, an **Unload** or a **Customs**."
+		ValueObject InPort extends @TransportStatus {
+			hint = "kind=state"
+		}
+
+		"The **Transport Status** of a **Cargo** that is at sea or about to sail: its latest
+		 **Handling Event** is a **Load**."
+		ValueObject OnboardCarrier extends @TransportStatus {
+			hint = "kind=state"
+		}
+
+		"The **Transport Status** of a **Cargo** that has been collected: its latest
+		 **Handling Event** is a **Claim**. Nothing more is expected to happen to it."
+		ValueObject Claimed extends @TransportStatus {
+			hint = "kind=state, avoid=Delivered|Collected|Closed"
+		}
+
+		"The **Transport Status** given when the latest **Handling Event** of a **Cargo** fits none
+		 of the other statuses. It is a sign that the **Handling History** needs a person to look at
+		 it."
+		ValueObject Unknown extends @TransportStatus {
+			hint = "kind=state"
+		}
+	}
+
+	Aggregate Expectations {
+		"A **Cargo** whose latest **Handling Event** is not one its **Itinerary** provides for, such
+		 as an **Unload** at a **Port** that is on no **Leg**. The plan is sound but the cargo has
+		 strayed from it, which calls for a **Reroute**; compare **Misrouted**."
+		ValueObject Misdirected {
+			hint = "kind=state, avoid=Lost|Off Route|Astray"
+			- Cargo cargo hint="state-of"
+			- MisdirectionAlert misdirectionAlert hint="produces"
+		}
+
+		"A notice sent to the **Customer** as soon as their **Cargo** becomes **Misdirected**.
+		 Proposed: it is not yet agreed whether the Customer should be told at once or only after a
+		 **Reroute** has been arranged."
+		DomainEvent MisdirectionAlert {
+			hint = "status=proposed"
+		}
+
+		"A **Cargo** whose latest **Handling Event** is an **Unload** at the **Destination** named
+		 in its **Route Specification**. It has arrived and is waiting for its **Claim**."
+		ValueObject UnloadedAtDestination {
+			hint = "kind=state"
+			- Cargo cargo hint="state-of"
+		}
+
+		"The **Handling Activity** that should happen next if a **Cargo** keeps to its
+		 **Itinerary**: after a **Receive** at the **Origin**, for example, a **Load** onto the
+		 first **Leg**. There is none once the Cargo is **Claimed** or while it is **Misdirected**."
+		ValueObject NextExpectedActivity extends @HandlingActivity
+
+		"When a **Cargo** is expected to be unloaded at its **Destination**, read from the last
+		 **Leg** of its **Itinerary**. It is an expectation and not a promise; the promise is the
+		 **Arrival Deadline**. No estimate is given while the Cargo is **Misdirected**."
+		ValueObject EstimatedTimeOfArrival {
+			hint = "name=Estimated Time of Arrival, avoid=ETA|Arrival Date|Due Date"
+			- Leg leg nullable -- "is read from the last"
+		}
+	}
+}

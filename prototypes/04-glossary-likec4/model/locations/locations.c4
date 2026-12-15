@@ -1,0 +1,26 @@
+// Locations: what kind of word each term is, and how the terms relate.
+// What the words mean is in GLOSSARY.md beside this file; every term there has one element here.
+
+model {
+  extend locations {
+    location = entity 'Location' {
+      -[has]-> un-locode 'is identified by' { technology '1' }
+      -[has]-> time-zone { technology '1' }
+    }
+
+    port = entity 'Port' {
+      -[is-a]-> location
+      -[has]-> terminal { technology '1..*' }
+    }
+
+    terminal = entity 'Terminal'
+
+    inland-depot = entity 'Inland Depot' {
+      -[is-a]-> location
+    }
+
+    un-locode = value 'UN/LOCODE'
+
+    time-zone = value 'Time Zone'
+  }
+}

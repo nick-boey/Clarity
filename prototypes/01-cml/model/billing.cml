@@ -1,0 +1,104 @@
+import "./domain.cml"
+import "./booking.cml"
+import "./handling.cml"
+
+BoundedContext Billing implements Billing {
+	domainVisionStatement = "What is owed for moving Cargo and by whom. Billing prices each Booking
+		from the Tariff, invoices the paying Customer and follows up what is not paid."
+
+	"Customers"
+	Aggregate BillingCustomers {
+		"The party that is sent the **Invoice** and must pay it. It need not be the party that made
+		 the **Booking**: one paying Customer here may stand behind several of the customers known
+		 to Booking."
+		ValueObject Customer {
+			hint = "kind=role, avoid=Payer|Debtor|Account"
+			- PaymentTerms paymentTerms required hint="has"
+			- List<Customer> customers size="min=1" hint="references, context=Booking" -- "pays on behalf of"
+		}
+
+		"The agreement with a **Customer** on how many days after an **Invoice** is issued it must
+		 be paid."
+		ValueObject PaymentTerms
+
+		"The condition of a **Customer** who has not paid within their **Payment Terms**. While it
+		 lasts, no new **Booking** is accepted on their behalf."
+		ValueObject CreditHold {
+			hint = "kind=state"
+			- Customer customer hint="state-of"
+		}
+	}
+
+	Aggregate Invoices {
+		"A demand for payment sent to a **Customer**, listing every **Charge** for one **Booking**.
+		 It falls due according to the Customer's **Payment Terms**."
+		Entity Invoice {
+			hint = "avoid=Bill|Statement"
+			- List<Charge> charges size="min=1" hint="has"
+			- Customer customer required -- "is addressed to"
+			- Booking booking required
+		}
+
+		"To draw up the **Invoice** for a **Booking** from the **Tariff** and send it to the
+		 **Customer**. It is done once all the **Cargo** in the Booking has been collected."
+		Command IssueInvoice {
+			- Invoice invoice hint="produces"
+		}
+
+		"An **Invoice** that has not been paid within its **Payment Terms**. Proposed: it is still
+		 to be agreed whether a single Overdue Invoice is enough to put the **Customer** on
+		 **Credit Hold**."
+		ValueObject Overdue {
+			hint = "kind=state, status=proposed"
+			- Invoice invoice hint="state-of"
+		}
+
+		"A **Customer**'s demand for compensation for **Cargo** that was lost, damaged or late. A
+		 Claim that is upheld is settled with a **Credit Note**. It has nothing to do with the
+		 collecting of cargo that Handling calls by the same name."
+		Entity Claim {
+			- Cargo cargo required
+			- CreditNote creditNote nullable hint="produces" -- "is settled with"
+		}
+
+		"An amount taken off what a **Customer** owes on an **Invoice**, issued when a **Claim** is
+		 upheld or a **Charge** was made in error."
+		ValueObject CreditNote {
+			hint = "kind=concept"
+			- Invoice invoice required -- "reduces"
+		}
+	}
+
+	Aggregate Charges {
+		"One amount on an **Invoice**, owed for one stated reason and worked out from the
+		 **Tariff**."
+		ValueObject Charge {
+			hint = "avoid=Fee|Cost|Line Item"
+			- Tariff tariff required -- "is priced by"
+		}
+
+		"The published rules and prices from which every **Charge** is worked out, including how
+		 many free days pass before **Demurrage** begins."
+		ValueObject Tariff {
+			hint = "kind=policy"
+		}
+
+		"The **Charge** for carrying one **Cargo** from its **Origin** to its **Destination**."
+		ValueObject FreightCharge extends @Charge {
+			- Cargo cargo required
+		}
+
+		"The **Charge** for each day a **Cargo** waits to be collected at its **Destination** after
+		 the free days in the **Tariff** have run out."
+		ValueObject Demurrage extends @Charge {
+			hint = "avoid=Storage Fee|Detention|Late Fee"
+			- Unload unload -- "is counted from"
+		}
+
+		"An extra **Charge** added to an **Invoice** without saying what it was for. Retired because
+		 every Charge must now state its reason; no single term takes its place."
+		ValueObject Surcharge extends @Charge {
+			hint = "status=deprecated"
+		}
+	}
+}

@@ -1,0 +1,55 @@
+// Routing: what kind of word each term is, and how the terms relate.
+// What the words mean is in GLOSSARY.md beside this file; every term there has one element here.
+
+model {
+  extend routing {
+    itinerary = value 'Itinerary' {
+      -[has]-> leg { technology '1..*' }
+      -[has]-> transshipment { technology '0..*' }
+    }
+
+    leg = value 'Leg' {
+      -[references]-> voyages.voyage 'is sailed on' { technology '1' }
+      -[references]-> locations.location 'loads at' { technology '1' }
+      -[references]-> locations.location 'unloads at' { technology '1' }
+    }
+
+    transshipment = concept 'Transshipment' {
+      -[references]-> leg 'joins two'
+    }
+
+    minimum-connection-time = policy 'Minimum Connection Time' {
+      -[references]-> transshipment 'limits'
+    }
+
+    route-candidate = value 'Route Candidate' {
+      -[is-a]-> itinerary
+    }
+
+    satisfies = policy 'Satisfies' {
+      -[references]-> itinerary 'tests'
+      -[references]-> booking.route-specification 'tests against'
+    }
+
+    route = action 'Route' {
+      -[references]-> route-candidate { technology '1' }
+      -[produces]-> itinerary
+    }
+
+    reroute = action 'Reroute' {
+      -[is-a]-> route
+    }
+
+    unrouted = state 'Unrouted' {
+      -[state-of]-> booking.cargo
+    }
+
+    routed = state 'Routed' {
+      -[state-of]-> booking.cargo
+    }
+
+    misrouted = state 'Misrouted' {
+      -[state-of]-> booking.cargo
+    }
+  }
+}

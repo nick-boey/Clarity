@@ -1,0 +1,74 @@
+// One view per context: its terms, the relations between them, and the terms of other contexts
+// they are related to. LikeC4 opens a context's view when the context is clicked on the map.
+
+views {
+  view booking of booking {
+    title 'Booking: terms and relations'
+    include *
+    include booking.* <-> routing.*
+    include booking.* <-> handling.*
+    include booking.* <-> tracking.*
+    include booking.* <-> billing.*
+    include booking.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view routing of routing {
+    title 'Routing: terms and relations'
+    include *
+    include routing.* <-> booking.*
+    include routing.* <-> voyages.*
+    include routing.* <-> tracking.*
+    include routing.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view voyages of voyages {
+    title 'Voyage Scheduling: terms and relations'
+    include *
+    include voyages.* <-> routing.*
+    include voyages.* <-> handling.*
+    include voyages.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view handling of handling {
+    title 'Handling: terms and relations'
+    include *
+    include handling.* <-> booking.*
+    include handling.* <-> voyages.*
+    include handling.* <-> tracking.*
+    include handling.* <-> billing.*
+    include handling.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view tracking of tracking {
+    title 'Tracking: terms and relations'
+    include *
+    include tracking.* <-> booking.*
+    include tracking.* <-> routing.*
+    include tracking.* <-> handling.*
+    include tracking.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view billing of billing {
+    title 'Billing: terms and relations'
+    include *
+    include billing.* <-> booking.*
+    include billing.* <-> handling.*
+    global predicate term-relations
+  }
+
+  view locations of locations {
+    title 'Locations: terms and relations'
+    include *
+    include locations.* <-> booking.*
+    include locations.* <-> routing.*
+    include locations.* <-> voyages.*
+    include locations.* <-> handling.*
+    include locations.* <-> tracking.*
+    global predicate term-relations
+  }
+}

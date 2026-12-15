@@ -1,0 +1,197 @@
+// A domain-modelling template for LikeC4.
+//
+// Copy this file unchanged into the directory that holds a domain model. It declares the only
+// kinds a model may use, so `likec4 validate` rejects anything outside this vocabulary.
+//
+//   booking = context 'Booking' {            a Bounded Context, tagged #core, #supporting or #generic
+//     cargo = entity 'Cargo' {               a term: its kind says what sort of word it is
+//       -[has]-> route-specification         a relation to another term of the same context
+//       -[references]-> routing.itinerary 'is assigned' { technology '0..1' }
+//     }                                      the title is the domain's own verb, technology the cardinality
+//   }
+//   booking -[customer-supplier]-> routing   a Context Map relationship, upstream end first
+
+specification {
+
+  // The Context Map --------------------------------------------------------------------------
+
+  element context {
+    notation 'Bounded Context'
+    style { color primary; size lg }
+  }
+  element external {
+    notation 'External system'
+    style { color muted; border dashed }
+  }
+
+  // What kind of subdomain a context is. Exactly one on every context.
+  tag core
+  tag supporting
+  tag generic
+
+  // Terms: one element kind for each sort of word ----------------------------------------------
+
+  element entity {
+    notation 'Entity: a thing with identity that persists and changes'
+    style { color green }
+  }
+  element value {
+    notation 'Value: a description with no identity of its own'
+    style { color sky }
+  }
+  element event {
+    notation 'Event: something that happened'
+    style { color amber }
+  }
+  element action {
+    notation 'Action: something done'
+    style { color indigo }
+  }
+  element state {
+    notation 'State: a condition a thing can be in'
+    style { color slate }
+  }
+  element role {
+    notation 'Role: a part a person or system plays'
+    style { color gray }
+  }
+  element policy {
+    notation 'Policy: a rule that decides'
+    style { color secondary; shape document }
+  }
+  element concept {
+    notation 'Concept: any other word'
+    style { color muted }
+  }
+
+  // Relations between terms ------------------------------------------------------------------
+  // Written from the term that declares it. The title replaces the default verb with the
+  // domain's own. `technology` holds the cardinality of the target: '1', '0..1', '0..*' or '1..*'.
+
+  relationship is-a {
+    title 'is a'
+    notation 'A is a kind of B'
+    line solid
+    head onormal
+    multiple true
+  }
+  relationship has {
+    title 'has'
+    notation 'A has B (whole and part)'
+    line solid
+    head normal
+    tail diamond
+    multiple true
+  }
+  relationship references {
+    title 'refers to'
+    notation 'A refers to B without owning it'
+    line dashed
+    head open
+    multiple true
+  }
+  relationship state-of {
+    title 'is a state of'
+    notation 'A is a state of B'
+    line dotted
+    head open
+    multiple true
+  }
+  relationship produces {
+    title 'produces'
+    notation 'A produces B'
+    line solid
+    head vee
+    color amber
+    multiple true
+  }
+
+  // Relationships between contexts -----------------------------------------------------------
+  // Written upstream -[pattern]-> downstream. The two symmetric patterns are written with <->.
+  // The description says what crosses the boundary.
+
+  relationship customer-supplier {
+    title 'customer-supplier'
+    notation 'Upstream supplies what downstream asks for'
+    color primary
+  }
+  relationship conformist {
+    title 'conformist'
+    notation 'Downstream takes over the upstream model as it is'
+    color primary
+    line dashed
+  }
+  relationship anticorruption-layer {
+    title 'anticorruption layer'
+    notation 'Downstream translates what upstream provides'
+    color red
+    line dashed
+    head odiamond
+  }
+  relationship open-host-service {
+    title 'open host service'
+    notation 'Upstream offers one service to all comers'
+    color green
+    tail odot
+  }
+  relationship published-language {
+    title 'published language'
+    notation 'Upstream publishes a documented, shared language'
+    color green
+    tail dot
+  }
+  relationship shared-kernel {
+    title 'shared kernel'
+    notation 'Both sides share part of the model'
+    color slate
+    line dotted
+    head none
+    tail none
+  }
+  relationship partnership {
+    title 'partnership'
+    notation 'Both sides succeed or fail together'
+    color slate
+    head none
+    tail none
+  }
+}
+
+global {
+  // A Context Map: contexts and external systems, joined only by the relationships declared
+  // between them. Without the exclusion LikeC4 also draws every relation between two terms of
+  // different contexts as a line between their contexts.
+  //
+  //   view index { global predicate context-map }
+  predicateGroup context-map {
+    include * where kind is context or kind is external
+    exclude * -> * where kind is is-a
+    exclude * -> * where kind is has
+    exclude * -> * where kind is references
+    exclude * -> * where kind is state-of
+    exclude * -> * where kind is produces
+  }
+
+  // The reverse, for a view of terms: leave out the Context Map relationships of their contexts.
+  //
+  //   view booking of booking {
+  //     include *                               the context and its terms
+  //     include booking.* <-> routing.*         the terms of Routing that they are related to
+  //     global predicate term-relations
+  //   }
+  predicateGroup term-relations {
+    exclude * -> * where kind is customer-supplier
+    exclude * -> * where kind is conformist
+    exclude * -> * where kind is anticorruption-layer
+    exclude * -> * where kind is open-host-service
+    exclude * -> * where kind is published-language
+    exclude * -> * where kind is shared-kernel
+    exclude * -> * where kind is partnership
+  }
+
+  // Colours a context by the kind of subdomain it is.
+  styleGroup context-roles {
+    style element.tag = #supporting { color indigo }
+    style element.tag = #generic { color slate }
+  }
+}

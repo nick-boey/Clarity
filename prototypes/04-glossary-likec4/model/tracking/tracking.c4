@@ -1,0 +1,68 @@
+// Tracking: what kind of word each term is, and how the terms relate.
+// What the words mean is in GLOSSARY.md beside this file; every term there has one element here.
+
+model {
+  extend tracking {
+    delivery = concept 'Delivery' {
+      -[references]-> booking.cargo 'describes' { technology '1' }
+      -[references]-> handling.handling-history 'is derived from' { technology '1' }
+      -[references]-> routing.itinerary 'is compared with' { technology '0..1' }
+      -[has]-> transport-status { technology '1' }
+      -[has]-> last-known-location { technology '0..1' }
+      -[has]-> next-expected-activity { technology '0..1' }
+      -[has]-> estimated-time-of-arrival { technology '0..1' }
+    }
+
+    last-known-location = value 'Last Known Location' {
+      -[references]-> locations.location { technology '0..1' }
+    }
+
+    tracking-query = action 'Tracking Query' {
+      -[references]-> booking.tracking-id 'quotes' { technology '1' }
+      -[references]-> delivery 'is answered with' { technology '1' }
+    }
+
+    dwell-time = value 'Dwell Time'
+
+    transport-status = concept 'Transport Status'
+
+    not-received = state 'Not Received' {
+      -[is-a]-> transport-status
+    }
+
+    in-port = state 'In Port' {
+      -[is-a]-> transport-status
+    }
+
+    onboard-carrier = state 'Onboard Carrier' {
+      -[is-a]-> transport-status
+    }
+
+    claimed = state 'Claimed' {
+      -[is-a]-> transport-status
+    }
+
+    unknown = state 'Unknown' {
+      -[is-a]-> transport-status
+    }
+
+    misdirected = state 'Misdirected' {
+      -[state-of]-> booking.cargo
+      -[produces]-> misdirection-alert
+    }
+
+    misdirection-alert = event 'Misdirection Alert'
+
+    unloaded-at-destination = state 'Unloaded At Destination' {
+      -[state-of]-> booking.cargo
+    }
+
+    next-expected-activity = value 'Next Expected Activity' {
+      -[is-a]-> handling.handling-activity
+    }
+
+    estimated-time-of-arrival = value 'Estimated Time of Arrival' {
+      -[references]-> routing.leg 'is read from the last' { technology '0..1' }
+    }
+  }
+}
