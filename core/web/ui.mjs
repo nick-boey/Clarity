@@ -218,9 +218,20 @@ export function sourceRef(app, source, { context = 3 } = {}) {
   return holder;
 }
 
+/** A finding's message with the term it is about turned into a link, where the message names it. */
+function messageWithLink(app, message, term) {
+  const quoted = `"${term.name}"`;
+  const at = message.indexOf(quoted);
+  if (at < 0) return frag(termLink(app, term, { from: null }), ": ", message);
+  return frag(message.slice(0, at), termLink(app, term), message.slice(at + quoted.length));
+}
+
 /** One lint finding, shown next to what it is about. */
 export function finding(app, d, { showTerm = false, showCode = true } = {}) {
   const term = d.term ? app.ix.termsById.get(d.term) : null;
+  // A parser's message often carries an excerpt of the file after its first line; keep that as it was laid out.
+  const [message, ...excerpt] = String(d.message ?? "").split("\n");
+  const shown = excerpt.join("\n").replace(/^\n+|\s+$/g, "");
   return h(
     "div",
     { class: `finding ${d.severity}` },
@@ -228,11 +239,11 @@ export function finding(app, d, { showTerm = false, showCode = true } = {}) {
     h(
       "span",
       { class: "finding-body" },
-      showTerm && term ? frag(termLink(app, term, { from: null }), " — ") : null,
-      d.message,
+      showTerm && term ? messageWithLink(app, message, term) : message,
       showCode ? h("span", { class: "finding-code", title: ruleHelp(d.code) }, d.code) : null,
     ),
     sourceRef(app, d.file ? { file: d.file, line: d.line } : null),
+    shown ? h("pre", { class: "finding-excerpt" }, shown) : null,
   );
 }
 

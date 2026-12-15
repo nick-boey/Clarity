@@ -1,6 +1,6 @@
 // Everything the model says about one term, and the lines on disk that say it.
 
-import { h, frag } from "../dom.mjs";
+import { append, h, frag } from "../dom.mjs";
 import { contextHref, termGraph } from "../graphs.mjs";
 import { avoidLine, contextLink, finding, joinList, kindBadge, prose, replacement, sentence, sourceLines, sourceRef, statusBadge, termLink, KIND_HELP } from "../ui.mjs";
 import { termGraphMermaid } from "/core/render.mjs";
@@ -15,6 +15,8 @@ export function termView(app, id) {
   const findings = app.findingsByTerm.get(id) ?? [];
   const namesakes = (app.sharedNames.get(term.name.toLowerCase()) ?? []).filter((t) => t !== term);
   const graph = termGraph(model, ix, { around: id });
+  // The picture sits beside the sentences when it fits there, and at full width beneath them when it does not.
+  const grid = h("div", { class: "term-grid" });
 
   return h(
     "div",
@@ -34,9 +36,7 @@ export function termView(app, id) {
     h("p", { class: "facts" }, h("span", { class: "muted" }, `${term.kind}: ${KIND_HELP[term.kind] ?? "not an allowed kind"}`)),
     findings.length ? h("div", { class: "findings" }, findings.map((d) => finding(app, d))) : null,
 
-    h(
-      "div",
-      { class: "term-grid" },
+    append(grid, [
       h(
         "div",
         { class: "term-claims" },
@@ -57,7 +57,7 @@ export function termView(app, id) {
             : h("p", { class: "empty" }, "No other term declares a relation to this one."),
         ),
         mentioners.length
-          ? h("section", {}, h("h2", {}, "Also mentioned by ", h("span", { class: "tally" }, mentioners.length)), h("p", { class: "mentioners" }, joinList(mentioners.map((t) => termLink(app, t, { from: term.context })))))
+          ? h("section", {}, h("h2", {}, "Also mentioned by ", h("span", { class: "tally" }, mentioners.length)), h("p", { class: "hint" }, "Definitions that name this term without declaring a relation to it."), mentionedBy(app, term, mentioners))
           : null,
       ),
       h(
@@ -65,18 +65,29 @@ export function termView(app, id) {
         { class: "term-picture" },
         h("h2", {}, "Neighbourhood"),
         graph.edges.length
-          ? app.diagram(graph, {
+          ? app.besideOrBelow(grid, graph, {
+              share: 9 / 20,
+              gap: 28,
               label: `${term.name} and the terms it is directly related to`,
-              available: app.available() * 0.5,
               caption: "Only this term and its direct relations. Dashed boxes belong to another context.",
               mermaid: () => termGraphMermaid(model, { around: id }),
             })
           : h("p", { class: "empty" }, "Nothing to draw: this term has no relations in or out."),
       ),
-    ),
+    ]),
 
     namesakes.length ? polysemy(app, term, namesakes) : null,
     sourcePanel(app, term),
+  );
+}
+
+/** The terms whose definitions mention this one, listed by context, this term's own context first. */
+function mentionedBy(app, term, mentioners) {
+  const contexts = [...new Set([term.context, ...mentioners.map((t) => t.context)])].filter((id) => mentioners.some((t) => t.context === id));
+  return h(
+    "dl",
+    { class: "mentioners" },
+    contexts.map((id) => [h("dt", {}, contextLink(app, id)), h("dd", {}, mentioners.filter((t) => t.context === id).map((t, i) => [i ? ", " : null, termLink(app, t)]))]),
   );
 }
 

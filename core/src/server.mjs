@@ -2,7 +2,7 @@
 // Node built-ins only. The front end in core/web/ imports model.mjs and render.mjs unchanged,
 // so the browser and the CLI read relations back with the same code.
 
-import { createReadStream, readFileSync, realpathSync, statSync, watch } from "node:fs";
+import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,6 +53,70 @@ function ignored(filename) {
   return String(filename)
     .split(/[\\/]/)
     .some((part) => part === "node_modules" || part.startsWith(".") || part.endsWith("~"));
+}
+
+/**
+ * Watch a directory and everything beneath it. `onChange` gets the changed path relative to `root`.
+ *
+ * On macOS and Windows this is fs.watch with { recursive: true }. On Linux that option (seen with
+ * Node 22) stops reporting a file once an editor has saved it by writing a temporary file and
+ * renaming it over the original, which is how many editors save. There we watch each directory
+ * instead (a directory watch reports its files by name) and add new directories as they appear.
+ */
+function watchTree(root, onChange, onError) {
+  if (process.platform !== "linux") {
+    const watcher = watch(root, { recursive: true }, (_event, filename) => onChange(filename));
+    watcher.on("error", onError);
+    return () => watcher.close();
+  }
+  const watchers = new Map(); // directory -> FSWatcher
+  const scan = (dir) => {
+    if (!watchers.has(dir)) {
+      try {
+        const watcher = watch(dir, (event, filename) => {
+          const changed = filename ? join(dir, String(filename)) : dir;
+          if (event === "rename") rescan();
+          onChange(changed.slice(root.length + 1));
+        });
+        watcher.on("error", () => drop(dir));
+        watchers.set(dir, watcher);
+      } catch {
+        return; // gone again before we could watch it
+      }
+    }
+    let entries = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) if (entry.isDirectory() && !ignored(entry.name)) scan(join(dir, entry.name));
+  };
+  const drop = (dir) => {
+    watchers.get(dir)?.close();
+    watchers.delete(dir);
+  };
+  let pending = null;
+  const rescan = () => {
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      for (const dir of watchers.keys()) {
+        try {
+          if (!statSync(dir).isDirectory()) drop(dir);
+        } catch {
+          drop(dir);
+        }
+      }
+      if (!watchers.has(root)) onError(new Error("the directory is gone"));
+      else scan(root);
+    }, 20);
+  };
+  scan(root);
+  if (!watchers.has(root)) throw new Error("the directory cannot be watched");
+  return () => {
+    clearTimeout(pending);
+    for (const dir of [...watchers.keys()]) drop(dir);
+  };
 }
 
 /**
@@ -113,10 +177,9 @@ export async function serve({ format, modelDir, loadModel, port = 4600, host = p
     clearTimeout(timer);
     timer = setTimeout(reload, DEBOUNCE_MS);
   };
-  let watcher = null;
+  let stopWatching = () => {};
   try {
-    watcher = watch(root, { recursive: true }, (_event, filename) => changed(filename));
-    watcher.on("error", (error) => process.stderr.write(`clarity: stopped watching ${root}: ${error.message}\n`));
+    stopWatching = watchTree(root, changed, (error) => process.stderr.write(`clarity: stopped watching ${root}: ${error.message}\n`));
   } catch (error) {
     process.stderr.write(`clarity: cannot watch ${root} (${error.message}); the site will not reload on change.\n`);
   }
@@ -201,7 +264,7 @@ export async function serve({ format, modelDir, loadModel, port = 4600, host = p
     });
     server.listen(port, host, done);
   }).catch((error) => {
-    watcher?.close();
+    stopWatching();
     clearInterval(heartbeat);
     // The CLI prints the stack of anything thrown; this is the user's to fix, so keep it to one plain line.
     error.stack = `clarity: ${error.message}`;
@@ -219,7 +282,7 @@ export async function serve({ format, modelDir, loadModel, port = 4600, host = p
     url,
     close: () =>
       new Promise((done) => {
-        watcher?.close();
+        stopWatching();
         clearInterval(heartbeat);
         clearTimeout(timer);
         for (const client of clients) client.end();

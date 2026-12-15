@@ -22,12 +22,15 @@ export function relationSentence(model, term, relation, { qualify = true } = {})
   const contextOf = (id) => model.contexts.find((c) => c.id === id)?.name ?? id;
   const elsewhere = qualify && target.context !== term.context ? ` (${contextOf(target.context)})` : "";
   const subject = NOUN_KINDS.includes(term.kind) ? `${capital(article(term.name))} ${term.name}` : term.name;
-  const many = PLURAL_CARDINALITIES.includes(relation.cardinality);
-  const quantity = relation.cardinality ? CARDINALITY_WORDS[relation.cardinality] : null;
+  // A label that ends in its own determiner ("joins two", "is read from the last") already says
+  // how many, so nothing is added between it and the name.
+  const determiner = /\b(a|an|the|its|each|every|one|two|three|several|all|some|any|no|last|first|next|new|same|another|other|of)$/i.exec(relation.label ?? "");
+  const many = determiner ? /^(two|three|several|all|some)$/i.test(determiner[1]) : PLURAL_CARDINALITIES.includes(relation.cardinality);
+  const quantity = !determiner && relation.cardinality ? CARDINALITY_WORDS[relation.cardinality] : null;
   const object = (fallbackArticle = true) => {
     const name = many ? plural(target.name) : target.name;
     if (quantity) return `${quantity} ${name}${elsewhere}`;
-    return `${fallbackArticle && NOUN_KINDS.includes(target.kind) ? `${article(target.name)} ` : ""}${name}${elsewhere}`;
+    return `${!determiner && fallbackArticle && NOUN_KINDS.includes(target.kind) ? `${article(target.name)} ` : ""}${name}${elsewhere}`;
   };
   switch (relation.type) {
     case "is-a":

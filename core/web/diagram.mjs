@@ -15,7 +15,7 @@ const LABEL_PAD = 5;
 
 let elk = null;
 let pen = null;
-const layouts = new Map();
+const geometries = new Map();
 
 function textWidth(text, font) {
   pen ??= document.createElement("canvas").getContext("2d");
@@ -34,9 +34,10 @@ function sized(graph) {
   };
 }
 
-async function layout(graph, direction) {
+/** Where ELK puts each node and edge. Only the geometry is cached: the same shape may be drawn with other classes. */
+async function geometry(graph, direction) {
   const key = JSON.stringify([direction, graph.nodes.map((n) => [n.id, n.width, n.height]), graph.edges.map((e) => [e.from, e.to, e.labelWidth])]);
-  if (layouts.has(key)) return layouts.get(key);
+  if (geometries.has(key)) return geometries.get(key);
   elk ??= new window.ELK();
   const result = await elk.layout({
     id: "root",
@@ -54,7 +55,6 @@ async function layout(graph, direction) {
       "elk.layered.spacing.nodeNodeBetweenLayers": "30",
       "elk.layered.spacing.edgeNodeBetweenLayers": "14",
       "elk.layered.spacing.edgeEdgeBetweenLayers": "10",
-      "elk.edgeLabels.inline": "true",
       "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
       "elk.layered.thoroughness": "30",
       "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
@@ -64,23 +64,36 @@ async function layout(graph, direction) {
       id: e.id,
       sources: [e.from],
       targets: [e.to],
-      labels: e.label ? [{ id: `${e.id}-label`, text: e.label, width: e.labelWidth, height: LABEL_H }] : [],
+      // "inline" puts the label on the line itself, so there is no doubt which edge it belongs to.
+      labels: e.label ? [{ id: `${e.id}-label`, text: e.label, width: e.labelWidth, height: LABEL_H, layoutOptions: { "elk.edgeLabels.inline": "true" } }] : [],
     })),
   });
-  const positions = new Map(result.children.map((c) => [c.id, c]));
-  const routes = new Map((result.edges ?? []).map((e) => [e.id, e]));
-  const laid = {
+  const found = {
     width: Math.ceil(result.width),
     height: Math.ceil(result.height),
-    nodes: graph.nodes.map((n) => ({ ...n, x: positions.get(n.id).x, y: positions.get(n.id).y })),
-    edges: graph.edges.map((e) => {
-      const route = routes.get(e.id);
-      const points = (route?.sections ?? []).flatMap((section) => [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
-      return { ...e, points, labelAt: route?.labels?.[0] ?? null };
-    }),
+    nodes: new Map(result.children.map((c) => [c.id, { x: c.x, y: c.y }])),
+    edges: new Map(
+      (result.edges ?? []).map((e) => [
+        e.id,
+        {
+          points: (e.sections ?? []).flatMap((section) => [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]),
+          labelAt: e.labels?.[0] ? { x: e.labels[0].x, y: e.labels[0].y, width: e.labels[0].width, height: e.labels[0].height } : null,
+        },
+      ]),
+    ),
   };
-  layouts.set(key, laid);
-  return laid;
+  geometries.set(key, found);
+  return found;
+}
+
+async function layout(graph, direction) {
+  const found = await geometry(graph, direction);
+  return {
+    width: found.width,
+    height: found.height,
+    nodes: graph.nodes.map((n) => ({ ...n, ...found.nodes.get(n.id) })),
+    edges: graph.edges.map((e) => ({ ...e, ...(found.edges.get(e.id) ?? { points: [], labelAt: null }) })),
+  };
 }
 
 /** A path through right-angled points with the corners rounded off. */
@@ -191,11 +204,14 @@ function draw(laid) {
  *
  * @param {{nodes: object[], edges: object[]}} graph
  * @param {object} [options]
- * @param {number} [options.available]   The width the figure will have, in CSS pixels.
+ * @param {number} [options.available]   The width the figure gets when it has a row to itself, in CSS pixels.
+ * @param {number} [options.beside]      The width it gets when it sits beside text. When the graph fits there at
+ *                                       close to full size it is laid out for that; otherwise for `available`.
+ * @param {(where: "beside" | "below") => void} [options.onPlaced]   Told which of the two it was laid out for.
  * @param {string} [options.label]       What the picture shows, for screen readers.
  * @param {Node|string} [options.caption]
  */
-export function diagram(graph, { available = 900, label, caption } = {}) {
+export function diagram(graph, { available = 900, beside, onPlaced, label, caption } = {}) {
   const canvas = h("div", { class: "diagram-canvas" });
   const figure = h("figure", { class: "diagram" }, canvas, caption ? h("figcaption", {}, caption) : null);
   if (!graph.nodes.length) return { element: figure, ready: Promise.resolve() };
@@ -203,16 +219,26 @@ export function diagram(graph, { available = 900, label, caption } = {}) {
   const ready = (async () => {
     try {
       const graphSized = sized(graph);
-      // Lay out left to right; when that is wider than the page, try top to bottom and keep whichever stays larger.
-      let laid = await layout(graphSized, "RIGHT");
-      if (laid.width > available) {
-        const down = await layout(graphSized, "DOWN");
-        if (Math.min(1, available / down.width) > Math.min(1, available / laid.width) + 0.04) laid = down;
+      const right = await layout(graphSized, "RIGHT");
+      let laid = right;
+      const fits = (candidate, width) => candidate.width * 0.85 <= width;
+      if (beside && fits(right, beside)) {
+        onPlaced?.("beside");
+      } else {
+        // Wider than the space: try top to bottom, and keep whichever stays larger on the page.
+        const down = right.width > (beside ?? available) ? await layout(graphSized, "DOWN") : right;
+        if (beside && fits(down, beside)) {
+          laid = down;
+          onPlaced?.("beside");
+        } else {
+          if (Math.min(1, available / down.width) > Math.min(1, available / right.width) + 0.04) laid = down;
+          onPlaced?.("below");
+        }
       }
       const svg = draw(laid);
       if (label) svg.setAttribute("aria-label", label);
       // Shrink to fit, but never so far that labels become unreadable: past that, scroll sideways.
-      svg.style.minWidth = `${Math.min(laid.width, Math.round(laid.width * 0.78))}px`;
+      svg.style.minWidth = `${Math.round(laid.width * 0.8)}px`;
       canvas.replaceChildren(svg);
     } catch (error) {
       canvas.replaceChildren(h("p", { class: "diagram-error" }, `This diagram could not be drawn: ${error.message ?? error}`));

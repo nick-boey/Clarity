@@ -39,12 +39,7 @@ export function contextView(app, id) {
       {},
       h("h2", {}, "Neighbours on the Context Map"),
       relationships.length
-        ? h(
-            "div",
-            { class: "neighbours" },
-            app.diagram(contextMapGraph(model, { focus: id }), { label: `${context.name} and its neighbours`, available: app.available() * 0.5 }),
-            relationshipList(app, relationships),
-          )
+        ? neighbours(app, context, relationships)
         : h("p", { class: "empty" }, "The Context Map relates this context to nothing. Is it really on its own?"),
     ),
 
@@ -65,6 +60,16 @@ export function contextView(app, id) {
       mode === "sentences" ? fromOutside(app, context) : null,
     ),
   );
+}
+
+/** The slice of the Context Map around one context, beside the sentences that say the same. */
+function neighbours(app, context, relationships) {
+  const row = h("div", { class: "neighbours" });
+  row.append(
+    app.besideOrBelow(row, contextMapGraph(app.model, { focus: context.id }), { share: 5 / 11, gap: 16, label: `${context.name} and its neighbours on the Context Map` }),
+    relationshipList(app, relationships),
+  );
+  return row;
 }
 
 function groupHeading(group, terms) {

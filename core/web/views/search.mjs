@@ -78,7 +78,7 @@ export function searchView(app) {
         const next = term.replacedBy ? ix.termsById.get(term.replacedBy) : null;
         return h(
           "li",
-          { class: ["result", why] },
+          { class: ["result", `by-${why}`] },
           why === "avoid"
             ? h("p", { class: "say-instead" }, "“", marked(avoided, query), "” is a word to avoid in ", contextLink(app, term.context), ". Say ", h("a", { class: "term-link strong", href: termHref(term.id) }, term.name), " instead.")
             : null,
