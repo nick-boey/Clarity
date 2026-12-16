@@ -57,6 +57,7 @@
   gap: 2rem;
 }
 .mast site-search {
+  display: block;
   margin-left: auto;
 }
 .mast button[data-open-modal] {
@@ -64,7 +65,7 @@
   border-radius: 5px;
   background: transparent;
   height: 2.4rem;
-  min-width: 13rem;
+  width: 14rem;
 }
 .mast .mobile {
   display: none;
@@ -115,32 +116,18 @@ h4 {
     display: flex;
   }
   .mast button[data-open-modal] {
-    min-width: 0;
+    width: auto;
     border: none;
   }
-  :root {
+  :root[data-theme="light"] {
     --sl-nav-height: 4rem;
   }
-}
-.mast site-search {
-  display: block;
-}
-.mast button[data-open-modal] {
-  width: 14rem;
 }
 .mast .github span,
 .models span {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-}
-@media (max-width: 50rem) {
-  .mast .github span {
-    display: none;
-  }
-  .mast button[data-open-modal] {
-    width: auto;
-  }
 }
 .sl-markdown-content .pair {
   display: grid;

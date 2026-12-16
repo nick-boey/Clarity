@@ -4,6 +4,7 @@
   "ignorePatterns": [
     "archive/**",
     "**/*.md",
+    "**/*.mdx",
     "package-lock.json",
     "docs/screenshots/**",
     "website/dist/**",
