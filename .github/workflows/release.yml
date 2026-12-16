@@ -28,7 +28,6 @@ concurrency:
 env:
   # Where the package that is published lives. Change this if it is not the root.
   PACKAGE_DIR: .
-  NODE_VERSION: "26"
 
 jobs:
   checks:
@@ -56,7 +55,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Check that the version is ready
@@ -64,15 +63,17 @@ jobs:
         # that states the Glossary Format.
         run: node scripts/release.ts check "$VERSION"
       - name: Check that the version has not been released already
+        # The tag is the last thing a release creates, so a tag means the release is complete.
+        # The version on npm without the tag is a release that stopped half way: the publish job
+        # carries on from there, so this run goes on.
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
-            echo "::error::The tag v$VERSION already exists."
+            echo "::error::The tag v$VERSION already exists, so $VERSION has been released."
             exit 1
           fi
           name=$(node -p "require('./$PACKAGE_DIR/package.json').name")
           if npm view "$name@$VERSION" version > /dev/null 2>&1; then
-            echo "::error::$name $VERSION is already on npm."
-            exit 1
+            echo "::warning::$name $VERSION is already on npm and has no tag. Publishing will only create the tag and the GitHub release."
           fi
       - name: Build
         run: npm run build --if-present
@@ -81,6 +82,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release"
           npm pack --pack-destination "$RUNNER_TEMP/release"
           node scripts/release.ts notes "$VERSION" > "$RUNNER_TEMP/release/notes.md"
+          # For the publish job, which checks nothing out: the package's name, and the Node to use.
+          node -p "require('./package.json').name" > "$RUNNER_TEMP/release/package-name"
+          cp "$GITHUB_WORKSPACE/.nvmrc" "$RUNNER_TEMP/release/node-version"
           {
             echo "### Release $VERSION"
             echo
@@ -117,14 +121,50 @@ jobs:
           path: release
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: release/node-version
           registry-url: https://registry.npmjs.org
       - name: Publish to npm, with provenance
-        run: npm publish release/*.tgz --provenance --access public
+        id: npm
+        # A run that published and then failed is run again, and must not stop here.
+        run: |
+          name=$(cat release/package-name)
+          if npm view "$name@$VERSION" version > /dev/null 2>&1; then
+            echo "$name $VERSION is already on npm, so it is not published again."
+            echo "published=before" >> "$GITHUB_OUTPUT"
+          else
+            npm publish release/*.tgz --provenance --access public
+            echo "published=now" >> "$GITHUB_OUTPUT"
+          fi
       - name: Create the tag and the GitHub release
+        id: release
         run: >
           gh release create "v$VERSION" release/*.tgz
           --repo "$GITHUB_REPOSITORY"
           --target "$GITHUB_SHA"
           --title "v$VERSION"
           --notes-file release/notes.md
+      - name: Say what was released
+        run: |
+          {
+            echo "### Released $VERSION"
+            echo
+            echo "- npm: \`$(cat release/package-name)@$VERSION\`"
+            echo "- GitHub: the tag \`v$VERSION\` and its release"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Say what failed, and the cure
+        if: failure()
+        env:
+          NPM: ${{ steps.npm.outputs.published }}
+        run: |
+          {
+            echo "### The release of $VERSION did not finish"
+            echo
+            if [ -z "$NPM" ]; then
+              echo "Nothing was published: npm did not accept the package, and no tag or GitHub release was created."
+              echo "Mend what the failing step reports, then run Release again with the same version."
+            else
+              echo "**The package is on npm, and the tag and the GitHub release were not created.**"
+              echo "A version on npm cannot be published again or replaced."
+              echo "Run Release again with the same version and \"publish\" ticked: it leaves npm alone and creates the tag and the release."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

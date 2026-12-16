@@ -1,0 +1,11 @@
+# The workflows name each action by the hash of a commit. Dependabot proposes the newer one, with
+# its version in the comment beside it, so the hashes do not go stale.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

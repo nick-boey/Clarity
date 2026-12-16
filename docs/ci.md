@@ -5,15 +5,19 @@ How every change to Clarity is checked, how a release is cut, and how another re
 ## The checks
 
 [`.github/workflows/check.yml`](../.github/workflows/check.yml) runs on every pull request and on every push to `main`.
+It also runs on `main` once a week, because a new Node or a new runner can break what no commit touched, and it can be started by hand on any branch.
 
 | Job | What it does | The same thing on your machine |
 | --- | --- | --- |
-| Check (Node 22.18.0), Check (Node 26) | The typecheck, oxlint, the oxfmt check, the tests and the Rules on Clarity's own model, on the lowest Node that Clarity supports and on the current one. Then the Rules on the example model, where an Error fails the run. | `npm run check && npm run lint:example` |
+| Check (lowest Node), Check (current Node) | The typecheck, oxlint, the oxfmt check, the tests and the Rules on Clarity's own model, on the lowest Node that Clarity supports (22.18.0) and on the current one, which `.nvmrc` names. Then the Rules on the example model, where an Error fails the run. | `npm run check && npm run lint:example` |
 | Site in a browser | Starts the Site with `clarity serve` and opens every page in a real browser. | `npm run test:site` |
 | Model | Checks Clarity's own model the way [another repository would](#clarity-in-another-repositorys-ci): each Finding is shown on its line, and the run's summary says what the pull request changes in the model. | `npm run clarity -- lint --github` |
+| Workflows | Checks the workflows themselves with [actionlint](https://github.com/rhysd/actionlint). | |
 | Checks passed | Passes only when every job above has passed. It is the one check that `main` requires. | |
 
 The example model in `examples/cargo-shipping` has Warnings and Notes on purpose, so only an Error there fails.
+
+The workflows name each action by the hash of a commit. Dependabot proposes newer ones once a week ([`.github/dependabot.yml`](../.github/dependabot.yml)).
 
 ### The Site in a browser
 
@@ -49,8 +53,10 @@ The workflow stops before publishing when:
 - it was not started on `main`;
 - `package.json` is at another version, or marks the package as private;
 - `CHANGELOG.md` has no entry for the version, or the entry says nothing, or it does not state the Glossary Format that this Clarity reads;
-- the tag or the version on npm already exists;
+- the tag already exists;
 - any of the checks fails.
+
+If a release stops after npm has accepted the package, the run's summary says so. Run it again with the same version: it leaves npm alone and creates the tag and the GitHub release.
 
 The notes of a release open with whether the Glossary Format changed since the release before. A repository that keeps its model in the format needs to know that before anything else.
 

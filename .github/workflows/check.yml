@@ -6,6 +6,11 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Weekly on main, Monday 03:23 UTC: a new Node or a new runner can break what no commit touched.
+  schedule:
+    - cron: "23 3 * * 1"
+  # By hand, on any branch.
+  workflow_dispatch:
   workflow_call:
 
 permissions:
@@ -18,14 +23,19 @@ concurrency:
 
 jobs:
   check:
-    name: Check (Node ${{ matrix.node }})
+    name: Check (${{ matrix.name }} Node)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        # The lowest version Clarity supports (package.json, "engines"), and the current one.
-        node: ["22.18.0", "26"]
+        include:
+          # The lowest version Clarity supports (package.json, "engines").
+          - name: lowest
+            node: "22.18.0"
+          # The current one, which .nvmrc names. Every other job uses it too.
+          - name: current
+            node: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,6 +43,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       # Typecheck, oxlint, the oxfmt check, the tests, and the Rules on Clarity's own model.
@@ -50,7 +61,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "26"
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Find the version of Playwright
@@ -90,7 +101,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "26"
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Check the model, with each Finding shown on its line
@@ -109,12 +120,36 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The workflows themselves, checked by actionlint: their syntax, their expressions, and the shell in
+  # their steps (with shellcheck, which the runner has).
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      # Of actionlint_<version>_linux_amd64.tar.gz, from the checksums file of that release.
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download actionlint
+        run: |
+          file="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$file" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$file"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$file" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/$file" --directory "$RUNNER_TEMP" actionlint
+      - name: Check the workflows
+        run: '"$RUNNER_TEMP/actionlint" -color'
+
   # The one check to require on main. It passes only when every job above has passed, so the list
   # of required checks stays the same when a job is added or a version of Node changes.
   passed:
     name: Checks passed
     if: always()
-    needs: [check, site, model]
+    needs: [check, site, model, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -122,7 +157,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "check, site, model: $RESULTS"
+          echo "check, site, model, workflows: $RESULTS"
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then exit 1; fi
           done
