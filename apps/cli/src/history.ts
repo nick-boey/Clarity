@@ -5,7 +5,7 @@ import { HistoryError, compareRevisions, openHistory } from "@clarity/history";
 import type { Commit, Lineage, StoredRevision } from "@clarity/history";
 import type { Model, Translator } from "@clarity/model";
 import type { HistoryPayload } from "@clarity/site";
-import { changeCounts, changeSentence } from "@clarity/viewing";
+import { changeCounts, changeSentence, moveSentence } from "@clarity/viewing";
 
 export interface HistoryCommandContext {
   translator: Translator;
@@ -123,6 +123,7 @@ export async function historyCommand({ translator, modelDir, model, flags, optio
     `${day(r.commit)}  ${short(r.commit)}  ${r.commit.author}  ${r.commit.subject}`;
   for (const r of shown) {
     print(line(r));
+    if (r.moved) print(`    ${moveSentence(r.moved)}`);
     if (r.unreadable) print(`    unreadable${r.reason ? `: ${r.reason}` : ""}`);
     else if (flags.has("--changes"))
       for (const change of r.changes) print(`    ${changeSentence(change, contextName)}`);

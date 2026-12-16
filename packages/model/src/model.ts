@@ -312,6 +312,12 @@ export interface Translator {
   read: (files: ModelFiles) => Promise<Translated>;
   /** Whether a path is one of the files this format keeps a model in. */
   holdsModel: (path: string) => boolean;
+  /**
+   * The directories a model is kept in, among the paths of model files: "" for the directory the
+   * paths are relative to, otherwise ending in "/". It is what lets History follow a model whose
+   * directory has moved. A Translator need not have it.
+   */
+  modelRoots?: (paths: string[]) => string[];
   /** Writes changes to a model back into its files. A Translator need not have one. */
   writer?: Writer;
 }

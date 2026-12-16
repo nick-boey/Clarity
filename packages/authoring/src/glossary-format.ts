@@ -764,6 +764,11 @@ export function holdsModel(path: string): boolean {
   return !parts.slice(0, -1).some((part) => part === "node_modules" || part.startsWith("."));
 }
 
+/** The directories that hold a model, among the paths of model files: those with a map in them. */
+export function modelRoots(paths: string[]): string[] {
+  return paths.filter((p) => p === MAP_FILE || p.endsWith(`/${MAP_FILE}`)).map((p) => p.slice(0, -MAP_FILE.length));
+}
+
 /** The model files below a directory on disk. */
 export function filesOnDisk(dir: string): ModelFiles {
   const walk = (at: string, prefix: string): string[] => {
@@ -1224,4 +1229,4 @@ export async function loadFile(path: string): Promise<LoadedFile> {
 }
 
 /** The Translator for the Glossary Format. */
-export const translator: Translator = { format: FORMAT, load, read, holdsModel, writer: { rename } };
+export const translator: Translator = { format: FORMAT, load, read, holdsModel, modelRoots, writer: { rename } };

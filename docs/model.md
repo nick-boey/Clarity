@@ -116,7 +116,7 @@ For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `inva
 
 ## What a Translator hands over
 
-A Translator reads one Authored Format. It is an object of four parts, and may have a fifth, a Writer:
+A Translator reads one Authored Format. It is an object of four parts, and two more that it need not have:
 
 ```ts
 export interface Translator {
@@ -128,6 +128,8 @@ export interface Translator {
   read: (files: ModelFiles) => Promise<Translated>;
   /** Whether a path is one of the files this format keeps a model in. */
   holdsModel: (path: string) => boolean;
+  /** The directories a model is kept in, among the paths of model files. Optional. */
+  modelRoots?: (paths: string[]) => string[];
   /** Writes changes to a model back into its files. A Translator need not have one. */
   writer?: Writer;
 }
@@ -144,6 +146,7 @@ interface Translated {
 ```
 
 `read` and `holdsModel` are what let [History](history.md) read the model as it stood at any commit, without checking the commit out.
+`modelRoots` is what lets it follow a model whose directory has moved: for the Glossary Format, a model is kept in each directory that has a `GLOSSARY-MAP.md`. With a Translator that has none, History reads only the directory the model is in now.
 
 The raw model is the shape above with three relaxations, so that a Translator stays small:
 

@@ -88,16 +88,23 @@ export async function commitAt(repository: GitRepository, name: string): Promise
   return readCommit(out.trim());
 }
 
+/** A commit of a Mainline, with the paths it changed, relative to the top of the repository. */
+export interface CommitChanges {
+  commit: Commit;
+  changed: string[];
+}
+
 /**
- * The commits of a Mainline that changed a model file, oldest first: from `tip` back to the first
- * commit, or back to `since` and not including it, taking the first parent at every merge.
+ * The commits of a Mainline that changed something below `within`, oldest first, each with the paths
+ * it changed: from `tip` back to the first commit, or back to `since` and not including it, taking
+ * the first parent at every merge.
  */
-export async function mainlineCommits(
+export async function mainlineChanges(
   repository: GitRepository,
   tip: string,
-  holdsModel: (path: string) => boolean,
   since?: string | null,
-): Promise<Commit[]> {
+  within: string = repository.prefix,
+): Promise<CommitChanges[]> {
   const out = await text(repository.root, [
     "log",
     "--first-parent",
@@ -108,21 +115,49 @@ export async function mainlineCommits(
     `--format=${RECORD}${COMMIT_FORMAT}${FIELD}`,
     since ? `${since}..${tip}` : tip,
     "--",
-    repository.prefix || ".",
+    within || ".",
   ]);
-  const commits: Commit[] = [];
-  for (const record of out.split(RECORD).slice(1)) {
-    const cut = record.lastIndexOf(FIELD);
-    const changed = record
-      .slice(cut + 1)
-      .split("\n")
-      .filter(Boolean);
-    const inModel = changed.some(
-      (path) => path.startsWith(repository.prefix) && holdsModel(path.slice(repository.prefix.length)),
-    );
-    if (inModel) commits.push(readCommit(record.slice(0, cut)));
-  }
-  return commits;
+  return out
+    .split(RECORD)
+    .slice(1)
+    .map((record) => {
+      const cut = record.lastIndexOf(FIELD);
+      const changed = record
+        .slice(cut + 1)
+        .split("\n")
+        .filter(Boolean);
+      return { commit: readCommit(record.slice(0, cut)), changed };
+    });
+}
+
+/**
+ * The commits of a Mainline that changed a model file, oldest first: from `tip` back to the first
+ * commit, or back to `since` and not including it, taking the first parent at every merge.
+ */
+export async function mainlineCommits(
+  repository: GitRepository,
+  tip: string,
+  holdsModel: (path: string) => boolean,
+  since?: string | null,
+): Promise<Commit[]> {
+  const inModel = (path: string): boolean =>
+    path.startsWith(repository.prefix) && holdsModel(path.slice(repository.prefix.length));
+  return (await mainlineChanges(repository, tip, since))
+    .filter(({ changed }) => changed.some(inModel))
+    .map(({ commit }) => commit);
+}
+
+/** The files that one commit holds under another path than an earlier commit did: each new path, and the old one. */
+export async function renamedBetween(
+  repository: GitRepository,
+  older: string,
+  newer: string,
+): Promise<Map<string, string>> {
+  const out = await text(repository.root, ["diff", "--name-status", "-M", "-z", "--diff-filter=R", older, newer]);
+  const parts = out.split("\0");
+  const renamed = new Map<string, string>();
+  for (let i = 0; i + 2 < parts.length; i += 3) renamed.set(parts[i + 2], parts[i + 1]);
+  return renamed;
 }
 
 /** Whether a commit is on the Mainline that ends at `tip`. */
