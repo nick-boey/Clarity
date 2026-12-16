@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { check } from "@clarity/checking";
+import { verbs } from "@clarity/model";
+import { load } from "../src/glossary-format.mjs";
+
+const MAP = `# Shipping
+
+Moving cargo.
+
+## Contexts
+
+- [Routing](routing/GLOSSARY.md) \`routing\` (core)
+- [Voyages](voyages/GLOSSARY.md) \`voyages\` (supporting)
+
+## Relationships
+
+- **Voyages → Routing** (customer-supplier): Voyages.
+`;
+const VOYAGES = `# Voyages
+
+Sailings.
+
+## Language
+
+### Sailing
+
+**Voyage**: One sailing of a ship.
+`;
+const routing = (lines) => `# Routing
+
+Finding a way.
+
+## Language
+
+### Routes
+
+**Itinerary**: The way a cargo is to go.
+- _Avoid_: Route plan, Path
+- _has_: one or more **Leg**
+
+**Leg**: One stretch of an **Itinerary**.
+${lines.join("\n")}
+`;
+
+async function read(files) {
+  const dir = mkdtempSync(join(tmpdir(), "clarity-"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return check(await load(dir));
+}
+const model = (lines, extra = {}) => read({ "GLOSSARY-MAP.md": MAP, "routing/GLOSSARY.md": routing(lines), "voyages/GLOSSARY.md": VOYAGES, ...extra });
+const codes = (diagnostics, severity) => diagnostics.filter((d) => !severity || d.severity === severity).map((d) => d.code);
+const term = (m, name) => m.terms.find((t) => t.name === name);
+
+test("a key that is not reserved is a verb, and the item is a relation told by it", async () => {
+  const { model: m, diagnostics } = await model(["- _Kind_: value", "- _Is sailed on_: exactly one **Voyage** (Voyages)"]);
+  assert.deepEqual(codes(diagnostics), []);
+  assert.deepEqual(term(m, "Itinerary").avoid, ["Route plan", "Path"]);
+  const [relation] = term(m, "Leg").relations;
+  assert.deepEqual({ type: relation.type, verb: relation.verb, target: relation.target, cardinality: relation.cardinality }, { type: "verb", verb: "is sailed on", target: "voyages/voyage", cardinality: "1" });
+  assert.equal(relation.source.line, 15);
+  assert.deepEqual(verbs(m).map((v) => [v.verb, v.uses]), [["has", 1], ["is sailed on", 1]]);
+});
+
+test("Is a and State of are reserved, and name only a term", async () => {
+  const { model: m, diagnostics } = await model(["- _Is a_: **Itinerary**"]);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.equal(term(m, "Leg").relations[0].type, "is-a");
+  assert.equal(term(m, "Leg").relations[0].verb, undefined);
+  const bad = await model(["- _State of_: exactly one **Itinerary**"]);
+  assert.deepEqual(codes(bad.diagnostics, "error"), ["malformed-relation"]);
+});
+
+test("a slip in a reserved key is not read as a verb", async () => {
+  const { diagnostics } = await model(["- _Staus_: proposed", "- _Synonyms_: Hop"]);
+  const errors = diagnostics.filter((d) => d.severity === "error");
+  assert.deepEqual(errors.map((d) => d.code), ["unknown-annotation", "unknown-annotation"]);
+  assert.match(errors[0].message, /Did you mean "_Status_"/);
+  assert.match(errors[1].message, /Did you mean "_Avoid_"/);
+});
+
+test("a verb written inside the value is reported with the line to write instead", async () => {
+  const { diagnostics } = await model(["- _Refers to_: is sailed on exactly one **Voyage** (Voyages)"]);
+  const [error] = diagnostics.filter((d) => d.severity === "error");
+  assert.equal(error.code, "malformed-relation");
+  assert.ok(error.message.includes(`write "- _is sailed on_: exactly one **Voyage** (Voyages)"`), error.message);
+});
+
+test("Avoid on a plain line is still read, and reported once for the file", async () => {
+  const text = routing([]).replace("- _Avoid_: Route plan, Path", "_Avoid_: Route plan, Path");
+  const { model: m, diagnostics } = await read({ "GLOSSARY-MAP.md": MAP, "routing/GLOSSARY.md": text, "voyages/GLOSSARY.md": VOYAGES });
+  assert.deepEqual(term(m, "Itinerary").avoid, ["Route plan", "Path"]);
+  assert.deepEqual(codes(diagnostics, "warning").filter((c) => c === "annotation-layout"), ["annotation-layout"]);
+});
+
+test("a directory with a map of its own is another model", async () => {
+  const nested = { "examples/GLOSSARY-MAP.md": MAP, "examples/routing/GLOSSARY.md": routing([]) };
+  const { diagnostics } = await model([], nested);
+  assert.ok(!codes(diagnostics).includes("glossary-unlisted"));
+  const loose = await model([], { "elsewhere/GLOSSARY.md": VOYAGES });
+  assert.ok(codes(loose.diagnostics).includes("glossary-unlisted"));
+});
+
+test("a glossary under a path the map leaves out is not reported as unlisted", async () => {
+  const map = `${MAP}\n## Left out\n\n- \`fixtures/\` — Test data.\n`;
+  const files = { "GLOSSARY-MAP.md": map, "routing/GLOSSARY.md": routing([]), "voyages/GLOSSARY.md": VOYAGES, "fixtures/old/GLOSSARY.md": VOYAGES, "elsewhere/GLOSSARY.md": VOYAGES };
+  const { diagnostics } = await read(files);
+  const unlisted = diagnostics.filter((d) => d.code === "glossary-unlisted").map((d) => d.file);
+  assert.deepEqual(unlisted, ["elsewhere/GLOSSARY.md"]);
+});

@@ -1,0 +1,20 @@
+{
+  "name": "@clarity/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The clarity command line, which also prints the JSON View and starts the Site.",
+  "exports": {
+    ".": "./src/cli.mjs"
+  },
+  "bin": {
+    "clarity": "./bin/clarity.mjs"
+  },
+  "dependencies": {
+    "@clarity/authoring": "*",
+    "@clarity/checking": "*",
+    "@clarity/model": "*",
+    "@clarity/site": "*",
+    "@clarity/viewing": "*"
+  }
+}

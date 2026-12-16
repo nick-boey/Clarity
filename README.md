@@ -4,69 +4,61 @@ Tooling for Domain-Driven Design when much of the code is written by agents.
 
 A domain model that lives in a repository is only useful if the people who own the domain can read it, question it and correct it.
 Glossaries written by agents grow quickly, and without a consistent way to look at them they fill with terms nobody remembers agreeing to.
-Clarity's aim is a standard, simple way to store a domain model beside the code, with tooling that lints it and shows it the same way every time: to an agent through a CLI, and to a person through a local site that reloads as the model changes.
+Clarity's aim is a standard, simple way to store a domain model beside the code, with tooling that checks it and shows it the same way every time: to an agent through a command line, and to a person through a local site that reloads as the model changes.
 
-**Status: prototypes.**
-This repository currently compares five ways of storing the same model on disk.
-Nothing here is a specification yet.
-Start with the [assessment](docs/assessment.md), which recommends `GLOSSARY.md` files extended with relations as the store, and generated views for everything else.
+**Status: early.**
+The way a model is written is chosen and specified: [the Glossary Format](docs/glossary-format.md).
+Reading it, checking it and showing it work.
+The history of a model, checks against code and the skills for agents are described in Clarity's own model and are not built yet.
 
 ![The local site showing one term](docs/screenshots/term.png)
-
-## Clarity's own domain model
-
-Clarity describes itself in the format it recommends: [`core/GLOSSARY-MAP.md`](core/GLOSSARY-MAP.md) and a `GLOSSARY.md` for each of its five Bounded Contexts ([Domain Modelling](core/model/GLOSSARY.md), [Authoring](core/authoring/GLOSSARY.md), [History](core/history/GLOSSARY.md), [Checking](core/checking/GLOSSARY.md), [Viewing](core/viewing/GLOSSARY.md)).
-A term marked `proposed` is waiting for the owner's confirmation.
-
-```sh
-node core/clarity.mjs lint      # or review, sentences, verbs, term <name>, serve
-```
-
-The format is specified in [`docs/glossary-format.md`](docs/glossary-format.md).
-
-## What is here
-
-| Path | What it is |
-| --- | --- |
-| [`docs/assessment.md`](docs/assessment.md) | The comparison of the formats, with a recommendation. |
-| [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. It is the format the assessment recommended, with the owner's decisions applied. |
-| [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one shape every format is read into, and the generic lint rules. |
-| [`example/`](example/README.md) | The example domain every prototype stores: cargo shipping, with deliberate flaws for the linter to find. |
-| [`core/`](core/) | What every format shares: normalising and linting the model, the CLI, and the local site. Also the Translator for the Glossary Format, and Clarity's own model. |
-| [`prototypes/`](prototypes/CONTRACT.md) | One directory per on-disk format, each with the example model, an adapter and its findings. |
-
-| Prototype | The model is stored as |
-| --- | --- |
-| [`00-yaml`](prototypes/00-yaml/) | YAML in the shape of the Clarity Domain Model. The baseline, and the canonical copy of the example. |
-| [`01-cml`](prototypes/01-cml/) | Context Mapper Language (`.cml`). |
-| [`02-glossary-md`](prototypes/02-glossary-md/) | `GLOSSARY.md` files extended with relations. |
-| [`03-glossary-mermaid`](prototypes/03-glossary-mermaid/) | `GLOSSARY.md` files for the terms, Mermaid diagrams for the relations. |
-| [`04-glossary-likec4`](prototypes/04-glossary-likec4/) | `GLOSSARY.md` files for the terms, a LikeC4 model for the relations. |
 
 ## Trying it
 
 Node 22 or later.
 
 ```sh
-(cd core && npm install)
+npm install
 
-cd prototypes/02-glossary-md        # or any other prototype
-node clarity.mjs lint               # check the model
-node clarity.mjs term Itinerary     # everything about one term
-node clarity.mjs sentences routing  # every relation as a sentence to confirm or dispute
-node clarity.mjs review             # what needs a person
-node clarity.mjs serve              # the local site, at http://localhost:4600
+npm run clarity -- lint                 # check Clarity's own model
+npm run clarity -- review               # what needs a person
+npm run clarity -- sentences history    # every relation of one context as a sentence
+npm run clarity -- verbs                # the verbs in use, to be merged over time
+npm run clarity -- term Revision        # everything about one term
+npm run serve                           # the local site, at http://localhost:4600
 ```
 
-`04-glossary-likec4` needs its own `npm install` first, because it reads its files through LikeC4.
-The others need nothing more; `01-cml` and `03-glossary-mermaid` have optional extra commands that check the model against Context Mapper and Mermaid themselves, described in their READMEs.
+Add `--model examples/cargo-shipping` to read the example model instead: `npm run clarity -- lint --model examples/cargo-shipping`.
+It has [deliberate flaws](examples/cargo-shipping/README.md#deliberate-flaws) for the Rules to find.
 
-Every prototype has the same commands, because each is an adapter in front of the same core:
+## Clarity's own domain model
 
-```
- files on disk            adapter              Clarity Domain Model          views
- (YAML, CML,         ->   load(dir)      ->    docs/model.md     ->   lint · CLI · local site
-  GLOSSARY.md, …)         + format lint        + generic lint
-```
+Clarity describes itself in the Glossary Format.
+[`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) lists its Bounded Contexts, and each context's `GLOSSARY.md` sits beside the code of that context.
 
-Edit a file under a prototype's `model/` while `serve` is running and the site updates in place.
+| Context | Glossary | What it is about |
+| --- | --- | --- |
+| Domain Modelling | [`packages/model`](packages/model/GLOSSARY.md) | What a domain model is made of, and the one form of it that everything else works on. |
+| Authoring | [`packages/authoring`](packages/authoring/GLOSSARY.md) | How a model is written in files, and how those files are read. |
+| History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
+| Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
+| Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | Showing a model back so that it can be questioned. |
+
+A term marked `proposed` is waiting for the owner's confirmation.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. |
+| [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one form every format is read into, and the Rules applied to it. |
+| [`packages/model`](packages/model) | The Clarity Domain Model itself. |
+| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
+| [`packages/checking`](packages/checking) | The Rules. |
+| [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
+| [`apps/cli`](apps/cli) | The `clarity` command line. |
+| [`apps/site`](apps/site) | The local site. |
+| [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |
+| [`archive/`](archive/README.md) | The five prototypes the format was chosen from, and the assessment that compared them. |
+
+The code is plain ES modules with no build step.

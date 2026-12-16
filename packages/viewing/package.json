@@ -1,0 +1,13 @@
+{
+  "name": "@clarity/viewing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Viewing: a model read back as sentences and diagrams, shared by every View.",
+  "exports": {
+    ".": "./src/render.mjs"
+  },
+  "dependencies": {
+    "@clarity/model": "*"
+  }
+}

@@ -3,8 +3,8 @@
 The Glossary Format is the first Authored Format: the way a domain model is written in files that people and agents edit by hand.
 It is Markdown that reads as a glossary on GitHub with no tooling, and that Clarity reads into the [Clarity Domain Model](model.md).
 
-The Translator for it is [`core/authoring/glossary-format.mjs`](../core/authoring/glossary-format.mjs).
-Clarity's own model is written in it: start at [`core/GLOSSARY-MAP.md`](../core/GLOSSARY-MAP.md).
+The Translator for it is [`packages/authoring`](../packages/authoring/src/glossary-format.mjs).
+Clarity's own model is written in it: start at [`GLOSSARY-MAP.md`](../GLOSSARY-MAP.md).
 
 ## Files
 
@@ -13,8 +13,9 @@ Clarity's own model is written in it: start at [`core/GLOSSARY-MAP.md`](../core/
 | `GLOSSARY-MAP.md` | The name of the domain, the list of glossaries and the Context Map. One per model. |
 | `<somewhere>/GLOSSARY.md` | The language of one Bounded Context. It is kept beside the code of that context. |
 
-Every `GLOSSARY.md` below the map's directory must be listed in the map.
+Every `GLOSSARY.md` below the map's directory must be listed in the map, with two exceptions.
 A directory that has a `GLOSSARY-MAP.md` of its own holds another model and is left alone.
+A path named under the map's `## Left out` heading is not part of the model.
 
 ## A glossary
 
@@ -94,11 +95,16 @@ One paragraph that says what the domain is.
 
 - **Voyage Scheduling → Routing** (customer-supplier): Voyages and their schedules.
 - **Routing ↔ Booking** (partnership): The Route Specification.
+
+## Left out
+
+- `fixtures/` — Glossaries used as test data.
 ```
 
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
 - A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel` and `partnership`.
+- Something left out is a path in backticks, relative to the map, and a note of why after a dash. Glossaries at or below that path are not read and not reported as unlisted. The section is optional.
 
 ## What the Translator reports
 
@@ -110,7 +116,7 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `glossary-missing` | error | The map lists a glossary that is not there. |
 | `glossary-unlisted` | warning | A `GLOSSARY.md` is not listed in the map. |
 | `duplicate-context` | error | The map lists the same context id twice. |
-| `unknown-map-section` | error | The map has a list under a heading that is not Contexts, External systems or Relationships. |
+| `unknown-map-section` | error | The map has a list under a heading that is not Contexts, External systems, Relationships or Left out. |
 | `title-mismatch`, `summary-mismatch` | warning | The map and a glossary disagree about a context's name or summary. |
 | `no-language-section` | error | A glossary has no `## Language` heading. |
 | `ungrouped-term` | warning | A term is under no `### Group` heading. |
@@ -126,7 +132,7 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 
 ## Changes from the prototype
 
-The format grew out of [prototype 02](../prototypes/02-glossary-md/README.md), which is kept as it was for the comparison. Two things changed.
+The format grew out of [prototype 02](../archive/prototypes/02-glossary-md/README.md), which is archived as it was built. Two things changed.
 
 - **The verb is the key.** The prototype had five relation keys (`_Is a_`, `_Has_`, `_Refers to_`, `_State of_`, `_Produces_`) with an optional verb inside the value. Now `_Is a_` and `_State of_` are the only relation keys Clarity gives a meaning to, and every other relation is keyed by its verb. `- _Refers to_: is sailed on exactly one **Voyage**` becomes `- _is sailed on_: exactly one **Voyage**`.
 - **`_Avoid_` is a list item** like every other key. The prototype kept it on a plain line under the definition.

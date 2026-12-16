@@ -1,14 +1,16 @@
 # The Clarity Domain Model
 
-Every prototype in this repository stores a domain model in a different format on disk.
-Each one is read by an adapter into the same in-memory shape, the **Clarity Domain Model**, and everything a person or an agent looks at (lint output, the CLI, the local site) is drawn from that shape.
-This keeps the comparison honest: the views are identical, so the only thing that differs between prototypes is what it is like to write, read, diff and lint the files themselves.
+A domain model is written in files, in an Authored Format.
+A Translator reads those files into one in-memory form, the **Clarity Domain Model**, and everything a person or an agent looks at (findings, the command line, the local site) is drawn from that form and never from the files.
+A new way of writing a model therefore needs only a new Translator.
 
 ```
- files on disk            adapter              Clarity Domain Model          views
- (CML, GLOSSARY.md,  ->   load(dir)      ->    (this document)   ->   lint · CLI · local site
-  Mermaid, LikeC4…)       + format lint        + generic lint
+ files on disk          Translator          Clarity Domain Model        Views
+ (Glossary Format,  ->  load(dir)      ->   (this document)       ->   command line · JSON · site
+  or another)           + its findings      + the Rules
 ```
+
+The model is defined in [`packages/model`](../packages/model/src/model.mjs), the Rules in [`packages/checking`](../packages/checking/src/rules.mjs), and the Translator for [the Glossary Format](glossary-format.md) in [`packages/authoring`](../packages/authoring/src/glossary-format.mjs).
 
 ## Shape
 
@@ -99,35 +101,33 @@ It says one of three things.
 
 The verb is the model's own, and a model may use any verb it needs.
 Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` rule follows the first, and both are drawn differently.
-`verbs(model)` in `core/src/model.mjs`, the `clarity verbs` command and the Verbs page of the site list the verbs in use, so that a team can merge them over time.
-
-The prototypes were built on five types. The other three, `has`, `references` and `produces`, are still read from them: each is treated as a `verb` relation whose verb is its `label`, or the type's own words ("has", "refers to", "produces") when it has none.
+`verbs(model)` in `packages/model`, the `clarity verbs` command and the Verbs page of the site list the verbs in use, so that a team can merge them over time.
 
 ### Context relationship patterns
 
 `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`.
 For the two symmetric patterns (`shared-kernel`, `partnership`) the order of `upstream` and `downstream` carries no meaning.
 
-## What an adapter hands over
+## What a Translator hands over
 
-An adapter is a module that exports one function:
+A Translator is a module that exports one function:
 
 ```js
-/** @returns {Promise<{ model: RawModel, diagnostics: Diagnostic[] }>} */
+/** @returns {Promise<{ model: RawModel, diagnostics: Finding[], files?: string[] }>} */
 export async function load(dir) { … }
 ```
 
-The raw model is the shape above with three relaxations, so adapters stay small:
+The raw model is the shape above with three relaxations, so that a Translator stays small:
 
-- `id` on a term is omitted. The core assigns it.
+- `id` on a term is omitted. It is assigned when the model is normalised.
 - A relation `target`, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name, resolved in the declaring term's context first, then in any other context if exactly one defines it) or `"routing/Itinerary"` (context id or name, a slash, then the term name).
 - `status` defaults to `accepted`, `kind` to `concept`, `avoid` and `relations` to empty.
 
-A diagnostic is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
-The adapter reports what only it can know (syntax errors, a diagram that names a term the glossary lacks).
-The core then normalises the model and applies the generic rules below.
+A finding is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
+The Translator reports what only it can know, such as a line it cannot read.
+`check()` in `packages/checking` then normalises the model and applies the Rules below.
 
-## Generic lint rules
+## The Rules
 
 | Code | Severity | Fires when |
 | --- | --- | --- |

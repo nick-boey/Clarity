@@ -1,0 +1,13 @@
+{
+  "name": "@clarity/checking",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Checking: the Rules applied to a Clarity Domain Model, and the Findings they give.",
+  "exports": {
+    ".": "./src/check.mjs"
+  },
+  "dependencies": {
+    "@clarity/model": "*"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "clarity",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A simple, standard way to keep a domain model beside its code, for people and agents.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "clarity": "node apps/cli/bin/clarity.mjs",
+    "lint:model": "node apps/cli/bin/clarity.mjs lint",
+    "serve": "node apps/cli/bin/clarity.mjs serve",
+    "test": "node --test \"packages/**/*.test.mjs\" \"apps/**/*.test.mjs\" \"test/**/*.test.mjs\""
+  }
+}
