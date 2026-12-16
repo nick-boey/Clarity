@@ -1,13 +1,13 @@
 ---
 name: clarity-setup
-description: Set Clarity up in a repository. Use it once, when a repository is to start keeping its domain model with Clarity, or when the Clarity Skills are installed and the repository has no standing instructions for agents or no GLOSSARY-MAP.md yet. It checks that the clarity command runs, installs the standing instructions, and either starts an empty model with the person or hands over to clarity-migrate.
+description: Set Clarity up in a repository. Use it once the clarity command and the Clarity Skills are installed, when a repository is to start keeping its domain model with Clarity, and again later to bring its standing instructions up to date. It checks that the command runs, writes the standing instructions for agents into the repository's own file if the person wants them, and then starts the model, by beginning the migration of a Legacy Glossary or by starting an empty model with the person.
 ---
 
 # Set up
 
-Set up is the Skill of making a Repository ready to keep its Domain Model with Clarity: the command runs, every agent is told the model is there, and the model has a place to start.
+Set up is the Skill of making a Repository ready to keep its Domain Model with Clarity. It does three things, in order: it checks that the command runs, it gives the model a start, and it writes the Standing Instructions if the person wants them.
 
-It adds no terms. Terms come from the people who own the domain, through `clarity-migrate` and `clarity-maintain`. Do not read the code to make a model from it: the model leads.
+It adds no terms of its own. Terms come from the people who own the domain, through `clarity-migrate` and `clarity-maintain`. Do not read the code to make a model from it: the model leads.
 
 <!-- clarity:ground-rules:begin -->
 ## Ground rules
@@ -92,6 +92,8 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 - Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - Any other `##` section of a glossary is prose for people and is not read.
 
+That is the format in brief. `clarity format` prints it in full, with the Context Map, its patterns and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
+
 After each edit run `clarity lint`. It gives the file and line of anything it could not read.
 <!-- clarity:ground-rules:end -->
 
@@ -105,38 +107,25 @@ Change nothing yet. Find out:
 
 - **A model.** Is there a `GLOSSARY-MAP.md`? Run `clarity lint`: `map-missing` means there is none.
 - **A Legacy Glossary.** A glossary, a list of terms or a ubiquitous-language document written before Clarity was used: look in the root, in `docs/`, in the README and beside the code.
-- **The standing instructions.** Does `AGENTS.md` or `CLAUDE.md` have the lines between `<!-- clarity:begin -->` and `<!-- clarity:end -->`?
-- **The Skills.** Are they in `.agents/skills/` or `.claude/skills/`, and were they put there by `clarity skills install` or by another tool?
+- **The files agents read.** Which of `AGENTS.md`, `CLAUDE.md` and the like does the repository have? Does any hold the lines between `<!-- clarity:begin -->` and `<!-- clarity:end -->` already?
+- **How `clarity` is run here.** Plainly as `clarity`, or through something else, such as a script of the repository's own.
 
 Tell the person what you found, in a few lines.
 
-## 3. Install the standing instructions
-
-The standing instructions are the few rules every agent reads at the start of every session: where the model is, to use its words, who may confirm a term, and which Skill to reach for.
-
-- If the Skills were put in by another tool, run `clarity skills install --instructions-only`, so that two tools do not look after the same files.
-- Otherwise run `clarity skills install`. It puts the Skills in `.agents/skills/` and `.claude/skills/` as well, and brings them up to date if they are there.
-
-Either way the instructions go into `AGENTS.md`, which is made if it is not there. Only the lines between the two marks are written.
-
-Claude Code reads `CLAUDE.md` and not `AGENTS.md`. If the repository has a `CLAUDE.md`, or the person works with Claude Code, ask whether the instructions should go there as well. If they say yes, add `--claude-md` to the command. Do not write to `CLAUDE.md` without asking.
-
-Say which files were changed.
-
-## 4. Give the model a place to start
+## 3. Give the model a start
 
 Take the first case that fits.
 
 **There is a model already.** Change nothing in it. Report what `clarity lint` and `clarity review` show.
 
-**There is a Legacy Glossary.** Do not write a map. Tell the person that `clarity-migrate` brings it in, one step at a time, and that its first step writes the map and sorts the entries into Bounded Contexts. Stop there, unless they ask you to go on.
+**There is a Legacy Glossary.** Start the migration. Tell the person that `clarity-migrate` brings a Legacy Glossary in one step at a time, then follow that Skill for its first step, the map and the split: it writes the `GLOSSARY-MAP.md` and sorts the entries into Bounded Contexts, and writes no terms. Stop where that step stops, so that the person can change the split before any context is migrated.
 
 **There is neither.** Start an empty model with the person. Ask, one question at a time:
 
 1. What is the domain called, and what is it, in a sentence or two?
 2. Which Bounded Contexts does it have, and where is the code of each? A Bounded Context is a part of the domain inside which every word has one meaning. If they are not sure, start with one. More can be added later.
 
-Then write `GLOSSARY-MAP.md` at the root, and one glossary beside each context's code:
+Then write `GLOSSARY-MAP.md` at the root, and one glossary beside each context's code. `clarity format` shows both in full.
 
 ```markdown
 ---
@@ -162,12 +151,37 @@ One paragraph, in the person's words, on what this context is about.
 
 Write no terms, no relationships and no role for a context, unless the person gives them. If nobody is there to answer, do not make a model up: report that the model is waiting for a person, and leave it out.
 
+## 4. Write the Standing Instructions, if the person wants them
+
+The Standing Instructions are the few rules every agent reads at the start of every session, before it follows any Skill: where the model is and how to read it, to use its words, the Admission Rule and the Confirmation Rule, and which Skill to reach for. Without them an agent that is not following a Skill does not know the model is there.
+
+They go in a file the repository already gives its agents, or a new one. That file is the person's, so ask before you write:
+
+1. Do they want the Standing Instructions?
+2. In which file? `AGENTS.md` is read by most agents. Claude Code reads `CLAUDE.md` and not `AGENTS.md`. They may want one, both, or another file.
+
+If the request already answers both, do not ask again. If it does not, the model's start does not wait on the answer: section 3 is done by now, so finish with section 5, write nothing here, and end your report with the two questions.
+
+To write them:
+
+1. `clarity skills instructions` prints them, between their two marks.
+2. Fill them in for this repository. Keep every rule as it is written, and keep the block under thirty lines.
+   - **Where the model is.** Give the path of the `GLOSSARY-MAP.md` if it is not at the root, and name the Bounded Contexts if there are only a few. If a migration has just begun, say so, and that `clarity-migrate` takes it further.
+   - **How to run the command.** If `clarity` is run some other way here, write the commands that way.
+   - **Where the Skills are.** Name the directory they are installed in.
+3. Put the block in the file.
+   - If the file has the two marks already, replace what is between them and nothing else.
+   - If it has not, add the block at the end, after a blank line.
+   - If there is no such file, make it with the block alone.
+   - Leave every other line of the file exactly as it was.
+
 ## 5. Check, commit and report
 
 1. `clarity lint` shows no Error. `clarity contexts` lists what you wrote.
-2. Commit as the repository's own rules say: the standing instructions, the Skills if they were installed, and the map and glossaries if you wrote them.
-3. Report what is now in place and what comes next:
-   - a Legacy Glossary to bring in: `clarity-migrate`;
+2. If you wrote the Standing Instructions, check that every line outside the two marks is as it was.
+3. Commit as the repository's own rules say. Keep the Standing Instructions and the start of the model in separate commits.
+4. Report what is now in place and what comes next:
+   - a migration that has begun: change the split, or ask for the first context, with `clarity-migrate`;
    - words to add as the work needs them: `clarity-maintain`;
    - a Domain Owner to confirm what is Proposed: `clarity-review`;
    - `clarity serve` shows the model as a local site.

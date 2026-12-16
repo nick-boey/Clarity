@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import {
   skills,
   staleSkills,
   standingInstructions,
-  withStandingInstructions,
+  standingInstructionsBlock,
 } from "../src/skills.ts";
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), "clarity-skills-"));
@@ -93,52 +93,19 @@ test("the standing instructions are short, and name every Skill an agent may rea
     if (skill.name !== "clarity-setup") assert.ok(text.includes(`\`${skill.name}\``), skill.name);
 });
 
-test("installing puts each Skill where agents look, and adds AGENTS.md", () => {
+test("installing puts each Skill where agents look, and writes nothing else", () => {
   const repository = scratch();
   const written = install({ repository });
   assert.ok(written.every((w) => w.outcome === "added"));
+  assert.equal(written.length, skills().length * 2);
   for (const directory of [".agents/skills", ".claude/skills"])
     for (const skill of skills()) assert.equal(read(repository, directory, skill.name, "SKILL.md"), skill.text);
-  assert.equal(read(repository, "AGENTS.md"), `${BLOCK_BEGIN}\n${standingInstructions()}\n${BLOCK_END}\n`);
+  // The standing instructions are an agent's to put in, when the person asks for them.
+  assert.deepEqual(readdirSync(repository).toSorted(), [".agents", ".claude"]);
 });
 
-test("installing leaves what a file of instructions already says as it was", () => {
-  const repository = scratch();
-  const before = "# Our rules\n\nUse tabs.\n";
-  writeFileSync(join(repository, "AGENTS.md"), before);
-  install({ repository });
-  const after = read(repository, "AGENTS.md");
-  assert.ok(after.startsWith(`${before}\n${BLOCK_BEGIN}\n`));
-
-  // What a person writes around the block afterwards is kept when the block is brought up to date.
-  const edited = `${after.replace("Use tabs.", "Use spaces.").replace("## The domain model", "## An older heading")}\n## After\n`;
-  writeFileSync(join(repository, "AGENTS.md"), edited);
-  const again = install({ repository });
-  assert.equal(again.find((w) => w.file === "AGENTS.md")?.outcome, "updated");
-  assert.equal(read(repository, "AGENTS.md"), `${after.replace("Use tabs.", "Use spaces.")}\n## After\n`);
-});
-
-test("CLAUDE.md is written to only when asked for", () => {
-  const repository = scratch();
-  writeFileSync(join(repository, "CLAUDE.md"), "# Rules\n");
-  assert.ok(!install({ repository }).some((w) => w.file === "CLAUDE.md"));
-  assert.equal(read(repository, "CLAUDE.md"), "# Rules\n");
-
-  assert.equal(install({ repository, claudeMd: true }).find((w) => w.file === "CLAUDE.md")?.outcome, "updated");
-  assert.ok(read(repository, "CLAUDE.md").startsWith(`# Rules\n\n${BLOCK_BEGIN}\n`));
-
-  // Asked for where there is none, it is made.
-  const empty = scratch();
-  assert.equal(install({ repository: empty, claudeMd: true }).find((w) => w.file === "CLAUDE.md")?.outcome, "added");
-});
-
-test("a CLAUDE.md that reads AGENTS.md in is left alone", () => {
-  const repository = scratch();
-  writeFileSync(join(repository, "CLAUDE.md"), "@AGENTS.md\n");
-  const written = install({ repository, claudeMd: true });
-  assert.ok(!written.some((w) => w.file === "CLAUDE.md"));
-  assert.equal(read(repository, "CLAUDE.md"), "@AGENTS.md\n");
-  assert.ok(read(repository, "AGENTS.md").includes(BLOCK_BEGIN));
+test("the standing instructions come between their two marks", () => {
+  assert.equal(standingInstructionsBlock(), `${BLOCK_BEGIN}\n${standingInstructions()}\n${BLOCK_END}`);
 });
 
 test("installing twice changes nothing, and installing after an edit puts the Skill back", () => {
@@ -156,20 +123,10 @@ test("installing twice changes nothing, and installing after an edit puts the Sk
   assert.equal(read(file), skills().find((s) => s.name === "clarity-review")?.text);
 });
 
-test("installing can be pointed at other directories and another file", () => {
+test("installing can be pointed at other directories", () => {
   const repository = scratch();
-  mkdirSync(join(repository, "docs"));
-  const written = install({ repository, directories: [".github/skills"], instructions: ["docs/AGENTS.md"] });
-  assert.equal(written.length, skills().length + 1);
-  assert.deepEqual(
-    install({ repository: scratch(), instructionsOnly: true }).map((w) => w.file),
-    ["AGENTS.md"],
-  );
+  const written = install({ repository, directories: [".github/skills"] });
+  assert.equal(written.length, skills().length);
   assert.ok(read(repository, ".github/skills/clarity-migrate/SKILL.md").includes("# Migrate"));
-  assert.ok(read(repository, "docs/AGENTS.md").includes(BLOCK_BEGIN));
   assert.throws(() => read(repository, ".agents/skills/clarity-migrate/SKILL.md"));
-});
-
-test("an empty file of instructions gets the block and nothing else", () => {
-  assert.equal(withStandingInstructions(""), `${BLOCK_BEGIN}\n${standingInstructions()}\n${BLOCK_END}\n`);
 });

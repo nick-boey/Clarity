@@ -24,7 +24,6 @@ Who decides what the words of a domain model mean, and how people and agents cha
 
 **Confirmation Rule**: Who may settle what a word means: only a **Domain Owner** makes a **Term** **Accepted**, or changes or takes out one that is. An **Agent** does so only on a Domain Owner's direct instruction about that Term, and on its own may only **Propose**.
 - _Avoid_: Approval rule, Sign-off rule
-- _Status_: proposed
 - _Kind_: policy
 
 **Propose**: To put a new **Term** into the model as **Proposed**, or to change one that is still Proposed. Anyone can Propose, an **Agent** included. A change to an **Accepted** Term is not something an Agent Proposes on its own: it reports its doubt to a **Domain Owner** and leaves the Term as it is.
@@ -46,7 +45,6 @@ Who decides what the words of a domain model mean, and how people and agents cha
 
 **Standing Instructions**: The few rules a **Repository** gives every **Agent** at the start of every session, before it follows any **Skill**: where the **Domain Model** is and how to read it, to use its words, the **Admission Rule** and the **Confirmation Rule**, and which Skill to reach for. They are kept in a file the Repository already gives its Agents, between two marks, so that the rest of the file is left alone.
 - _Avoid_: System prompt, Agent rules
-- _Status_: proposed
 - _points at_: one or more **Skill**
 
 **Legacy Glossary**: A glossary written before Clarity was used, in whatever form it took, whose words have not been confirmed by anyone who now owns the domain.

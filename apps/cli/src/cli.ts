@@ -35,7 +35,9 @@ export const HELP = `Usage: clarity <command> [options]
   serve [--port 4600]        The local site, reloading when a model file changes.
   skills                     The Skills that come with Clarity, for an agent to follow.
   skills show <name>         One Skill in full.
-  skills install             Put the Skills, and the standing instructions for agents, into a repository.
+  skills install             Put the Skills into a repository, for its agents to find.
+  skills instructions        The standing instructions, for an agent to put in a repository's own file.
+  format                     How GLOSSARY.md and GLOSSARY-MAP.md are written: the Glossary Format in full.
 
   --model <dir>              Read the model from this directory, not the current one.
   --branch <name>            history, timeline, serve: follow this branch, not the one checked out.
@@ -44,9 +46,6 @@ export const HELP = `Usage: clarity <command> [options]
   --base <branch>            compare: start from where the commit left this branch.
   --repository <dir>         skills install: the repository to install into, not the current directory.
   --dir <dir>                skills install: put the Skills here, not in .agents/skills and .claude/skills.
-  --instructions <file>      skills install: put the standing instructions here, not in AGENTS.md.
-  --claude-md                skills install: put the standing instructions in CLAUDE.md as well.
-  --instructions-only        skills install: write the standing instructions and leave the Skills alone.
 `;
 
 /** What a format-specific command is given. */
@@ -127,6 +126,14 @@ export async function runCli({
 
   // The Skills are Clarity's own and need no model to be read.
   if (command === "skills") return skillsCommand(rest, print);
+
+  // So is the description of the format, which an agent reads before it writes a model.
+  if (command === "format") {
+    const { readFileSync } = await import("node:fs");
+    const whole = readFileSync(new URL("../../../docs/glossary-format.md", import.meta.url), "utf8");
+    print(whole.split("\n## Changes from the prototype")[0].trimEnd());
+    return 0;
+  }
 
   const loadChecked = async (): Promise<{ model: Model; diagnostics: Finding[] }> => check(await load(modelDir));
 

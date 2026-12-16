@@ -8,7 +8,7 @@ Each Skill has its own, in `<skill>/evals.json`. Run a Skill's evals after chang
 
 | Evals | Requests | Repository |
 | --- | --- | --- |
-| [`clarity-setup`](clarity-setup/evals.json) | A repository with the Skills and nothing else; a repository with a Legacy Glossary. | `plain`, `library` |
+| [`clarity-setup`](clarity-setup/evals.json) | A repository with no glossary; one whose file of instructions is already there; one with a Legacy Glossary and nobody to ask. | `plain`, `library` |
 | [`clarity-migrate`](clarity-migrate/evals.json) | Four, each to a new agent, in one repository: the map and the split, a change to the split, one context, and a context that leans on another. | `library` |
 | [`clarity-maintain`](clarity-maintain/evals.json) | Rename one term, deprecate one, add one. | `shipping` |
 | [`clarity-synchronise`](clarity-synchronise/evals.json) | Code that is behind a rename and a deprecation. | `shipping-behind` |
@@ -30,6 +30,7 @@ Each Skill has its own, in `<skill>/evals.json`. Run a Skill's evals after chang
 - `prompt` is the request. It never names the Skill: finding it is part of what is checked.
 - `repository` is the scratch repository the request is made in. It is built afresh, unless `fresh` is `false`, which carries on where the eval before left off. Migrate's evals run that way, each with a new agent, so that the agent has to read where the migration stands from the repository.
 - `replies` are what the person says next, one turn at a time, in the same conversation. Review uses them for the Domain Owner's answers.
+- `before` holds files to put in the repository before the request, by path.
 - `without_skills` takes the Skills out, leaving the standing instructions.
 - `expectations` are what to look for. They are read by a person, or by another agent, against the reply and the repository. Nothing marks them automatically.
 
@@ -44,9 +45,9 @@ node packages/stewardship/evals/setup.ts /tmp/evals
 | `library` | [`docs/glossary.md`](fixtures/library/docs/glossary.md), an invented Legacy Glossary of 118 entries for a public library, and no model. |
 | `shipping` | The [cargo shipping example](../../../examples/cargo-shipping/README.md) with [code](fixtures/shipping) beside two of its contexts. |
 | `shipping-behind` | The same, on a branch where Leg has been renamed Stretch, Route Candidate deprecated and Direct Itinerary proposed. The code has not followed. |
-| `plain` | The library's code with no glossary and no standing instructions, as a repository is after the Skills alone have been put in. |
+| `plain` | The library's code with no glossary of any kind, as a repository is after `clarity skills install` and before Clarity is set up. |
 
-Each is a Git repository with the Skills installed.
+Each is a Git repository with the Skills installed. The two with a model have the standing instructions in `AGENTS.md` as well, as a repository has once Clarity is set up.
 
 ## Running them
 
@@ -58,6 +59,6 @@ node packages/stewardship/evals/run.ts clarity-maintain --model <model> [--dir /
 
 The model is always named by whoever runs the evals. A Skill should be followed by the smaller models that do everyday work, so run the evals on one of those and not only on the largest.
 
-Until Clarity can be installed, `run.ts` puts a `clarity` command that runs this checkout on the agent's `PATH`. Claude Code does not read `AGENTS.md` by itself, so `run.ts` hands the standing instructions over with the request.
+Until Clarity can be installed, `run.ts` puts a `clarity` command that runs this checkout on the agent's `PATH`. Claude Code does not read `AGENTS.md` by itself, so where a repository has one `run.ts` hands it over with the request.
 
 To use another agent, build the repositories with `setup.ts`, put a `clarity` command on the `PATH`, start the agent in the repository and give it the `prompt` as written.

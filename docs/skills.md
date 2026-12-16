@@ -14,28 +14,49 @@ The words used here are defined in [`packages/stewardship/GLOSSARY.md`](../packa
 
 ## Installing them
 
+Three steps.
+
+1. **Install Clarity**, so that `clarity` runs in the repository.
+2. **Install the Skills:**
+
+   ```sh
+   clarity skills install
+   ```
+
+   It writes each Skill as `<name>/SKILL.md` into `.agents/skills/` and `.claude/skills/`, and nothing else. `--dir <dir>` names another directory, and may be given more than once. Run it again to bring the Skills up to date: a Skill's file is replaced whole, so change a Skill in Clarity and not in the copy. The files are meant to be committed.
+3. **Ask your agent to set Clarity up**, with `/clarity-setup` where the agent has such commands, or in your own words. Following that Skill, it:
+   - checks that `clarity` runs;
+   - starts the model: the first step of a migration if the repository has a Legacy Glossary, or an empty model made with you if it has none;
+   - asks whether you want the standing instructions, and in which file, and writes them there between `<!-- clarity:begin -->` and `<!-- clarity:end -->`, leaving the rest of the file alone.
+
+Other commands:
+
 ```sh
-clarity skills install        # into the repository in the current directory
 clarity skills                # list the Skills
 clarity skills show maintain  # print one in full
+clarity skills instructions   # print the standing instructions
+clarity format                # print the Glossary Format in full
 ```
 
-Or ask an agent that has the Skills to set Clarity up: it follows `clarity-setup`, which runs the same command and then gives the model a place to start.
-
-`clarity skills install` writes two things.
-
-- **The Skills**, each as `<name>/SKILL.md`, into `.agents/skills/` and `.claude/skills/`. `--dir <dir>` names another directory, and may be given more than once.
-- **The standing instructions**, into `AGENTS.md`, which is made if it is not there. `--claude-md` puts them in `CLAUDE.md` as well, making it if it is not there; without it `CLAUDE.md` is never touched. `--instructions <file>` names another file, and `--instructions-only` leaves the Skills alone, for a repository where another tool looks after them.
-
-Run it again to bring both up to date. A Skill's file is replaced whole, so change a Skill in Clarity and not in the copy. In a file of instructions only the lines between `<!-- clarity:begin -->` and `<!-- clarity:end -->` are replaced, and everything else in the file is left as it was. The files are meant to be committed.
-
-Clarity is not yet published. From a checkout, install into another repository with:
+Clarity is not yet published. From a checkout, install the Skills into another repository with:
 
 ```sh
 npm run clarity -- skills install --repository ../other-repository
 ```
 
 The Skills call the command `clarity`. Until Clarity can be installed, put a script of that name on the `PATH` that runs `node <checkout>/apps/cli/bin/clarity.ts "$@"`.
+
+## How an agent learns the format
+
+An agent that writes a `GLOSSARY.md` or a `GLOSSARY-MAP.md` is told the format in three places.
+
+| Where | What it holds | When it is read |
+| --- | --- | --- |
+| The ground rules, in every Skill | The Glossary Format in brief: a term, its keys, a relation. | Whenever a Skill is followed. |
+| `clarity format` | The format in full, from [`glossary-format.md`](glossary-format.md): the map, its patterns, and every finding the format can give. | When the ground rules send the agent to it: before writing a map, or a kind of line it has not written before. |
+| `clarity lint` | The file and line of anything that could not be read, and often the line to write in its place. | After every edit. |
+
+The standing instructions say nothing of the format. They are read at the start of every session, so they are kept to what an agent needs when it is not changing the model.
 
 ## The decisions
 
@@ -53,7 +74,9 @@ What the Skills share, the code that installs them and their evals belong to the
 **Installation: `clarity skills install` copies them in.**
 The Skills name `clarity` commands, so they are installed by the same `clarity` that will run those commands, and the two cannot fall out of step. A copy in the repository is found by every agent that reads the shared directory, needs no plugin system, and shows up in a pull request when it changes.
 `.agents/skills/` is the directory most agents share. `.claude/skills/` is written as well because Claude Code reads its own.
-The standing instructions go into `AGENTS.md`. Whether they also go into `CLAUDE.md` is left to the person, with `--claude-md`: Clarity does not make or change a file that belongs to one agent unless it is asked to.
+
+**The standing instructions are written by an agent, when it sets Clarity up, and only if the person wants them.**
+The file they go in (`AGENTS.md`, `CLAUDE.md` or another) is the repository's own, and which one is right depends on the agents its people use. So the installer does not touch it. `clarity-setup` asks, takes the text from `clarity skills instructions`, fills in where the model is and how the command is run in that repository, and puts it between two marks so that it can be brought up to date later without disturbing the rest.
 
 **What every Skill shares is written once**, in [`ground-rules.md`](../packages/stewardship/ground-rules.md): read the model through the command line, take a baseline first and do not finish with an Error or a Warning the work caused, only a Domain Owner confirms, the Admission Rule, use the model's words, and the Glossary Format in brief.
 Each Skill holds them between `<!-- clarity:ground-rules:begin -->` and `<!-- clarity:ground-rules:end -->`, so that a Skill is one whole file wherever it is copied to, and an agent does not have to open a second.
@@ -63,7 +86,7 @@ After changing the ground rules, `npm run skills:sync` writes them into every Sk
 Each time it is asked, it does one step and stops: first the map and the split of the Legacy Glossary into Bounded Contexts, then any change to the split a person asks for, then one context at a time.
 Where the migration stands is written in the repository: each glossary keeps the entries that are not yet terms in a `## To migrate` section, which Clarity does not read and which only shrinks. A person can therefore combine, rename or delete glossaries between steps, and any agent can take the next step.
 
-**The standing instructions** are [`standing-instructions.md`](../packages/stewardship/standing-instructions.md): under thirty lines that say where the model is, how to read it, to use its words, the two rules, and which Skill to reach for.
+The text is [`standing-instructions.md`](../packages/stewardship/standing-instructions.md): under thirty lines that say where the model is, how to read it, to use its words, the two rules, and which Skill to reach for.
 
 **A Review is marked with a Git tag**, `reviewed/<context id>/<date>`, on the commit that records it.
 "Since the last Review" is then `clarity compare <tag>`.
@@ -71,5 +94,5 @@ The History is read from Git and from nothing else, and Clarity keeps no record 
 
 ## Checking that a Skill still works
 
-1. **`npm test`** checks the form: each Skill has its front matter and the ground rules as they are written, the standing instructions are short, installing leaves the rest of a file alone and is safe to repeat, and every Skill has evals. [`test/skills.test.ts`](../test/skills.test.ts) checks that every `clarity` command and option a Skill names is one the command line has, so a command that is renamed fails the build until the Skills follow.
+1. **`npm test`** checks the form: each Skill has its front matter and the ground rules as they are written, the standing instructions are short, installing writes the Skills and nothing else and is safe to repeat, and every Skill has evals. [`test/skills.test.ts`](../test/skills.test.ts) checks that every `clarity` command and option a Skill names is one the command line has, so a command that is renamed fails the build until the Skills follow.
 2. **Evals** check that an agent follows the Skill. Each Skill has its own in [`packages/stewardship/evals`](../packages/stewardship/evals/README.md): the request to give a fresh agent in a scratch repository, and what to look for in the result. `node packages/stewardship/evals/run.ts <skill> --model <model>` runs them. Run a Skill's evals after changing it.

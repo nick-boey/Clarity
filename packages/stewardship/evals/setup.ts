@@ -2,19 +2,20 @@
 //
 //   node packages/stewardship/evals/setup.ts <directory>
 //
-//   <directory>/library           a Legacy Glossary of 118 entries and no model, for Migrate
+//   <directory>/library           a Legacy Glossary of 118 entries and no model, for Migrate and Set up
 //   <directory>/shipping          the example model with code beside it, for Maintain and Review
 //   <directory>/shipping-behind   the same, on a branch where the model has changed and the code
 //                                 has not followed, for Synchronise
 //   <directory>/plain             code, the Skills and nothing else, for Set up
 //
-// Each is a Git repository with the Skills installed and one commit on `main`.
+// Each is a Git repository with the Skills installed and one commit on `main`. The two with a
+// model have the standing instructions in AGENTS.md as well.
 
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { install } from "../src/skills.ts";
+import { install, standingInstructionsBlock } from "../src/skills.ts";
 
 const fixtures = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const example = fileURLToPath(new URL("../../../examples/cargo-shipping/", import.meta.url));
@@ -92,11 +93,13 @@ export function build(root: string, name: RepositoryName): string {
   install({ repository: dir });
 
   if (name === "plain") {
-    // As if the Skills had been put in by another tool: no glossary, and no standing instructions.
+    // The Skills are installed and Clarity is not yet set up: no glossary of any kind.
     rmSync(join(dir, "docs"), { recursive: true });
-    rmSync(join(dir, "AGENTS.md"));
     edit(join(dir, "README.md"), [["\nThe words we use are in [`docs/glossary.md`](docs/glossary.md).\n", ""]]);
   }
+  // Where Clarity has been set up, the standing instructions are in.
+  if (name === "shipping" || name === "shipping-behind")
+    writeFileSync(join(dir, "AGENTS.md"), `${standingInstructionsBlock()}\n`);
 
   git(dir, "init", "--quiet", "--initial-branch", "main");
   commit(dir, "Start");

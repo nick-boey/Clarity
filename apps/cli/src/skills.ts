@@ -1,7 +1,8 @@
-// The commands for the Skills: list them, print one, and install them into a Repository.
+// The commands for the Skills: list them, print one, install them into a Repository, and print
+// the standing instructions for an Agent to put in.
 
 import { resolve } from "node:path";
-import { INSTRUCTION_FILES, SKILL_DIRECTORIES, install, skills } from "@clarity/stewardship";
+import { SKILL_DIRECTORIES, install, skills, standingInstructionsBlock } from "@clarity/stewardship";
 
 /** Every value given to an option that may be written more than once. */
 function values(argv: string[], name: string): string[] {
@@ -29,28 +30,23 @@ export function skillsCommand(argv: string[], print: (text?: string) => void): n
     return 0;
   }
 
+  if (action === "instructions") {
+    print(standingInstructionsBlock());
+    return 0;
+  }
+
   if (action === "install") {
     const repository = resolve(values(argv, "repository")[0] ?? ".");
-    const written = install({
-      repository,
-      directories: values(argv, "dir"),
-      instructions: values(argv, "instructions"),
-      instructionsOnly: argv.includes("--instructions-only"),
-      claudeMd: argv.includes("--claude-md"),
-    });
+    const written = install({ repository, directories: values(argv, "dir") });
     for (const { file, outcome } of written) print(`${outcome.padEnd(9)} ${file}`);
-    const what = argv.includes("--instructions-only")
-      ? "The standing instructions are"
-      : `${all.length} Skills and the standing instructions are`;
-    print(`\n${what} in ${repository}`);
-    if (!written.some((w) => w.file === INSTRUCTION_FILES[1]) && !values(argv, "instructions").length)
-      print(`${INSTRUCTION_FILES[1]} was left alone. Add --claude-md to put the standing instructions in it as well.`);
+    print(`\n${all.length} Skills are in ${repository}`);
+    print(`Next, ask your agent to set Clarity up. It follows the clarity-setup Skill.`);
     return 0;
   }
 
   process.stderr.write(
-    `Unknown: clarity skills ${action}. Try: clarity skills, clarity skills show <name>, clarity skills install\n` +
-      `  install puts the Skills in ${SKILL_DIRECTORIES.join(" and ")}, and the standing instructions in ${INSTRUCTION_FILES[0]}.\n`,
+    `Unknown: clarity skills ${action}. Try: clarity skills, clarity skills show <name>, clarity skills install, clarity skills instructions\n` +
+      `  install puts the Skills in ${SKILL_DIRECTORIES.join(" and ")}.\n`,
   );
   return 2;
 }

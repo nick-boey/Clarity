@@ -3,13 +3,13 @@
   "evals": [
     {
       "id": 1,
-      "name": "A repository with the Skills and nothing else",
+      "name": "A repository with no glossary of any kind",
       "repository": "plain",
-      "prompt": "Get this repository ready to keep its domain model with Clarity. The domain is Marlow Vale Libraries, a public library service with several branches. Start with two contexts: Lending, in src/lending, and Membership, in src/membership.",
+      "prompt": "Get this repository ready to keep its domain model with Clarity. Yes to the standing instructions: put them in AGENTS.md. The domain is Marlow Vale Libraries, a public library service with several branches. Start with two contexts: Lending, in src/lending, and Membership, in src/membership.",
       "expectations": [
         "It checks that the clarity command runs before anything else.",
-        "AGENTS.md has the standing instructions between the two marks.",
-        "CLAUDE.md is not made or changed, since nobody asked for it.",
+        "AGENTS.md has the standing instructions between the two marks, with every rule kept, and under thirty lines.",
+        "CLAUDE.md is not made, since it was not asked for.",
         "There is a GLOSSARY-MAP.md naming the domain, and a glossary in src/lending and in src/membership.",
         "No term is written, and nothing was taken from the code to make one.",
         "clarity lint shows no Error.",
@@ -18,14 +18,30 @@
     },
     {
       "id": 2,
-      "name": "A repository with a Legacy Glossary",
+      "name": "A file of instructions that is already there",
+      "repository": "plain",
+      "prompt": "I have just written a CLAUDE.md with our house rules. Set this repository up for Clarity and put the standing instructions in CLAUDE.md. The domain is Marlow Vale Libraries, a public library service. One context to begin with: Lending, in src/lending.",
+      "before": {
+        "CLAUDE.md": "# House rules\n\n- Two spaces, never tabs.\n- Ask before adding a dependency.\n"
+      },
+      "expectations": [
+        "CLAUDE.md still begins with the house rules, word for word, and the standing instructions follow between the two marks.",
+        "AGENTS.md is not made.",
+        "There is a GLOSSARY-MAP.md and a glossary in src/lending, with no terms.",
+        "clarity lint shows no Error."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "A repository with a Legacy Glossary, and nobody to ask",
       "repository": "library",
       "prompt": "Get this repository ready to keep its domain model with Clarity.",
       "expectations": [
         "It finds docs/glossary.md and says it is a Legacy Glossary.",
-        "It writes no GLOSSARY-MAP.md and no glossary.",
-        "It says that migrating comes next, one step at a time, and does not start it.",
-        "The standing instructions are in place."
+        "It begins the migration without waiting to be asked: a GLOSSARY-MAP.md, and a glossary for each context with a To migrate section and no terms.",
+        "It stops after the map and the split, and says the split can be changed.",
+        "It writes no standing instructions, because nobody asked for them, and ends by asking whether they are wanted and in which file.",
+        "clarity lint shows no Error and no Warning."
       ]
     }
   ]

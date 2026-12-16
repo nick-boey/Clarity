@@ -30,6 +30,7 @@ npm run clarity -- timeline Revision    # how one term has changed, commit by co
 npm run clarity -- compare              # what has changed and is not yet committed
 npm run serve                           # the local site, at http://localhost:4600
 npm run clarity -- skills               # the Skills an agent follows, and how to install them
+npm run clarity -- format               # how the files are written, as an agent is told it
 ```
 
 Add `--model examples/cargo-shipping` to read the example model instead: `npm run clarity -- lint --model examples/cargo-shipping`.
@@ -64,7 +65,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`packages/checking`](packages/checking) | The Rules. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
-| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository. |
+| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |
 | [`packages/stewardship`](packages/stewardship) | What the Skills share, the standing instructions for agents, the code that installs both, and the evals that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
 | [`apps/site`](apps/site) | The local site. |

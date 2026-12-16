@@ -2,7 +2,8 @@
 //
 //   skills/<name>/SKILL.md                         one Skill, whole, as an Agent reads it
 //   packages/stewardship/ground-rules.md           what every Skill shares, written once
-//   packages/stewardship/standing-instructions.md  the short block for a Repository's AGENTS.md
+//   packages/stewardship/standing-instructions.md  the short block an Agent puts in a Repository's
+//                                                  own file of instructions when it sets Clarity up
 //
 // Each Skill holds the ground rules between two marks, so that it is one file with everything
 // in it wherever it is copied to. `syncGroundRules` writes them there; a test fails when a
@@ -25,9 +26,6 @@ export const BLOCK_END = "<!-- clarity:end -->";
 
 /** Where Skills are installed when no directory is named: the shared place, and Claude Code's. */
 export const SKILL_DIRECTORIES = [".agents/skills", ".claude/skills"];
-
-/** The files an Agent reads at the start of every session: the shared one first, then Claude Code's. */
-export const INSTRUCTION_FILES = ["AGENTS.md", "CLAUDE.md"];
 
 export interface Skill {
   /** The name an Agent finds it by, which is also the name of its directory. */
@@ -100,14 +98,9 @@ export function syncGroundRules(): string[] {
   return stale;
 }
 
-/** The standing instructions put into a file's text, with everything else in it left as it was. */
-export function withStandingInstructions(text: string): string {
-  const block = `${BLOCK_BEGIN}\n${standingInstructions()}\n${BLOCK_END}`;
-  const begin = text.indexOf(BLOCK_BEGIN);
-  const end = text.indexOf(BLOCK_END);
-  if (begin >= 0 && end > begin) return text.slice(0, begin) + block + text.slice(end + BLOCK_END.length);
-  if (!text.trim()) return `${block}\n`;
-  return `${text.replace(/\n*$/, "\n\n")}${block}\n`;
+/** The standing instructions between their two marks, as they are put into a file. */
+export function standingInstructionsBlock(): string {
+  return `${BLOCK_BEGIN}\n${standingInstructions()}\n${BLOCK_END}`;
 }
 
 /** One file that an installation wrote, or found already as it should be. */
@@ -122,49 +115,26 @@ export interface InstallOptions {
   repository: string;
   /** The directories to put the Skills in, relative to the Repository. */
   directories?: string[];
-  /** The files to put the standing instructions in, relative to the Repository. */
-  instructions?: string[];
-  /** Leave the Skills alone and write only the standing instructions. */
-  instructionsOnly?: boolean;
-  /** Put the standing instructions in CLAUDE.md as well, making it if it is not there. */
-  claudeMd?: boolean;
 }
 
 /**
- * Put the Skills and the standing instructions into a Repository. Running it again brings them
- * up to date. A Skill's file is replaced whole; in a file of standing instructions only the
- * lines between the two marks are.
+ * Put the Skills into a Repository. Running it again brings them up to date: a Skill's file is
+ * replaced whole. The standing instructions are not written here. An Agent puts them in when it
+ * sets Clarity up, if the person asks for them.
  */
-export function install({
-  repository,
-  directories,
-  instructions,
-  instructionsOnly,
-  claudeMd,
-}: InstallOptions): Installed[] {
+export function install({ repository, directories }: InstallOptions): Installed[] {
   const written: Installed[] = [];
-  const write = (file: string, text: (before: string) => string): void => {
-    const path = join(repository, file);
-    const before = existsSync(path) ? read(path) : null;
-    const after = text(before ?? "");
-    if (before !== after) {
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, after);
+  for (const directory of directories?.length ? directories : SKILL_DIRECTORIES) {
+    for (const skill of skills()) {
+      const file = join(directory, skill.name, "SKILL.md");
+      const path = join(repository, file);
+      const before = existsSync(path) ? read(path) : null;
+      if (before !== skill.text) {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, skill.text);
+      }
+      written.push({ file, outcome: before === null ? "added" : before === skill.text ? "unchanged" : "updated" });
     }
-    written.push({ file, outcome: before === null ? "added" : before === after ? "unchanged" : "updated" });
-  };
-
-  for (const directory of instructionsOnly ? [] : directories?.length ? directories : SKILL_DIRECTORIES) {
-    for (const skill of skills()) write(join(directory, skill.name, "SKILL.md"), () => skill.text);
   }
-
-  // AGENTS.md always. CLAUDE.md only when asked for, and not when it reads AGENTS.md in and so
-  // has the block already.
-  const [shared, claude] = INSTRUCTION_FILES;
-  const readsShared = (file: string): boolean =>
-    existsSync(join(repository, file)) && new RegExp(`^@${shared}\\s*$`, "m").test(read(join(repository, file)));
-  const usual = claudeMd && !readsShared(claude) ? [shared, claude] : [shared];
-  for (const file of instructions?.length ? instructions : usual) write(file, withStandingInstructions);
-
   return written;
 }

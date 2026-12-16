@@ -22,6 +22,8 @@ interface Eval {
   fresh?: boolean;
   /** True to take the Skills out, so that the agent has the standing instructions alone. */
   without_skills?: boolean;
+  /** Files to put in the Repository before the request, by path. */
+  before?: Record<string, string>;
   /** The request, in a person's words. It does not name the Skill. */
   prompt: string;
   /** What the person says next, one turn at a time, in the same conversation. */
@@ -101,6 +103,8 @@ for (const e of evals) {
   if (only && String(e.id) !== only) continue;
   const dir = e.fresh === false ? join(root, e.repository) : build(root, e.repository);
   if (e.without_skills) for (const skills of [".agents", ".claude"]) rmSync(join(dir, skills), { recursive: true });
+
+  for (const [path, text] of Object.entries(e.before ?? {})) writeFileSync(join(dir, path), text);
 
   const out: string[] = [`# ${skill} ${e.id}: ${e.name}`, "", `In ${dir}`, ""];
   let turn = say(dir, e.prompt);
