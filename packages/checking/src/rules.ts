@@ -86,7 +86,11 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
   }
 
   const touched = new Set<string>();
+  /** The contexts in which some term states a relation. */
+  const stating = new Set<string>();
+  const orphans = new Map<string, Term[]>();
   for (const term of model.terms) {
+    if (term.relations.length) stating.add(term.context);
     for (const relation of term.relations) {
       if (relation.target) {
         touched.add(term.id);
@@ -237,13 +241,29 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
     }
 
     if (!touched.has(term.id) && term.status !== "deprecated") {
-      report(
-        "warning",
-        "orphan-term",
-        `"${term.name}" (${contextName(term.context)}) takes part in no relation and no definition mentions it.`,
-        term,
-      );
+      if (stating.has(term.context)) {
+        report(
+          "warning",
+          "orphan-term",
+          `"${term.name}" (${contextName(term.context)}) takes part in no relation and no definition mentions it.`,
+          term,
+        );
+      } else orphans.set(term.context, [...(orphans.get(term.context) ?? []), term]);
     }
+  }
+
+  // A context that states no relation yet has not been given its relations, so every term nothing
+  // mentions would be an orphan. They are reported once, for the context, until it states its first.
+  for (const [context, terms] of orphans) {
+    const names = terms.slice(0, 3).map((t) => `"${t.name}"`);
+    const more = terms.length - names.length;
+    report(
+      "warning",
+      "orphan-term",
+      `${contextName(context)} states no relation yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
+      null,
+      model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
+    );
   }
 
   // is-a must not loop.

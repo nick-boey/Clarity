@@ -69,7 +69,7 @@ export const RULES: Record<string, string> = {
     "A term refers to a term of another context, but the Context Map shows no relationship between the two contexts.",
   "avoid-collides": "A word listed as one to avoid is itself a term in the same context.",
   "orphan-term":
-    "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing.",
+    "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relation yet is listed once, for all such terms.",
   "is-a-cycle": "“Is a kind of” relations form a loop.",
   "shared-name":
     "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",
