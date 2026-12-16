@@ -16,6 +16,10 @@ Glossary Format: 1
 - The `clarity` command, which checks a model, reads it back and tells its History.
 - The Site, with the History of the model read from Git.
 - `clarity lint --github` prints each Finding as an annotation on a pull request.
+- Clarity is one package, `clarity-ddd`, with the `clarity` command. It is built so that it runs from `node_modules`.
+- `clarity init` starts a model in a repository, or writes a map for glossaries that have none. It never overwrites a file.
+- `clarity --version` prints the version of the package and the versions of the Glossary Format it reads.
+- Options are read before the command as well as after it: `clarity --model docs lint`.
 - The Skills an agent follows: Migrate, Maintain, Synchronise, Review and Set up. `clarity skills install` puts them in a repository.
 - A Context Relationship may have the pattern `unknown`, reported as a Warning until one is chosen.
 - `clarity format` prints the Glossary Format in full.

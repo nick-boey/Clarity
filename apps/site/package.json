@@ -5,7 +5,7 @@
   "description": "The Site: a local web application that shows a Clarity Domain Model and redraws as its files change.",
   "type": "module",
   "exports": {
-    ".": "./src/server.ts"
+    ".": "./src/from-source.ts"
   },
   "dependencies": {
     "@clarity/history": "*",

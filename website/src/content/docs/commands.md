@@ -9,7 +9,23 @@ Use the [shell function](/Clarity/getting-started/#install-from-source) or repla
 Usage: clarity <command> [options]
 ```
 
-Put flags after the command. All commands accept `--model <dir>` to read a different directory. For the shipping example, run `clarity lint --model examples/cargo-shipping`.
+Put flags before or after the command. All commands accept `--model <dir>` to read a different directory. For the shipping example, run `clarity lint --model examples/cargo-shipping`.
+
+`clarity --version` prints the version of the package and the versions of the Glossary Format it reads. `clarity --help` prints the command list.
+
+```text
+clarity 0.1.0
+Glossary Format 1
+```
+
+## init
+
+`clarity init [directory]` starts a model. It writes `GLOSSARY-MAP.md` and a first `GLOSSARY.md` with two example terms, in the directory you name or beside the map. Where glossaries exist and no map does, it writes a map that lists them. It never overwrites a file: where there is already a map it writes nothing and returns 1. Use `--dry-run` to see the files without writing them.
+
+```text
+Wrote GLOSSARY-MAP.md
+Wrote routing/GLOSSARY.md
+```
 
 ## lint
 

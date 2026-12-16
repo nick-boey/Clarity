@@ -7,7 +7,7 @@ import { check } from "@clarity/checking";
 import { verbs } from "@clarity/model";
 import type { Finding, Model, Severity, Term } from "@clarity/model";
 import { contextMapMermaid } from "@clarity/viewing";
-import { load } from "../src/glossary-format.ts";
+import { load, startModel } from "../src/glossary-format.ts";
 
 const MAP = `# Shipping
 
@@ -255,6 +255,27 @@ test("contexts that go separate ways are not related, and a relation across them
     ),
   });
   assert.ok(codes(both.diagnostics, "warning").includes("contradictory-relationship"));
+});
+
+test("starting a model lists every glossary found, gives each its own id, and leaves another model alone", () => {
+  const texts: Record<string, string> = {
+    "a/billing/GLOSSARY.md": "---\nowner: someone\n---\n\n# Billing\n",
+    "b/billing/GLOSSARY.md": "No title here.\n",
+    "other/GLOSSARY-MAP.md": "# Another model\n",
+    "other/x/GLOSSARY.md": "# X\n",
+  };
+  const files = { paths: () => Object.keys(texts), read: (path: string) => texts[path] ?? null };
+  const started = startModel(files, { name: "corner-shop" });
+  assert.deepEqual(
+    started?.map((f) => f.path),
+    ["GLOSSARY-MAP.md"],
+  );
+  assert.match(started?.[0].text ?? "", /^# Corner Shop$/m);
+  assert.deepEqual(
+    started?.[0].text.split("\n").filter((line) => line.startsWith("- ")),
+    ["- [Billing](a/billing/GLOSSARY.md) `billing`", "- [Billing](b/billing/GLOSSARY.md) `billing-2`"],
+  );
+  assert.equal(startModel({ ...files, paths: () => ["GLOSSARY-MAP.md"] }, { name: "x" }), null);
 });
 
 test("one end of a relationship may be every other context, and is written out as one relationship for each", async () => {

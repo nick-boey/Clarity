@@ -14,6 +14,7 @@
   "ignorePatterns": [
     "archive/**",
     "packages/stewardship/evals/fixtures/**",
+    "dist/**",
     "website/dist/**",
     "website/.astro/**",
     "website/public/examples/**",

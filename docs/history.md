@@ -62,6 +62,7 @@ Reading every commit again each time would be slow in a long-lived repository, s
 - **What.** A header, then one line of JSON for each Revision with its commit and its Model Changes, in order, and a line for the Checkpoint each time it moves. A Revision read from another directory than the model is in now says which (`dir`), and the first one read from a new place says where the model moved from and to (`moved`). Lines are only ever added. Authors' names are kept; their addresses are not.
 - **Catch Up.** Each time the History is asked for, the commits made since the Checkpoint are read and added. Nothing else is read again.
 - **Rebuild.** The store is emptied and every commit read again when `--rebuild` asks, when the Checkpoint is no longer on the Mainline because commits were rewritten, when the file cannot be read, when it was written by a Clarity that reads commits differently, and when the model's directory is not the one the store was built for. A model that has moved is therefore read again once, from its new directory.
+- **How a long history is read.** Git is asked once which commits there are and which files each of them changed. The files of each commit are then read through one Git process that stays open, and a directory that a commit did not change is not read again. On a terminal, a read that takes more than a second says how far it has got. `node packages/history/test/measure.ts` generates a repository with 400 commits and times a Rebuild of it.
 - **Another place.** A store is anything that implements `HistoryStore`: `read`, `append` and `clear`. `fileStore` and `memoryStore` are the two that exist.
 
 ## Commands
@@ -97,6 +98,9 @@ const history = await openHistory({ dir: ".", translator });
 history.revisions;                       // each commit, with its Model Changes
 history.lineages;                        // each term followed through time
 history.lineageOf.get("history/revision"); // the Lineage of a term in the model now
+
+// A long read can say how far it has got.
+await openHistory({ dir: ".", translator, onProgress: (read, toRead) => {} });
 
 const comparison = await compareRevisions({ dir: ".", translator, base: "main" });
 ```

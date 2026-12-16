@@ -13,8 +13,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HOME = fileURLToPath(new URL("../../../skills/", import.meta.url));
-const SHARED = fileURLToPath(new URL("../", import.meta.url));
+// In the repository these files lie where they are written. In the built package the build puts
+// them beside dist/clarity.js, which is where this code then runs (scripts/build.ts).
+const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+const BUILT = existsSync(here("./skills/"));
+const HOME = here(BUILT ? "./skills/" : "../../../skills/");
+const SHARED = here(BUILT ? "./" : "../");
 
 /** The lines in a Skill that the ground rules are kept between. */
 export const GROUND_RULES_BEGIN = "<!-- clarity:ground-rules:begin -->";

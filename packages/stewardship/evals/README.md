@@ -59,6 +59,6 @@ node packages/stewardship/evals/run.ts clarity-maintain --model <model> [--dir /
 
 The model is always named by whoever runs the evals. A Skill should be followed by the smaller models that do everyday work, so run the evals on one of those and not only on the largest.
 
-Until Clarity can be installed, `run.ts` puts a `clarity` command that runs this checkout on the agent's `PATH`. Claude Code does not read `AGENTS.md` by itself, so where a repository has one `run.ts` hands it over with the request.
+`run.ts` puts a `clarity` command that runs this checkout on the agent's `PATH`, so that what is tried is the Clarity being worked on. Claude Code does not read `AGENTS.md` by itself, so where a repository has one `run.ts` hands it over with the request.
 
 To use another agent, build the repositories with `setup.ts`, put a `clarity` command on the `PATH`, start the agent in the repository and give it the `prompt` as written.

@@ -24,6 +24,25 @@ const day = (commit: Commit): string => commit.time.slice(0, 10);
 const short = (commit: Commit): string => commit.hash.slice(0, 7);
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * Says how far a long read of the commits has got. It writes only to a terminal, only once the
+ * read has taken a second, and takes its line away when the read is over.
+ */
+function progress(): (read: number, toRead: number) => void {
+  const started = Date.now();
+  let last = 0;
+  return (read, toRead) => {
+    if (!process.stderr.isTTY) return;
+    const now = Date.now();
+    if (read === toRead) {
+      if (last) process.stderr.write("\r\u001b[K");
+    } else if (now - started > 1000 && now - last > 100) {
+      last = now;
+      process.stderr.write(`\rReading commit ${read} of ${toRead}`);
+    }
+  };
+}
+
 /** Run a command, and say plainly why the past could not be read when it could not. */
 export async function telling(run: () => Promise<number>): Promise<number> {
   try {
@@ -98,6 +117,7 @@ export async function historyCommand({ translator, modelDir, model, flags, optio
     translator,
     branch: option("branch"),
     rebuild: flags.has("--rebuild"),
+    onProgress: progress(),
   });
   if (flags.has("--json")) {
     const { lineages, lineageOf, joined, ...rest } = history;
@@ -157,7 +177,12 @@ export async function timelineCommand({
     process.stderr.write("Usage: clarity timeline <term name> [-c context]\n");
     return 2;
   }
-  const history = await openHistory({ dir: modelDir, translator, branch: option("branch") });
+  const history = await openHistory({
+    dir: modelDir,
+    translator,
+    branch: option("branch"),
+    onProgress: progress(),
+  });
   const contextName = (id: string): string => model.contexts.find((c) => c.id === id)?.name ?? id;
   const context = option("context", "c")?.toLowerCase();
   const contextOf = (lineage: Lineage): string | undefined => lineage.term?.split("/")[0];

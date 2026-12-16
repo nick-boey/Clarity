@@ -4,6 +4,7 @@
   "ignorePatterns": [
     "archive/**",
     "packages/stewardship/evals/fixtures/**",
+    "dist/**",
     "**/*.md",
     "**/*.mdx",
     "package-lock.json",

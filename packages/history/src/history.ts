@@ -67,6 +67,8 @@ export interface HistoryOptions {
   store?: HistoryStore;
   /** Empty the store and read every commit again. */
   rebuild?: boolean;
+  /** Told as each commit is read: how many have been read, and how many there are to read. */
+  onProgress?: (read: number, toRead: number) => void;
 }
 
 /** Which Lineage each Term is in, and which Lineages have ended, as of one Revision. */
@@ -353,6 +355,7 @@ export async function openHistory(options: HistoryOptions): Promise<History> {
   const last = revisions.at(-1);
   let dirBefore = last ? dirOf(last) : null;
   for (const [i, { commit, changed }] of listed.entries()) {
+    options.onProgress?.(i + 1, listed.length);
     const { dir, files } = placed[i];
     if (!changed.some((path) => path.startsWith(dir) && translator.holdsModel(path.slice(dir.length)))) continue;
     const where = {

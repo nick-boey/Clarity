@@ -30,10 +30,13 @@ import type {
   RawRelation,
   RawTerm,
   ModelFiles,
+  NewFile,
   Severity,
+  StartOptions,
   Translated,
   Translator,
 } from "@clarity/model";
+import { slug } from "@clarity/model";
 import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
 import { rename } from "./writer.ts";
@@ -552,8 +555,9 @@ export function readGlossary(
       if (!reserved) {
         // Any other key is a verb. A slip in a reserved key would otherwise pass as one, so a key
         // that looks like a reserved one and has no term in bold after it is reported as the slip.
-        const guess = didYouMeanKey(a.key);
-        if (guess && (target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k))) {
+        const slip = target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k);
+        const guess = slip ? didYouMeanKey(a.key) : null;
+        if (guess) {
           report(
             "error",
             "unknown-annotation",
@@ -794,7 +798,7 @@ export function filesOnDisk(dir: string): ModelFiles {
 }
 
 /** The glossaries among the files, leaving out those under a directory that has a map of its own. */
-function findGlossaries(paths: string[]): string[] {
+export function findGlossaries(paths: string[]): string[] {
   // A directory with a map of its own holds another model, and is left to that map.
   const nested = paths
     .filter((p) => p !== MAP_FILE && p.endsWith(`/${MAP_FILE}`))
@@ -1228,5 +1232,99 @@ export async function loadFile(path: string): Promise<LoadedFile> {
   return { ...finish(model, diagnostics), sections: glossary.sections, text };
 }
 
+/** "order-taking" -> "Order Taking". */
+function titled(text: string): string {
+  return text
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+/**
+ * The files that start a model: a Glossary Map, and a first Glossary when there is none to list.
+ * A Glossary that is already there is listed in the map and left as it is, which is how a
+ * repository with glossaries and no map gets one. The Writer changes files that are there and makes no
+ * new ones, so the text comes from a template. Null when there is already a map.
+ */
+export function startModel(files: ModelFiles, options: StartOptions): NewFile[] | null {
+  const { contextDir } = options;
+  const name = titled(options.name) || "Domain";
+  const paths = files.paths();
+  if (paths.includes(MAP_FILE)) return null;
+  const found = findGlossaries(paths);
+  const out: NewFile[] = [];
+  const contexts: { name: string; path: string }[] = found.map((path) => {
+    const body = readFrontMatter(files.read(path) ?? "", path).body;
+    const title = /^#\s+(.*)$/m.exec(body)?.[1].trim();
+    return { name: title || titled(path.split("/").at(-2) ?? name) || name, path };
+  });
+
+  // A first glossary, when there is none or a directory was named for one.
+  const dir = posix.normalize(contextDir ?? ".").replace(/^(\.\/)+|\/+$/g, "");
+  const first = dir === "." || dir === "" ? GLOSSARY_FILE : `${dir}/${GLOSSARY_FILE}`;
+  if ((!found.length || contextDir !== undefined) && !found.includes(first) && files.read(first) === null) {
+    const context = first === GLOSSARY_FILE ? name : titled(first.split("/").at(-2) ?? "") || name;
+    contexts.push({ name: context, path: first });
+    out.push({
+      path: first,
+      text: [
+        `# ${context}`,
+        "",
+        "Say in one paragraph what this context is about.",
+        "",
+        "## Language",
+        "",
+        "### First terms",
+        "",
+        "**Example Term**: A word that the people who work in this domain say, and what they mean by it, in a sentence or two. Put a term of your own in its place.",
+        "- _Avoid_: Sample term",
+        "- _Status_: proposed",
+        "- _has_: one or more **Example Part**",
+        "",
+        '**Example Part**: A second term, here to show how one term is related to another. The last line under **Example Term** reads back as "An Example Term has one or more Example Parts".',
+        "- _Status_: proposed",
+        "",
+      ].join("\n"),
+    });
+  }
+
+  const ids = new Set<string>();
+  const lines = contexts.map((context) => {
+    const base = slug(context.name) || "context";
+    let id = base;
+    for (let n = 2; ids.has(id); n += 1) id = `${base}-${n}`;
+    ids.add(id);
+    return `- [${context.name}](${context.path}) \`${id}\``;
+  });
+  out.unshift({
+    path: MAP_FILE,
+    text: [
+      "---",
+      `${FORMAT_VERSION_KEY}: ${FORMAT_VERSIONS[0]}`,
+      "---",
+      "",
+      `# ${name}`,
+      "",
+      "Say in one paragraph what this domain is.",
+      "",
+      "## Contexts",
+      "",
+      ...lines,
+      "",
+    ].join("\n"),
+  });
+  return out;
+}
+
 /** The Translator for the Glossary Format. */
-export const translator: Translator = { format: FORMAT, load, read, holdsModel, modelRoots, writer: { rename } };
+export const translator: Translator = {
+  format: FORMAT,
+  load,
+  read,
+  holdsModel,
+  modelRoots,
+  writer: { rename },
+  versions: FORMAT_VERSIONS,
+  start: (dir, options) => startModel(filesOnDisk(dir), options),
+};

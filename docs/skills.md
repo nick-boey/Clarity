@@ -16,11 +16,15 @@ The words used here are defined in [`packages/stewardship/GLOSSARY.md`](../packa
 
 Three steps.
 
-1. **Install Clarity**, so that `clarity` runs in the repository.
+1. **Install Clarity:**
+
+   ```sh
+   npm install --save-dev clarity-ddd
+   ```
 2. **Install the Skills:**
 
    ```sh
-   clarity skills install
+   npx clarity skills install
    ```
 
    It writes each Skill as `<name>/SKILL.md` into `.agents/skills/` and `.claude/skills/`, and nothing else. `--dir <dir>` names another directory, and may be given more than once. Run it again to bring the Skills up to date: a Skill's file is replaced whole, so change a Skill in Clarity and not in the copy. The files are meant to be committed.
@@ -38,13 +42,9 @@ clarity skills instructions   # print the standing instructions
 clarity format                # print the Glossary Format in full
 ```
 
-Clarity is not yet published. From a checkout, install the Skills into another repository with:
+The Skills write the command as `clarity`. Where it is installed in the repository and not on the `PATH`, an agent runs it as `npx clarity`; the ground rules say so.
 
-```sh
-npm run clarity -- skills install --repository ../other-repository
-```
-
-The Skills call the command `clarity`. Until Clarity can be installed, put a script of that name on the `PATH` that runs `node <checkout>/apps/cli/bin/clarity.ts "$@"`.
+From a checkout of Clarity, install the Skills into another repository with `npm run clarity -- skills install --repository ../other-repository`.
 
 ## How an agent learns the format
 

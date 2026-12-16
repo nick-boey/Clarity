@@ -13,6 +13,8 @@ Clarity's own model is written in it: start at [`GLOSSARY-MAP.md`](../GLOSSARY-M
 | `GLOSSARY-MAP.md` | The name of the domain, the list of glossaries and the Context Map. One per model. |
 | `<somewhere>/GLOSSARY.md` | The language of one Bounded Context. It is kept beside the code of that context. |
 
+`clarity init` writes a first map and a first glossary, and writes a map for glossaries that have none.
+
 Every `GLOSSARY.md` below the map's directory must be listed in the map, with two exceptions.
 A directory that has a `GLOSSARY-MAP.md` of its own holds another model and is left alone.
 A path named under the map's `## Left out` heading is not part of the model.
@@ -107,7 +109,7 @@ One paragraph that says what the domain is.
 - `fixtures/` — Glossaries used as test data.
 ```
 
-- `glossary-format` says which edition of this format the model's files are written in. It is written in the front matter: the lines between two lines of `---` at the very top of the map, above its title. It is stated there once, for the whole model, and never in a glossary. This document describes version 1. Where it is missing, the files are read as the newest version that reads them without an error.
+- `glossary-format` says which edition of this format the model's files are written in. It is written in the front matter: the lines between two lines of `---` at the very top of the map, above its title. It is stated there once, for the whole model, and never in a glossary. This document describes version 1. `clarity --version` prints the versions the installed Clarity reads; the version of the Clarity package is counted apart from it. Where it is missing, the files are read as the newest version that reads them without an error.
 - Only plain `key: value` lines of the front matter are read. Any line there that Clarity gives no meaning is left for other tools. A glossary may have front matter too; it is skipped.
 - `checks` in the front matter names the [Checks](checks.md) to run against the code, separated by commas: `checks: avoided-words`. A key that begins with the name of a Check and a hyphen is an option of that Check: `avoided-words-skip: Path`. Without `checks`, no Check is run.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
