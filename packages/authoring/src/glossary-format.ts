@@ -52,7 +52,10 @@ export const FORMAT = "Glossary Format";
 /** The editions of the format this Translator reads, newest first. A map states its own in its front matter. */
 export const FORMAT_VERSIONS: readonly string[] = ["1"];
 /** The two relations Clarity gives a meaning of its own. Every other relation is told by a verb. */
-export const RESERVED_RELATIONS: Record<string, string> = { "is a": "is-a", "state of": "state-of" };
+export const RESERVED_RELATIONS: Record<string, string> = {
+  "is a": "is-a",
+  "state of": "state-of",
+};
 /** How a quantity is written, and what it stands for. The words are the ones `clarity sentences` prints. */
 export const CARDINALITY_WORDS: Record<string, string> = {
   "exactly one": "1",
@@ -66,38 +69,47 @@ export const KEYS: readonly string[] = ["Avoid", "Status", "Replaced by", "Renam
 const ONCE_ONLY = ["status", "replaced by", "kind"];
 const key = (text: string): string => text.trim().toLowerCase();
 
-// What people write when they mean one of the reserved keys.
-const KEY_ALIASES: Record<string, string> = {
+// Other spellings of a reserved key. None is a verb of a domain, so a line with one is a slip even
+// when a term in bold follows it.
+const KEY_SPELLINGS: Record<string, string> = {
   "is-a": "Is a",
   isa: "Is a",
   "is an": "Is a",
   "is a kind of": "Is a",
-  "kind of": "Is a",
-  "type of": "Is a",
-  extends: "Is a",
   "state-of": "State of",
   "is a state of": "State of",
-  "status of": "State of",
   "replaced-by": "Replaced by",
   replacedby: "Replaced by",
   "use instead": "Replaced by",
   "superseded by": "Replaced by",
   "renamed-from": "Renamed from",
-  supersedes: "Renamed from",
   formerly: "Renamed from",
   "formerly called": "Renamed from",
   previously: "Renamed from",
   "was called": "Renamed from",
   "old name": "Renamed from",
   synonyms: "Avoid",
-  aliases: "Avoid",
   "do not use": "Avoid",
   type: "Kind",
   deprecated: "Status",
   state: "Status",
 };
+// Words people write when they mean a reserved key, which a domain may also use as a verb. A line
+// with one is a slip only when it cannot be read as a relation.
+const KEY_LOOKALIKES: Record<string, string> = {
+  "kind of": "Is a",
+  "type of": "Is a",
+  extends: "Is a",
+  "status of": "State of",
+  supersedes: "Renamed from",
+  aliases: "Avoid",
+};
 // The keys of the format this one grew out of, where the verb was written inside the value.
-const OLD_KEYS: Record<string, string> = { has: "has", "refers to": "refers to", produces: "produces" };
+const OLD_KEYS: Record<string, string> = {
+  has: "has",
+  "refers to": "refers to",
+  produces: "produces",
+};
 // What people write when they mean one of the cardinalities.
 const CARDINALITY_ALIASES: Record<string, string> = {
   "1": "exactly one",
@@ -273,7 +285,8 @@ export function nearest(text: string, candidates: readonly string[]): string | n
 const held = (table: Record<string, string>, name: string): string | undefined =>
   Object.hasOwn(table, name) ? table[name] : undefined;
 
-const didYouMeanKey = (text: string): string | null => held(KEY_ALIASES, key(text)) ?? nearest(text, KEYS);
+const didYouMeanKey = (text: string): string | null =>
+  held(KEY_SPELLINGS, key(text)) ?? held(KEY_LOOKALIKES, key(text)) ?? nearest(text, KEYS);
 
 /** The forms a word in running prose may stand for: "Legs" -> "Leg", "Itineraries" -> "Itinerary". */
 export function singulars(text: string): string[] {
@@ -389,7 +402,13 @@ function annotationLines(lines: string[]): Map<number, AnnotationLine> {
     if (inFence) return;
     const listed = BULLET.test(raw);
     const m = ANNOTATION.exec(raw.replace(BULLET, "").trim());
-    if (m) found.set(i + 1, { key: m[1].trim(), value: m[2].trim(), listed, line: i + 1 });
+    if (m)
+      found.set(i + 1, {
+        key: m[1].trim(),
+        value: m[2].trim(),
+        listed,
+        line: i + 1,
+      });
   });
   return found;
 }
@@ -402,7 +421,13 @@ export function readGlossary(
 ): Glossary {
   const diagnostics: Finding[] = [];
   const report = (severity: Severity, code: string, message: string, line?: number): void => {
-    diagnostics.push({ severity, code, message, file, ...(line ? { line } : {}) });
+    diagnostics.push({
+      severity,
+      code,
+      message,
+      file,
+      ...(line ? { line } : {}),
+    });
   };
 
   const lines = text.split(/\r?\n/);
@@ -546,22 +571,30 @@ export function readGlossary(
             );
             continue;
           }
-          renamedFrom.push({ name: m[1].trim(), ...(context ? { context } : {}) });
+          renamedFrom.push({
+            name: m[1].trim(),
+            ...(context ? { context } : {}),
+          });
         }
         continue;
       }
       const target = parseRelationValue(a.value);
       const reserved = held(RESERVED_RELATIONS, k);
       if (!reserved) {
-        // Any other key is a verb. A slip in a reserved key would otherwise pass as one, so a key
-        // that looks like a reserved one and has no term in bold after it is reported as the slip.
-        const slip = target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k);
+        // Any other key is a verb, whatever the word, when the line reads as a relation. A slip in a
+        // reserved key would otherwise pass as one, so two things are reported as the slip: another
+        // spelling of a reserved key, and a key that looks like a reserved one on a line that
+        // cannot be read as a relation.
+        const slip =
+          held(KEY_SPELLINGS, k) !== undefined ||
+          target.problem?.code === "target-not-bold" ||
+          ((target.problem !== undefined || Boolean(target.label)) && held(KEY_LOOKALIKES, k) !== undefined);
         const guess = slip ? didYouMeanKey(a.key) : null;
         if (guess) {
           report(
             "error",
             "unknown-annotation",
-            `"_${a.key}_" under "${t.name}" is not a key of this format. Did you mean "_${guess}_"? The reserved keys are ${KEYS.map((x) => `_${x}_`).join(", ")}; any other key is a verb and is followed by a term in bold.`,
+            `"_${a.key}_" under "${t.name}" is not a key of this format. Did you mean "_${guess}_"? The reserved keys are ${KEYS.map((x) => `_${x}_`).join(", ")}; any other key is a verb and is followed by one term in bold.`,
             a.line,
           );
           continue;
@@ -1054,7 +1087,10 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     model.summary = map.summary;
     model.externalSystems = map.externalSystems;
     model.contextRelationships = map.contextRelationships;
-    listed = map.contexts.map((c) => ({ ...c, path: posix.normalize(c.path.replace(/#.*$/, "")) }));
+    listed = map.contexts.map((c) => ({
+      ...c,
+      path: posix.normalize(c.path.replace(/#.*$/, "")),
+    }));
   } else {
     // No map: every glossary found is a context, named by its H1. Enough to read old files with.
     diagnostics.push({
@@ -1135,12 +1171,20 @@ export async function read(source: ModelFiles): Promise<Loaded> {
   const contextId = (name: string): string | null =>
     model.contexts.find((c) => key(c.name) === key(name) || key(c.id) === key(name))?.id ?? null;
   const contextNames = model.contexts.map((c) => c.name);
-  const sectionsToCheck: { sections: Section[]; file: string; context: string }[] = [];
+  const sectionsToCheck: {
+    sections: Section[];
+    file: string;
+    context: string;
+  }[] = [];
   for (const { entry, text } of files) {
     if (text === null) continue;
     const context = model.contexts.find((c) => c.id === entry.id);
     if (!context) continue;
-    const glossary = readGlossary(text, entry.path, { contextId, contextNames, ownContext: entry.id });
+    const glossary = readGlossary(text, entry.path, {
+      contextId,
+      contextNames,
+      ownContext: entry.id,
+    });
     diagnostics.push(...glossary.diagnostics);
     if (entry.name !== null && glossary.title === null) {
       diagnostics.push({
@@ -1176,7 +1220,11 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     if (glossary.summary) context.summary = glossary.summary;
     context.groups = glossary.groups;
     for (const term of glossary.terms) model.terms.push({ ...term, context: entry.id });
-    sectionsToCheck.push({ sections: glossary.sections, file: entry.path, context: entry.id });
+    sectionsToCheck.push({
+      sections: glossary.sections,
+      file: entry.path,
+      context: entry.id,
+    });
   }
   // Terms are handed over in the order of their files' paths, whatever order the map lists the
   // contexts in, so that a finding about a name two contexts share lands on the same one each time.
@@ -1194,7 +1242,10 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     // A context's code is whatever lies in the directory its glossary sits in, and below it.
     scopes: files
       .filter((f) => f.text !== null)
-      .map(({ entry }) => ({ context: entry.id, dir: entry.path.includes("/") ? posix.dirname(entry.path) : "" })),
+      .map(({ entry }) => ({
+        context: entry.id,
+        dir: entry.path.includes("/") ? posix.dirname(entry.path) : "",
+      })),
     checks,
     leftOut: [...excluded, ...nestedModels(source.paths())],
   };
@@ -1222,7 +1273,15 @@ export async function loadFile(path: string): Promise<LoadedFile> {
   const model: ReadModel = {
     name: title,
     summary: glossary.summary,
-    contexts: [{ id, name: title, role: null, summary: glossary.summary, groups: glossary.groups }],
+    contexts: [
+      {
+        id,
+        name: title,
+        role: null,
+        summary: glossary.summary,
+        groups: glossary.groups,
+      },
+    ],
     externalSystems: [],
     contextRelationships: [],
     terms: glossary.terms.map((t) => ({ ...t, context: id })),
@@ -1257,7 +1316,10 @@ export function startModel(files: ModelFiles, options: StartOptions): NewFile[] 
   const contexts: { name: string; path: string }[] = found.map((path) => {
     const body = readFrontMatter(files.read(path) ?? "", path).body;
     const title = /^#\s+(.*)$/m.exec(body)?.[1].trim();
-    return { name: title || titled(path.split("/").at(-2) ?? name) || name, path };
+    return {
+      name: title || titled(path.split("/").at(-2) ?? name) || name,
+      path,
+    };
   });
 
   // A first glossary, when there is none or a directory was named for one.
