@@ -1,17 +1,37 @@
 ---
-title: Skills and ownership
-description: Decide who may change an accepted term and how to review an agent’s proposals.
+title: Working with an agent
+description: Install the Skills, ask your agent for each job and decide who may change an accepted term.
 ---
 
-A domain owner is a person who decides what a word means in a particular context. An agent can propose a term on its own. It needs a direct instruction from an owner to change an accepted definition or confirm a proposal.
+Clarity comes with five Skills. A Skill is a written procedure that a coding agent follows to do one job on the model. You ask in your own words, and the agent picks the Skill that fits.
 
-Clarity comes with four Skills, written procedures an agent follows, and one more that sets Clarity up. They are defined in its [Stewardship glossary](/Clarity/examples/clarity/#/context/stewardship).
+## Install the Skills
 
 ```sh
 clarity skills install
 ```
 
-That copies them into `.agents/skills/` and `.claude/skills/`. Then ask your agent to set Clarity up. It checks the command, starts the model, and offers to write the standing instructions into `AGENTS.md` or `CLAUDE.md`. `clarity skills show maintain` prints a Skill in full. What follows is each one in brief.
+That copies them into `.agents/skills/` and `.claude/skills/`. Commit them. Then ask your agent to set Clarity up. It checks the command, starts the model, and offers to write standing instructions into `AGENTS.md` or `CLAUDE.md`, so every later session knows the model is there. [Install](/Clarity/install/#set-up-your-agent) has the steps for each agent.
+
+## What to ask for
+
+| You say | The Skill | What changes |
+| --- | --- | --- |
+| “Set Clarity up in this repository.” | Set up | The standing instructions, and an empty model if there is none. |
+| “Migrate our glossary into Clarity.” | Migrate | The model. Every term comes in proposed. |
+| “We call a Stop a Port Call now.” | Maintain | The model first. The code follows. |
+| “Bring the code into line with the glossary.” | Synchronise | The code, never the model. |
+| “Take me through the Routing context.” | Review | The model, on the owner’s word. |
+
+Where your agent has short commands, each Skill has one, such as `/clarity-review` in Claude Code. `clarity skills show maintain` prints a Skill in full.
+
+## Who decides
+
+A domain owner is a person who decides what a word means in a particular context. An agent can propose a term on its own. It needs a direct instruction from an owner to change an accepted definition or confirm a proposal.
+
+So a term your agent adds arrives marked `proposed`, and stays that way until an owner confirms it. Run `clarity review` to see what’s waiting for you. These roles are defined in Clarity’s own [Stewardship glossary](/Clarity/examples/clarity/#/context/stewardship).
+
+What follows is each Skill in brief.
 
 ## Migrate
 

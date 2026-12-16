@@ -3,7 +3,19 @@ title: Adopting Clarity
 description: Move an existing glossary into the repository one context at a time.
 ---
 
-Start with a copy or a branch. [Install the CLI](/Clarity/getting-started/#install-from-source), open a terminal at the root of your repository and keep the original glossary available for comparison.
+Start with a copy or a branch. [Install Clarity](/Clarity/install/), open a terminal at the root of your repository and keep the original glossary available for comparison.
+
+## The short way
+
+If you use a coding agent, let it do the moving. Install the Skills, then ask.
+
+```sh
+clarity skills install
+```
+
+Say “Set Clarity up in this repository.” Your agent finds the glossary and takes the first step: a map, and a split into contexts for you to correct. Each time you ask it to carry on, it migrates one more context and stops. Every term comes in `proposed`, for an owner to confirm.
+
+The rest of this page explains what happens at each step, whether you or your agent does the work.
 
 ## Take an inventory
 
@@ -38,14 +50,56 @@ Moving those verbs into the keys, making each `_Avoid_` line a list item and dec
 
 ## Give agents standing instructions
 
-Put the following instructions in the file your coding agent reads at startup.
+Standing instructions tell an agent at the start of every session that the model is there. Your agent offers to write them when it [sets Clarity up](/Clarity/install/#set-up-your-agent). To add them yourself, print them and paste them into `AGENTS.md`, `CLAUDE.md` or whichever file your agent reads at startup.
 
-> Read the map and the glossary for the context you’re changing. Look up unfamiliar terms with `clarity term`. Mark new definitions proposed. Ask the domain owner before changing accepted language. Run `clarity lint` and report any new findings with your change.
+```sh
+clarity skills instructions
+```
 
-Use **Maintain** when a definition changes, **Synchronise** to bring the code into line and **Review** to resolve proposals. [Skills and ownership](/Clarity/skills/) explains who can make each decision. Git records the author of a commit. It cannot tell you who gave approval in a meeting.
+Use **Maintain** when a definition changes, **Synchronise** to bring the code into line and **Review** to resolve proposals. [Working with an agent](/Clarity/skills/) explains who can make each decision. Git records the author of a commit. It cannot tell you who gave approval in a meeting.
 
 ## Check pull requests
 
-Copy the [model workflow](https://github.com/nick-boey/Clarity/blob/main/docs/ci.md#clarity-in-another-repositorys-ci) into `.github/workflows/model.yml`. It checks out Clarity separately, installs its dependencies and runs `lint --github` to put findings beside changed lines. Errors fail the job, warnings and notes leave it green.
+With Clarity in your `package.json`, save this workflow to check the model on every pull request.
 
-Use a full Git checkout for `clarity comparison --base origin/main`. If the model lives below the root, pass `--model path/to/model` to both commands.
+```yaml title=".github/workflows/model.yml"
+name: Model
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the comparison needs the base branch
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+
+      - name: Check the model
+        run: npx clarity lint --github
+
+      - name: Say what the pull request changes in the model
+        if: ${{ !cancelled() }}
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          {
+            echo "### What this pull request changes in the model"
+            echo
+            echo '```'
+            npx clarity comparison --base "$BASE"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+```
+
+`lint --github` puts findings beside the changed lines. Errors fail the job, warnings and notes leave it green. The second step writes a summary of what the pull request changes in the model.
+
+The comparison needs a full Git checkout, which `fetch-depth: 0` gives it. If the model lives below the root, pass `--model path/to/model` to both commands.

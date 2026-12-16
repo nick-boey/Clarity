@@ -4,6 +4,31 @@ import Arrow from "./Arrow.astro";
 import { Icon } from "@astrojs/starlight/components";
 const base = import.meta.env.BASE_URL;
 const map = base + "examples/clarity/";
+
+// What a person runs, and then says to their agent, for each harness.
+// The Skills go to .agents/skills and .claude/skills, which between them these harnesses read.
+const install = ["npm install --save-dev clarity-ddd", "npx clarity skills install"];
+const words = "Set Clarity up in this repository.";
+const harnesses = [
+  { id: "claude-code", name: "Claude Code", run: install, then: "Then, in Claude Code:", ask: "/clarity-setup" },
+  {
+    id: "claude-desktop",
+    name: "Claude Desktop",
+    run: install,
+    then: "Then open the repository in the Code tab:",
+    ask: "/clarity-setup",
+  },
+  { id: "codex", name: "Codex", run: install, then: "Then, in Codex:", ask: "$clarity-setup" },
+  { id: "cursor", name: "Cursor", run: install, then: "Then, in the Agent chat:", ask: "/clarity-setup" },
+  { id: "copilot", name: "GitHub Copilot", run: install, then: "Then ask Copilot:", ask: words },
+  { id: "gemini", name: "Gemini CLI", run: install, then: "Then ask Gemini:", ask: words },
+  { id: "other", name: "Another agent", run: install, then: "Then ask your agent:", ask: words },
+  {
+    id: "none",
+    name: "No agent",
+    run: [install[0], "npx clarity init", "npx clarity lint"],
+  },
+];
 ---
 
 <div class="landscape">
@@ -11,17 +36,20 @@ const map = base + "examples/clarity/";
     <div class="splash">
       <div class="intro plateau">
         <h1 id="_top">
-          Check your
+          Get{" "}
+          <span class="word">
+            Clarity<span aria-hidden="true">Clarity</span>
+          </span>
           <br />
-          domain model<span>.</span>
+          on your Domain<span>.</span>
         </h1>
         <p>
-          Clarity reads Markdown glossaries in your repository. It flags missing terms, checks relationships and shows
-          how definitions change across commits.
+          Clarity keeps your team’s words beside the code, as Markdown glossaries that people and coding agents both
+          read. It flags missing terms, checks relationships and shows how definitions change across commits.
         </p>
         <div class="actions">
-          <a href={base + "getting-started/"}>
-            Read the docs <Icon name="right-arrow" size="19px" />
+          <a href={base + "quick-start/"}>
+            Quick start <Icon name="right-arrow" size="19px" />
           </a>
           <a href="https://github.com/nick-boey/Clarity">
             <Icon name="github" size="18px" />
@@ -37,20 +65,39 @@ const map = base + "examples/clarity/";
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 5l7 7-7 7m9 0h8" />
           </svg>
-          Clarity repository
-          <button aria-label="Copy lint command">
+          <label for="harness">Install for</label>
+          <select id="harness">
+            {harnesses.map((h) => (
+              <option value={h.id}>{h.name}</option>
+            ))}
+          </select>
+          <button aria-label="Copy the commands">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="9" y="9" width="12" height="12" rx="2" />
               <path d="M15 6V5a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2h1" />
             </svg>
           </button>
         </div>
-        <div>
-          <b aria-hidden="true">$</b> <span>npm run clarity -- lint</span>
-        </div>
-        <div>
-          <b>0 errors, 0 warnings, 0 notes</b> [Glossary&nbsp;Format]
-        </div>
+        {harnesses.map((h, i) => (
+          <div class="steps" data-harness={h.id} hidden={i > 0}>
+            {h.run.map((command) => (
+              <p>
+                <b aria-hidden="true">$</b> <code>{command}</code>
+              </p>
+            ))}
+            {h.ask && (
+              <>
+                <p class="then"># {h.then}</p>
+                <p>
+                  <b aria-hidden="true">›</b> <span>{h.ask}</span>
+                </p>
+              </>
+            )}
+          </div>
+        ))}
+        <a href={base + "install/"}>
+          Every way to install <Arrow />
+        </a>
       </div>
       <section class="models plateau" aria-labelledby="examples-title">
         <h2 class="tag" id="examples-title">
@@ -73,15 +120,40 @@ const map = base + "examples/clarity/";
   </div>
 </div>
 <script>
-  const screen = document.querySelector<HTMLElement>(".landscape")!;
-  const button = screen.querySelector("button")!;
+  const card = document.querySelector<HTMLElement>(".terminal")!;
+  const select = card.querySelector("select")!;
+  const button = card.querySelector("button")!;
+  const steps = Array.from(card.querySelectorAll<HTMLElement>(".steps"));
+  const key = "clarity-documentation-harness";
+
+  function show(id: string) {
+    for (const step of steps) step.hidden = step.dataset.harness !== id;
+  }
+  try {
+    const kept = localStorage.getItem(key);
+    if (kept && steps.some((step) => step.dataset.harness === kept)) select.value = kept;
+  } catch {
+    // The choice still works on this page when browser storage is disabled.
+  }
+  show(select.value);
+  select.addEventListener("change", () => {
+    show(select.value);
+    try {
+      localStorage.setItem(key, select.value);
+    } catch {
+      // Keep the current choice even if the browser can't save it.
+    }
+  });
+
   button.addEventListener("click", async () => {
     const icon = button.innerHTML;
+    const shown = steps.find((step) => !step.hidden)!;
+    const commands = Array.from(shown.querySelectorAll("code"), (code) => code.textContent);
     try {
-      await navigator.clipboard.writeText("npm run clarity -- lint");
+      await navigator.clipboard.writeText(commands.join("\n"));
       button.textContent = "Copied";
     } catch {
-      button.textContent = "Select command to copy";
+      button.textContent = "Select the commands to copy";
     }
     button.disabled = true;
     setTimeout(() => {

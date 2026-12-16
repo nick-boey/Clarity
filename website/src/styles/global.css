@@ -283,43 +283,49 @@ h4 {
   }
 }
 /* Keep one accessible name. Blend progressively softer impressions of the same text. */
-.mast .word {
+.word {
   position: relative;
   display: block;
   color: transparent;
   isolation: isolate;
 }
-.mast .word::before,
-.mast .word::after,
-.mast .word span {
+.intro .word {
+  display: inline-block;
+}
+.word::before,
+.word::after,
+.word span {
   position: absolute;
-  inset: -5px;
-  padding: 5px;
+  inset: -0.17em;
+  padding: 0.17em;
   color: var(--ink);
   pointer-events: none;
 }
-.mast .word::before,
-.mast .word::after {
+.word::before,
+.word::after {
   content: "Clarity";
 }
-.mast .word::before {
+.word::before {
   mask-image: linear-gradient(to left, #000, transparent 54%);
 }
-.mast .word span {
-  filter: blur(1.1px);
+.word span {
+  filter: blur(0.037em);
   mask-image: linear-gradient(to left, transparent, #000 50%, transparent);
 }
-.mast .word::after {
-  filter: blur(2.9px);
+.word::after {
+  filter: blur(0.097em);
   mask-image: linear-gradient(to left, transparent 37%, #000 94%);
 }
 .mast .word:hover {
   color: transparent;
 }
 @media (forced-colors: active) {
-  .mast .word::before,
-  .mast .word::after,
-  .mast .word span {
+  .word {
+    color: inherit;
+  }
+  .word::before,
+  .word::after,
+  .word span {
     display: none;
   }
 }
