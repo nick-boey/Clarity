@@ -71,13 +71,13 @@ clarity history                    # every commit that changed the model, newest
 clarity history --changes          # the same, with every change as a sentence
 clarity history --limit 5 --json
 clarity timeline "Former Name"     # one term's changes, commit by commit, whatever it was called
-clarity compare                    # the newest commit against the files as they are now
-clarity compare v1.0               # a commit against the files as they are now
-clarity compare v1.0 v2.0          # two commits, compared directly
-clarity compare --base main        # where this branch left main, against the newest commit
+clarity comparison                 # the newest commit against the files as they are now
+clarity comparison v1.0            # a commit against the files as they are now
+clarity comparison v1.0 v2.0       # two commits, compared directly
+clarity comparison --base main     # where this branch left main, against the newest commit
 ```
 
-`compare` shows where the model ended up and not each step on the way: a term added and then removed in between does not appear.
+`comparison` shows a Revision Comparison: where the model ended up and not each step on the way: a term added and then removed in between does not appear.
 
 ## In the site
 

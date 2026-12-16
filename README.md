@@ -27,7 +27,7 @@ npm run clarity -- verbs                # the verbs in use, to be merged over ti
 npm run clarity -- term Revision        # everything about one term
 npm run clarity -- history              # every commit that changed the model, and what it changed
 npm run clarity -- timeline Revision    # how one term has changed, commit by commit
-npm run clarity -- compare              # what has changed and is not yet committed
+npm run clarity -- comparison           # what has changed and is not yet committed
 npm run serve                           # the local site, at http://localhost:4600
 ```
 

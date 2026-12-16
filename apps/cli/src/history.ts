@@ -184,8 +184,8 @@ export async function timelineCommand({
   return 0;
 }
 
-/** clarity compare [from] [to]: every Model Change between two Revisions, or up to the Working Copy. */
-export async function compareCommand({
+/** clarity comparison [from] [to]: the Revision Comparison, every Model Change between two Revisions, or up to the Working Copy. */
+export async function comparisonCommand({
   translator,
   modelDir,
   model,

@@ -14,7 +14,7 @@ import {
   termGraphMermaid,
 } from "@clarity/viewing";
 import { githubAnnotations } from "./github.ts";
-import { compareCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
+import { comparisonCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
 
 const HELP = `Usage: clarity <command> [options]
 
@@ -32,14 +32,14 @@ const HELP = `Usage: clarity <command> [options]
   export                     The whole model as JSON (docs/model.md).
   history [--changes]        Every commit that changed the model, newest first, and what it changed.
   timeline <name>            How one term has changed, commit by commit, whatever it was called.
-  compare [from] [to]        What differs between two commits, or between a commit and the files now.
+  comparison [from] [to]     What differs between two commits, or between a commit and the files now.
   serve [--port 4600]        The local site, reloading when a model file changes.
 
   --model <dir>              Read the model from this directory, not the current one.
   --branch <name>            history, timeline, serve: follow this branch, not the one checked out.
   --rebuild                  history: forget what was kept and read every commit again.
   --limit <n>                history: show only the newest n commits.
-  --base <branch>            compare: start from where the commit left this branch.
+  --base <branch>            comparison: start from where the commit left this branch.
 `;
 
 /** What a format-specific command is given. */
@@ -149,8 +149,8 @@ export async function runCli({
       return telling(() => historyCommand(past));
     case "timeline":
       return telling(() => timelineCommand(past));
-    case "compare":
-      return telling(() => compareCommand(past));
+    case "comparison":
+      return telling(() => comparisonCommand(past));
     case "lint": {
       if (json) {
         print(JSON.stringify(diagnostics, null, 2));
