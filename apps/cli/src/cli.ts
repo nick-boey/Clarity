@@ -13,11 +13,13 @@ import {
   termCard,
   termGraphMermaid,
 } from "@clarity/viewing";
+import { githubAnnotations } from "./github.ts";
 import { compareCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
 
 const HELP = `Usage: clarity <command> [options]
 
-  lint [--json]              Check the model. Exits 1 when there are errors.
+  lint [--json|--github]     Check the model. Exits 1 when there are errors.
+                             --github prints each finding as an annotation for a pull request.
   contexts                   List the Bounded Contexts and external systems.
   map                        The Context Map, one sentence per relationship.
   terms [context]            List terms, grouped as the context groups them.
@@ -153,8 +155,15 @@ export async function runCli({
       if (json) {
         print(JSON.stringify(diagnostics, null, 2));
       } else {
-        for (const d of diagnostics)
-          print(`${d.severity.padEnd(7)} ${d.code.padEnd(30)} ${d.message}${location(d) ? `  (${location(d)})` : ""}`);
+        // On GitHub each Finding is an annotation, placed from the top of the checked-out repository.
+        if (flags.has("--github")) {
+          const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
+          for (const line of githubAnnotations(diagnostics, { modelDir, workspace })) print(line);
+        } else
+          for (const d of diagnostics)
+            print(
+              `${d.severity.padEnd(7)} ${d.code.padEnd(30)} ${d.message}${location(d) ? `  (${location(d)})` : ""}`,
+            );
         const count = (s: Severity): number => diagnostics.filter((d) => d.severity === s).length;
         print(`\n${count("error")} errors, ${count("warning")} warnings, ${count("info")} notes  [${format}]`);
       }
