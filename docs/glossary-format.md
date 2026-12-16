@@ -108,7 +108,8 @@ One paragraph that says what the domain is.
 ```
 
 - `glossary-format` says which edition of this format the model's files are written in. It is written in the front matter: the lines between two lines of `---` at the very top of the map, above its title. It is stated there once, for the whole model, and never in a glossary. This document describes version 1. Where it is missing, the files are read as the newest version that reads them without an error.
-- Only plain `key: value` lines of the front matter are read, and only that one key. Any other line there is left for other tools. A glossary may have front matter too; it is skipped.
+- Only plain `key: value` lines of the front matter are read. Any line there that Clarity gives no meaning is left for other tools. A glossary may have front matter too; it is skipped.
+- `checks` in the front matter names the [Checks](checks.md) to run against the code, separated by commas: `checks: avoided-words`. A key that begins with the name of a Check and a hyphen is an option of that Check: `avoided-words-skip: Path`. Without `checks`, no Check is run.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
 - A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership` and `separate-ways`.

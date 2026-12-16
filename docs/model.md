@@ -130,6 +130,10 @@ interface Translated {
   model: RawModel;
   diagnostics: Finding[];
   files?: string[];
+  /** For Checks: the directory each context's language applies to, the Checks asked for, and paths to leave alone. */
+  scopes?: { context: string; dir: string }[];
+  checks?: { check: string; options: Record<string, string>; source?: Source }[];
+  leftOut?: string[];
 }
 ```
 
@@ -144,6 +148,7 @@ The raw model is the shape above with three relaxations, so that a Translator st
 A finding is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
 The Translator reports what only it can know, such as a line it cannot read.
 `check()` in `packages/checking` then normalises the model and applies the Rules below.
+A [Check](checks.md) is not a Rule: it tests code against the model, runs only when the model's files ask for it, and has a command of its own.
 
 ## The Rules
 

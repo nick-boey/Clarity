@@ -3,7 +3,8 @@
 
 import { readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { check } from "@clarity/checking";
+import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
+import type { CheckAdapter } from "@clarity/checking";
 import { findTerms, index, verbs } from "@clarity/model";
 import type { Context, Finding, Model, Severity, Term, Translator } from "@clarity/model";
 import {
@@ -20,6 +21,7 @@ const HELP = `Usage: clarity <command> [options]
 
   lint [--json|--github]     Check the model. Exits 1 when there are errors.
                              --github prints each finding as an annotation for a pull request.
+  check [--json]             Run the Checks the model asks for against the code. Exits 1 when there are errors.
   contexts                   List the Bounded Contexts and external systems.
   map                        The Context Map, one sentence per relationship.
   terms [context]            List terms, grouped as the context groups them.
@@ -67,6 +69,8 @@ export interface CliOptions {
   argv?: string[];
   /** Extra, format-specific commands. */
   commands?: Record<string, Command>;
+  /** Further Check Adapters, beside the ones built in. */
+  checks?: CheckAdapter[];
 }
 
 const print = (text = "") => process.stdout.write(`${text}\n`);
@@ -94,6 +98,7 @@ export async function runCli({
   modelDir,
   argv = process.argv.slice(2),
   commands = {},
+  checks = [],
 }: CliOptions): Promise<number | undefined> {
   const { format, load } = translator;
   const [command, ...rest] = argv;
@@ -168,6 +173,29 @@ export async function runCli({
         print(`\n${count("error")} errors, ${count("warning")} warnings, ${count("info")} notes  [${format}]`);
       }
       return errors.length ? 1 : 0;
+    }
+    case "check": {
+      const asked = read.checks ?? [];
+      const { ran, findings } = await runChecks({
+        model,
+        dir: modelDir,
+        asked,
+        scopes: read.scopes ?? [],
+        leftOut: read.leftOut,
+        adapters: [...CHECK_ADAPTERS, ...checks],
+      });
+      if (json) {
+        print(JSON.stringify(findings, null, 2));
+      } else if (!asked.length) {
+        print("The model asks for no Check, so none was run.");
+        print(`The Checks are: ${[...new Set([...CHECK_ADAPTERS, ...checks].map((a) => a.check))].join(", ")}.`);
+      } else {
+        for (const d of findings)
+          print(`${d.severity.padEnd(7)} ${d.code.padEnd(30)} ${d.message}${location(d) ? `  (${location(d)})` : ""}`);
+        const count = (s: Severity): number => findings.filter((d) => d.severity === s).length;
+        print(`\n${count("error")} errors, ${count("warning")} warnings, ${count("info")} notes  [${ran.join(", ")}]`);
+      }
+      return findings.some((d) => d.severity === "error") ? 1 : 0;
     }
     case "contexts": {
       for (const c of model.contexts) {
