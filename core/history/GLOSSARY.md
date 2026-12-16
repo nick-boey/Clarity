@@ -29,6 +29,10 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: state
 - _State of_: **Revision**
 
+**Working Copy**: The **Clarity Domain Model** as its files stand now, including whatever has been changed and not yet committed. It is not a **Revision**, because no **Commit** holds it yet.
+- _Avoid_: Draft, Uncommitted model, Dirty model
+- _Is a_: **Clarity Domain Model** (Domain Modelling)
+
 ### What changed
 
 **Model Change**: One difference between two **Revision**s: a **Term** added, renamed, redefined, moved to another **Bounded Context** or given a new **Status**, or a **Relation** added or removed. Every difference between two Revisions is one Model Change or another, so that nothing changes unrecorded. In a **History**, each Model Change lies between a Revision and the one before it, and carries the **Commit** it was made in, and so who made it and when.
@@ -41,10 +45,10 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Avoid_: Identity, Thread, Stream
 - _follows_: exactly one **Term** (Domain Modelling)
 
-**Revision Comparison**: Every **Model Change** between the **Revision**s at two **Commit**s, worked out by comparing the two directly. It shows where the model ended up and not each step on the way: a **Term** added and then removed in between does not appear. The two Commits need not be on the **Mainline**, so it is how a branch is reviewed before it is merged: the branch's newest Commit is compared with the Commit at which it left the Mainline. The Model Changes of a **History** are those of comparing each Revision with the one before it.
+**Revision Comparison**: Every **Model Change** between the **Revision**s at two **Commit**s, or between a Revision and the **Working Copy**, worked out by comparing the two directly. It shows where the model ended up and not each step on the way: a **Term** added and then removed in between does not appear. The two Commits need not be on the **Mainline**, so it is how a branch is reviewed before it is merged: the branch's newest Commit is compared with the Commit at which it left the Mainline. Comparing the newest Commit with the Working Copy shows what has been changed and not yet committed. The Model Changes of a **History** are those of comparing each Revision with the one before it.
 - _Avoid_: Diff view, Compare, Changes report
-- _Status_: proposed
 - _compares two_: **Revision**
+- _compares_: at most one **Working Copy**
 - _has_: any number of **Model Change**
 
 ### Changes to a Term
