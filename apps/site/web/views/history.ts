@@ -2,7 +2,7 @@
 // Revision, newest first, with its Model Changes as sentences.
 
 import type { ModelChange, StoredRevision } from "@clarity/history/changes";
-import { changeCounts } from "@clarity/viewing";
+import { changeCounts, moveSentence } from "@clarity/viewing";
 import type { App } from "../app.ts";
 import { changeList, fold, revisionAnchor, shortHash, when } from "../changes.ts";
 import { h } from "../dom.ts";
@@ -202,6 +202,10 @@ function revision(app: App, r: StoredRevision): HTMLElement {
     ),
     r.unreadable
       ? h("p", { class: "rule-help" }, r.reason ?? "The Translator could not read the model’s files in full.")
-      : [h("p", { class: "rule-help" }, counts(r.changes)), changeBlock(app, r.changes, id, true)],
+      : [
+          r.moved ? h("p", { class: "rule-help" }, moveSentence(r.moved)) : null,
+          h("p", { class: "rule-help" }, counts(r.changes)),
+          changeBlock(app, r.changes, id, true),
+        ],
   );
 }

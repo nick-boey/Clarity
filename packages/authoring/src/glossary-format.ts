@@ -39,6 +39,9 @@ import type {
 import { slug } from "@clarity/model";
 import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
+import { rename } from "./writer.ts";
+
+export { fileLines, rename } from "./writer.ts";
 
 export type { LineSource, Section, SectionLine } from "./glossary-md.ts";
 
@@ -552,8 +555,9 @@ export function readGlossary(
       if (!reserved) {
         // Any other key is a verb. A slip in a reserved key would otherwise pass as one, so a key
         // that looks like a reserved one and has no term in bold after it is reported as the slip.
-        const guess = didYouMeanKey(a.key);
-        if (guess && (target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k))) {
+        const slip = target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k);
+        const guess = slip ? didYouMeanKey(a.key) : null;
+        if (guess) {
           report(
             "error",
             "unknown-annotation",
@@ -762,6 +766,11 @@ export function holdsModel(path: string): boolean {
   const name = parts.at(-1);
   if (name !== GLOSSARY_FILE && name !== MAP_FILE) return false;
   return !parts.slice(0, -1).some((part) => part === "node_modules" || part.startsWith("."));
+}
+
+/** The directories that hold a model, among the paths of model files: those with a map in them. */
+export function modelRoots(paths: string[]): string[] {
+  return paths.filter((p) => p === MAP_FILE || p.endsWith(`/${MAP_FILE}`)).map((p) => p.slice(0, -MAP_FILE.length));
 }
 
 /** The model files below a directory on disk. */
@@ -1223,7 +1232,6 @@ export async function loadFile(path: string): Promise<LoadedFile> {
   return { ...finish(model, diagnostics), sections: glossary.sections, text };
 }
 
-/** The Translator for the Glossary Format. */
 /** "order-taking" -> "Order Taking". */
 function titled(text: string): string {
   return text
@@ -1236,8 +1244,8 @@ function titled(text: string): string {
 /**
  * The files that start a model: a Glossary Map, and a first Glossary when there is none to list.
  * A Glossary that is already there is listed in the map and left as it is, which is how a
- * repository with glossaries and no map gets one. There is no Writer yet, so the text comes from
- * a template. Null when there is already a map.
+ * repository with glossaries and no map gets one. The Writer changes files that are there and makes no
+ * new ones, so the text comes from a template. Null when there is already a map.
  */
 export function startModel(files: ModelFiles, options: StartOptions): NewFile[] | null {
   const { contextDir } = options;
@@ -1309,11 +1317,14 @@ export function startModel(files: ModelFiles, options: StartOptions): NewFile[] 
   return out;
 }
 
+/** The Translator for the Glossary Format. */
 export const translator: Translator = {
   format: FORMAT,
   load,
   read,
   holdsModel,
+  modelRoots,
+  writer: { rename },
   versions: FORMAT_VERSIONS,
   start: (dir, options) => startModel(filesOnDisk(dir), options),
 };

@@ -462,6 +462,13 @@ export interface StoredRevision {
   unreadable?: true;
   /** The first thing the Translator could not read, in its own words. */
   reason?: string;
+  /**
+   * The model's directory at this Commit, relative to the top of the repository, when it is not
+   * the directory the model is in now: "" at the top, otherwise ending in "/".
+   */
+  dir?: string;
+  /** Where the model's directory moved from and to, when this is the first Revision read from a new place. */
+  moved?: { from: string; to: string };
   changes: ModelChange[];
 }
 

@@ -16,7 +16,7 @@ The words used here are defined in [`packages/history/GLOSSARY.md`](../packages/
 - **Revisions.** Only a commit that changed a model file gives a Revision. The Translator reads the files as that commit holds them, straight from Git, without checking anything out.
 - **Unreadable.** A Revision whose files the Translator reports an error in is Unreadable. It is listed with the reason and has no changes. The Revisions on either side of it are compared with each other, so what changed across it is told at the next commit that reads.
 - **No model at all.** A commit that holds no model file is a model with nothing in it, so the first Revision adds every term it has.
-- **Where the model is.** The model's directory is the one Clarity is run in, or `--model`. Commits in which the model lay somewhere else in the repository are Unreadable.
+- **Where the model is.** The model's directory is the one Clarity is run in, or `--model`. Where a commit holds no model there and holds one somewhere else in the repository, the model is taken to have moved, and is read from where it was. If several directories held a model then, the one followed is the one that shares most files with the model at the next commit: files that Git says were renamed into it, or that hold the same text. A directory that shares none held another model, so this model began later. The first Revision read from a new place says that the model moved, and from where to where. A term keeps its Lineage across the move.
 - **Shallow clones.** Where only the newest commits were fetched, the History starts later than it began, and says so.
 
 ## Model Changes
@@ -59,9 +59,10 @@ A relation written before the term it points at existed is the same relation onc
 Reading every commit again each time would be slow in a long-lived repository, so what is read is kept.
 
 - **Where.** By default in a file among Git's own, `.git/clarity/history-<directory>-<branch>.jsonl`. It is never committed and can be deleted at any time.
-- **What.** A header, then one line of JSON for each Revision with its commit and its Model Changes, in order, and a line for the Checkpoint each time it moves. Lines are only ever added. Authors' names are kept; their addresses are not.
+- **What.** A header, then one line of JSON for each Revision with its commit and its Model Changes, in order, and a line for the Checkpoint each time it moves. A Revision read from another directory than the model is in now says which (`dir`), and the first one read from a new place says where the model moved from and to (`moved`). Lines are only ever added. Authors' names are kept; their addresses are not.
 - **Catch Up.** Each time the History is asked for, the commits made since the Checkpoint are read and added. Nothing else is read again.
-- **Rebuild.** The store is emptied and every commit read again when `--rebuild` asks, when the Checkpoint is no longer on the Mainline because commits were rewritten, when the file cannot be read, and when it was written by a Clarity that reads commits differently.
+- **Rebuild.** The store is emptied and every commit read again when `--rebuild` asks, when the Checkpoint is no longer on the Mainline because commits were rewritten, when the file cannot be read, when it was written by a Clarity that reads commits differently, and when the model's directory is not the one the store was built for. A model that has moved is therefore read again once, from its new directory.
+- **How a long history is read.** Git is asked once which commits there are and which files each of them changed. The files of each commit are then read through one Git process that stays open, and a directory that a commit did not change is not read again. On a terminal, a read that takes more than a second says how far it has got. `node packages/history/test/measure.ts` generates a repository with 400 commits and times a Rebuild of it.
 - **Another place.** A store is anything that implements `HistoryStore`: `read`, `append` and `clear`. `fileStore` and `memoryStore` are the two that exist.
 
 ## Commands
@@ -97,6 +98,9 @@ const history = await openHistory({ dir: ".", translator });
 history.revisions;                       // each commit, with its Model Changes
 history.lineages;                        // each term followed through time
 history.lineageOf.get("history/revision"); // the Lineage of a term in the model now
+
+// A long read can say how far it has got.
+await openHistory({ dir: ".", translator, onProgress: (read, toRead) => {} });
 
 const comparison = await compareRevisions({ dir: ".", translator, base: "main" });
 ```
