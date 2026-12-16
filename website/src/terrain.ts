@@ -1,3 +1,5 @@
+import { ridgeHeight } from "./ridge";
+
 // A repeatable relief map. Sample elevation on a coarse grid, then interpolate it
 // at display resolution so the narrow contour lines stay smooth on dense screens.
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -23,7 +25,7 @@ function plateau(element: Element, origin: DOMRect) {
   const cx = box.x - origin.x + box.width / 2;
   const cy = box.y - origin.y + box.height / 2;
   return (x: number, y: number) => {
-    // Distance to a rounded rectangle. Inside it, the land is perfectly level.
+    // Distance to a rounded rectangle. Inside it, only low relief remains.
     const dx = Math.max(0, Math.abs(x - cx) - box.width / 2 + radius);
     const dy = Math.max(0, Math.abs(y - cy) - box.height / 2 + radius);
     return Math.sqrt(dx * dx + dy * dy) - radius - padding;
@@ -49,7 +51,7 @@ export function drawTerrain(screen: HTMLElement) {
         y = row * step;
       const u = (x + box.x - map.x) / map.width;
       const v = (y + box.y - map.y) / map.height;
-      const ridge = Math.exp(-(((u - 0.52) * 2.2) ** 2 + ((v - 0.49) * 2.25) ** 2));
+      const ridge = ridgeHeight(u, v);
       const roughness =
         noise(x / 148, y / 148) * 13 +
         noise(x / 64, y / 64) * 5 +
@@ -59,7 +61,14 @@ export function drawTerrain(screen: HTMLElement) {
       let distance = Infinity;
       for (const flat of flats) distance = Math.min(distance, flat(x, y));
       const slope = smooth(Math.min(1, Math.max(0, (distance + roughness * 1.6) / (mobile ? 56 : 86))));
-      field[row * columns + col] = mix(0.45, 8.5 + roughness + ridge * (mobile ? 12 : 20), slope);
+      // A few faint, irregular steps remain under the typography.
+      const lowland = 2.6 + 0.22 * roughness + noise(x / 71, y / 71) * 1.8;
+      const range = mobile ? 10 : 16;
+      const hill = 8.5 + roughness + range * Math.exp(-((u - 0.5) ** 2 + (v - 0.5) ** 2) * 5);
+      // Blend the noisy relief into the exact path elevation near the ridge.
+      const contour = (mobile ? 12 : 17) + range * ridge;
+      const relief = mix(contour, hill, smooth(Math.min(1, Math.abs(ridge) * 2.7)));
+      field[row * columns + col] = mix(lowland, relief, slope);
     }
   }
   const brush = canvas.getContext("2d")!;
@@ -82,8 +91,9 @@ export function drawTerrain(screen: HTMLElement) {
         dy = mix(c - a, d - b, fx);
       const major = Math.round(z) % 5 === 0;
       const distance = (Math.abs(z - Math.round(z)) * step) / Math.max(0.005, Math.sqrt(dx * dx + dy * dy));
-      const line = Math.max(0, 1 - distance / (major ? 1.15 : 0.8)) * (major ? 0.52 : 0.3);
-      const tint = Math.min(1, Math.max(0, z / 32));
+      const strength = mix(0.24, 1, smooth(Math.min(1, Math.max(0, (z - 4) / 5))));
+      const line = Math.max(0, 1 - distance / (major ? 1.15 : 0.8)) * (major ? 0.52 : 0.3) * strength;
+      const tint = Math.min(1, Math.max(0, (z - 2) / 30));
       const p = (py * width + px) * 4;
       image.data[p] = mix(252 - 80 * tint, 57, line);
       image.data[p + 1] = mix(248 - 44 * tint, 83, line);

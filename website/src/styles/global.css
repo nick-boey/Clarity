@@ -175,12 +175,12 @@ h4 {
   mask-image: linear-gradient(to right, #000, transparent 54%);
 }
 .mast .word span {
-  filter: blur(0.72px);
+  filter: blur(1.1px);
   mask-image: linear-gradient(to right, transparent, #000 50%, transparent);
 }
 .mast .word::after {
-  filter: blur(1.48px);
-  mask-image: linear-gradient(to right, transparent 42%, #000);
+  filter: blur(2.9px);
+  mask-image: linear-gradient(to right, transparent 37%, #000 94%);
 }
 .mast .word:hover {
   color: transparent;

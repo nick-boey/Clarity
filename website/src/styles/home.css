@@ -54,20 +54,11 @@ html[data-has-hero] {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--rust);
-  display: flex;
-  align-items: center;
-  gap: 13px;
-}
-.intro .tag::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  background: currentColor;
 }
 .intro h1 {
   font: 680 clamp(48px, 5.5vw, 81px)/1 var(--display);
   letter-spacing: -0.066em;
-  margin: 24px 0;
+  margin: 0 0 24px;
 }
 .intro h1 span,
 .models span {
@@ -113,36 +104,44 @@ html[data-has-hero] {
   width: 50%;
   overflow: visible;
 }
-.routes path {
-  stroke: #a34425;
-  stroke-width: 2;
-  fill: none;
-  stroke-dasharray: 5 5;
-}
-.routes circle {
-  fill: var(--paper);
-  stroke: var(--rust);
-  stroke-width: 2;
-}
-.routes circle + circle {
-  fill: var(--rust);
-  stroke: none;
-}
+
 .routes text {
-  font: 650 20px var(--display);
-  letter-spacing: -0.03em;
-  fill: #283b32;
-  paint-order: stroke;
-  stroke: var(--paper);
+  text-anchor: middle;
+  fill: #263d32;
+}
+.routes .edge polyline {
+  fill: none;
+  stroke: var(--rust);
+  stroke-width: 2.5;
   stroke-linejoin: round;
-  stroke-width: 7;
 }
-.routes a:is(:hover, :focus-visible) text {
+.routes .edge {
+  font: 540 16px var(--sl-font-mono);
+}
+.routes .node rect {
+  fill: var(--paper);
+  stroke: #52665c;
+  stroke-width: 1.6;
+}
+.routes .node text {
+  font: 630 21px var(--display);
+  letter-spacing: -0.03em;
+}
+.routes .focus rect {
+  fill: #364f41;
+  stroke: #364f41;
+}
+.routes .focus text {
+  fill: var(--paper);
+}
+.routes .node:hover rect,
+.routes .node:focus-visible rect {
   fill: var(--rust);
-  text-decoration: underline;
+  stroke: var(--rust);
 }
-.routes a:is(:hover, :focus-visible) circle:first-child {
-  stroke-width: 5;
+.routes .node:hover text,
+.routes .node:focus-visible text {
+  fill: white;
 }
 .terminal {
   width: 53%;
@@ -243,14 +242,11 @@ html[data-has-hero] {
   .intro h1 {
     font-size: clamp(40px, 10vw, 66px);
   }
-  .routes text {
-    font-size: 23px;
-  }
 }
 @media (max-width: 520px) {
   .intro h1 {
     font-size: 11.1vw;
-    margin: 18px 0;
+    margin-bottom: 18px;
   }
   .intro p {
     font-size: 15px;
@@ -274,11 +270,13 @@ html[data-has-hero] {
   .models a {
     font-size: 20px;
   }
-  .routes text {
-    font-size: 25px;
+  .routes .edge {
+    font-size: 19px;
+  }
+  .routes .node text {
+    font-size: 23px;
   }
   .tag {
     font-size: 11px;
-    gap: 9px;
   }
 }

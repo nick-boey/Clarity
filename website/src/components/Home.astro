@@ -1,16 +1,9 @@
 ---
+import TermMap from "./TermMap.astro";
 import Arrow from "./Arrow.astro";
 import { Icon } from "@astrojs/starlight/components";
 const base = import.meta.env.BASE_URL;
 const map = base + "examples/clarity/";
-const contexts = [
-  ["Domain Modelling", "model", 315, 230],
-  ["Authoring", "authoring", 115, 140],
-  ["Checking", "checking", 343, 72],
-  ["History", "history", 106, 338],
-  ["Viewing", "viewing", 465, 365],
-  ["Stewardship", "stewardship", 535, 161],
-] as const;
 ---
 
 <div class="landscape">
@@ -18,9 +11,6 @@ const contexts = [
   <div class="sheet">
     <div class="splash">
       <div class="intro plateau">
-        <div class="tag">
-          Open source <span>/</span> Node.js 22.18+
-        </div>
         <h1 id="_top">
           Check your
           <br />
@@ -40,18 +30,7 @@ const contexts = [
           </a>
         </div>
       </div>
-      <svg class="routes" viewBox="0 0 640 440" role="group" aria-label="Explore Clarity's contexts">
-        <path d="M115 140 Q210 159 315 230 Q452 255 535 161 M106 338 Q216 300 315 230 Q394 168 343 72 Q465 72 535 161 Q556 273 465 365 Q382 320 315 230 M115 140 Q68 232 106 338 Q240 437 465 365 M343 72 Q201 54 115 140" />
-        {contexts.map(([name, id, x, y]) => (
-          <a href={map + "#/context/" + id} transform={`translate(${x} ${y})`} aria-label={name}>
-            <circle r={id === "model" ? 15 : 8} />
-            <circle r={id === "model" ? 8 : 3.5} />
-            <text y={y > 200 ? 40 : -21} text-anchor="middle">
-              {name}
-            </text>
-          </a>
-        ))}
-      </svg>
+      <TermMap />
     </div>
     <div class="bottom" id="examples">
       <div class="terminal plateau">
@@ -71,7 +50,7 @@ const contexts = [
           <b aria-hidden="true">$</b> <span>npm run clarity -- lint</span>
         </div>
         <div>
-          <b>0 errors, 0 warnings, 0 notes</b> &nbsp;[Glossary Format]
+          <b>0 errors, 0 warnings, 0 notes</b> [Glossary&nbsp;Format]
         </div>
       </div>
       <section class="models plateau" aria-labelledby="examples-title">
