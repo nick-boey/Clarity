@@ -4,7 +4,12 @@ import { exportSite } from "./export.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const repo = "https://github.com/nick-boey/Clarity/blob/main";
-const specs = { "glossary-format": "Glossary specification", model: "Domain model", history: "History internals" };
+const specs = {
+  "glossary-format": "Glossary specification",
+  model: "Domain model",
+  history: "History internals",
+  checks: "Checks",
+};
 const target = resolve(root, "website/src/content/docs/spec");
 await mkdir(target, { recursive: true });
 for (const [name, title] of Object.entries(specs)) {
@@ -12,7 +17,7 @@ for (const [name, title] of Object.entries(specs)) {
   const body = original
     .replace(/^# .+\n/, "")
     .replaceAll("](../", `](${repo}/`)
-    .replace(/\]\((history|model|glossary-format)\.md\)/g, "](/Clarity/spec/$1/)")
+    .replace(/\]\((history|model|glossary-format|checks)\.md\)/g, "](/Clarity/spec/$1/)")
     .replaceAll("](screenshots/", "](../../../../../docs/screenshots/");
   await writeFile(resolve(target, name + ".md"), `---\ntitle: ${title}\n---\n${body}`);
 }

@@ -21,7 +21,7 @@ Put flags after the command. All commands accept `--model <dir>` to read a diffe
 
 ## check
 
-`clarity check` runs the Checks the model asks for against the code. A model asks for one in the front matter of its map, as in `checks: avoided-words`; with none asked for, nothing runs. Each finding has the file and line of the name it is about. Exit status 1 means there were errors. Use `--json` for an array of findings. See [Checks](https://github.com/nick-boey/Clarity/blob/main/docs/checks.md).
+`clarity check` runs the Checks the model asks for against the code. A model asks for one in the front matter of its map, as in `checks: avoided-words`; with none asked for, nothing runs. Each finding has the file and line of the name it is about. Exit status 1 means there were errors. Use `--json` for an array of findings. See [Checks](/Clarity/spec/checks/).
 
 ```text
 The model asks for no Check, so none was run.
