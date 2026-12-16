@@ -14,8 +14,9 @@ import {
   termGraphMermaid,
 } from "@clarity/viewing";
 import { compareCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
+import { skillsCommand } from "./skills.ts";
 
-const HELP = `Usage: clarity <command> [options]
+export const HELP = `Usage: clarity <command> [options]
 
   lint [--json]              Check the model. Exits 1 when there are errors.
   contexts                   List the Bounded Contexts and external systems.
@@ -32,12 +33,18 @@ const HELP = `Usage: clarity <command> [options]
   timeline <name>            How one term has changed, commit by commit, whatever it was called.
   compare [from] [to]        What differs between two commits, or between a commit and the files now.
   serve [--port 4600]        The local site, reloading when a model file changes.
+  skills                     The Skills that come with Clarity, for an agent to follow.
+  skills show <name>         One Skill in full.
+  skills install             Put the Skills, and the standing instructions for agents, into a repository.
 
   --model <dir>              Read the model from this directory, not the current one.
   --branch <name>            history, timeline, serve: follow this branch, not the one checked out.
   --rebuild                  history: forget what was kept and read every commit again.
   --limit <n>                history: show only the newest n commits.
   --base <branch>            compare: start from where the commit left this branch.
+  --repository <dir>         skills install: the repository to install into, not the current directory.
+  --dir <dir>                skills install: put the Skills here, not in .agents/skills and .claude/skills.
+  --instructions <file>      skills install: put the standing instructions here, not in AGENTS.md.
 `;
 
 /** What a format-specific command is given. */
@@ -115,6 +122,9 @@ export async function runCli({
     if (Object.keys(commands).length) print(`\nFormat-specific commands: ${Object.keys(commands).join(", ")}`);
     return 0;
   }
+
+  // The Skills are Clarity's own and need no model to be read.
+  if (command === "skills") return skillsCommand(rest, print);
 
   const loadChecked = async (): Promise<{ model: Model; diagnostics: Finding[] }> => check(await load(modelDir));
 

@@ -1,0 +1,135 @@
+// The Skills that come with Clarity, and how they are put into a Repository.
+//
+//   skills/ground-rules.md            what every Skill shares, written once
+//   skills/standing-instructions.md   the short block for a Repository's AGENTS.md
+//   skills/<name>/SKILL.md            one Skill, with a line that marks where the ground rules go
+//
+// A Skill is installed as one file with the ground rules already in it, so that an Agent
+// reads everything it needs in one place.
+
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HOME = fileURLToPath(new URL("../skills/", import.meta.url));
+
+/** The line in a Skill's source that the ground rules take the place of. */
+export const GROUND_RULES_MARK = "<!-- clarity:ground-rules -->";
+
+/** The lines that the standing instructions are kept between in a Repository's own file. */
+export const BLOCK_BEGIN = "<!-- clarity:begin -->";
+export const BLOCK_END = "<!-- clarity:end -->";
+
+/** Where Skills are installed when no directory is named: the shared place, and Claude Code's. */
+export const SKILL_DIRECTORIES = [".agents/skills", ".claude/skills"];
+
+/** The files an Agent reads at the start of every session, in the order they are looked for. */
+export const INSTRUCTION_FILES = ["AGENTS.md", "CLAUDE.md"];
+
+export interface Skill {
+  /** The name an Agent finds it by, which is also the name of its directory. */
+  name: string;
+  /** What the Skill does and when to reach for it. An Agent chooses a Skill by this alone. */
+  description: string;
+  /** The whole Skill as it is installed: front matter, then the procedure with the ground rules in it. */
+  text: string;
+}
+
+const read = (path: string): string => readFileSync(path, "utf8");
+
+/** What every Skill shares. */
+export function groundRules(): string {
+  return read(join(HOME, "ground-rules.md")).trim();
+}
+
+/** The standing instructions, without the lines that mark where they begin and end. */
+export function standingInstructions(): string {
+  return read(join(HOME, "standing-instructions.md")).trim();
+}
+
+/** The `key: value` lines between the two `---` lines at the top of a file. */
+function frontMatter(text: string, file: string): Record<string, string> {
+  const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!match) throw new Error(`${file} has no front matter.`);
+  const values: Record<string, string> = {};
+  for (const line of match[1].split("\n")) {
+    const at = line.indexOf(":");
+    if (at > 0) values[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  return values;
+}
+
+/** Every Skill that comes with Clarity, in the order of their names. */
+export function skills(): Skill[] {
+  const rules = groundRules();
+  return readdirSync(HOME, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .toSorted()
+    .map((directory) => {
+      const file = join(HOME, directory, "SKILL.md");
+      const source = read(file);
+      const { name, description } = frontMatter(source, file);
+      if (name !== directory) throw new Error(`${file} is named "${name}", and must be named after its directory.`);
+      if (!description) throw new Error(`${file} has no description.`);
+      if (source.split(GROUND_RULES_MARK).length !== 2)
+        throw new Error(`${file} must have the line ${GROUND_RULES_MARK} exactly once.`);
+      return { name, description, text: source.replace(GROUND_RULES_MARK, rules) };
+    });
+}
+
+/** The standing instructions put into a file's text, with everything else in it left as it was. */
+export function withStandingInstructions(text: string): string {
+  const block = `${BLOCK_BEGIN}\n${standingInstructions()}\n${BLOCK_END}`;
+  const begin = text.indexOf(BLOCK_BEGIN);
+  const end = text.indexOf(BLOCK_END);
+  if (begin >= 0 && end > begin) return text.slice(0, begin) + block + text.slice(end + BLOCK_END.length);
+  if (!text.trim()) return `${block}\n`;
+  return `${text.replace(/\n*$/, "\n\n")}${block}\n`;
+}
+
+/** One file that an installation wrote, or found already as it should be. */
+export interface Installed {
+  /** The file, relative to the Repository. */
+  file: string;
+  outcome: "added" | "updated" | "unchanged";
+}
+
+export interface InstallOptions {
+  /** The Repository to install into. */
+  repository: string;
+  /** The directories to put the Skills in, relative to the Repository. */
+  directories?: string[];
+  /** The files to put the standing instructions in, relative to the Repository. */
+  instructions?: string[];
+}
+
+/**
+ * Put the Skills and the standing instructions into a Repository. Running it again brings them
+ * up to date. A Skill's file is replaced whole; in a file of standing instructions only the
+ * lines between the two marks are.
+ */
+export function install({ repository, directories, instructions }: InstallOptions): Installed[] {
+  const written: Installed[] = [];
+  const write = (file: string, text: (before: string) => string): void => {
+    const path = join(repository, file);
+    const before = existsSync(path) ? read(path) : null;
+    const after = text(before ?? "");
+    if (before !== after) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, after);
+    }
+    written.push({ file, outcome: before === null ? "added" : before === after ? "unchanged" : "updated" });
+  };
+
+  for (const directory of directories?.length ? directories : SKILL_DIRECTORIES) {
+    for (const skill of skills()) write(join(directory, skill.name, "SKILL.md"), () => skill.text);
+  }
+
+  // Every file of instructions the Repository already has; AGENTS.md when it has none.
+  const present = INSTRUCTION_FILES.filter((file) => existsSync(join(repository, file)));
+  const files = instructions?.length ? instructions : present.length ? present : [INSTRUCTION_FILES[0]];
+  for (const file of files) write(file, withStandingInstructions);
+
+  return written;
+}

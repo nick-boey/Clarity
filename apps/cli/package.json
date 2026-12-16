@@ -16,6 +16,7 @@
     "@clarity/history": "*",
     "@clarity/model": "*",
     "@clarity/site": "*",
+    "@clarity/stewardship": "*",
     "@clarity/viewing": "*"
   }
 }
