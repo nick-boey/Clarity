@@ -126,9 +126,9 @@ To publish a browsable copy with history, install the [documentation dependencie
 Revision  [History]  3 changes in 1 commit
 ```
 
-## compare
+## comparison
 
-`clarity compare` compares HEAD with the working copy. Give one commit to change the starting point or two to compare commits directly, as in `clarity compare HEAD~1 HEAD`. Use `clarity compare --base origin/main` to start where your branch diverged, and optionally add the ending commit. `--json` includes both revisions and the changes.
+`clarity comparison` shows what changed between HEAD and the working copy. Give one commit to change the starting point or two to compare commits directly, as in `clarity comparison HEAD~1 HEAD`. Use `clarity comparison --base origin/main` to start where your branch diverged, and optionally add the ending commit. `--json` includes both revisions and the changes.
 
 ```text
 Nothing in the model changed.
