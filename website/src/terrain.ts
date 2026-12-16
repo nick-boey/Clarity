@@ -91,7 +91,7 @@ export function drawTerrain(screen: HTMLElement) {
         dy = mix(c - a, d - b, fx);
       const major = Math.round(z) % 5 === 0;
       const distance = (Math.abs(z - Math.round(z)) * step) / Math.max(0.005, Math.sqrt(dx * dx + dy * dy));
-      const strength = mix(0.24, 1, smooth(Math.min(1, Math.max(0, (z - 4) / 5))));
+      const strength = mix(0.4, 1, smooth(Math.min(1, Math.max(0, (z - 4) / 5))));
       const line = Math.max(0, 1 - distance / (major ? 1.15 : 0.8)) * (major ? 0.52 : 0.3) * strength;
       const tint = Math.min(1, Math.max(0, (z - 2) / 30));
       const p = (py * width + px) * 4;
