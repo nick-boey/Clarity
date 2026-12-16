@@ -108,11 +108,15 @@ Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` ru
 
 `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`.
 For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the order of `upstream` and `downstream` carries no meaning.
+A relationship always has two ends, each one context or external system. A context that is related to every other in the same way has one relationship with each of them; an Authored Format may give a short way to write that (the Glossary Format has `every other context`), and the Translator writes it out.
 `separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
+Each pattern is spelt one way.
+For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
+`patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
 
 ## What a Translator hands over
 
-A Translator reads one Authored Format. It is an object of four parts:
+A Translator reads one Authored Format. It is an object of four parts, and two more that it need not have:
 
 ```ts
 export interface Translator {
@@ -124,16 +128,25 @@ export interface Translator {
   read: (files: ModelFiles) => Promise<Translated>;
   /** Whether a path is one of the files this format keeps a model in. */
   holdsModel: (path: string) => boolean;
+  /** The directories a model is kept in, among the paths of model files. Optional. */
+  modelRoots?: (paths: string[]) => string[];
+  /** Writes changes to a model back into its files. A Translator need not have one. */
+  writer?: Writer;
 }
 
 interface Translated {
   model: RawModel;
   diagnostics: Finding[];
   files?: string[];
+  /** For Checks: the directory each context's language applies to, the Checks asked for, and paths to leave alone. */
+  scopes?: { context: string; dir: string }[];
+  checks?: { check: string; options: Record<string, string>; source?: Source }[];
+  leftOut?: string[];
 }
 ```
 
 `read` and `holdsModel` are what let [History](history.md) read the model as it stood at any commit, without checking the commit out.
+`modelRoots` is what lets it follow a model whose directory has moved: for the Glossary Format, a model is kept in each directory that has a `GLOSSARY-MAP.md`. With a Translator that has none, History reads only the directory the model is in now.
 
 The raw model is the shape above with three relaxations, so that a Translator stays small:
 
@@ -141,9 +154,33 @@ The raw model is the shape above with three relaxations, so that a Translator st
 - A relation `target`, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name, resolved in the declaring term's context first, then in any other context if exactly one defines it) or `"routing/Itinerary"` (context id or name, a slash, then the term name).
 - `status` defaults to `accepted`, `kind` to `concept`, `avoid` and `relations` to empty.
 
+### The Writer
+
+A Writer is the part of a Translator that writes to the files. So far it does one thing:
+
+```ts
+export interface Writer {
+  /** Gives a term a new name everywhere the model uses it. */
+  rename: (files: ModelFiles, rename: { term: string; to: string }) => Promise<Written>;
+}
+
+interface Written {
+  files: Record<string, string>;   // the new text of each file that changed, by path
+  changed: WrittenLine[];          // { file, line, what } for each line changed
+  leftAlone: WrittenLine[];        // lines that still say the old name in plain words
+  refused?: string;                // why nothing was changed, when the rename was refused
+}
+```
+
+A Writer writes nothing to disk: it is given the files and gives back the new text of those that changed, and `clarity rename` writes them.
+A file it is not asked to change comes back as it was.
+The Writer for the Glossary Format does not print a file from the model. It rewrites the lines that state what changed and leaves every other line, and every line ending, alone.
+Writing a whole model out, which would move a model from one format to another, is not built.
+
 A finding is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
 The Translator reports what only it can know, such as a line it cannot read.
 `check()` in `packages/checking` then normalises the model and applies the Rules below.
+A [Check](checks.md) is not a Rule: it tests code against the model, runs only when the model's files ask for it, and has a command of its own.
 
 ## The Rules
 
@@ -162,7 +199,14 @@ The Translator reports what only it can know, such as a line it cannot read.
 | `avoid-collides` | warning | A word listed under `avoid` is itself a term in the same context. |
 | `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
 | `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
-| `orphan-term` | warning | A term takes part in no relation and no definition mentions it. |
+| `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
 | `proposed-term` | info | A term is still `proposed`. |
+
+### A model that has no relations yet
+
+A glossary brought in from elsewhere usually has terms and definitions and no relations, so almost every term in it is an orphan.
+`orphan-term` therefore reports a context that states no relation once, with the number of its terms that nothing mentions, and the Findings that matter more are not buried.
+As soon as one term of the context states a relation, each remaining orphan of that context is reported on its own.
+Nothing is switched off and nothing has to be switched back on.

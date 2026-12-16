@@ -112,7 +112,7 @@ jobs:
             echo "### What this pull request changes in the model"
             echo
             echo '```'
-            node .clarity/apps/cli/bin/clarity.ts compare --base "$BASE"
+            node .clarity/apps/cli/bin/clarity.ts comparison --base "$BASE"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 ```
@@ -120,7 +120,7 @@ jobs:
 Where the model is not at the top of the repository, add `--model <dir>` to both commands.
 
 - **`clarity lint --github`** prints each Finding as an annotation. GitHub shows it in the pull request against the file and line it is about: an Error as an error, a Warning as a warning, a Note as a notice. The step fails when there is an Error, and only then.
-- **`clarity compare --base`** is the Revision Comparison between the commit at which the pull request left its base branch and the pull request as it is. The reviewer reads "Quay Time was renamed from Dwell Time", not a difference between two texts.
+- **`clarity comparison --base`** is the Revision Comparison between the commit at which the pull request left its base branch and the pull request as it is. The reviewer reads "Quay Time was renamed from Dwell Time", not a difference between two texts.
 
 GitHub shows no more than ten annotations of each kind from one step. The log of the step always has every Finding.
 

@@ -88,62 +88,76 @@ export async function commitAt(repository: GitRepository, name: string): Promise
   return readCommit(out.trim());
 }
 
-/** A Commit of a Mainline that changed a model file, and what it changed. */
-export interface MainlineCommit {
+/** A commit of a Mainline, with the paths it changed, relative to the top of the repository. */
+export interface CommitChanges {
   commit: Commit;
-  /**
-   * The model files this Commit changed, by path below the model's directory: the name Git gives
-   * the new contents, or null where the file is no longer there.
-   */
-  changed: Map<string, string | null>;
+  changed: string[];
+}
+
+/**
+ * The commits of a Mainline that changed something below `within`, oldest first, each with the paths
+ * it changed: from `tip` back to the first commit, or back to `since` and not including it, taking
+ * the first parent at every merge.
+ */
+export async function mainlineChanges(
+  repository: GitRepository,
+  tip: string,
+  since?: string | null,
+  within: string = repository.prefix,
+): Promise<CommitChanges[]> {
+  const out = await text(repository.root, [
+    "log",
+    "--first-parent",
+    "--diff-merges=first-parent",
+    "--no-renames",
+    "--name-only",
+    "--reverse",
+    `--format=${RECORD}${COMMIT_FORMAT}${FIELD}`,
+    since ? `${since}..${tip}` : tip,
+    "--",
+    within || ".",
+  ]);
+  return out
+    .split(RECORD)
+    .slice(1)
+    .map((record) => {
+      const cut = record.lastIndexOf(FIELD);
+      const changed = record
+        .slice(cut + 1)
+        .split("\n")
+        .filter(Boolean);
+      return { commit: readCommit(record.slice(0, cut)), changed };
+    });
 }
 
 /**
  * The commits of a Mainline that changed a model file, oldest first: from `tip` back to the first
- * commit, or back to `since` and not including it, taking the first parent at every merge. Each
- * comes with the files it changed, so that nothing more need be asked of Git about it.
+ * commit, or back to `since` and not including it, taking the first parent at every merge.
  */
 export async function mainlineCommits(
   repository: GitRepository,
   tip: string,
   holdsModel: (path: string) => boolean,
   since?: string | null,
-): Promise<MainlineCommit[]> {
-  const out = await text(repository.root, [
-    "-c",
-    "log.showRoot=true",
-    "log",
-    "--first-parent",
-    "--diff-merges=first-parent",
-    "--no-renames",
-    "--raw",
-    "--no-abbrev",
-    "-z",
-    "--reverse",
-    `--format=${RECORD}${COMMIT_FORMAT}${FIELD}`,
-    since ? `${since}..${tip}` : tip,
-    "--",
-    repository.prefix || ".",
-  ]);
-  const commits: MainlineCommit[] = [];
-  for (const record of out.split(RECORD).slice(1)) {
-    const cut = record.lastIndexOf(FIELD);
-    // Each file changed is two fields: ":<old mode> <new mode> <old blob> <new blob> <letter>", then its path.
-    const fields = record.slice(cut + 1).split("\0");
-    const changed = new Map<string, string | null>();
-    for (let i = 0; i + 1 < fields.length; i++) {
-      const about = fields[i].trimStart();
-      if (!about.startsWith(":")) continue;
-      const [, mode, , blob] = about.split(" ");
-      const path = fields[++i];
-      if (!path.startsWith(repository.prefix)) continue;
-      const below = path.slice(repository.prefix.length);
-      // A file is a blob whether it is kept as a file or as a link. Anything else is not one to read.
-      if (holdsModel(below)) changed.set(below, /^1[02]/.test(mode) ? blob : null);
-    }
-    if (changed.size) commits.push({ commit: readCommit(record.slice(0, cut)), changed });
-  }
-  return commits;
+): Promise<Commit[]> {
+  const inModel = (path: string): boolean =>
+    path.startsWith(repository.prefix) && holdsModel(path.slice(repository.prefix.length));
+  return (await mainlineChanges(repository, tip, since))
+    .filter(({ changed }) => changed.some(inModel))
+    .map(({ commit }) => commit);
+}
+
+/** The files that one commit holds under another path than an earlier commit did: each new path, and the old one. */
+export async function renamedBetween(
+  repository: GitRepository,
+  older: string,
+  newer: string,
+): Promise<Map<string, string>> {
+  const out = await text(repository.root, ["diff", "--name-status", "-M", "-z", "--diff-filter=R", older, newer]);
+  const parts = out.split("\0");
+  const renamed = new Map<string, string>();
+  for (let i = 0; i + 2 < parts.length; i += 3) renamed.set(parts[i + 2], parts[i + 1]);
+  return renamed;
 }
 
 /** Whether a commit is on the Mainline that ends at `tip`. */
@@ -165,123 +179,56 @@ export async function partingCommit(repository: GitRepository, a: string, b: str
   }
 }
 
-/** The texts already read, by the name Git gives their contents, so that an unchanged file is read once. */
-const blobs = new Map<string, string>();
-
-/** The model files a commit holds, by path below the model's directory, each with the name Git gives its contents. */
-async function heldAt(
-  repository: GitRepository,
-  commit: string,
-  holdsModel: (path: string) => boolean,
-): Promise<Map<string, string>> {
-  const listing = await text(repository.root, [
-    "ls-tree",
-    "-r",
-    "-z",
-    "--full-tree",
-    commit,
-    ...(repository.prefix ? ["--", repository.prefix] : []),
-  ]);
-  const held = new Map<string, string>();
-  for (const entry of listing.split("\0")) {
-    const tab = entry.indexOf("\t");
-    if (tab < 0) continue;
-    const [, type, blob] = entry.slice(0, tab).split(" ");
-    const path = entry.slice(tab + 1).slice(repository.prefix.length);
-    if (type === "blob" && holdsModel(path)) held.set(path, blob);
-  }
-  return held;
+/** One object as Git keeps it: a file's contents, or the list of what a directory holds. */
+interface GitObject {
+  /** The name Git gives the object. */
+  id: string;
+  type: string;
+  body: Buffer;
 }
 
-const modelFiles = (held: Map<string, string>, texts: Map<string, string>): ModelFiles => {
-  const paths = [...held.keys()].toSorted();
-  return {
-    paths: () => paths,
-    read: (path) => {
-      const blob = held.get(path);
-      return blob === undefined ? null : (texts.get(blob) ?? null);
-    },
-  };
-};
-
-/** The model's files as one commit holds them. */
-export async function filesAt(
-  repository: GitRepository,
-  commit: string,
-  holdsModel: (path: string) => boolean,
-): Promise<ModelFiles> {
-  const held = await heldAt(repository, commit, holdsModel);
-  const wanted = [...new Set(held.values())].filter((blob) => !blobs.has(blob));
-  if (wanted.length) {
-    const out = await run(repository.root, ["cat-file", "--batch"], `${wanted.join("\n")}\n`);
-    let at = 0;
-    for (const blob of wanted) {
-      const headerEnd = out.indexOf(0x0a, at);
-      const size = Number(out.subarray(at, headerEnd).toString("utf8").split(" ")[2]);
-      blobs.set(blob, out.subarray(headerEnd + 1, headerEnd + 1 + size).toString("utf8"));
-      at = headerEnd + 1 + size + 1;
-    }
-  }
-  return modelFiles(held, blobs);
+/** One `git cat-file --batch` process, asked for one object after another. */
+interface Objects {
+  /** The object a name stands for, or null when it stands for none. */
+  get(name: string): Promise<GitObject | null>;
 }
+
+/** Whether something can hold the program open, and be told not to. */
+const holdable = (handle: unknown): handle is { ref(): void; unref(): void } =>
+  typeof handle === "object" && handle !== null && "ref" in handle && "unref" in handle;
+
+/** How long a Git process is kept with nothing asked of it. */
+const IDLE = 1000;
+/** The Git process that is open for each repository, by the repository's top directory. */
+const opened = new Map<string, Objects>();
 
 /**
- * Reads the model's files at one commit after another of a Mainline, oldest first. It asks Git
- * for the whole list of files once at most, and after that only for the files each commit
- * changed, through one Git process that stays open until `close`.
+ * The Git process that answers for a repository. One is started when there is none, and it is let
+ * go when nothing has been asked of it for a second, so a long read starts Git once and not once
+ * or twice for each commit. It never keeps the program running by itself.
  */
-export interface MainlineReader {
-  /** The model's files as the next commit holds them. Commits are given in the order of the Mainline. */
-  filesAt(commit: MainlineCommit): Promise<ModelFiles>;
-  /** Let the Git process go. To be called when the reading is over, however it ended. */
-  close(): void;
-}
+function objectsOf(root: string): Objects {
+  const existing = opened.get(root);
+  if (existing) return existing;
 
-/**
- * A reader that starts from the files `since` holds, or from none when the reading starts at the
- * first commit.
- */
-export function mainlineReader(
-  repository: GitRepository,
-  holdsModel: (path: string) => boolean,
-  since?: string | null,
-): MainlineReader {
-  let held: Map<string, string> | null = null;
-  // Only the texts of the files held now are kept, so a long history does not fill the memory.
-  let texts = new Map<string, string>();
-  let contents: ReturnType<typeof openContents> | null = null;
-  return {
-    filesAt: async ({ changed }) => {
-      held = new Map(held ?? (since ? await heldAt(repository, since, holdsModel) : []));
-      for (const [path, blob] of changed) {
-        if (blob === null) held.delete(path);
-        else held.set(path, blob);
-      }
-      const wanted = [...new Set(held.values())].filter((blob) => !texts.has(blob));
-      if (wanted.length) {
-        contents ??= openContents(repository.root);
-        const read = await contents.read(wanted);
-        for (const [blob, content] of read) texts.set(blob, content);
-      }
-      if (texts.size > 2 * held.size + 16) {
-        const still = new Set(held.values());
-        texts = new Map([...texts].filter(([blob]) => still.has(blob)));
-      }
-      return modelFiles(held, texts);
-    },
-    close: () => contents?.close(),
-  };
-}
-
-/** One `git cat-file --batch` process, asked for the contents of one object after another. */
-function openContents(cwd: string): { read: (blobs: string[]) => Promise<Map<string, string>>; close: () => void } {
-  const child = spawn("git", ["cat-file", "--batch"], { cwd, stdio: ["pipe", "pipe", "ignore"] });
+  const child = spawn("git", ["cat-file", "--batch"], { cwd: root, stdio: ["pipe", "pipe", "ignore"] });
   let pending: Buffer = Buffer.alloc(0);
   let ended: Error | null = null;
   let wake: (() => void) | null = null;
+  let asked = 0;
+  let idle: NodeJS.Timeout | null = null;
   const end = (error: Error): void => {
     ended ??= error;
+    if (opened.get(root) === objects) opened.delete(root);
     wake?.();
+  };
+  // While nothing is asked, neither the process nor its pipes hold the program open.
+  const hold = (on: boolean): void => {
+    for (const handle of [child, child.stdin, child.stdout]) {
+      if (!holdable(handle)) continue;
+      if (on) handle.ref();
+      else handle.unref();
+    }
   };
   child.stdout.on("data", (chunk: Buffer) => {
     pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
@@ -290,6 +237,7 @@ function openContents(cwd: string): { read: (blobs: string[]) => Promise<Map<str
   child.on("error", (error) => end(new Error(`git cat-file failed: ${error.message}`)));
   child.on("close", () => end(new Error("git cat-file failed: it stopped before everything was read.")));
   child.stdin.on("error", (error) => end(new Error(`git cat-file failed: ${error.message}`)));
+
   /** Wait until `ready` says enough has arrived, and give what it gives. */
   const until = async <T>(ready: () => T | null): Promise<T> => {
     for (;;) {
@@ -302,36 +250,133 @@ function openContents(cwd: string): { read: (blobs: string[]) => Promise<Map<str
       wake = null;
     }
   };
-  return {
-    read: async (wanted) => {
-      child.stdin.write(`${wanted.join("\n")}\n`);
-      const read = new Map<string, string>();
-      for (const blob of wanted) {
-        // "<name> <type> <size>", the contents, and a newline; or "<name> missing".
-        const header = await until(() => {
-          const at = pending.indexOf(0x0a);
-          if (at < 0) return null;
-          const line = pending.subarray(0, at).toString("utf8");
-          pending = pending.subarray(at + 1);
-          return line;
-        });
-        const size = Number(header.split(" ")[2]);
-        if (!Number.isFinite(size)) continue;
-        read.set(
-          blob,
-          await until(() => {
-            if (pending.length < size + 1) return null;
-            const content = pending.subarray(0, size).toString("utf8");
-            pending = pending.subarray(size + 1);
-            return content;
-          }),
-        );
-      }
-      return read;
+  const one = async (name: string): Promise<GitObject | null> => {
+    if (ended) throw ended;
+    child.stdin.write(`${name}\n`);
+    // "<id> <type> <size>", the contents, and a newline; or the name and why there is no such object.
+    const header = await until(() => {
+      const at = pending.indexOf(0x0a);
+      if (at < 0) return null;
+      const line = pending.subarray(0, at).toString("utf8");
+      pending = pending.subarray(at + 1);
+      return line;
+    });
+    const [id, type, length] = header.split(" ");
+    const size = Number(length);
+    if (!/^[0-9a-f]{40,64} [a-z]+ \d+$/.test(header)) return null;
+    return until(() => {
+      if (pending.length < size + 1) return null;
+      const body = pending.subarray(0, size);
+      pending = pending.subarray(size + 1);
+      return { id, type, body };
+    });
+  };
+
+  let last: Promise<unknown> = Promise.resolve();
+  const objects: Objects = {
+    get: (name) => {
+      if (idle) clearTimeout(idle);
+      idle = null;
+      if (asked++ === 0) hold(true);
+      const answer = last.then(() => one(name));
+      last = answer.catch(() => undefined);
+      const done = (): void => {
+        if (--asked > 0) return;
+        hold(false);
+        idle = setTimeout(() => {
+          if (opened.get(root) === objects) opened.delete(root);
+          child.stdin.end();
+        }, IDLE);
+        idle.unref();
+      };
+      void answer.then(done, done);
+      return answer;
     },
-    close: () => {
-      child.stdin.end();
-      child.kill();
+  };
+  hold(false);
+  opened.set(root, objects);
+  return objects;
+}
+
+/** The texts already read, by the name Git gives their contents, so that an unchanged file is read once. */
+const blobs = new Map<string, string>();
+
+/** A model file below some directory: its path from the model's directory, and the name Git gives its contents. */
+type Held = [path: string, blob: string];
+
+/**
+ * The model files below each directory already read, by the name Git gives the directory's listing
+ * and where it lies in the model. A directory that a commit did not change has the same name as
+ * before, so it is not read again: only what changed between two commits is asked of Git.
+ */
+const listings = new WeakMap<(path: string) => boolean, Map<string, Promise<Held[]>>>();
+
+/** The model files below one directory, whose listing is `tree` and which lies at `at` in the model. */
+function heldBelow(
+  objects: Objects,
+  holdsModel: (path: string) => boolean,
+  tree: GitObject,
+  at: string,
+): Promise<Held[]> {
+  let known = listings.get(holdsModel);
+  if (!known) listings.set(holdsModel, (known = new Map()));
+  const key = `${tree.id} ${at}`;
+  let held = known.get(key);
+  if (!held) {
+    held = (async () => {
+      const found: Held[] = [];
+      // A listing is one entry after another: "<mode> <name>", a zero, and the name Git gives the entry, as bytes.
+      const { body } = tree;
+      const bytes = tree.id.length / 2;
+      for (let i = 0; i < body.length;) {
+        const space = body.indexOf(0x20, i);
+        const zero = body.indexOf(0, space);
+        const mode = body.toString("latin1", i, space);
+        const path = at + body.toString("utf8", space + 1, zero);
+        const id = body.toString("hex", zero + 1, zero + 1 + bytes);
+        i = zero + 1 + bytes;
+        if (mode === "40000") {
+          const below = await objects.get(id);
+          if (below?.type === "tree") found.push(...(await heldBelow(objects, holdsModel, below, `${path}/`)));
+        } else if (/^1[02]/.test(mode) && holdsModel(path)) {
+          // A file is kept as a file or as a link. Anything else, such as another repository, is not one to read.
+          found.push([path, id]);
+        }
+      }
+      return found;
+    })();
+    known.set(key, held);
+    // What could not be read is asked for again next time.
+    held.catch(() => known.delete(key));
+  }
+  return held;
+}
+
+/**
+ * The model's files as one commit holds them. Git is asked through one process that stays open
+ * from one commit to the next, and only for the directories and files not read before.
+ */
+export async function filesAt(
+  repository: GitRepository,
+  commit: string,
+  holdsModel: (path: string) => boolean,
+): Promise<ModelFiles> {
+  const objects = objectsOf(repository.root);
+  const top = await objects.get(repository.prefix ? `${commit}:${repository.prefix.slice(0, -1)}` : `${commit}^{tree}`);
+  const held = new Map(top?.type === "tree" ? await heldBelow(objects, holdsModel, top, "") : []);
+
+  for (const blob of new Set(held.values())) {
+    if (blobs.has(blob)) continue;
+    const contents = await objects.get(blob);
+    if (contents) blobs.set(blob, contents.body.toString("utf8"));
+  }
+
+  const paths = [...held.keys()];
+  return {
+    paths: () => paths,
+    read: (path) => {
+      const blob = held.get(path);
+      return blob === undefined ? null : (blobs.get(blob) ?? null);
     },
   };
 }

@@ -32,6 +32,26 @@ How a domain model is written down in files, and how those files become the one 
 - _Avoid_: Repo, Project, Workspace
 - _holds_: any number of **Glossary**
 
+**Model Part**: The share of a **Domain Model** that one **Repository** holds, where the model is kept in several: the **Glossary** files of the **Bounded Context**s whose code that Repository holds, and a **Glossary Map** of its own. A Model Part can be read and checked without the others.
+- _Avoid_: Sub-model, Fragment, Slice
+- _Status_: proposed
+- _belongs to_: exactly one **Repository**
+- _has_: exactly one **Glossary Map**
+- _has_: one or more **Glossary**
+- _points at_: any number of **Neighbouring Context**
+
+**Neighbouring Context**: A **Bounded Context** of the same **Domain Model** whose **Glossary** is kept in another **Repository**. A **Glossary Map** names it, and says which Repository holds it, so that a **Relation** or a **Context Relationship** can point at it. Unlike an **External System** it has **Term**s; they are kept elsewhere.
+- _Avoid_: Remote context, Foreign context, Imported context
+- _Status_: proposed
+- _Is a_: **Bounded Context** (Domain Modelling)
+
+**Assemble**: To read several **Model Part**s together into one **Clarity Domain Model**, so that what crosses from one **Repository** to another can be checked and shown.
+- _Avoid_: Federate, Merge, Link
+- _Status_: proposed
+- _Kind_: action
+- _works on_: one or more **Model Part**
+- _produces_: **Clarity Domain Model** (Domain Modelling)
+
 **Reserved Key**: One of the seven keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. A list item with any other key is a **Relation**, and the key is its **Verb**.
 - _Avoid_: Keyword, Built-in key
 
@@ -58,6 +78,6 @@ How a domain model is written down in files, and how those files become the one 
 - _has_: any number of **Finding** (Checking)
 - _points at_: any number of **Source Location**
 
-**Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what would let a model be moved from one format to another, or a rename be made everywhere at once. A Translator need not have one.
+**Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what lets a rename be made everywhere at once, and what would let a model be moved from one format to another. A Translator need not have one.
 - _Avoid_: Generator, Exporter, Serialiser
 - _works on_: exactly one **Authored Format**

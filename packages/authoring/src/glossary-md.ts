@@ -262,6 +262,10 @@ export function parseGlossary(text: string, file: string): ParsedGlossary {
 const CONTEXT_ITEM = /^[-*]\s+\[(.+?)\]\((.+?)\)\s+`([^`]+)`(?:\s+\(([^)]+)\))?\s*(?:[—–-]+\s*(.*))?$/;
 const SYSTEM_ITEM = /^[-*]\s+\*\*(.+?)\*\*\s+`([^`]+)`\s*(?:[—–-]+\s*(.*))?$/;
 const FORMAT_VERSION_LINE = /^(?:[-*+]\s+)?_Format version_\s*:\s*(.*)$/i;
+/** The words that stand, as one end of a relationship, for every Bounded Context but the other end. */
+export const EVERY_OTHER_CONTEXT = "every other context";
+// What people write when they mean those words.
+const EVERY_OTHER_SLIP = /^(\*|everything|everyone|(all|every|each|any)( (the|of the))?( other)? contexts?)$/i;
 const RELATIONSHIP_ITEM = /^[-*]\s+\*\*(.+?)\s*(→|->|↔|<->)\s*(.+?)\*\*\s+\(([^)]+)\)\s*:?\s*(.*)$/;
 
 /** A context as the map lists it, with the path of its glossary. */
@@ -383,5 +387,31 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
     }
   });
   result.summary = summary.join(" ");
+
+  // "every other context" as an end is written out: one relationship for each Bounded Context but
+  // the other end. Nothing after this knows the words were used.
+  const named = new Set(result.contexts.flatMap((c) => [c.name.toLowerCase(), c.id.toLowerCase()]));
+  const isEvery = (end: string): boolean => end.toLowerCase().replace(/\s+/g, " ") === EVERY_OTHER_CONTEXT;
+  result.contextRelationships = result.contextRelationships.flatMap((r) => {
+    const refuse = (message: string): MapContextRelationship[] => {
+      diagnostics.push({ severity: "error", code: "syntax", message, ...r.source });
+      return [];
+    };
+    for (const end of [r.upstream, r.downstream]) {
+      if (!isEvery(end) && !named.has(end.toLowerCase()) && EVERY_OTHER_SLIP.test(end.replace(/\s+/g, " ")))
+        return refuse(`"${end}" is not read. To relate a context to all the others, write "${EVERY_OTHER_CONTEXT}".`);
+    }
+    if (!isEvery(r.upstream) && !isEvery(r.downstream)) return [r];
+    if (isEvery(r.upstream) && isEvery(r.downstream))
+      return refuse(`Only one end of a relationship may be "${EVERY_OTHER_CONTEXT}". Name a context at the other end.`);
+    const one = (isEvery(r.upstream) ? r.downstream : r.upstream).toLowerCase();
+    if (!named.has(one))
+      return refuse(
+        `"${EVERY_OTHER_CONTEXT}" is every Bounded Context but the one at the other end, and "${isEvery(r.upstream) ? r.downstream : r.upstream}" is not a context of this map.`,
+      );
+    return result.contexts
+      .filter((c) => c.name.toLowerCase() !== one && c.id.toLowerCase() !== one)
+      .map((c) => (isEvery(r.upstream) ? { ...r, upstream: c.name } : { ...r, downstream: c.name }));
+  });
   return result;
 }

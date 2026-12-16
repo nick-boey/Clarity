@@ -2,12 +2,15 @@
   "name": "@clarity/checking",
   "version": "0.0.0",
   "private": true,
-  "description": "Checking: the Rules applied to a Clarity Domain Model, and the Findings they give.",
+  "description": "Checking: the Rules applied to a Clarity Domain Model, the Port for Checks of code against it, and the Findings they give.",
   "type": "module",
   "exports": {
     ".": "./src/check.ts"
   },
   "dependencies": {
     "@clarity/model": "*"
+  },
+  "devDependencies": {
+    "@clarity/authoring": "*"
   }
 }

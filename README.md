@@ -1,5 +1,7 @@
 # Clarity
 
+[Documentation](https://nick-boey.github.io/Clarity/) · [Getting started](https://nick-boey.github.io/Clarity/getting-started/) · [Clarity Domain Map](https://nick-boey.github.io/Clarity/examples/clarity/) · [Cargo shipping](https://nick-boey.github.io/Clarity/examples/cargo/)
+
 Tooling for Domain-Driven Design when much of the code is written by agents.
 
 A domain model that lives in a repository is only useful if the people who own the domain can read it, question it and correct it.
@@ -9,7 +11,8 @@ Clarity's aim is a standard, simple way to store a domain model beside the code,
 **Status: early.**
 The way a model is written is chosen and specified: [the Glossary Format](docs/glossary-format.md).
 Reading it, checking it and showing it work.
-Checks against code and the skills for agents are described in Clarity's own model and are not built yet.
+A first [Check](docs/checks.md) of code against the model works.
+The skills for agents are described in Clarity's own model and are not built yet.
 
 ![The local site showing one term](docs/screenshots/term.png)
 
@@ -21,13 +24,15 @@ Node 22 or later.
 npm install
 
 npm run clarity -- lint                 # check Clarity's own model
+npm run clarity -- check                # the Checks a model asks for, run against its code
 npm run clarity -- review               # what needs a person
 npm run clarity -- sentences history    # every relation of one context as a sentence
 npm run clarity -- verbs                # the verbs in use, to be merged over time
 npm run clarity -- term Revision        # everything about one term
 npm run clarity -- history              # every commit that changed the model, and what it changed
 npm run clarity -- timeline Revision    # how one term has changed, commit by commit
-npm run clarity -- compare              # what has changed and is not yet committed
+npm run clarity -- comparison           # what has changed and is not yet committed
+npm run clarity -- rename Leg Passage --dry-run --model examples/cargo-shipping   # what a rename would change
 npm run serve                           # the local site, at http://localhost:4600
 ```
 
@@ -59,9 +64,11 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
 | [`docs/ci.md`](docs/ci.md) | How every change is checked, how a release is cut, and Clarity in another repository's CI. |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and when the Glossary Format changed. |
+| [`docs/checks.md`](docs/checks.md) | Checks: tests of code against the model, and the Port for adding one. |
+| [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
-| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
-| [`packages/checking`](packages/checking) | The Rules. |
+| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format: its Parser, and a Writer that renames a term. |
+| [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the first Check. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
