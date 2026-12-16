@@ -1634,6 +1634,11 @@ ol.jump {
     padding: 22px 16px 64px;
     border-left: 0;
   }
+  /* Seven columns do not fit: the table scrolls sideways in its own box, and the page does not. */
+  table.contexts {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
