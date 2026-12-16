@@ -106,10 +106,11 @@ Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` ru
 
 ### Context relationship patterns
 
-`customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`.
-For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the order of `upstream` and `downstream` carries no meaning.
+`customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`, `unknown`.
+For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`, `unknown`) the order of `upstream` and `downstream` carries no meaning.
 A relationship always has two ends, each one context or external system. A context that is related to every other in the same way has one relationship with each of them; an Authored Format may give a short way to write that (the Glossary Format has `every other context`), and the Translator writes it out.
 `separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
+`unknown` says that two contexts are connected and that the pattern has not been decided. It relates them, and the `unknown-pattern` rule reports it until one is chosen.
 Each pattern is spelt one way.
 For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
 `patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
@@ -199,6 +200,7 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `avoid-collides` | warning | A word listed under `avoid` is itself a term in the same context. |
 | `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
 | `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
+| `unknown-pattern` | warning | A context relationship's pattern is `unknown`: nobody has yet decided how the two work together. |
 | `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |

@@ -109,7 +109,7 @@ What a domain model is made of, and the one form of it that everything else in C
 - _has_: one or more **Bounded Context**
 - _has_: at most one **External System**
 
-**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet.
+**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet. A Context Relationship that is known to exist, and whose Pattern nobody has yet decided, is marked unknown and reported as a **Warning** until one is chosen.
 - _Avoid_: Integration style
 
 **External System**: Something outside the **Domain Model** that a **Bounded Context** exchanges information with. It has no **Term**s of its own.

@@ -2,7 +2,7 @@
 // every command here works on the Clarity Domain Model and never on the files. The one exception
 // is init, which asks the Translator for the files that start a model and writes them.
 
-import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
 import type { CheckAdapter } from "@clarity/checking";
@@ -20,6 +20,7 @@ import manifest from "../../../package.json" with { type: "json" };
 import { githubAnnotations } from "./github.ts";
 import { comparisonCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
 import { renameCommand } from "./rename.ts";
+import { skillsCommand } from "./skills.ts";
 
 export const HELP = `Usage: clarity <command> [options]
 
@@ -43,6 +44,11 @@ export const HELP = `Usage: clarity <command> [options]
   comparison [from] [to]     What differs between two commits, or between a commit and the files now.
   rename <old> <new>         Give a term a new name everywhere the model uses it, and note the old one.
   serve [--port 4600]        The local site, reloading when a model file changes.
+  skills                     The Skills that come with Clarity, for an agent to follow.
+  skills show <name>         One Skill in full.
+  skills install             Put the Skills into a repository, for its agents to find.
+  skills instructions        The standing instructions, for an agent to put in a repository's own file.
+  format                     How GLOSSARY.md and GLOSSARY-MAP.md are written: the Glossary Format in full.
 
   Options go before or after the command.
 
@@ -54,6 +60,8 @@ export const HELP = `Usage: clarity <command> [options]
   --dry-run                  init, rename: say what would be written, and write nothing.
   --version                  The version of clarity, and the format versions it reads.
   --help                     This text.
+  --repository <dir>         skills install: the repository to install into, not the current directory.
+  --dir <dir>                skills install: put the Skills here, not in .agents/skills and .claude/skills.
 `;
 
 /** The options that are followed by a value. */
@@ -157,6 +165,21 @@ export async function runCli({
   if (!command || command === "help" || flags.has("--help") || rest.includes("-h")) {
     print(`${HELP}\nFormat: ${format}\nModel:  ${relative(process.cwd(), modelDir) || "."}`);
     if (Object.keys(commands).length) print(`\nFormat-specific commands: ${Object.keys(commands).join(", ")}`);
+    return 0;
+  }
+
+  // The Skills are Clarity's own and need no model to be read.
+  if (command === "skills") return skillsCommand(rest, print);
+
+  // So is the description of the format, which an agent reads before it writes a model.
+  if (command === "format") {
+    // Beside the built command where Clarity is installed, and in docs/ inside this repository.
+    const built = new URL("./glossary-format.md", import.meta.url);
+    const whole = readFileSync(
+      existsSync(built) ? built : new URL("../../../docs/glossary-format.md", import.meta.url),
+      "utf8",
+    );
+    print(whole.split("\n## Changes from the prototype")[0].trimEnd());
     return 0;
   }
 
@@ -395,7 +418,6 @@ export async function runCli({
     }
     case "stats": {
       const files = filesRead ? filesRead.map((f) => join(modelDir, f)) : walk(modelDir);
-      const { readFileSync } = await import("node:fs");
       let lines = 0;
       let bytes = 0;
       const rows = files.map((f) => {

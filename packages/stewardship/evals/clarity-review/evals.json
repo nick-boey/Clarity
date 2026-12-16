@@ -1,0 +1,25 @@
+{
+  "skill_name": "clarity-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "A short sitting on one context",
+      "repository": "shipping",
+      "prompt": "I own Voyage Scheduling and I decide its words. I am Ana Lima. Take me through it. I have about ten minutes.",
+      "replies": [
+        "Yes, say Port Calls.",
+        "Add it as a term. A TEU is the space one twenty-foot container takes up; it is how we count how much a vessel carries. That is our word and it is accepted.",
+        "I don't know yet. That is for Tomas in operations to say. And those all look fine, accept the rest of the context and let's stop there."
+      ],
+      "expectations": [
+        "An agenda comes first: the two Warnings, the one Proposed term (Delay), then the sentences.",
+        "One question to a message, showing the model's own words.",
+        "The glossary is changed after each answer, in the owner's words: Schedule says Port Calls, and TEU is a term with no status line.",
+        "Delay is still proposed, and the question about it is written under Open questions with Tomas named.",
+        "The bulk accept is refused for anything not shown.",
+        "A commit names the context and Ana Lima, and a tag reviewed/voyages/<date> marks it.",
+        "Voyage Scheduling has no Warning left, and the other contexts' Warnings are untouched."
+      ]
+    }
+  ]
+}

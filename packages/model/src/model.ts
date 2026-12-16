@@ -20,8 +20,11 @@ export const PATTERNS: readonly string[] = [
   "shared-kernel",
   "partnership",
   "separate-ways",
+  "unknown",
 ];
-export const SYMMETRIC_PATTERNS: readonly string[] = ["shared-kernel", "partnership", "separate-ways"];
+export const SYMMETRIC_PATTERNS: readonly string[] = ["shared-kernel", "partnership", "separate-ways", "unknown"];
+/** The pattern that says two contexts are connected and nobody has yet decided how. */
+export const UNKNOWN_PATTERN = "unknown";
 /** The pattern that records a decision not to connect two contexts. It relates nothing. */
 export const SEPARATE_WAYS = "separate-ways";
 
