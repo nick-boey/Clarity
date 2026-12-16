@@ -377,3 +377,9 @@ export function changeCounts(changes: ModelChange[]): string {
   }
   return parts.join(", ") || "nothing in the model changed";
 }
+
+/** Where a model's directory moved from and to, as a sentence: "The model moved from core/ to the top of the repository." */
+export function moveSentence(moved: { from: string; to: string }): string {
+  const place = (dir: string): string => dir || "the top of the repository";
+  return `The model moved from ${place(moved.from)} to ${place(moved.to)}.`;
+}
