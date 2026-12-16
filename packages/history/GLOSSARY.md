@@ -22,7 +22,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 **Revision**: The **Clarity Domain Model** as it stood at one **Commit**, read by a **Translator** from the files of that commit. Only a Commit that changed the model's files gives a new Revision.
 - _Avoid_: Version, Snapshot
 - _Is a_: **Clarity Domain Model** (Domain Modelling)
-- _is read from_: exactly one **Commit**
+- _comes from_: exactly one **Commit**
 
 **Unreadable**: Said of a **Revision** whose files the **Translator** could not read in full, because they were malformed or were written in a way Clarity no longer reads. No **Model Change** is worked out from or to an Unreadable Revision: the Revisions on either side of it are compared with each other instead.
 - _Avoid_: Broken, Corrupt, Skipped
@@ -38,8 +38,8 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 **Model Change**: One difference between two **Revision**s: a **Term** added, renamed, redefined, moved to another **Bounded Context** or given a new **Status**, or a **Relation** added or removed. Every difference between two Revisions is one Model Change or another, so that nothing changes unrecorded. In a **History**, each Model Change lies between a Revision and the one before it, and carries the **Commit** it was made in, and so who made it and when.
 - _Avoid_: Diff, Delta, Edit
 - _Kind_: event
-- _is made in_: at most one **Commit**
-- _is about_: at most one **Lineage**
+- _comes from_: at most one **Commit**
+- _belongs to_: at most one **Lineage**
 
 **Lineage**: One **Term** followed through every **Revision**, whatever it was called and whichever **Bounded Context** it was in at the time. The **Model Change**s of a Lineage are the whole story of that Term: counting them says how often it has changed.
 - _Avoid_: Identity, Thread, Stream
@@ -47,7 +47,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 
 **Revision Comparison**: Every **Model Change** between the **Revision**s at two **Commit**s, or between a Revision and the **Working Copy**, worked out by comparing the two directly. It shows where the model ended up and not each step on the way: a **Term** added and then removed in between does not appear. The two Commits need not be on the **Mainline**, so it is how a branch is reviewed before it is merged: the branch's newest Commit is compared with the Commit at which it left the Mainline. Comparing the newest Commit with the Working Copy shows what has been changed and not yet committed. The Model Changes of a **History** are those of comparing each Revision with the one before it.
 - _Avoid_: Diff view, Compare, Changes report
-- _compares two_: **Revision**
+- _compares_: one or more **Revision**
 - _compares_: at most one **Working Copy**
 - _has_: any number of **Model Change**
 
@@ -112,19 +112,19 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 
 **Checkpoint**: The **Commit** up to which a **History Store** holds the **History**.
 - _Avoid_: Watermark, Cursor, Offset
-- _names_: exactly one **Commit**
+- _points at_: exactly one **Commit**
 
 **Catch Up**: To read the **Commit**s made since the **Checkpoint** and add their **Model Change**s to the **History Store**.
 - _Avoid_: Sync, Refresh, Index
 - _Kind_: action
-- _adds to_: exactly one **History Store**
+- _works on_: exactly one **History Store**
 
 **Rebuild**: To empty a **History Store** and read the whole **History** again from its **Commit**s. It is needed when the **Checkpoint** is no longer on the **Mainline**, because commits were rewritten, and when a newer Clarity would read the same Commits differently.
 - _Avoid_: Reindex, Replay, Reset
 - _Kind_: action
-- _empties_: exactly one **History Store**
+- _works on_: exactly one **History Store**
 
 **Store Adapter**: The **Adapter** that keeps a **History Store** in one particular place, such as a file beside the repository or a database.
 - _Avoid_: Repository, Persistence layer, Backend
 - _Is a_: **Adapter** (Domain Modelling)
-- _keeps_: exactly one **History Store**
+- _holds_: exactly one **History Store**

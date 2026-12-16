@@ -22,7 +22,7 @@ How a domain model is written down in files, and how those files become the one 
 
 **Glossary Map**: The file that names a **Domain Model**, lists its **Glossary** files and holds its **Context Map**.
 - _Avoid_: Index, Manifest
-- _lists_: one or more **Glossary**
+- _points at_: one or more **Glossary**
 - _holds_: exactly one **Context Map** (Domain Modelling)
 
 **Format Version**: Which edition of an **Authored Format** a model's files are written in. Proposed: it is stated once for the whole model, in the **Glossary Map**, and not in each **Glossary**. Where it is not stated, as in commits made before it was, the **Translator** tries the editions it knows, newest first, and takes the first that reads the files without an **Error**. If none does, the **Revision** is **Unreadable**.
@@ -42,24 +42,24 @@ How a domain model is written down in files, and how those files become the one 
 **Translator**: The **Adapter** for one **Authored Format**. It turns the files into a **Clarity Domain Model**, and makes it possible to give **Feedback** against those files.
 - _Avoid_: Loader, Importer, Reader
 - _Is a_: **Adapter** (Domain Modelling)
-- _reads_: exactly one **Authored Format**
+- _works on_: exactly one **Authored Format**
 - _has_: exactly one **Parser**
 - _has_: at most one **Writer**
 - _produces_: **Clarity Domain Model** (Domain Modelling)
 
 **Parser**: The part of a **Translator** that reads the files. It reports whatever is wrong with their form as **Finding**s, and records a **Source Location** for everything it reads.
 - _Avoid_: Lexer, Grammar
-- _records_: any number of **Source Location**
-- _gives_: any number of **Finding** (Checking)
+- _produces_: any number of **Source Location**
+- _produces_: any number of **Finding** (Checking)
 
 **Source Location**: The file and line that one part of a **Clarity Domain Model** was read from. It is what lets something found in the model be shown where it can be fixed.
 - _Avoid_: Position, Span, Source map
 
 **Feedback**: The **Finding**s about a **Domain Model**, each shown against the file and line where it can be fixed. It is how an **Error** or a **Warning** found in the **Clarity Domain Model** gets back to the person or agent editing an **Authored Format**.
 - _Avoid_: Diagnostics, Lint output, Report
-- _is made of_: any number of **Finding** (Checking)
-- _is shown at_: **Source Location**
+- _has_: any number of **Finding** (Checking)
+- _points at_: any number of **Source Location**
 
 **Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what would let a model be moved from one format to another, or a rename be made everywhere at once. A Translator need not have one.
 - _Avoid_: Generator, Exporter, Serialiser
-- _writes_: exactly one **Authored Format**
+- _works on_: exactly one **Authored Format**

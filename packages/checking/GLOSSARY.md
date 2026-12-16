@@ -25,15 +25,15 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 
 **Rule**: A test applied to a **Clarity Domain Model** that gives a **Finding** wherever it fails. A Rule is about the model and not its files, so it holds for every **Authored Format**.
 - _Avoid_: Lint rule, Validation, Constraint
-- _is applied to_: **Clarity Domain Model** (Domain Modelling)
-- _gives_: any number of **Finding**
+- _works on_: **Clarity Domain Model** (Domain Modelling)
+- _produces_: any number of **Finding**
 
 ### Checks
 
 **Check**: An automated test of something outside the **Domain Model**, at first a codebase, against that model: that the code uses no **Avoided Word** and no **Deprecated** **Term**, say. Clarity has a **Port** for Checks and, for now, no Check built in.
 - _Avoid_: Scan, Conformance test, Gate
-- _gives_: any number of **Finding**
-- _is limited to_: any number of **Context Scope**
+- _produces_: any number of **Finding**
+- _works on_: any number of **Context Scope**
 
 **Check Adapter**: The **Adapter** that carries out a **Check** for one programming language or tool. It either runs the Check itself and returns **Finding**s, or writes rules for a linter to enforce in its place.
 - _Avoid_: Checker, Scanner, Linter plugin

@@ -32,7 +32,7 @@ What a domain model is made of, and the one form of it that everything else in C
 - _has_: exactly one **Status**
 - _has_: at most one **Kind**
 - _has_: any number of **Avoided Word**
-- _is listed under_: at most one **Group**
+- _belongs to_: at most one **Group**
 
 **Definition**: One paragraph that says what a **Term** means, in the words of the domain and with no detail of how anything is built.
 - _Avoid_: Description, Meaning
@@ -40,7 +40,7 @@ What a domain model is made of, and the one form of it that everything else in C
 
 **Mention**: A use of another **Term**'s name inside a **Definition**, written in bold so that it can be followed and checked.
 - _Avoid_: Reference, Link
-- _names_: exactly one **Term**
+- _points at_: exactly one **Term**
 
 **Avoided Word**: A word that must not be used in place of a **Term**, usually a synonym that would blur its meaning.
 - _Avoid_: Alias, Synonym
@@ -102,7 +102,7 @@ What a domain model is made of, and the one form of it that everything else in C
 **Context Relationship**: A statement that one **Bounded Context** depends on another, or on an **External System**, with a **Pattern** and a note of what crosses the boundary. The end that is depended on is called upstream.
 - _Avoid_: Dependency, Coupling
 - _has_: exactly one **Pattern**
-- _has as an end_: one or more **Bounded Context**
+- _has_: one or more **Bounded Context**
 
 **Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel.
 - _Avoid_: Integration style

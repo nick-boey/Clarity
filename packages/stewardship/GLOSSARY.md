@@ -16,7 +16,7 @@ Who decides what the words of a domain model mean, and how people and agents cha
 - _Avoid_: Bot, Assistant, Copilot
 - _Status_: proposed
 - _Kind_: role
-- _follows_: any number of **Skill**
+- _carries out_: any number of **Skill**
 
 ### Deciding what a word means
 
@@ -54,7 +54,7 @@ Who decides what the words of a domain model mean, and how people and agents cha
 - _Status_: proposed
 - _Kind_: action
 - _Is a_: **Skill**
-- _brings in_: any number of **Legacy Glossary**
+- _works on_: any number of **Legacy Glossary**
 
 **Maintain**: The **Skill** of changing a **Domain Model** as the work changes: adding a **Term**, redefining or renaming one, relating two. Whatever an **Agent** adds in this way, it **Propose**s.
 - _Avoid_: Update, Edit, Sync
@@ -67,4 +67,4 @@ Who decides what the words of a domain model mean, and how people and agents cha
 - _Status_: proposed
 - _Kind_: action
 - _Is a_: **Skill**
-- _works through_: exactly one **Review Queue** (Viewing)
+- _works on_: exactly one **Review Queue** (Viewing)
