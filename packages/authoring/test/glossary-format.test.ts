@@ -57,7 +57,12 @@ async function read(files: Record<string, string>): Promise<{ model: Model; diag
   return check(await load(dir));
 }
 const model = (lines: string[], extra: Record<string, string> = {}) =>
-  read({ "GLOSSARY-MAP.md": MAP, "routing/GLOSSARY.md": routing(lines), "voyages/GLOSSARY.md": VOYAGES, ...extra });
+  read({
+    "GLOSSARY-MAP.md": MAP,
+    "routing/GLOSSARY.md": routing(lines),
+    "voyages/GLOSSARY.md": VOYAGES,
+    ...extra,
+  });
 const codes = (diagnostics: Finding[], severity?: Severity): string[] =>
   diagnostics.filter((d) => !severity || d.severity === severity).map((d) => d.code);
 const term = (m: Model, name: string): Term => {
@@ -75,8 +80,18 @@ test("a key that is not reserved is a verb, and the item is a relation told by i
   assert.deepEqual(term(m, "Itinerary").avoid, ["Route plan", "Path"]);
   const [relation] = term(m, "Leg").relations;
   assert.deepEqual(
-    { type: relation.type, verb: relation.verb, target: relation.target, cardinality: relation.cardinality },
-    { type: "verb", verb: "is sailed on", target: "voyages/voyage", cardinality: "1" },
+    {
+      type: relation.type,
+      verb: relation.verb,
+      target: relation.target,
+      cardinality: relation.cardinality,
+    },
+    {
+      type: "verb",
+      verb: "is sailed on",
+      target: "voyages/voyage",
+      cardinality: "1",
+    },
   );
   assert.equal(relation.source?.line, 15);
   assert.deepEqual(
@@ -108,6 +123,57 @@ test("a slip in a reserved key is not read as a verb", async () => {
   assert.match(errors[1].message, /Did you mean "_Avoid_"/);
 });
 
+test("a word that looks like a reserved key is a verb when the line reads as a relation", async () => {
+  const { model: m, diagnostics } = await model([
+    "- _extends_: exactly one **Itinerary**",
+    "- _kind of_: **Voyage** (Voyages)",
+    "- _supersedes_: at most one **Itinerary**",
+  ]);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.deepEqual(codes(diagnostics, "warning"), []);
+  assert.deepEqual(
+    term(m, "Leg").relations.map((r) => [r.type, r.verb, r.target, r.cardinality]),
+    [
+      ["verb", "extends", "routing/itinerary", "1"],
+      ["verb", "kind of", "voyages/voyage", undefined],
+      ["verb", "supersedes", "routing/itinerary", "0..1"],
+    ],
+  );
+});
+
+test("a word that looks like a reserved key is a slip when the line is not a relation", async () => {
+  for (const [line, meant] of [
+    ["- _extends_: Itinerary", "Is a"],
+    ["- _extends_: **Itinerary** and **Voyage**", "Is a"],
+    ["- _status of_: several **Itinerary**", "State of"],
+  ]) {
+    const { model: m, diagnostics } = await model([line]);
+    assert.deepEqual(codes(diagnostics, "error"), ["unknown-annotation"], line);
+    assert.match(
+      diagnostics.find((d) => d.code === "unknown-annotation")?.message ?? "",
+      new RegExp(`Did you mean "_${meant}_"`),
+    );
+    assert.deepEqual(term(m, "Leg").relations, [], line);
+  }
+});
+
+test("another spelling of a reserved key is a slip even when a term in bold follows", async () => {
+  for (const [line, meant] of [
+    ["- _is a kind of_: **Itinerary**", "Is a"],
+    ["- _is-a_: **Itinerary**", "Is a"],
+    ["- _state-of_: **Itinerary**", "State of"],
+    ["- _superseded by_: **Itinerary**", "Replaced by"],
+  ]) {
+    const { model: m, diagnostics } = await model([line]);
+    assert.deepEqual(codes(diagnostics, "error"), ["unknown-annotation"], line);
+    assert.match(
+      diagnostics.find((d) => d.code === "unknown-annotation")?.message ?? "",
+      new RegExp(`Did you mean "_${meant}_"`),
+    );
+    assert.deepEqual(term(m, "Leg").relations, [], line);
+  }
+});
+
 test("a verb written inside the value is reported with the line to write instead", async () => {
   const { diagnostics } = await model(["- _Refers to_: is sailed on exactly one **Voyage** (Voyages)"]);
   const [error] = diagnostics.filter((d) => d.severity === "error");
@@ -130,7 +196,10 @@ test("Avoid on a plain line is still read, and reported once for the file", asyn
 });
 
 test("a directory with a map of its own is another model", async () => {
-  const nested = { "examples/GLOSSARY-MAP.md": MAP, "examples/routing/GLOSSARY.md": routing([]) };
+  const nested = {
+    "examples/GLOSSARY-MAP.md": MAP,
+    "examples/routing/GLOSSARY.md": routing([]),
+  };
   const { diagnostics } = await model([], nested);
   assert.ok(!codes(diagnostics).includes("glossary-unlisted"));
   const loose = await model([], { "elsewhere/GLOSSARY.md": VOYAGES });
@@ -264,7 +333,10 @@ test("starting a model lists every glossary found, gives each its own id, and le
     "other/GLOSSARY-MAP.md": "# Another model\n",
     "other/x/GLOSSARY.md": "# X\n",
   };
-  const files = { paths: () => Object.keys(texts), read: (path: string) => texts[path] ?? null };
+  const files = {
+    paths: () => Object.keys(texts),
+    read: (path: string) => texts[path] ?? null,
+  };
   const started = startModel(files, { name: "corner-shop" });
   assert.deepEqual(
     started?.map((f) => f.path),

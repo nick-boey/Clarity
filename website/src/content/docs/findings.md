@@ -93,7 +93,7 @@ A line such as `_Avoid_: Hop` is plain text. Make it a list item by writing `- _
 
 ### unknown-annotation
 
-A key resembles a reserved key but is misspelt. Change `- _Staus_: proposed` to `- _Status_: proposed`. Use a bold target if the key is a verb.
+A key is a slip in a reserved key. Change `- _Staus_: proposed` to `- _Status_: proposed`, and `- _is a kind of_: **Copy**` to `- _Is a_: **Copy**`. A word such as `extends` is a verb when the line reads as a relation: write the target in bold, as in `- _extends_: exactly one **Loan**`, and it is not reported. Another spelling of a reserved key, such as `is-a` or `state-of`, is reported even with a target in bold.
 
 ### duplicate-annotation
 
