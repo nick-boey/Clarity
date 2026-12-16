@@ -1,8 +1,10 @@
+---
+glossary-format: 1
+---
+
 # Clarity
 
 Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into six Bounded Contexts: what a model is, how it is written, how it has changed, how it is checked, how it is shown, and who decides what its words mean.
-
-- _Format version_: 1
 
 ## Contexts
 

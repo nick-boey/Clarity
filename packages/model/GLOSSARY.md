@@ -48,7 +48,6 @@ What a domain model is made of, and the one form of it that everything else in C
 
 **Former Name**: A name that a **Term** used to go by, written on the Term so that it can be followed across the change of name. A Former Name is no longer a Term. It differs from an **Avoided Word**, which was never the Term's name, and from a **Replacement**, where the old Term stays in the model.
 - _Avoid_: Alias, Old name, Previous name
-- _Status_: proposed
 
 **Group**: A heading under which related **Term**s of one **Bounded Context** are listed, in the order they should be read.
 - _Avoid_: Section, Category

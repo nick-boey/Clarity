@@ -31,7 +31,7 @@ import type {
   Severity,
   Translated,
 } from "@clarity/model";
-import { parseGlossary, parseGlossaryMap } from "./glossary-md.ts";
+import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
 
 export type { LineSource, Section, SectionLine } from "./glossary-md.ts";
@@ -40,7 +40,7 @@ export const MAP_FILE = "GLOSSARY-MAP.md";
 export const GLOSSARY_FILE = "GLOSSARY.md";
 
 export const FORMAT = "Glossary Format";
-/** The editions of the format this Translator reads, newest first. A map states its own in "_Format version_". */
+/** The editions of the format this Translator reads, newest first. A map states its own in its front matter. */
 export const FORMAT_VERSIONS: readonly string[] = ["1"];
 /** The two relations Clarity gives a meaning of its own. Every other relation is told by a verb. */
 export const RESERVED_RELATIONS: Record<string, string> = { "is a": "is-a", "state of": "state-of" };
@@ -900,6 +900,26 @@ function leftOut(text: string, diagnostics: Finding[]): string[] {
 }
 
 /** The Translator's Parser: read GLOSSARY-MAP.md and every glossary it lists. */
+/**
+ * The text of a glossary with its front matter set aside. A glossary may have front matter for
+ * other tools to read; the format version is not stated there, and is reported when it is.
+ */
+function glossaryText(path: string, file: string, diagnostics: Finding[]): string {
+  const front = readFrontMatter(readFileSync(path, "utf8"), file);
+  diagnostics.push(...front.diagnostics);
+  const version = front.entries.get(FORMAT_VERSION_KEY);
+  if (version) {
+    diagnostics.push({
+      severity: "warning",
+      code: "format-version-misplaced",
+      message: `The format version is stated once for the whole model, in the front matter of ${MAP_FILE}. Here it is not read: take the line out.`,
+      file,
+      line: version.line,
+    });
+  }
+  return front.body;
+}
+
 export async function load(dir: string): Promise<Loaded> {
   const diagnostics: Finding[] = [];
   const model: ReadModel = {
@@ -917,24 +937,32 @@ export async function load(dir: string): Promise<Loaded> {
   let formatVersion = FORMAT_VERSIONS[0];
 
   if (existsSync(mapPath)) {
-    const text = readFileSync(mapPath, "utf8");
+    const front = readFrontMatter(readFileSync(mapPath, "utf8"), MAP_FILE);
+    const text = front.body;
     const map = parseGlossaryMap(text, MAP_FILE);
-    diagnostics.push(...map.diagnostics);
+    diagnostics.push(...front.diagnostics, ...map.diagnostics);
+    if (map.versionInBody) {
+      diagnostics.push({
+        severity: "warning",
+        code: "format-version-misplaced",
+        message: `The format version is written in the front matter: three lines at the very top of the map, above its title. Write "---", then "${FORMAT_VERSION_KEY}: ${map.versionInBody.value}", then "---", and take this line out.`,
+        file: MAP_FILE,
+        line: map.versionInBody.line,
+      });
+    }
+    const stated = front.entries.get(FORMAT_VERSION_KEY) ?? map.versionInBody;
     unknownMapSections(text, MAP_FILE, diagnostics);
     excluded = leftOut(text, diagnostics);
-    if (map.formatVersion && !FORMAT_VERSIONS.includes(map.formatVersion.value)) {
+    if (stated && !FORMAT_VERSIONS.includes(stated.value)) {
       diagnostics.push({
         severity: "error",
         code: "unknown-format-version",
-        message: `The map says format version "${map.formatVersion.value}". This Clarity reads ${FORMAT_VERSIONS.length === 1 ? `version ${FORMAT_VERSIONS[0]}` : `versions ${FORMAT_VERSIONS.join(", ")}`}, and reads the files as the newest of those.`,
+        message: `The map says format version "${stated.value}". This Clarity reads ${FORMAT_VERSIONS.length === 1 ? `version ${FORMAT_VERSIONS[0]}` : `versions ${FORMAT_VERSIONS.join(", ")}`}, and reads the files as the newest of those.`,
         file: MAP_FILE,
-        line: map.formatVersion.line,
+        line: stated.line,
       });
     }
-    formatVersion =
-      map.formatVersion && FORMAT_VERSIONS.includes(map.formatVersion.value)
-        ? map.formatVersion.value
-        : FORMAT_VERSIONS[0];
+    formatVersion = stated && FORMAT_VERSIONS.includes(stated.value) ? stated.value : FORMAT_VERSIONS[0];
     model.name = map.name ?? undefined;
     model.summary = map.summary;
     model.externalSystems = map.externalSystems;
@@ -984,7 +1012,7 @@ export async function load(dir: string): Promise<Loaded> {
     seenIds.set(entry.id, entry);
     const path = join(dir, entry.path);
     let text: string | null = null;
-    if (existsSync(path) && statSync(path).isFile()) text = readFileSync(path, "utf8");
+    if (existsSync(path) && statSync(path).isFile()) text = glossaryText(path, entry.path, diagnostics);
     else
       diagnostics.push({
         severity: "error",
@@ -1088,7 +1116,8 @@ export async function load(dir: string): Promise<Loaded> {
  */
 export async function loadFile(path: string): Promise<LoadedFile> {
   const file = basename(path);
-  const text = readFileSync(resolve(path), "utf8");
+  const front = readFrontMatter(readFileSync(resolve(path), "utf8"), file);
+  const text = front.body;
   const title = /^#\s+(.*)$/m.exec(text)?.[1].trim() ?? basename(dirname(resolve(path)));
   const id =
     title
@@ -1108,7 +1137,7 @@ export async function loadFile(path: string): Promise<LoadedFile> {
     contextRelationships: [],
     terms: glossary.terms.map((t) => ({ ...t, context: id })),
   };
-  const diagnostics = [...glossary.diagnostics];
+  const diagnostics = [...front.diagnostics, ...glossary.diagnostics];
   checkProse(glossary.sections, file, id, model, diagnostics);
   return { ...finish(model, diagnostics), sections: glossary.sections, text };
 }

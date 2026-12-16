@@ -173,7 +173,7 @@ test("a verb may be any word, even one that names something built into the langu
 });
 
 test("the map states the format version, and an unknown one is reported", async () => {
-  const withVersion = (v: string): string => MAP.replace("## Contexts", `- _Format version_: ${v}\n\n## Contexts`);
+  const withVersion = (v: string): string => `---\nglossary-format: ${v}\n---\n\n${MAP}`;
   const files = (v: string): Record<string, string> => ({
     "GLOSSARY-MAP.md": withVersion(v),
     "routing/GLOSSARY.md": routing([]),
@@ -184,6 +184,40 @@ test("the map states the format version, and an unknown one is reported", async 
   assert.equal(known.model.summary, "Moving cargo.");
   const unknown = await read(files("9"));
   assert.deepEqual(codes(unknown.diagnostics, "error"), ["unknown-format-version"]);
+  assert.equal(unknown.diagnostics.find((d) => d.code === "unknown-format-version")?.line, 2);
+});
+
+test("front matter keeps every line's number, and the version is reported where it does not belong", async () => {
+  const plain = await model(["- _has_: one or more **Nothing**"]);
+  const fronted = await read({
+    "GLOSSARY-MAP.md": `---\ntitle: Shipping\nglossary-format: "1"\ntags:\n  - domain\n---\n${MAP}`,
+    "routing/GLOSSARY.md": `---\nglossary-format: 1\n---\n${routing(["- _has_: one or more **Nothing**"])}`,
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  assert.equal(fronted.model.name, "Shipping");
+  assert.deepEqual(codes(fronted.diagnostics, "error"), codes(plain.diagnostics, "error"));
+  const line = (found: Finding[]): number | undefined => found.find((d) => d.severity === "error")?.line;
+  assert.equal(line(fronted.diagnostics), (line(plain.diagnostics) ?? 0) + 3);
+  const misplaced = fronted.diagnostics.filter((d) => d.code === "format-version-misplaced");
+  assert.deepEqual(
+    misplaced.map((d) => [d.file, d.line]),
+    [["routing/GLOSSARY.md", 2]],
+  );
+  const inBody = await read({
+    "GLOSSARY-MAP.md": MAP.replace("## Contexts", "- _Format version_: 1\n\n## Contexts"),
+    "routing/GLOSSARY.md": routing([]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  assert.match(
+    inBody.diagnostics.find((d) => d.code === "format-version-misplaced")?.message ?? "",
+    /glossary-format: 1/,
+  );
+  const open = await read({
+    "GLOSSARY-MAP.md": `---\nglossary-format: 1\n${MAP}`,
+    "routing/GLOSSARY.md": routing([]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  assert.ok(codes(open.diagnostics, "error").includes("syntax"));
 });
 
 test("contexts that go separate ways are not related, and a relation across them says so", async () => {

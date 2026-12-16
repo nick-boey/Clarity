@@ -80,11 +80,13 @@ Every relation reads back as a sentence (`clarity sentences`): "An Itinerary has
 ## The map
 
 ```markdown
+---
+glossary-format: 1
+---
+
 # Shipping
 
 One paragraph that says what the domain is.
-
-- _Format version_: 1
 
 ## Contexts
 
@@ -105,7 +107,8 @@ One paragraph that says what the domain is.
 - `fixtures/` — Glossaries used as test data.
 ```
 
-- `_Format version_` says which edition of this format the model's files are written in. It is stated here once, for the whole model, and never in a glossary. This document describes version 1. Where the line is missing, the files are read as the newest version that reads them without an error.
+- `glossary-format` says which edition of this format the model's files are written in. It is written in the front matter: the lines between two lines of `---` at the very top of the map, above its title. It is stated there once, for the whole model, and never in a glossary. This document describes version 1. Where it is missing, the files are read as the newest version that reads them without an error.
+- Only plain `key: value` lines of the front matter are read, and only that one key. Any other line there is left for other tools. A glossary may have front matter too; it is skipped.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
 - A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership` and `separate-ways`.
@@ -123,6 +126,7 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `glossary-unlisted` | warning | A `GLOSSARY.md` is not listed in the map. |
 | `duplicate-context` | error | The map lists the same context id twice. |
 | `unknown-format-version` | error | The map states a format version this Clarity does not read. |
+| `format-version-misplaced` | warning | The format version is written as a line of the map, or in a glossary, and not in the front matter of the map. |
 | `unknown-map-section` | error | The map has a list under a heading that is not Contexts, External systems, Relationships or Left out. |
 | `title-mismatch`, `summary-mismatch` | warning | The map and a glossary disagree about a context's name or summary. |
 | `no-language-section` | error | A glossary has no `## Language` heading. |

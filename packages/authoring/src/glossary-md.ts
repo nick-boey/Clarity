@@ -76,6 +76,47 @@ const list = (value: string): string[] =>
     .map((v) => v.trim().replace(/^\*\*|\*\*$/g, ""))
     .filter(Boolean);
 
+/** The key that states the format version, in the front matter of the map. */
+export const FORMAT_VERSION_KEY = "glossary-format";
+
+/** The block of "key: value" lines between two lines of "---" at the very top of a file. */
+export interface FrontMatter {
+  /** Each plain "key: value" line, by its key in lower case. Anything nested is another tool's and is not read. */
+  entries: Map<string, { value: string; line: number }>;
+  /** The file with the lines of the front matter emptied, so that every other line keeps its number. */
+  body: string;
+  diagnostics: Finding[];
+}
+
+/** Takes the file's contents and its path. A file that does not open with "---" has no front matter. */
+export function readFrontMatter(text: string, file: string): FrontMatter {
+  const entries: FrontMatter["entries"] = new Map();
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") return { entries, body: text, diagnostics: [] };
+  const close = lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l));
+  if (close < 0) {
+    return {
+      entries,
+      body: text,
+      diagnostics: [
+        {
+          severity: "error",
+          code: "syntax",
+          message:
+            'The file opens its front matter with "---" and never closes it. Close it with a second line of "---".',
+          file,
+          line: 1,
+        },
+      ],
+    };
+  }
+  for (let i = 1; i < close; i++) {
+    const entry = /^([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/.exec(lines[i]);
+    if (entry) entries.set(entry[1].toLowerCase(), { value: entry[2].replace(/^(["'])(.*)\1$/, "$2"), line: i + 1 });
+  }
+  return { entries, body: lines.map((l, i) => (i <= close ? "" : l)).join("\n"), diagnostics: [] };
+}
+
 /** Takes the file's contents and its path, for diagnostics and sources. */
 export function parseGlossary(text: string, file: string): ParsedGlossary {
   const diagnostics: Finding[] = [];
@@ -251,8 +292,8 @@ export interface MapContextRelationship {
 export interface ParsedGlossaryMap {
   name: string | null;
   summary: string;
-  /** The edition of the format the map states, when it states one. */
-  formatVersion?: { value: string; line: number };
+  /** A format version written as a line of the map and not in its front matter, where it belongs. */
+  versionInBody?: { value: string; line: number };
   contexts: MapContext[];
   externalSystems: MapExternalSystem[];
   contextRelationships: MapContextRelationship[];
@@ -283,7 +324,7 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
     }
     if (!section) {
       const version = FORMAT_VERSION_LINE.exec(trimmed);
-      if (version) result.formatVersion = { value: version[1].trim(), line };
+      if (version) result.versionInBody = { value: version[1].trim(), line };
       else summary.push(trimmed);
       return;
     }
