@@ -1,0 +1,74 @@
+---
+import Sidebar from "@astrojs/starlight/components/Sidebar.astro";
+---
+
+<Sidebar />
+<label>
+  Scroll background
+  <input id="scroll-background" type="checkbox" role="switch" checked />
+</label>
+
+<script>
+  const toggle = document.querySelector<HTMLInputElement>("#scroll-background")!;
+  const key = "clarity-documentation-background";
+  function restore() {
+    try {
+      toggle.checked = localStorage.getItem(key) !== "fixed";
+    } catch {
+      // The switch still works on this page when browser storage is disabled.
+    }
+  }
+  restore();
+  window.addEventListener("pageshow", restore);
+  window.addEventListener("storage", (event) => {
+    if (event.key === key || event.key === null) restore();
+  });
+  toggle.addEventListener("change", () => {
+    try {
+      localStorage.setItem(key, toggle.checked ? "scroll" : "fixed");
+    } catch {
+      // Keep the current selection even if the browser can't save it.
+    }
+  });
+</script>
+
+<style>
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-top: 1px solid var(--rule);
+    padding: 0.85rem 0;
+    cursor: pointer;
+    font-size: var(--sl-text-sm);
+  }
+  input {
+    appearance: none;
+    margin: 0;
+    width: 2.125rem;
+    padding: 0.1875rem;
+    border-radius: 1rem;
+    background: var(--outline);
+    cursor: pointer;
+  }
+  input::before {
+    content: "";
+    display: block;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    background: var(--paper);
+  }
+  input:checked {
+    background: var(--rust);
+  }
+  input:checked::before {
+    margin-inline-start: auto;
+  }
+  @media (forced-colors: active) {
+    label {
+      display: none;
+    }
+  }
+</style>

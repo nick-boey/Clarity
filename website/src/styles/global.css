@@ -105,6 +105,9 @@
   pointer-events: none;
   z-index: -1;
 }
+.page:has(#scroll-background:not(:checked)) .article-terrain {
+  position: fixed;
+}
 .article-terrain canvas {
   display: block;
   width: 100%;
