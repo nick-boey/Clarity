@@ -82,6 +82,8 @@ The file they go in (`AGENTS.md`, `CLAUDE.md` or another) is the repository's ow
 Each Skill holds them between `<!-- clarity:ground-rules:begin -->` and `<!-- clarity:ground-rules:end -->`, so that a Skill is one whole file wherever it is copied to, and an agent does not have to open a second.
 After changing the ground rules, `npm run skills:sync` writes them into every Skill. A test fails while a Skill has them otherwise.
 
+**Clarity has its own Skills installed**, in `.agents/skills/` and `.claude/skills/` of this repository, so that an agent working on Clarity follows them. After changing a Skill, `npm run clarity -- skills install` brings those copies up to date, and a test fails until it has been run.
+
 **Migrate is a ratchet.**
 Each time it is asked, it does one step and stops: first the map and the split of the Legacy Glossary into Bounded Contexts, then any change to the split a person asks for, then one context at a time.
 Where the migration stands is written in the repository: each glossary keeps the entries that are not yet terms in a `## To migrate` section, which Clarity does not read and which only shrinks. A person can therefore combine, rename or delete glossaries between steps, and any agent can take the next step.

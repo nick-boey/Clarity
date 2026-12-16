@@ -64,6 +64,18 @@ interface Evals {
   evals: { id: number; repository: string; prompt: string; expectations: string[] }[];
 }
 
+test("Clarity's own repository has the Skills installed as they are now written", () => {
+  // Clarity's agents follow the same Skills as anyone else's, so its own copies are kept current.
+  const root = new URL("../../../", import.meta.url);
+  for (const directory of [".agents/skills", ".claude/skills"])
+    for (const skill of skills())
+      assert.equal(
+        readFileSync(new URL(`${directory}/${skill.name}/SKILL.md`, root), "utf8"),
+        skill.text,
+        `${directory}/${skill.name} is out of date. Run: npm run clarity -- skills install`,
+      );
+});
+
 test("every Skill has evals of its own", () => {
   for (const skill of skills()) {
     const file = new URL(`../evals/${skill.name}/evals.json`, import.meta.url);
