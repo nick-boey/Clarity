@@ -1,0 +1,194 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/inter";
+
+:root,
+:root[data-theme="light"] {
+  --paper: #fcf8ed;
+  --ink: #302b23;
+  --rust: #ae4826;
+  --rule: #dad2bf;
+  --display: "Space Grotesk Variable", sans-serif;
+  --sl-font: "Inter Variable", sans-serif;
+  --sl-font-mono: "JetBrains Mono Variable", monospace;
+  --sl-color-bg: #fffdf7;
+  --sl-color-bg-nav: var(--paper);
+  --sl-color-bg-sidebar: #faf7ee;
+  --sl-color-bg-inline-code: #f3ecde;
+  --sl-color-hairline: var(--rule);
+  --sl-color-hairline-light: #e3dece;
+  --sl-color-white: var(--ink);
+  --sl-color-text: #4f493f;
+  --sl-color-text-accent: var(--rust);
+  --sl-color-accent: var(--rust);
+  --sl-color-accent-high: #873318;
+  --sl-color-accent-low: #fce6d5;
+  --sl-nav-height: 4.7rem;
+  --sl-content-width: 48rem;
+  --sl-sidebar-width: 17rem;
+}
+.mast,
+.mast nav,
+.mast a {
+  display: flex;
+  align-items: center;
+}
+.mast {
+  height: 100%;
+  gap: 2.4rem;
+  font-size: 14px;
+  font-weight: 530;
+  margin-inline: auto;
+}
+.mast a {
+  color: var(--ink);
+  text-decoration: none;
+  gap: 0.5rem;
+}
+.mast a:hover,
+.mast a:focus-visible {
+  color: var(--rust);
+}
+.mast .word {
+  font: 720 30px/1 var(--display);
+  letter-spacing: -0.06em;
+}
+.mast nav {
+  gap: 2rem;
+}
+.mast site-search {
+  display: block;
+  margin-left: auto;
+}
+.mast button[data-open-modal] {
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: transparent;
+  height: 2.4rem;
+  width: 14rem;
+}
+.mast .mobile {
+  display: none;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--display);
+  letter-spacing: -0.04em;
+}
+.sidebar-content .large,
+#starlight__on-this-page {
+  font: 600 0.78rem/1.5 var(--sl-font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.sidebar-content a[aria-current="page"] {
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+}
+.sl-markdown-content a {
+  text-underline-offset: 0.18em;
+}
+.sl-markdown-content code {
+  border-radius: 0.2rem;
+}
+.sl-markdown-content .mermaid {
+  background: var(--paper);
+  padding: 1rem;
+  text-align: center;
+}
+@media (max-width: 62rem) {
+  .mast,
+  .mast nav {
+    gap: 1rem;
+  }
+  .mast nav a:last-child {
+    display: none;
+  }
+}
+@media (max-width: 50rem) {
+  .mast nav,
+  .mast .github span {
+    display: none;
+  }
+  .mast .mobile {
+    display: flex;
+  }
+  .mast button[data-open-modal] {
+    width: auto;
+    border: none;
+  }
+  :root[data-theme="light"] {
+    --sl-nav-height: 4rem;
+  }
+}
+.mast .github span,
+.models span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.sl-markdown-content .pair {
+  display: grid;
+  gap: 1.5rem;
+}
+.sl-markdown-content .pair > section {
+  min-width: 0;
+  margin: 0;
+}
+.sl-markdown-content .mermaid svg {
+  margin-inline: auto;
+}
+@media (min-width: 82rem) {
+  :root[data-theme="light"]:has(.pair) {
+    --sl-content-width: 66rem;
+  }
+  .sl-markdown-content .pair {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .sl-markdown-content .pair h2 {
+    font-size: 1.65rem;
+  }
+}
+/* Keep one accessible name. Blend progressively softer impressions of the same text. */
+.mast .word {
+  position: relative;
+  display: block;
+  color: transparent;
+  isolation: isolate;
+}
+.mast .word::before,
+.mast .word::after,
+.mast .word span {
+  position: absolute;
+  inset: -5px;
+  padding: 5px;
+  color: var(--ink);
+  pointer-events: none;
+}
+.mast .word::before,
+.mast .word::after {
+  content: "Clarity";
+}
+.mast .word::before {
+  mask-image: linear-gradient(to right, #000, transparent 54%);
+}
+.mast .word span {
+  filter: blur(1.1px);
+  mask-image: linear-gradient(to right, transparent, #000 50%, transparent);
+}
+.mast .word::after {
+  filter: blur(2.9px);
+  mask-image: linear-gradient(to right, transparent 37%, #000 94%);
+}
+.mast .word:hover {
+  color: transparent;
+}
+@media (forced-colors: active) {
+  .mast .word::before,
+  .mast .word::after,
+  .mast .word span {
+    display: none;
+  }
+}

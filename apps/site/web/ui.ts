@@ -3,7 +3,7 @@
 
 import type { ContextRelationship, Finding, Relation, Source, Term } from "@clarity/model";
 import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarity/viewing";
-import type { ErrorPayload, SourcePayload } from "../payload.ts";
+import { fetchSource } from "./data.ts";
 import type { App } from "./app.ts";
 import { h, frag } from "./dom.ts";
 import { contextHref, termHref } from "./graphs.ts";
@@ -266,10 +266,8 @@ export function sourceLines(app: App, { file, line, from, to, context }: SourceW
   if (to != null) query.set("to", String(to));
   if (context != null) query.set("context", String(context));
   void app.wait(
-    fetch(`/api/source?${query}`)
-      .then(async (response) => {
-        const body: SourcePayload | ErrorPayload = await response.json();
-        if (!response.ok || "error" in body) throw new Error("error" in body ? body.error : response.statusText);
+    fetchSource(query)
+      .then((body) => {
         const rows = body.lines;
         while (rows.length > 1 && rows.at(-1)?.text.trim() === "" && rows.at(-1)?.n !== line) rows.pop();
         pre.replaceChildren(
