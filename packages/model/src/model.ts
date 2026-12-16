@@ -216,6 +216,28 @@ export interface Translator {
   read: (files: ModelFiles) => Promise<Translated>;
   /** Whether a path is one of the files this format keeps a model in. */
   holdsModel: (path: string) => boolean;
+  /** The Format Versions this Translator reads, newest first. */
+  versions?: readonly string[];
+  /**
+   * The files that would start a model in a directory, beside the files already there. Nothing
+   * is written here: whoever asks writes them. Null when a model has already been started.
+   */
+  start?: (dir: string, options: StartOptions) => NewFile[] | null;
+}
+
+/** What a Translator is told when it is asked to start a model. */
+export interface StartOptions {
+  /** What to call the model. Words run together with hyphens are set apart. */
+  name: string;
+  /** The directory, relative to the model's, that holds the code of a first Bounded Context. */
+  contextDir?: string;
+}
+
+/** A file that is to be written, and is not there yet. */
+export interface NewFile {
+  /** Relative to the model's directory, with "/" between its parts. */
+  path: string;
+  text: string;
 }
 
 export interface Normalised {

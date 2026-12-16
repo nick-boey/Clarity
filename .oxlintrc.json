@@ -11,7 +11,7 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["archive/**"],
+  "ignorePatterns": ["archive/**", "dist/**"],
   "overrides": [
     {
       "files": ["**/*.test.ts"],

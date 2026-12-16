@@ -13,9 +13,41 @@ Checks against code and the skills for agents are described in Clarity's own mod
 
 ![The local site showing one term](docs/screenshots/term.png)
 
-## Trying it
+## Using it in a repository
 
-Node 22 or later.
+Node 22.18 or later.
+
+```sh
+npm install --save-dev clarity-ddd
+
+npx clarity init            # start a model: GLOSSARY-MAP.md and a first GLOSSARY.md
+npx clarity lint            # check it
+npx clarity serve           # the local site, at http://localhost:4600
+npx clarity history         # every commit that changed the model, and what it changed
+npx clarity --help          # every command
+```
+
+The package is `clarity-ddd` and the command is `clarity`.
+To run it once without installing it: `npx clarity-ddd lint`.
+Until the first release is published, make the package from a checkout with `npm pack` and install the file it writes.
+
+`clarity init` writes a `GLOSSARY-MAP.md` and a first `GLOSSARY.md` with two example terms, both `proposed`.
+Give it a directory to put the glossary beside the code of a context: `npx clarity init src/booking`.
+In a repository that already has glossaries and no map, it writes a map that lists them and leaves them as they are.
+It never overwrites a file; `--dry-run` shows what it would write.
+
+Options go before or after the command: `clarity --model docs lint` and `clarity lint --model docs` are the same.
+
+### Versions
+
+The package has a version and so does the Glossary Format, and they are counted apart.
+`clarity --version` prints both: the version of the package, and each format version it reads.
+The format version is a whole number that a model states in its map (`glossary-format: 1`); it changes only when files written for the old one would be read differently.
+The package follows semantic versioning.
+A release that reads a new format version still reads the older ones, and is a minor release.
+A release that stops reading a format version is a major one.
+
+## Working on Clarity
 
 ```sh
 npm install
@@ -64,15 +96,20 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
 | [`apps/site`](apps/site) | The local site. |
+| [`scripts/build.ts`](scripts/build.ts) | The build that makes the published package. |
 | [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |
 | [`archive/`](archive/README.md) | The five prototypes the format was chosen from, and the assessment that compared them. |
 
-The code is TypeScript, checked with the TypeScript 7 compiler, and has no build step: Node runs the `.ts` files as they are (Node 22.18 or later), and the site strips the types from what it sends to the browser.
+The code is TypeScript, checked with the TypeScript 7 compiler.
+Inside this repository nothing is built: Node runs the `.ts` files as they are (Node 22.18 or later), and the site strips the types from what it sends to the browser.
+Node will not do that for a file under `node_modules`, so the published package is built: `npm run build` uses rolldown to write `dist/`, with the command line as one JavaScript file and the site's front end as another.
+`npm pack` and `npm publish` run the build first, and a test installs the packed package into an empty directory and runs it there.
 
 ```
 npm run typecheck      # tsc, for the Node code and then the browser code
 npm run lint           # oxlint, with its type-aware rules
 npm run format         # oxfmt
 npm test
-npm run check          # all of the above, and Clarity's own model
+npm run build          # dist/, the published package
+npm run check          # typecheck, lint, format, test, and Clarity's own model
 ```

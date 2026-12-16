@@ -1,8 +1,8 @@
 // The Site: serves one Clarity Domain Model and reloads it when a file changes.
 // The front end in ../web/ imports the Domain Modelling and Viewing packages unchanged, so the
 // browser and the command line read relations back with the same code. That code is TypeScript,
-// which a browser cannot run, so each .ts file is served as JavaScript with its types taken out.
-// oxc-transform takes them out; everything else here is Node built-ins.
+// which a browser cannot run. Where the JavaScript comes from is not decided here: from-source.ts
+// makes it from the source on each request, and built.ts serves what the build made ahead of time.
 
 import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
@@ -10,21 +10,23 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Finding, Model } from "@clarity/model";
-import { transformSync } from "oxc-transform";
 import type { ErrorPayload, HistoryPayload, ModelPayload, ReloadEvent, SourcePayload } from "../payload.ts";
 
 export type { HistoryPayload } from "../payload.ts";
 
-const WEB_DIR = fileURLToPath(new URL("../web/", import.meta.url));
+/** Where the files the browser asks for come from. */
+export interface BrowserFiles {
+  /** The directory that holds the page, its styles and its scripts. */
+  dir: string;
+  /** The only files outside `dir` the browser may fetch, by the path it asks for them at. */
+  shared?: Record<string, string>;
+  /** Makes JavaScript of a .ts file, or throws with what is wrong and where. Without it there are no .ts files to serve. */
+  script?: (path: string) => string;
+}
 
-/** The only files outside ../web/ the browser may fetch. The page's import map names the first two. */
-const SHARED: Record<string, string> = {
-  "/packages/model.ts": fileURLToPath(import.meta.resolve("@clarity/model")),
-  "/packages/viewing.ts": fileURLToPath(import.meta.resolve("@clarity/viewing")),
-  "/vendor/elk.js": createRequire(import.meta.url).resolve("elkjs/lib/elk.bundled.js"),
-};
+/** The layout engine for the diagrams. It is a dependency, served from wherever it is installed. */
+const ELK = createRequire(import.meta.url).resolve("elkjs/lib/elk.bundled.js");
 
 const SCRIPT_TYPE = "text/javascript; charset=utf-8";
 
@@ -138,29 +140,6 @@ function thrown(error: unknown): { message: string; stack: string } {
   return { message: String(message ?? error), stack: typeof stack === "string" ? stack : "" };
 }
 
-/** The JavaScript made from each .ts file served so far, by path, and the file's modification time when it was made. */
-const stripped = new Map<string, { mtimeMs: number; code: string }>();
-
-/**
- * A TypeScript file as JavaScript the browser can run. Only the types are taken out: the imports
- * stay as written, so the browser asks this server for each .ts file a script imports.
- * The result is kept until the file is modified. Throws, with what is wrong and where, when the
- * file cannot be read as TypeScript.
- */
-function strip(path: string): string {
-  const { mtimeMs } = statSync(path);
-  const kept = stripped.get(path);
-  if (kept?.mtimeMs === mtimeMs) return kept.code;
-  const { code, errors } = transformSync(path, readFileSync(path, "utf8"), {
-    lang: "ts",
-    sourceType: "module",
-    typescript: { onlyRemoveTypeImports: true },
-  });
-  if (errors.length) throw new Error(errors.map((error) => error.codeframe ?? error.message).join("\n"));
-  stripped.set(path, { mtimeMs, code });
-  return code;
-}
-
 export interface ServeOptions {
   /** The name of the on-disk format, shown in the header. */
   format: string;
@@ -181,15 +160,13 @@ export interface Site {
   close: () => Promise<void>;
 }
 
-export async function serve({
-  format,
-  modelDir,
-  loadModel,
-  loadHistory,
-  port = 4600,
-  host = process.env.HOST ?? "127.0.0.1",
-}: ServeOptions): Promise<Site> {
+/** Start a Site that sends the browser the files it is given. */
+export async function startSite(
+  { format, modelDir, loadModel, loadHistory, port = 4600, host = process.env.HOST ?? "127.0.0.1" }: ServeOptions,
+  browser: BrowserFiles,
+): Promise<Site> {
   const root = resolve(modelDir);
+  const shared: Record<string, string> = { ...browser.shared, "/vendor/elk.js": ELK };
 
   /** What /api/model answers with. `model` is always the last one that loaded. */
   const state: ModelPayload = {
@@ -268,11 +245,16 @@ export async function serve({
     res.end(payload);
   };
 
-  /** A TypeScript file, as the JavaScript `strip` makes of it. */
-  const sendScript = (req: IncomingMessage, res: ServerResponse, path: string): void => {
+  /** A TypeScript file, as JavaScript. */
+  const sendScript = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    path: string,
+    script: (path: string) => string,
+  ): void => {
     let code: string;
     try {
-      code = strip(path);
+      code = script(path);
     } catch (error) {
       // Broken code would fail in the browser with less to go on, so say what is wrong instead.
       return send(res, 500, `${thrown(error).message}\n`, "text/plain; charset=utf-8");
@@ -282,7 +264,7 @@ export async function serve({
   };
 
   const sendFile = (req: IncomingMessage, res: ServerResponse, path: string): void => {
-    if (extname(path) === ".ts") return sendScript(req, res, path);
+    if (extname(path) === ".ts" && browser.script) return sendScript(req, res, path, browser.script);
     res.writeHead(200, {
       "content-type": TYPES[extname(path)] ?? "application/octet-stream",
       "cache-control": "no-cache",
@@ -369,8 +351,8 @@ export async function serve({
     }
     if (path.startsWith("/api/")) return send(res, 404, { error: "No such endpoint" });
 
-    if (SHARED[path]) return sendFile(req, res, SHARED[path]);
-    const asset = fileInside(WEB_DIR, path === "/" ? "index.html" : path.replace(/^\/+/, ""));
+    if (Object.hasOwn(shared, path)) return sendFile(req, res, shared[path]);
+    const asset = fileInside(browser.dir, path === "/" ? "index.html" : path.replace(/^\/+/, ""));
     if (asset) return sendFile(req, res, asset);
     return send(res, 404, "Not found", "text/plain; charset=utf-8");
   });
