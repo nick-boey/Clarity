@@ -3,18 +3,7 @@
 
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { ModelChange } from "./changes.ts";
-import type { Commit } from "./git.ts";
-
-/** One Revision as the store keeps it: its Commit and the Model Changes that led to it. */
-export interface StoredRevision {
-  commit: Commit;
-  /** True when the Translator could not read the files of this Commit in full. It has no changes. */
-  unreadable?: true;
-  /** The first thing the Translator could not read, in its own words. */
-  reason?: string;
-  changes: ModelChange[];
-}
+import type { StoredRevision } from "./changes.ts";
 
 /** What a store was built from. A store built from anything else is of no use and is rebuilt. */
 export interface StoreHeader {

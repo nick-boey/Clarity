@@ -3,16 +3,7 @@
 
 import { execFile } from "node:child_process";
 import type { ModelFiles } from "@clarity/model";
-
-/** A recorded change to a Repository. The author's address is not kept. */
-export interface Commit {
-  hash: string;
-  author: string;
-  /** When it was written, as an ISO date. */
-  time: string;
-  /** The first line of its message. */
-  subject: string;
-}
+import type { Commit } from "./changes.ts";
 
 /** A Git repository, and where the model's directory lies inside it. */
 export interface GitRepository {

@@ -68,9 +68,18 @@ export async function historyCommand({ translator, modelDir, model, flags, optio
     rebuild: flags.has("--rebuild"),
   });
   if (flags.has("--json")) {
-    const { lineages, lineageOf, ...rest } = history;
+    const { lineages, lineageOf, joined, ...rest } = history;
     print(
-      JSON.stringify({ ...rest, lineages: [...lineages.values()], lineageOf: Object.fromEntries(lineageOf) }, null, 2),
+      JSON.stringify(
+        {
+          ...rest,
+          lineages: [...lineages.values()],
+          lineageOf: Object.fromEntries(lineageOf),
+          joined: Object.fromEntries(joined),
+        },
+        null,
+        2,
+      ),
     );
     return 0;
   }

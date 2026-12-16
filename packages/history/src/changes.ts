@@ -1,5 +1,6 @@
 // Model Changes: every difference between two Clarity Domain Models, each named for what it is.
-// Comparing is pure: it knows nothing of commits or of Git, and works on any two models.
+// Comparing is pure: it knows nothing of Git, and works on any two models. Nothing here needs
+// Node, so a browser can use all of it.
 
 import type { Model, Relation, Term } from "@clarity/model";
 
@@ -442,4 +443,43 @@ export function compare(before: Model, after: Model): Comparison {
     }
   }
   return { changes, pairs };
+}
+
+/** A recorded change to a Repository. The author's address is not kept. */
+export interface Commit {
+  hash: string;
+  author: string;
+  /** When it was written, as an ISO date. */
+  time: string;
+  /** The first line of its message. */
+  subject: string;
+}
+
+/** One Revision as the store keeps it: its Commit and the Model Changes that led to it. */
+export interface StoredRevision {
+  commit: Commit;
+  /** True when the Translator could not read the files of this Commit in full. It has no changes. */
+  unreadable?: true;
+  /** The first thing the Translator could not read, in its own words. */
+  reason?: string;
+  changes: ModelChange[];
+}
+
+/** A Model Change and the Commit it was made in. */
+export interface Dated {
+  commit: Commit;
+  change: ModelChange;
+}
+
+/** One Term followed through every Revision, whatever it was called and wherever it was. */
+export interface Lineage {
+  id: string;
+  /** The id of the Term now, or null when the Term is no longer in the model. */
+  term: string | null;
+  /** The name it has now, or had last. */
+  name: string;
+  /** Every name it has gone by, oldest first. */
+  names: string[];
+  /** Its Model Changes, oldest first: those to the Term and those to the Relations it starts. */
+  changes: Dated[];
 }

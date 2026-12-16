@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { normalise } from "@clarity/model";
 import type { Model, Translated, Translator } from "@clarity/model";
 import { EMPTY_MODEL, compare } from "./changes.ts";
-import type { ModelChange, Pair } from "./changes.ts";
+import type { Lineage, ModelChange, Pair, StoredRevision } from "./changes.ts";
 import {
   commitAt,
   commitHash,
@@ -17,40 +17,22 @@ import {
   partingCommit,
   repositoryAt,
 } from "./git.ts";
-import type { Commit, GitRepository } from "./git.ts";
+import type { Commit } from "./changes.ts";
+import type { GitRepository } from "./git.ts";
 import { fileStore } from "./store.ts";
-import type { HistoryStore, StoreHeader, StoredRevision } from "./store.ts";
+import type { HistoryStore, StoreHeader } from "./store.ts";
 
 export { CHANGE_KINDS, EMPTY_MODEL, compare } from "./changes.ts";
 export type * from "./changes.ts";
-export type { Commit, GitRepository } from "./git.ts";
+export type { GitRepository } from "./git.ts";
 export { fileStore, memoryStore } from "./store.ts";
-export type { HistoryStore, StoreHeader, Stored, StoredRevision } from "./store.ts";
+export type { HistoryStore, StoreHeader, Stored } from "./store.ts";
 
 /** Goes up whenever a change to Clarity would make it read the same commits differently. */
 export const READER = 1;
 
 /** Raised when the past cannot be read at all: there is no repository, or no such commit. */
 export class HistoryError extends Error {}
-
-/** A Model Change and the Commit it was made in. */
-export interface Dated {
-  commit: Commit;
-  change: ModelChange;
-}
-
-/** One Term followed through every Revision, whatever it was called and wherever it was. */
-export interface Lineage {
-  id: string;
-  /** The id of the Term now, or null when the Term is no longer in the model. */
-  term: string | null;
-  /** The name it has now, or had last. */
-  name: string;
-  /** Every name it has gone by, oldest first. */
-  names: string[];
-  /** Its Model Changes, oldest first: those to the Term and those to the Relations it starts. */
-  changes: Dated[];
-}
 
 export interface History {
   /** The branch whose Mainline is followed. */
@@ -66,6 +48,8 @@ export interface History {
   lineages: Map<string, Lineage>;
   /** The Lineage of each Term now in the model, by the Term's id. */
   lineageOf: Map<string, string>;
+  /** Each Lineage that a Former Name joined to another, and the Lineage it is part of now. */
+  joined: Map<string, string>;
   /** How many Revisions were read from commits this time, and not from the store. */
   read: number;
   /** True when the store was emptied and everything was read again. */
@@ -298,6 +282,7 @@ export async function openHistory(options: HistoryOptions): Promise<History> {
     revisions,
     lineages: lineagesOf(revisions, state),
     lineageOf: new Map([...state.of].map(([term, id]) => [term, wholeLineage(state, id)])),
+    joined: new Map([...state.joined.keys()].map((id) => [id, wholeLineage(state, id)])),
     read: fresh.length,
     rebuilt,
   };
