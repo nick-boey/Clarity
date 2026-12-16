@@ -1,0 +1,103 @@
+---
+import TermMap from "./TermMap.astro";
+import Arrow from "./Arrow.astro";
+import { Icon } from "@astrojs/starlight/components";
+const base = import.meta.env.BASE_URL;
+const map = base + "examples/clarity/";
+---
+
+<div class="landscape">
+  <canvas aria-hidden="true"></canvas>
+  <div class="sheet">
+    <div class="splash">
+      <div class="intro plateau">
+        <h1 id="_top">
+          Check your
+          <br />
+          domain model<span>.</span>
+        </h1>
+        <p>
+          Clarity reads Markdown glossaries in your repository. It flags missing terms, checks relationships and shows
+          how definitions change across commits.
+        </p>
+        <div class="actions">
+          <a href={base + "getting-started/"}>
+            Read the docs <Icon name="right-arrow" size="19px" />
+          </a>
+          <a href="https://github.com/nick-boey/Clarity">
+            <Icon name="github" size="18px" />
+            View source
+          </a>
+        </div>
+      </div>
+      <TermMap />
+    </div>
+    <div class="bottom" id="examples">
+      <div class="terminal plateau">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5l7 7-7 7m9 0h8" />
+          </svg>
+          Clarity repository
+          <button aria-label="Copy lint command">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="9" width="12" height="12" rx="2" />
+              <path d="M15 6V5a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2h1" />
+            </svg>
+          </button>
+        </div>
+        <div>
+          <b aria-hidden="true">$</b> <span>npm run clarity -- lint</span>
+        </div>
+        <div>
+          <b>0 errors, 0 warnings, 0 notes</b> [Glossary&nbsp;Format]
+        </div>
+      </div>
+      <section class="models plateau" aria-labelledby="examples-title">
+        <h2 class="tag" id="examples-title">
+          Example models
+        </h2>
+        <a href={map}>
+          Clarity Domain Map{" "}
+          <span>
+            <Arrow />
+          </span>
+        </a>
+        <a href={base + "examples/cargo/"}>
+          Cargo shipping{" "}
+          <span>
+            <Arrow />
+          </span>
+        </a>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+  import { drawTerrain } from "../terrain";
+  const screen = document.querySelector<HTMLElement>(".landscape")!;
+  const button = screen.querySelector("button")!;
+  button.addEventListener("click", async () => {
+    const icon = button.innerHTML;
+    try {
+      await navigator.clipboard.writeText("npm run clarity -- lint");
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select command to copy";
+    }
+    button.disabled = true;
+    setTimeout(() => {
+      button.innerHTML = icon;
+      button.disabled = false;
+    }, 1800);
+  });
+  let pending = 0;
+  const redraw = () => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => drawTerrain(screen));
+  };
+  const observer = new ResizeObserver(redraw);
+  observer.observe(screen);
+  for (const element of screen.querySelectorAll(".plateau, .routes")) observer.observe(element);
+  document.fonts.ready.then(redraw);
+</script>

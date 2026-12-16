@@ -1,5 +1,7 @@
 # Clarity
 
+[Documentation](https://nick-boey.github.io/Clarity/) · [Getting started](https://nick-boey.github.io/Clarity/getting-started/) · [Clarity Domain Map](https://nick-boey.github.io/Clarity/examples/clarity/) · [Cargo shipping](https://nick-boey.github.io/Clarity/examples/cargo/)
+
 Tooling for Domain-Driven Design when much of the code is written by agents.
 
 A domain model that lives in a repository is only useful if the people who own the domain can read it, question it and correct it.
@@ -29,7 +31,7 @@ npm run clarity -- verbs                # the verbs in use, to be merged over ti
 npm run clarity -- term Revision        # everything about one term
 npm run clarity -- history              # every commit that changed the model, and what it changed
 npm run clarity -- timeline Revision    # how one term has changed, commit by commit
-npm run clarity -- compare              # what has changed and is not yet committed
+npm run clarity -- comparison           # what has changed and is not yet committed
 npm run serve                           # the local site, at http://localhost:4600
 ```
 
@@ -62,6 +64,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/ci.md`](docs/ci.md) | How every change is checked, how a release is cut, and Clarity in another repository's CI. |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and when the Glossary Format changed. |
 | [`docs/checks.md`](docs/checks.md) | Checks: tests of code against the model, and the Port for adding one. |
+| [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
 | [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
 | [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the first Check. |

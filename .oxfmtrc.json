@@ -1,5 +1,16 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 120,
-  "ignorePatterns": ["archive/**", "**/*.md", "package-lock.json", "docs/screenshots/**"]
+  "ignorePatterns": [
+    "archive/**",
+    "**/*.md",
+    "**/*.mdx",
+    "package-lock.json",
+    "docs/screenshots/**",
+    "website/dist/**",
+    "website/.astro/**",
+    "website/public/examples/**",
+    "website/node_modules/**",
+    "website/package-lock.json"
+  ]
 }
