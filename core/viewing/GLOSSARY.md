@@ -26,6 +26,7 @@ Showing a domain model back to a person or an agent in a way that lets them ques
 - _shows_: any number of **Sentence**
 - _has_: exactly one **Review Queue**
 - _shows_: any number of **Neighbourhood**
+- _shows_: any number of **Timeline**
 
 ### What a view shows
 
@@ -43,3 +44,8 @@ Showing a domain model back to a person or an agent in a way that lets them ques
 **Verb List**: Every **Verb** a **Domain Model** uses, with the **Relation**s that use each and the Verbs that look alike, so that a team can settle on fewer of them over time.
 - _Avoid_: Verb index, Predicate list
 - _lists_: any number of **Verb** (Domain Modelling)
+
+**Timeline**: The **Model Change**s of one **Lineage**, in order, each with who made it and when. It is where a person sees how often a **Term** has changed, when it was accepted, and when each of its **Relation**s was introduced.
+- _Avoid_: Changelog, Activity feed
+- _Status_: proposed
+- _shows_: exactly one **Lineage** (History)
