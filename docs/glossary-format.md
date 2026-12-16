@@ -75,6 +75,13 @@ Seven keys are reserved.
 - The target is one term, in bold, spelled exactly as it is defined and in the singular.
 - The name of another context, in brackets, follows the target when the target is defined there. It is required then and only then, so that a line never hides that it crosses a boundary.
 
+A line that reads as a relation is a relation: an allowed quantity or none, and one target in bold. Its key is the verb, whatever the word. `- _extends_: exactly one **Loan**` under **Renewal** says "A Renewal extends exactly one Loan", and is not a slip for `_Is a_`.
+
+Two things are reported as a slip in a reserved key, with the error `unknown-annotation` and the key that was probably meant:
+
+- **Another spelling of a reserved key**, even when a target in bold follows it. These are `is-a`, `isa`, `is an`, `is a kind of`, `state-of`, `is a state of`, `replaced-by`, `replacedby`, `use instead`, `superseded by`, `renamed-from`, `formerly`, `formerly called`, `previously`, `was called`, `old name`, `synonyms`, `do not use`, `type`, `deprecated` and `state`. None is a verb of a domain, and `- _is a kind of_: **Copy**` means `_Is a_`. It is an error and not a warning because the line would otherwise be read as a relation by verb, which is not what its author meant: the model would lose the kind, state or replacement and say nothing about it.
+- **A key on a line that cannot be read as a relation**, when the key is near a reserved key in spelling, or is a word people write for one: `extends`, `kind of`, `type of`, `status of`, `supersedes`, `aliases`. So `- _extends_: Loan`, with no target in bold, is asked whether it means `_Is a_`.
+
 A model may use any verb it needs. `clarity verbs` lists the verbs in use, most used first, with the relations that use each one and the other verbs that turn on the same word, so that a team can settle on fewer of them over time. The local site has the same list as a page.
 
 Every relation reads back as a sentence (`clarity sentences`): "An Itinerary has one or more Legs."
@@ -137,7 +144,7 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `no-language-section` | error | A glossary has no `## Language` heading. |
 | `ungrouped-term` | warning | A term is under no `### Group` heading. |
 | `annotation-layout` | warning | A key is on a plain line and not a list item. `_Avoid_` on a plain line, as older glossaries have it, is still read and is reported once for the file. |
-| `unknown-annotation` | error | A key looks like a slip in a reserved key and no term follows it, such as `_Staus_: proposed`. |
+| `unknown-annotation` | error | A key is a slip in a reserved key. Either it is another spelling of one, such as `_is a kind of_`, or it looks like one and the line cannot be read as a relation, such as `_Staus_: proposed` or `_extends_: Loan`. A word such as `extends` on a line that reads as a relation is a verb, and is not reported. |
 | `duplicate-annotation` | error or warning | A key that may be written once is written twice, or the same relation is stated twice. |
 | `target-not-bold` | error | A relation does not name its target in bold. |
 | `malformed-relation` | error | A relation names more than one term, has words between the key and the quantity, or has anything but a context after the target. The message gives the line to write instead. |
