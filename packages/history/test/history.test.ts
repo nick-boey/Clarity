@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { translator } from "@clarity/authoring";
+import { filesAt, mainlineCommits, mainlineReader, repositoryAt } from "../src/git.ts";
 import { compareRevisions, memoryStore, openHistory } from "../src/history.ts";
 import type { History, HistoryStore, Lineage, StoredRevision } from "../src/history.ts";
 
@@ -163,6 +164,76 @@ test("catching up reads only the commits made since, and gives what reading them
   );
   const later = await open(repo, store);
   assert.deepEqual(later.revisions, (await open(repo, memoryStore())).revisions);
+});
+
+test("reading only what each commit changed gives the files a commit holds, wherever the reading starts", async () => {
+  const repo = repository("model");
+  start(repo);
+  repo.commit("Add a context", { "handling/GLOSSARY.md": glossary("Handling", ["**Receive**: Taking cargo in."]) });
+  repo.commit("Change something that is no model file", { "notes.md": "Nothing of the model." });
+  repo.commit("Move a glossary", {
+    "handling/GLOSSARY.md": null,
+    "terminal/GLOSSARY.md": glossary("Handling", ["**Receive**: Taking cargo in."]),
+  });
+  repo.git("checkout", "--quiet", "-b", "side");
+  repo.commit("Call it a Leg, on a branch", routing(ITINERARY.replace("Stretch", "Leg"), "**Leg**: One part."));
+  repo.commit("Take the Voyages out, on a branch", { "voyages/GLOSSARY.md": null });
+  repo.git("checkout", "--quiet", "main");
+  repo.commit("Keep another model below this one", {
+    "other/GLOSSARY-MAP.md": MAP,
+    "other/routing/GLOSSARY.md": glossary("Routing", [STRETCH]),
+  });
+  repo.git("merge", "--quiet", "--no-ff", "-m", "Merge the branch", "side");
+  repo.commit("Take the other model out", { "other/GLOSSARY-MAP.md": null, "other/routing/GLOSSARY.md": null });
+  repo.commit("Put the Voyages back", { "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE]) });
+
+  const git = await repositoryAt(repo.dir);
+  assert.ok(git);
+  const { holdsModel } = translator;
+  const commits = await mainlineCommits(git, "main", holdsModel);
+  assert.deepEqual(
+    commits.map((c) => c.commit.subject),
+    [
+      "Start the model",
+      "Add a context",
+      "Move a glossary",
+      "Keep another model below this one",
+      "Merge the branch",
+      "Take the other model out",
+      "Put the Voyages back",
+    ],
+  );
+  const contents = (files: Awaited<ReturnType<typeof filesAt>>): [string, string | null][] =>
+    files.paths().map((path) => [path, files.read(path)]);
+  // Read from the first commit, and then from each commit in turn as a Catch Up would.
+  for (const from of commits.keys()) {
+    const since = from ? commits[from - 1].commit.hash : null;
+    assert.deepEqual(
+      (await mainlineCommits(git, "main", holdsModel, since)).map((c) => c.commit.hash),
+      commits.slice(from).map((c) => c.commit.hash),
+    );
+    const reader = mainlineReader(git, holdsModel, since);
+    try {
+      for (const entry of commits.slice(from)) {
+        const whole = contents(await filesAt(git, entry.commit.hash, holdsModel));
+        assert.ok(whole.every(([, text]) => typeof text === "string"));
+        assert.deepEqual(contents(await reader.filesAt(entry)), whole, entry.commit.subject);
+      }
+    } finally {
+      reader.close();
+    }
+  }
+
+  const progress: [number, number][] = [];
+  const history = await openHistory({
+    dir: repo.dir,
+    translator,
+    store: memoryStore(),
+    onProgress: (read, toRead) => progress.push([read, toRead]),
+  });
+  assert.equal(history.revisions.length, 7);
+  assert.deepEqual(progress.at(-1), [7, 7]);
+  assert.equal(progress.length, 7);
 });
 
 test("a Former Name written later joins the two lineages after the fact", async () => {

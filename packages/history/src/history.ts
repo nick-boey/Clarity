@@ -4,7 +4,7 @@
 
 import { join } from "node:path";
 import { normalise } from "@clarity/model";
-import type { Model, Translated, Translator } from "@clarity/model";
+import type { Model, ModelFiles, Translated, Translator } from "@clarity/model";
 import { EMPTY_MODEL, compare } from "./changes.ts";
 import type { Lineage, ModelChange, Pair, StoredRevision } from "./changes.ts";
 import {
@@ -14,6 +14,7 @@ import {
   filesAt,
   isOnMainline,
   mainlineCommits,
+  mainlineReader,
   partingCommit,
   repositoryAt,
 } from "./git.ts";
@@ -66,6 +67,8 @@ export interface HistoryOptions {
   store?: HistoryStore;
   /** Empty the store and read every commit again. */
   rebuild?: boolean;
+  /** Told as each commit is read: how many have been read, and how many there are to read. */
+  onProgress?: (read: number, toRead: number) => void;
 }
 
 /** Which Lineage each Term is in, and which Lineages have ended, as of one Revision. */
@@ -180,10 +183,13 @@ function reading(translated: Translated, empty: boolean): Reading {
   return { model: normalise(translated.model).model };
 }
 
+/** What a Translator reads in a Commit's files: the model, unless it is Unreadable. */
+const read = async (files: ModelFiles, translator: Translator): Promise<Reading> =>
+  reading(await translator.read(files), files.paths().length === 0);
+
 /** The Revision at one Commit: the model as the Translator reads that Commit's files, unless it is Unreadable. */
 async function revision(repository: GitRepository, commit: string, translator: Translator): Promise<Reading> {
-  const files = await filesAt(repository, commit, translator.holdsModel);
-  return reading(await translator.read(files), files.paths().length === 0);
+  return read(await filesAt(repository, commit, translator.holdsModel), translator);
 }
 
 /** The Lineages of a History, each with its changes in order. */
@@ -260,16 +266,25 @@ export async function openHistory(options: HistoryOptions): Promise<History> {
     (lastReadable ? (await revision(repository, lastReadable.commit.hash, translator)).model : null) ?? EMPTY_MODEL;
 
   const fresh: StoredRevision[] = [];
-  for (const commit of await mainlineCommits(repository, tip, translator.holdsModel, kept?.checkpoint)) {
-    const next = await revision(repository, commit.hash, translator);
-    if (!next.model) {
-      fresh.push({ commit, unreadable: true, reason: next.reason, changes: [] });
-      continue;
+  const commits = await mainlineCommits(repository, tip, translator.holdsModel, kept?.checkpoint);
+  // One Git process gives the files of every commit, and is asked only for those a commit changed.
+  const reader = mainlineReader(repository, translator.holdsModel, kept?.checkpoint);
+  try {
+    for (const entry of commits) {
+      const { commit } = entry;
+      const next = await read(await reader.filesAt(entry), translator);
+      options.onProgress?.(fresh.length + 1, commits.length);
+      if (!next.model) {
+        fresh.push({ commit, unreadable: true, reason: next.reason, changes: [] });
+        continue;
+      }
+      const { changes, pairs } = compare(model, next.model);
+      stamp(state, changes, pairs);
+      fresh.push({ commit, changes });
+      model = next.model;
     }
-    const { changes, pairs } = compare(model, next.model);
-    stamp(state, changes, pairs);
-    fresh.push({ commit, changes });
-    model = next.model;
+  } finally {
+    reader.close();
   }
   if (fresh.length || rebuilt || kept?.checkpoint !== tip) await store.append(header, fresh, tip);
   revisions.push(...fresh);
