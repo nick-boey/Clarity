@@ -1,0 +1,343 @@
+// The clarity command line. It is given a Translator and the directory a model lives in;
+// every command here works on the Clarity Domain Model and never on the files.
+
+import { readdirSync, statSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { check } from "@clarity/checking";
+import { findTerms, index, verbs } from "@clarity/model";
+import type { Context, Finding, Model, Severity, Term, Translator } from "@clarity/model";
+import {
+  contextMapMermaid,
+  contextRelationshipSentence,
+  relationSentence,
+  termCard,
+  termGraphMermaid,
+} from "@clarity/viewing";
+import { compareCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
+
+const HELP = `Usage: clarity <command> [options]
+
+  lint [--json]              Check the model. Exits 1 when there are errors.
+  contexts                   List the Bounded Contexts and external systems.
+  map                        The Context Map, one sentence per relationship.
+  terms [context]            List terms, grouped as the context groups them.
+  term <name> [-c context]   Everything about one term: definition, relations in and out, mentions.
+  sentences [context]        Every relation read back as a sentence, to be confirmed or disputed.
+  review                     What needs a person: proposed and deprecated terms, and warnings.
+  verbs [verb] [--json]      The verbs the relations use, most used first, to be merged over time.
+  mermaid [context|map]      A Mermaid diagram drawn from the model.
+  stats                      Sizes: files, lines, terms, relations.
+  export                     The whole model as JSON (docs/model.md).
+  history [--changes]        Every commit that changed the model, newest first, and what it changed.
+  timeline <name>            How one term has changed, commit by commit, whatever it was called.
+  compare [from] [to]        What differs between two commits, or between a commit and the files now.
+  serve [--port 4600]        The local site, reloading when a model file changes.
+
+  --model <dir>              Read the model from this directory, not the current one.
+  --branch <name>            history, timeline, serve: follow this branch, not the one checked out.
+  --rebuild                  history: forget what was kept and read every commit again.
+  --limit <n>                history: show only the newest n commits.
+  --base <branch>            compare: start from where the commit left this branch.
+`;
+
+/** What a format-specific command is given. */
+export interface CommandContext {
+  model: Model;
+  diagnostics: Finding[];
+  /** The words after the command that are neither options nor their values. */
+  args: string[];
+  /** The options that start with two hyphens, as they were typed. */
+  flags: Set<string>;
+  /** Everything after the command, as it was typed. */
+  argv: string[];
+  modelDir: string;
+  print: (text?: string) => void;
+}
+
+/** A command. The number it gives is the exit code; none is 0. */
+export type Command = (context: CommandContext) => Promise<number | void>;
+
+export interface CliOptions {
+  /** The Translator of the Authored Format the model is written in. */
+  translator: Translator;
+  /** Where the model's files live. */
+  modelDir: string;
+  argv?: string[];
+  /** Extra, format-specific commands. */
+  commands?: Record<string, Command>;
+}
+
+const print = (text = "") => process.stdout.write(`${text}\n`);
+const location = (d: Finding): string => (d.file ? `${d.file}${d.line ? `:${d.line}` : ""}` : "");
+
+function fail(message: string): number {
+  process.stderr.write(`${message}\n`);
+  return 2;
+}
+
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name.startsWith(".")) continue;
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) out.push(...walk(path));
+    else out.push(path);
+  }
+  return out;
+}
+
+/** Run one command. It gives the exit code, or nothing when the command keeps running. */
+export async function runCli({
+  translator,
+  modelDir,
+  argv = process.argv.slice(2),
+  commands = {},
+}: CliOptions): Promise<number | undefined> {
+  const { format, load } = translator;
+  const [command, ...rest] = argv;
+  const flags = new Set(rest.filter((a) => a.startsWith("--")));
+  const option = (name: string, short?: string): string | undefined => {
+    const i = rest.findIndex((a) => a === `--${name}` || (short && a === `-${short}`));
+    return i >= 0 ? rest[i + 1] : undefined;
+  };
+  const optionValues = new Set(
+    [option("port"), option("context", "c"), option("model"), option("branch"), option("limit"), option("base")].filter(
+      Boolean,
+    ),
+  );
+  const modelOption = option("model");
+  if (modelOption) modelDir = resolve(modelOption);
+  const args = rest.filter((a) => !a.startsWith("-") && !optionValues.has(a));
+  const json = flags.has("--json");
+
+  if (!command || command === "help" || command === "--help") {
+    print(`${HELP}\nFormat: ${format}\nModel:  ${relative(process.cwd(), modelDir) || "."}`);
+    if (Object.keys(commands).length) print(`\nFormat-specific commands: ${Object.keys(commands).join(", ")}`);
+    return 0;
+  }
+
+  const loadChecked = async (): Promise<{ model: Model; diagnostics: Finding[] }> => check(await load(modelDir));
+
+  if (command === "serve") {
+    const { serve } = await import("@clarity/site");
+    await serve({
+      format,
+      modelDir,
+      loadModel: loadChecked,
+      loadHistory: () => historyPayload({ translator, modelDir, branch: option("branch") }),
+      port: Number(option("port") ?? process.env.PORT ?? 4600),
+    });
+    return undefined; // keeps running
+  }
+
+  const read = await load(modelDir);
+  const filesRead = read.files ?? null;
+  const { model, diagnostics } = check(read);
+  const { contextsById, termsById } = index(model);
+  const findContext = (query: string): Context | undefined =>
+    model.contexts.find((c) => c.id === query.toLowerCase() || c.name.toLowerCase() === query.toLowerCase());
+  const errors = diagnostics.filter((d) => d.severity === "error");
+
+  const extra = Object.hasOwn(commands, command) ? commands[command] : undefined;
+  if (extra) return (await extra({ model, diagnostics, args, flags, argv: rest, modelDir, print })) ?? 0;
+
+  const past = { translator, modelDir, model, args, flags, option, print };
+  switch (command) {
+    case "history":
+      return telling(() => historyCommand(past));
+    case "timeline":
+      return telling(() => timelineCommand(past));
+    case "compare":
+      return telling(() => compareCommand(past));
+    case "lint": {
+      if (json) {
+        print(JSON.stringify(diagnostics, null, 2));
+      } else {
+        for (const d of diagnostics)
+          print(`${d.severity.padEnd(7)} ${d.code.padEnd(30)} ${d.message}${location(d) ? `  (${location(d)})` : ""}`);
+        const count = (s: Severity): number => diagnostics.filter((d) => d.severity === s).length;
+        print(`\n${count("error")} errors, ${count("warning")} warnings, ${count("info")} notes  [${format}]`);
+      }
+      return errors.length ? 1 : 0;
+    }
+    case "contexts": {
+      for (const c of model.contexts) {
+        const n = model.terms.filter((t) => t.context === c.id).length;
+        print(`${c.name}  (${c.id}${c.role ? `, ${c.role}` : ""}, ${n} terms)\n  ${c.summary}\n`);
+      }
+      if (model.externalSystems.length) print("External systems:");
+      for (const s of model.externalSystems) print(`  ${s.name}  (${s.id})\n    ${s.summary}`);
+      return 0;
+    }
+    case "map": {
+      for (const r of model.contextRelationships) print(`- ${contextRelationshipSentence(model, r)}`);
+      return 0;
+    }
+    case "terms": {
+      const only = args[0] ? findContext(args[0]) : null;
+      if (args[0] && !only) return fail(`No context "${args[0]}". Try: ${model.contexts.map((c) => c.id).join(", ")}`);
+      for (const c of only ? [only] : model.contexts) {
+        print(`# ${c.name}`);
+        const terms = model.terms.filter((t) => t.context === c.id);
+        for (const group of [...c.groups, null]) {
+          const inGroup = terms.filter((t) => (t.group ?? null) === group);
+          if (!inGroup.length) continue;
+          print(`\n## ${group ?? "(ungrouped)"}`);
+          for (const t of inGroup) {
+            const mark = t.status === "accepted" ? "" : ` [${t.status}]`;
+            print(`- ${t.name}${mark}: ${t.definition.replace(/\*\*/g, "")}`);
+          }
+        }
+        print();
+      }
+      return 0;
+    }
+    case "term": {
+      if (!args[0]) return fail("Which term? clarity term <name> [-c context]");
+      const found = findTerms(model, args.join(" "), option("context", "c"));
+      if (!found.length) return fail(`No term "${args.join(" ")}".`);
+      if (json) print(JSON.stringify(found, null, 2));
+      else print(found.map((t) => termCard(model, t)).join("\n\n" + "-".repeat(72) + "\n\n"));
+      return 0;
+    }
+    case "sentences": {
+      const only = args[0] ? findContext(args[0]) : null;
+      for (const c of only ? [only] : model.contexts) {
+        print(`# ${c.name}`);
+        for (const t of model.terms.filter((x) => x.context === c.id)) {
+          for (const r of t.relations) print(`- ${relationSentence(model, t, r)}`);
+        }
+        print();
+      }
+      return 0;
+    }
+    case "review": {
+      const section = (title: string, items: string[]): void => {
+        if (!items.length) return;
+        print(`${title} (${items.length})`);
+        for (const item of items) print(`  - ${item}`);
+        print();
+      };
+      const name = (t: Term): string => `${t.name} [${contextsById.get(t.context)?.name}]`;
+      section(
+        "Proposed, awaiting confirmation",
+        model.terms
+          .filter((t) => t.status === "proposed")
+          .map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`),
+      );
+      section(
+        "Deprecated",
+        model.terms
+          .filter((t) => t.status === "deprecated")
+          .map((t) => `${name(t)} -> ${t.replacedBy ?? "no replacement named"}`),
+      );
+      section(
+        "Errors",
+        errors.map((d) => `${d.code}: ${d.message}`),
+      );
+      section(
+        "Warnings",
+        diagnostics.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`),
+      );
+      section(
+        "Same name, different contexts",
+        diagnostics.filter((d) => d.code === "shared-name").map((d) => d.message),
+      );
+      return 0;
+    }
+    case "verbs": {
+      const all = verbs(model);
+      const list = args.length ? all.filter((v) => v.verb === args.join(" ").toLowerCase()) : all;
+      if (args.length && !list.length) return fail(`No relation uses the verb "${args.join(" ")}". Try: clarity verbs`);
+      if (json) {
+        print(JSON.stringify(list, null, 2));
+        return 0;
+      }
+      if (!args.length) {
+        const total = all.reduce((n, v) => n + v.uses, 0);
+        const once = all.filter((v) => v.uses === 1).length;
+        print(`${all.length} verbs tell ${total} relations; ${once} ${once === 1 ? "is" : "are"} used once.\n`);
+      }
+      const width = Math.max(0, ...list.map((v) => v.verb.length));
+      const name = (id: string | null, text?: string): string =>
+        (id === null ? undefined : termsById.get(id)?.name) ?? `${text} (unresolved)`;
+      for (const v of list) {
+        const where = Object.entries(v.contexts)
+          .map(([id, n]) => `${contextsById.get(id)?.name ?? id} ${n}`)
+          .join(", ");
+        print(
+          `${String(v.uses).padStart(4)}  ${v.verb.padEnd(width)}  ${where}${v.similar.length ? `   (like: ${v.similar.join(", ")})` : ""}`,
+        );
+        // The rarely used verbs are the ones to question, so their relations are shown in full.
+        if (v.uses <= 2 || args.length) {
+          for (const r of v.relations)
+            print(
+              `        ${name(r.from)} → ${name(r.target, r.targetText)}${r.source?.file ? `  (${r.source.file}${r.source.line ? `:${r.source.line}` : ""})` : ""}`,
+            );
+        }
+      }
+      return 0;
+    }
+    case "mermaid": {
+      if (!args[0] || args[0] === "map") print(contextMapMermaid(model));
+      else {
+        const c = findContext(args[0]);
+        if (!c) return fail(`No context "${args[0]}".`);
+        print(termGraphMermaid(model, { context: c.id }));
+      }
+      return 0;
+    }
+    case "stats": {
+      const files = filesRead ? filesRead.map((f) => join(modelDir, f)) : walk(modelDir);
+      const { readFileSync } = await import("node:fs");
+      let lines = 0;
+      let bytes = 0;
+      const rows = files.map((f) => {
+        const content = readFileSync(f, "utf8");
+        const n = content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
+        lines += n;
+        bytes += Buffer.byteLength(content);
+        return { file: relative(modelDir, f), lines: n, bytes: Buffer.byteLength(content) };
+      });
+      const stats = {
+        format,
+        files: rows.length,
+        lines,
+        bytes,
+        largestFile: rows.toSorted((a, b) => b.lines - a.lines)[0],
+        contexts: model.contexts.length,
+        terms: model.terms.length,
+        relations: model.terms.reduce((n, t) => n + t.relations.length, 0),
+        contextRelationships: model.contextRelationships.length,
+      };
+      if (json) print(JSON.stringify(stats, null, 2));
+      else
+        for (const [k, v] of Object.entries(stats))
+          print(`${k.padEnd(22)} ${typeof v === "object" ? `${v.file} (${v.lines} lines)` : v}`);
+      return 0;
+    }
+    case "export": {
+      print(JSON.stringify(model, null, 2));
+      return 0;
+    }
+    default:
+      return fail(`Unknown command "${command}".\n\n${HELP}`);
+  }
+}
+
+/** For the bin file: run and exit with the command's code. */
+export async function main(options: CliOptions): Promise<void> {
+  // Piping into `head` closes stdout early; that is not an error.
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EPIPE") process.exit(0);
+    throw error;
+  });
+  try {
+    const code = await runCli(options);
+    if (code !== undefined) process.exitCode = code;
+  } catch (error) {
+    const stack = error instanceof Error ? error.stack : undefined;
+    process.stderr.write(`${stack ?? String(error)}\n`);
+    process.exitCode = 2;
+  }
+}

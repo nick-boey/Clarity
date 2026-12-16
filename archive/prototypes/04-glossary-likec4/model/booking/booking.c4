@@ -1,0 +1,64 @@
+// Booking: what kind of word each term is, and how the terms relate.
+// What the words mean is in GLOSSARY.md beside this file; every term there has one element here.
+
+model {
+  extend booking {
+    booking = entity 'Booking' {
+      -[references]-> customer 'is placed by' { technology '1' }
+      -[has]-> cargo { technology '1..*' }
+    }
+
+    book = action 'Book' {
+      -[produces]-> booking
+      -[produces]-> booking-confirmation
+    }
+
+    booking-confirmation = concept 'Booking Confirmation' {
+      -[references]-> booking 'confirms' { technology '1' }
+    }
+
+    cancel = action 'Cancel' {
+      -[references]-> booking 'withdraws'
+    }
+
+    cancelled = state 'Cancelled' {
+      -[state-of]-> booking
+    }
+
+    planned-route = concept 'Planned Route'
+
+    cargo = entity 'Cargo' {
+      -[has]-> tracking-id 'is identified by' { technology '1' }
+      -[has]-> route-specification { technology '1' }
+      -[references]-> routing.itinerary 'is assigned' { technology '0..1' }
+    }
+
+    tracking-id = value 'Tracking ID'
+
+    route-specification = value 'Route Specification' {
+      -[has]-> origin { technology '1' }
+      -[has]-> destination { technology '1' }
+      -[has]-> arrival-deadline { technology '1' }
+    }
+
+    origin = role 'Origin' {
+      -[references]-> locations.location { technology '1' }
+    }
+
+    destination = role 'Destination' {
+      -[references]-> locations.location { technology '1' }
+    }
+
+    arrival-deadline = value 'Arrival Deadline'
+
+    change-destination = action 'Change Destination' {
+      -[produces]-> route-specification 'issues a new'
+    }
+
+    customer = role 'Customer'
+
+    consignee = role 'Consignee' {
+      -[references]-> cargo 'is entitled to collect'
+    }
+  }
+}

@@ -1,0 +1,63 @@
+# Authoring
+
+How a domain model is written down in files, and how those files become the one form that Clarity works on.
+
+## Language
+
+### Formats
+
+**Authored Format**: A way of writing a **Domain Model** in files that people and agents edit by hand. The files are the source of truth: nothing else in Clarity stores the model.
+- _Avoid_: Source format, Storage format, Syntax
+- _has_: one or more **Format Version**
+
+**Glossary Format**: The first **Authored Format**: one **Glossary** for each **Bounded Context** and one **Glossary Map**, written in Markdown, with everything said about a **Term** beyond its **Definition** as a list under it, one item to a fact.
+- _Avoid_: Extended glossary, Markdown format
+- _Is a_: **Authored Format**
+- _has_: one or more **Reserved Key**
+- _has_: one or more **Glossary**
+- _has_: exactly one **Glossary Map**
+
+**Glossary**: The file that holds the language of one **Bounded Context**: its **Term**s, each with its **Definition**. It is kept beside the code of that context. A Glossary with no **Relation** in it is still a valid one.
+- _Avoid_: Dictionary, Context file
+
+**Glossary Map**: The file that names a **Domain Model**, lists its **Glossary** files and holds its **Context Map**.
+- _Avoid_: Index, Manifest
+- _points at_: one or more **Glossary**
+- _holds_: exactly one **Context Map** (Domain Modelling)
+
+**Format Version**: Which edition of an **Authored Format** a model's files are written in. It is stated once for the whole model, in the **Glossary Map**, and not in each **Glossary**. Where it is not stated, as in commits made before it was, the **Translator** tries the editions it knows, newest first, and takes the first that reads the files without an **Error**. If none does, the **Revision** is **Unreadable**.
+- _Avoid_: Schema version, Spec version
+
+**Repository**: The place where a **Domain Model**'s files are kept beside the code that speaks its language, and where their changes are recorded. For now a Domain Model is kept whole in one Repository. It is meant to be able to span several, each holding the **Glossary** files of the **Bounded Context**s whose code it holds, so nothing else in Clarity should be defined in a way that rules that out.
+- _Avoid_: Repo, Project, Workspace
+- _holds_: any number of **Glossary**
+
+**Reserved Key**: One of the seven keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. A list item with any other key is a **Relation**, and the key is its **Verb**.
+- _Avoid_: Keyword, Built-in key
+
+### Translation
+
+**Translator**: The **Adapter** for one **Authored Format**. It turns the files into a **Clarity Domain Model**, and makes it possible to give **Feedback** against those files.
+- _Avoid_: Loader, Importer, Reader
+- _Is a_: **Adapter** (Domain Modelling)
+- _works on_: exactly one **Authored Format**
+- _has_: exactly one **Parser**
+- _has_: at most one **Writer**
+- _produces_: **Clarity Domain Model** (Domain Modelling)
+
+**Parser**: The part of a **Translator** that reads the files. It reports whatever is wrong with their form as **Finding**s, and records a **Source Location** for everything it reads.
+- _Avoid_: Lexer, Grammar
+- _produces_: any number of **Source Location**
+- _produces_: any number of **Finding** (Checking)
+
+**Source Location**: The file and line that one part of a **Clarity Domain Model** was read from. It is what lets something found in the model be shown where it can be fixed.
+- _Avoid_: Position, Span, Source map
+
+**Feedback**: The **Finding**s about a **Domain Model**, each shown against the file and line where it can be fixed. It is how an **Error** or a **Warning** found in the **Clarity Domain Model** gets back to the person or agent editing an **Authored Format**.
+- _Avoid_: Diagnostics, Lint output, Report
+- _has_: any number of **Finding** (Checking)
+- _points at_: any number of **Source Location**
+
+**Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what would let a model be moved from one format to another, or a rename be made everywhere at once. A Translator need not have one.
+- _Avoid_: Generator, Exporter, Serialiser
+- _works on_: exactly one **Authored Format**

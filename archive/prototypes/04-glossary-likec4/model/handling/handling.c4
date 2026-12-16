@@ -1,0 +1,67 @@
+// Handling: what kind of word each term is, and how the terms relate.
+// What the words mean is in GLOSSARY.md beside this file; every term there has one element here.
+
+model {
+  extend handling {
+    handling-event = event 'Handling Event' {
+      -[references]-> booking.cargo 'happened to' { technology '1' }
+      -[references]-> locations.location 'happened at' { technology '1' }
+      -[has]-> completion-time { technology '1' }
+      -[has]-> registration-time { technology '1' }
+    }
+
+    completion-time = value 'Completion Time'
+
+    registration-time = value 'Registration Time'
+
+    handling-history = concept 'Handling History' {
+      -[has]-> handling-event { technology '0..*' }
+      -[references]-> booking.cargo 'is kept for' { technology '1' }
+    }
+
+    handling-activity = value 'Handling Activity' {
+      -[references]-> handling-event 'describes a kind of'
+      -[references]-> locations.location { technology '1' }
+    }
+
+    receive = event 'Receive' {
+      -[is-a]-> handling-event
+    }
+
+    load = event 'Load' {
+      -[is-a]-> handling-event
+      -[references]-> voyages.voyage 'is onto' { technology '1' }
+    }
+
+    unload = event 'Unload' {
+      -[is-a]-> handling-event
+      -[references]-> voyages.voyage 'is from' { technology '1' }
+    }
+
+    customs = event 'Customs' {
+      -[is-a]-> handling-event
+    }
+
+    claim = event 'Claim' {
+      -[is-a]-> handling-event
+    }
+
+    correction = event 'Correction' {
+      -[is-a]-> handling-event
+      -[references]-> handling-event 'cancels out' { technology '1' }
+    }
+
+    inspect = event 'Inspect' {
+      -[is-a]-> handling-event
+    }
+
+    handling-report = concept 'Handling Report' {
+      -[references]-> locations.terminal 'is sent by' { technology '1' }
+    }
+
+    register = action 'Register' {
+      -[references]-> handling-report 'checks' { technology '1' }
+      -[produces]-> handling-event
+    }
+  }
+}

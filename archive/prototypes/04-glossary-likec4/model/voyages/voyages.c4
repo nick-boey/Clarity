@@ -1,0 +1,51 @@
+// Voyage Scheduling: what kind of word each term is, and how the terms relate.
+// What the words mean is in GLOSSARY.md beside this file; every term there has one element here.
+
+model {
+  extend voyages {
+    voyage = entity 'Voyage' {
+      -[has]-> voyage-number 'is identified by' { technology '1' }
+      -[has]-> port-call { technology '1..*' }
+      -[has]-> carrier-movement { technology '1..*' }
+      -[has]-> capacity { technology '1' }
+      -[references]-> vessel 'is sailed by' { technology '1' }
+    }
+
+    voyage-number = value 'Voyage Number'
+
+    carrier-movement = value 'Carrier Movement' {
+      -[has]-> departure { technology '1' }
+      -[has]-> arrival { technology '1' }
+    }
+
+    schedule = concept 'Schedule' {
+      -[references]-> voyage 'is published for' { technology '1' }
+    }
+
+    capacity = value 'Capacity'
+
+    delay = event 'Delay' {
+      -[references]-> schedule 'revises'
+    }
+
+    port-call = entity 'Port Call' {
+      -[references]-> locations.port 'is at' { technology '1' }
+    }
+
+    arrival = event 'Arrival' {
+      -[references]-> port-call { technology '1' }
+    }
+
+    departure = event 'Departure' {
+      -[references]-> port-call { technology '1' }
+    }
+
+    stop = concept 'Stop'
+
+    carrier = role 'Carrier' {
+      -[has]-> vessel 'operates' { technology '1..*' }
+    }
+
+    vessel = entity 'Vessel'
+  }
+}

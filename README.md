@@ -1,2 +1,78 @@
 # Clarity
-Tooling for Domain Driven Design.
+
+Tooling for Domain-Driven Design when much of the code is written by agents.
+
+A domain model that lives in a repository is only useful if the people who own the domain can read it, question it and correct it.
+Glossaries written by agents grow quickly, and without a consistent way to look at them they fill with terms nobody remembers agreeing to.
+Clarity's aim is a standard, simple way to store a domain model beside the code, with tooling that checks it and shows it the same way every time: to an agent through a command line, and to a person through a local site that reloads as the model changes.
+
+**Status: early.**
+The way a model is written is chosen and specified: [the Glossary Format](docs/glossary-format.md).
+Reading it, checking it and showing it work.
+Checks against code and the skills for agents are described in Clarity's own model and are not built yet.
+
+![The local site showing one term](docs/screenshots/term.png)
+
+## Trying it
+
+Node 22 or later.
+
+```sh
+npm install
+
+npm run clarity -- lint                 # check Clarity's own model
+npm run clarity -- review               # what needs a person
+npm run clarity -- sentences history    # every relation of one context as a sentence
+npm run clarity -- verbs                # the verbs in use, to be merged over time
+npm run clarity -- term Revision        # everything about one term
+npm run clarity -- history              # every commit that changed the model, and what it changed
+npm run clarity -- timeline Revision    # how one term has changed, commit by commit
+npm run clarity -- compare              # what has changed and is not yet committed
+npm run serve                           # the local site, at http://localhost:4600
+```
+
+Add `--model examples/cargo-shipping` to read the example model instead: `npm run clarity -- lint --model examples/cargo-shipping`.
+It has [deliberate flaws](examples/cargo-shipping/README.md#deliberate-flaws) for the Rules to find.
+
+## Clarity's own domain model
+
+Clarity describes itself in the Glossary Format.
+[`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) lists its Bounded Contexts, and each context's `GLOSSARY.md` sits beside the code of that context.
+
+| Context | Glossary | What it is about |
+| --- | --- | --- |
+| Domain Modelling | [`packages/model`](packages/model/GLOSSARY.md) | What a domain model is made of, and the one form of it that everything else works on. |
+| Authoring | [`packages/authoring`](packages/authoring/GLOSSARY.md) | How a model is written in files, and how those files are read. |
+| History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
+| Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
+| Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | Showing a model back so that it can be questioned. |
+| Stewardship | [`packages/stewardship`](packages/stewardship/GLOSSARY.md) | Who decides what the words mean, and how people and agents change the model. |
+
+A term marked `proposed` is waiting for the owner's confirmation.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. |
+| [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one form every format is read into, and the Rules applied to it. |
+| [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
+| [`packages/model`](packages/model) | The Clarity Domain Model itself. |
+| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
+| [`packages/checking`](packages/checking) | The Rules. |
+| [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
+| [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
+| [`apps/cli`](apps/cli) | The `clarity` command line. |
+| [`apps/site`](apps/site) | The local site. |
+| [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |
+| [`archive/`](archive/README.md) | The five prototypes the format was chosen from, and the assessment that compared them. |
+
+The code is TypeScript, checked with the TypeScript 7 compiler, and has no build step: Node runs the `.ts` files as they are (Node 22.18 or later), and the site strips the types from what it sends to the browser.
+
+```
+npm run typecheck      # tsc, for the Node code and then the browser code
+npm run lint           # oxlint, with its type-aware rules
+npm run format         # oxfmt
+npm test
+npm run check          # all of the above, and Clarity's own model
+```

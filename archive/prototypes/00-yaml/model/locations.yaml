@@ -1,0 +1,57 @@
+context: locations
+terms:
+  - name: Location
+    group: Places
+    kind: entity
+    definition: >-
+      A place where **Cargo** can be handed over, moved from one **Vessel** to another or
+      collected, known by its **UN/LOCODE**. Every context that names a Location means exactly the
+      same thing by it.
+    relations:
+      - { type: has, target: UN/LOCODE, label: is identified by, cardinality: "1" }
+      - { type: has, target: Time Zone, cardinality: "1" }
+
+  - name: Port
+    group: Places
+    kind: entity
+    definition: >-
+      A **Location** on the coast or on a waterway where **Vessel**s call. A Port is made up of one
+      or more **Terminal**s.
+    avoid: [Harbour, Dock]
+    relations:
+      - { type: is-a, target: Location }
+      - { type: has, target: Terminal, cardinality: "1..*" }
+
+  - name: Terminal
+    group: Places
+    kind: entity
+    definition: >-
+      A part of a **Port**, run by one operator, where **Cargo** is physically handled and from
+      which **Handling Report**s are sent.
+    avoid: [Wharf, Quay, Yard]
+
+  - name: Inland Depot
+    group: Places
+    kind: entity
+    status: proposed
+    definition: >-
+      A **Location** away from the coast where **Cargo** could be handed over or collected.
+      Proposed for the day the line carries cargo beyond the **Port**; until then every Location is
+      a Port.
+    relations:
+      - { type: is-a, target: Location }
+
+  - name: UN/LOCODE
+    group: Identification
+    kind: value
+    definition: >-
+      The five-character United Nations code for a **Location**: two letters for the country and
+      three for the place, as in NLRTM for Rotterdam.
+    avoid: [Port Code, Location Code, LOCODE]
+
+  - name: Time Zone
+    group: Identification
+    kind: value
+    definition: >-
+      The local clock that applies at a **Location**. Every time shown to a person is given in the
+      Time Zone of the Location it concerns.

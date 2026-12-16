@@ -1,0 +1,168 @@
+# The Clarity Domain Model
+
+A domain model is written in files, in an Authored Format.
+A Translator reads those files into one in-memory form, the **Clarity Domain Model**, and everything a person or an agent looks at (findings, the command line, the local site) is drawn from that form and never from the files.
+A new way of writing a model therefore needs only a new Translator.
+
+```
+ files on disk          Translator          Clarity Domain Model        Views
+ (Glossary Format,  ->  load(dir)      ->   (this document)       ->   command line · JSON · site
+  or another)           + its findings      + the Rules
+```
+
+The model is defined in [`packages/model`](../packages/model/src/model.ts), the Rules in [`packages/checking`](../packages/checking/src/rules.ts), and the Translator for [the Glossary Format](glossary-format.md) in [`packages/authoring`](../packages/authoring/src/glossary-format.ts).
+
+## Shape
+
+The model is plain JSON.
+`clarity export` prints it.
+
+```jsonc
+{
+  "name": "Cargo Shipping",
+  "summary": "One paragraph on what the domain is.",
+
+  "contexts": [
+    {
+      "id": "booking",                 // slug, unique
+      "name": "Booking",
+      "summary": "What this Bounded Context holds.",
+      "role": "core",                  // core | supporting | generic (the kind of subdomain)
+      "groups": ["Cargo", "Customers"] // headings its terms are listed under, in reading order
+    }
+  ],
+
+  "externalSystems": [
+    { "id": "port-terminal-system", "name": "Port Terminal System", "summary": "…" }
+  ],
+
+  // The Context Map. Ends are ids of contexts or external systems.
+  "contextRelationships": [
+    {
+      "upstream": "booking",
+      "downstream": "tracking",
+      "pattern": "customer-supplier",
+      "description": "Cargo and its Route Specification"   // what crosses the boundary
+    }
+  ],
+
+  "terms": [
+    {
+      "id": "booking/cargo",           // "<context id>/<slug of name>", assigned by the core
+      "context": "booking",
+      "name": "Cargo",
+      "group": "Cargo",                // one of the context's groups, or null
+      "kind": "entity",                // optional, see below
+      "status": "accepted",            // accepted | proposed | deprecated
+      "definition": "Markdown. Other terms are written in **bold**.",
+      "avoid": ["Shipment", "Consignment"],   // words that must not be used for this term
+      "replacedBy": null,              // for a deprecated term: the id of the term to use instead
+      "renamedFrom": [],               // names it used to go by: { name, context }
+      "relations": [
+        {
+          "type": "verb",                 // is-a | state-of | verb
+          "target": "booking/route-specification",
+          "label": "is booked against",   // the verb as it was written
+          "verb": "is booked against",    // the verb in lower case, to group relations by
+          "cardinality": "1"              // optional: 1 | 0..1 | 0..* | 1..*
+        }
+      ],
+      "source": { "file": "model/booking.yaml", "line": 12 }   // where it was read from
+    }
+  ]
+}
+```
+
+### Term kinds
+
+`kind` is optional and says what sort of word the term is.
+It is deliberately about language, not code.
+
+| Kind | Meaning |
+| --- | --- |
+| `entity` | A thing with identity that persists and changes. |
+| `value` | A description with no identity of its own. |
+| `event` | Something that happened. |
+| `action` | Something done, usually a verb. |
+| `state` | A condition a thing can be in, usually an adjective. |
+| `role` | A part a person or system plays. |
+| `policy` | A rule that decides. |
+| `concept` | Anything else. The default. |
+
+### Relations
+
+A relation runs from the term that declares it to its `target`, and reads back as a sentence.
+It says one of three things.
+
+| Type | Read as | Example |
+| --- | --- | --- |
+| `is-a` | *A* is a kind of *B* | A Receive is a kind of Handling Event. |
+| `state-of` | *A* is a state of *B* | Misdirected is a state of a Cargo. |
+| `verb` | *A* is related to *B* in the way its verb says | A Leg is sailed on exactly one Voyage. |
+
+The verb is the model's own, and a model may use any verb it needs.
+Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` rule follows the first, and both are drawn differently.
+`verbs(model)` in `packages/model`, the `clarity verbs` command and the Verbs page of the site list the verbs in use, so that a team can merge them over time.
+
+### Context relationship patterns
+
+`customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`.
+For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the order of `upstream` and `downstream` carries no meaning.
+`separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
+
+## What a Translator hands over
+
+A Translator reads one Authored Format. It is an object of four parts:
+
+```ts
+export interface Translator {
+  /** The name of the Authored Format. */
+  format: string;
+  /** Reads the model kept below a directory on disk. */
+  load: (dir: string) => Promise<Translated>;
+  /** Reads the model kept in any set of files: a directory, or the files of one commit. */
+  read: (files: ModelFiles) => Promise<Translated>;
+  /** Whether a path is one of the files this format keeps a model in. */
+  holdsModel: (path: string) => boolean;
+}
+
+interface Translated {
+  model: RawModel;
+  diagnostics: Finding[];
+  files?: string[];
+}
+```
+
+`read` and `holdsModel` are what let [History](history.md) read the model as it stood at any commit, without checking the commit out.
+
+The raw model is the shape above with three relaxations, so that a Translator stays small:
+
+- `id` on a term is omitted. It is assigned when the model is normalised.
+- A relation `target`, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name, resolved in the declaring term's context first, then in any other context if exactly one defines it) or `"routing/Itinerary"` (context id or name, a slash, then the term name).
+- `status` defaults to `accepted`, `kind` to `concept`, `avoid` and `relations` to empty.
+
+A finding is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
+The Translator reports what only it can know, such as a line it cannot read.
+`check()` in `packages/checking` then normalises the model and applies the Rules below.
+
+## The Rules
+
+| Code | Severity | Fires when |
+| --- | --- | --- |
+| `duplicate-term` | error | A context defines the same term twice. |
+| `unknown-context` | error | A term or a context relationship names a context that does not exist. |
+| `dangling-relation` | error | A relation's target does not resolve to a term. |
+| `ambiguous-target` | error | A loosely written target matches terms in several contexts. |
+| `missing-definition` | error | A term has no definition. |
+| `invalid-value` | error | A `kind`, `status`, relation `type`, `cardinality` or `pattern` is not one of the allowed values. |
+| `deprecated-without-replacement` | warning | A deprecated term names no `replacedBy`. |
+| `uses-deprecated` | warning | A relation targets, or a definition mentions, a deprecated term. |
+| `undefined-mention` | warning | A definition puts a word in **bold** that is not a term anywhere in the model. |
+| `unrelated-mention` | warning | A definition mentions, or a relation targets, a term of a context that the Context Map does not relate to this one. |
+| `avoid-collides` | warning | A word listed under `avoid` is itself a term in the same context. |
+| `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
+| `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
+| `orphan-term` | warning | A term takes part in no relation and no definition mentions it. |
+| `is-a-cycle` | error | `is-a` relations form a loop. |
+| `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
+| `proposed-term` | info | A term is still `proposed`. |

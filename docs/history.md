@@ -1,0 +1,104 @@
+# History
+
+The History of a model is how it has changed over time: which term was added when, how often a definition was rewritten, when a relation first appeared, who accepted a term.
+It is read from the Git commits that changed the model's files, and from nothing else.
+The words used here are defined in [`packages/history/GLOSSARY.md`](../packages/history/GLOSSARY.md), and the code is in [`packages/history`](../packages/history/src/history.ts).
+
+```
+ commits on the        Translator          Revisions           compare each           Model Changes
+ Mainline that     ->  reads the files  -> (one model per  ->  with the one      ->   in Lineages,
+ changed the model     of each commit      commit)             before it              kept in the store
+```
+
+## What is read
+
+- **The Mainline.** History follows one branch, the one checked out unless `--branch` names another, from its newest commit back to its first, taking the first parent at every merge. What a merged branch changed appears once, at the merge.
+- **Revisions.** Only a commit that changed a model file gives a Revision. The Translator reads the files as that commit holds them, straight from Git, without checking anything out.
+- **Unreadable.** A Revision whose files the Translator reports an error in is Unreadable. It is listed with the reason and has no changes. The Revisions on either side of it are compared with each other, so what changed across it is told at the next commit that reads.
+- **No model at all.** A commit that holds no model file is a model with nothing in it, so the first Revision adds every term it has.
+- **Where the model is.** The model's directory is the one Clarity is run in, or `--model`. Commits in which the model lay somewhere else in the repository are Unreadable.
+- **Shallow clones.** Where only the newest commits were fetched, the History starts later than it began, and says so.
+
+## Model Changes
+
+Every difference between two Revisions is one of these.
+
+| Change | What it records |
+| --- | --- |
+| `term-added`, `term-removed` | A term that was not there before, or is no longer there. |
+| `term-renamed` | A term under a new name in the same context. |
+| `term-moved` | A term in another context under the same name. |
+| `term-redefined` | A new definition, with the old and the new. |
+| `status-changed` | A new status: who proposed, accepted or deprecated the term, and when. |
+| `term-amended` | A new kind, group, replacement, avoided words or former names. |
+| `relation-added`, `relation-removed` | A relation that was not there before, or is no longer there. |
+| `relation-reworded` | A new verb between the same two terms. |
+| `quantity-changed` | A quantity changed, added or taken away. |
+| `context-map-changed` | A context, an external system or a relationship added, removed or changed, or the model renamed. |
+
+### When a term is the same term
+
+A Lineage is one term followed through every Revision. Between two Revisions a term is the same term when:
+
+1. it has the same name in the same context; or
+2. the later term gives the earlier name as a `_Renamed from_`; or
+3. it has the same name in another context, and only one term could be meant; or
+4. it keeps its definition word for word in the same context, and only one term could be meant.
+
+Anything else is one term removed and another added.
+A `_Renamed from_` written in a later commit joins the two Lineages after the fact, which is how a rename that was missed is put right.
+
+### When a relation is the same relation
+
+A relation is the same relation for as long as it says the same thing of the same two Lineages, so renaming a term adds and removes no relations.
+One relation taken away and one put in between the same two terms, in one commit, is the relation reworded.
+A relation written before the term it points at existed is the same relation once the term is there.
+
+## The History Store
+
+Reading every commit again each time would be slow in a long-lived repository, so what is read is kept.
+
+- **Where.** By default in a file among Git's own, `.git/clarity/history-<directory>-<branch>.jsonl`. It is never committed and can be deleted at any time.
+- **What.** A header, then one line of JSON for each Revision with its commit and its Model Changes, in order, and a line for the Checkpoint each time it moves. Lines are only ever added. Authors' names are kept; their addresses are not.
+- **Catch Up.** Each time the History is asked for, the commits made since the Checkpoint are read and added. Nothing else is read again.
+- **Rebuild.** The store is emptied and every commit read again when `--rebuild` asks, when the Checkpoint is no longer on the Mainline because commits were rewritten, when the file cannot be read, and when it was written by a Clarity that reads commits differently.
+- **Another place.** A store is anything that implements `HistoryStore`: `read`, `append` and `clear`. `fileStore` and `memoryStore` are the two that exist.
+
+## Commands
+
+```sh
+clarity history                    # every commit that changed the model, newest first, with counts
+clarity history --changes          # the same, with every change as a sentence
+clarity history --limit 5 --json
+clarity timeline "Former Name"     # one term's changes, commit by commit, whatever it was called
+clarity compare                    # the newest commit against the files as they are now
+clarity compare v1.0               # a commit against the files as they are now
+clarity compare v1.0 v2.0          # two commits, compared directly
+clarity compare --base main        # where this branch left main, against the newest commit
+```
+
+`compare` shows where the model ended up and not each step on the way: a term added and then removed in between does not appear.
+
+## In the site
+
+`clarity serve` shows the same things. The History page lists every Revision with its changes, what is changed and not yet committed, and the terms that have changed most. Each term's page has its Timeline, and each context's page says how often each of its terms has changed.
+
+![The History page](screenshots/clarity-history.png)
+
+![A term's Timeline](screenshots/clarity-timeline.png)
+
+## From code
+
+```ts
+import { translator } from "@clarity/authoring";
+import { compareRevisions, openHistory } from "@clarity/history";
+
+const history = await openHistory({ dir: ".", translator });
+history.revisions;                       // each commit, with its Model Changes
+history.lineages;                        // each term followed through time
+history.lineageOf.get("history/revision"); // the Lineage of a term in the model now
+
+const comparison = await compareRevisions({ dir: ".", translator, base: "main" });
+```
+
+`compare(before, after)` compares any two models and knows nothing of Git.

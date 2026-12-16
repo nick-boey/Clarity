@@ -1,0 +1,123 @@
+// Cargo Shipping, written in the Context Mapper Language (https://contextmapper.org).
+//
+// This file holds the Domain (one Subdomain per Bounded Context, giving its role), the Context Map
+// and the external systems. Each Bounded Context is in the file named after its id.
+// A string before a domain object is its definition; **bold** marks another term.
+// hint = "..." carries what CML has no construct for: kind, status, replacedBy, avoid, name.
+// The // lines above a relationship say what crosses that boundary.
+
+import "./booking.cml"
+import "./routing.cml"
+import "./voyages.cml"
+import "./handling.cml"
+import "./tracking.cml"
+import "./billing.cml"
+import "./locations.cml"
+
+Domain CargoShipping {
+	domainVisionStatement = "A shipping line moves cargo between ports on behalf of its customers. A
+		customer books cargo with an origin, a destination and a deadline; the line plans the
+		journey over scheduled voyages, records what is done to the cargo at each port, tells the
+		customer how far it has got, and invoices for the carriage. The model is split into seven
+		Bounded Contexts because different parts of the business use the same words, such as
+		Customer and Claim, for different things."
+
+	Subdomain Booking { type = CORE_DOMAIN }
+	Subdomain Routing { type = CORE_DOMAIN }
+	Subdomain VoyageScheduling { type = SUPPORTING_DOMAIN }
+	Subdomain Handling { type = CORE_DOMAIN }
+	Subdomain Tracking { type = CORE_DOMAIN }
+	Subdomain Billing { type = GENERIC_SUBDOMAIN }
+	Subdomain Locations { type = SUPPORTING_DOMAIN }
+}
+
+ContextMap CargoShippingMap {
+	contains Booking, Routing, VoyageScheduling, Handling, Tracking, Billing, Locations
+	contains PortTerminalSystem, CarrierScheduleFeed, CustomsAuthority, AccountingSystem
+
+	// Cargo and its Route Specification go to Routing, which hands back the Itinerary assigned to
+	// the Cargo. Change Destination in Booking can leave a Cargo Misrouted.
+	Booking [S]->[C] Routing
+
+	// Voyage, Carrier Movement and Schedule, offered in one form to whoever needs to plan against
+	// them. Routing builds every Leg on a Voyage.
+	VoyageScheduling [U,OHS]->[D] Routing
+
+	// Cargo, Tracking ID and Route Specification, so that a Tracking Query can be answered and a
+	// Cargo recognised as Unloaded At Destination.
+	Booking [S]->[C] Tracking
+
+	// Itinerary and Leg, against which Tracking decides Misdirected, Next Expected Activity and
+	// Estimated Time of Arrival. A Misdirected Cargo in turn calls for a Reroute.
+	Routing [S]->[C] Tracking
+
+	// Handling Event and its kinds, Handling History and Handling Activity, published in one fixed
+	// form from which Tracking derives each Delivery.
+	Handling [U,PL]->[D] Tracking
+
+	// Cargo and Tracking ID, so that a Handling Report can be matched to booked Cargo; Customer,
+	// Origin and Destination, which give Receive and Claim their meaning.
+	Booking [S]->[C] Handling
+
+	// Voyage, Voyage Number and Vessel, which every Load and Unload names.
+	VoyageScheduling [S]->[C] Handling
+
+	// Booking and Cargo with its Origin and Destination, to be priced and invoiced. Booking's
+	// Customer crosses too and is mapped to Billing's own, different Customer.
+	Booking [S]->[C] Billing
+
+	// Terminal messages in each operator's own format, translated into Handling Reports so that no
+	// terminal's wording reaches a Handling Event.
+	PortTerminalSystem [U]->[D,ACL] Handling
+
+	// Voyage Number, Port Call, Arrival and Departure, taken over exactly as each Carrier publishes
+	// them.
+	CarrierScheduleFeed [U]->[D,CF] VoyageScheduling
+
+	// Release and hold notices, recorded as Customs events in the authority's own terms.
+	CustomsAuthority [U]->[D,CF] Handling
+
+	// Payments received and balances outstanding, translated into Billing's Invoice, Overdue and
+	// Credit Hold.
+	AccountingSystem [U]->[D,ACL] Billing
+
+	// Location, which every Origin and Destination names.
+	Locations [SK]<->[SK] Booking
+
+	// Location, where each Leg loads and unloads and where a Transshipment takes place.
+	Locations [SK]<->[SK] Routing
+
+	// Port, which every Port Call visits.
+	Locations [SK]<->[SK] VoyageScheduling
+
+	// Location, where each Handling Event happened; Port and Terminal, from which Handling Reports
+	// are sent.
+	Locations [SK]<->[SK] Handling
+
+	// Location, as the Last Known Location of a Cargo; Port, for a Cargo that is In Port.
+	Locations [SK]<->[SK] Tracking
+}
+
+BoundedContext PortTerminalSystem {
+	type = SYSTEM
+	domainVisionStatement = "The operating systems run by terminal operators, each with its own
+		message format and its own words. They report what was done to cargo on the quay."
+}
+
+BoundedContext CarrierScheduleFeed {
+	type = SYSTEM
+	domainVisionStatement = "The sailing schedules that carriers publish for their vessels, with
+		later corrections when a sailing runs early or late."
+}
+
+BoundedContext CustomsAuthority {
+	type = SYSTEM
+	domainVisionStatement = "The government body that decides whether cargo may enter or leave a
+		country. It sends notices releasing cargo or ordering it held."
+}
+
+BoundedContext AccountingSystem {
+	type = SYSTEM
+	domainVisionStatement = "The company ledger in which invoices are posted and incoming payments
+		are matched to them. It reports which invoices have been paid."
+}

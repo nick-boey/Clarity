@@ -1,0 +1,485 @@
+// Model Changes: every difference between two Clarity Domain Models, each named for what it is.
+// Comparing is pure: it knows nothing of Git, and works on any two models. Nothing here needs
+// Node, so a browser can use all of it.
+
+import type { Model, Relation, Term } from "@clarity/model";
+
+/** What every change to a Term, or to a Relation of a Term, says about that Term. */
+interface OfTerm {
+  /** The id of the Term after the change, or before it for a Term that was removed. */
+  term: string;
+  /** The Term's name after the change. */
+  name: string;
+  /** The Lineage of the Term. A History gives one; a comparison on its own does not. */
+  lineage?: string;
+}
+
+export interface TermAdded extends OfTerm {
+  kind: "term-added";
+  /** The id of the context it was added to. */
+  context: string;
+}
+
+export interface TermRemoved extends OfTerm {
+  kind: "term-removed";
+  context: string;
+}
+
+export interface TermRenamed extends OfTerm {
+  kind: "term-renamed";
+  /** The id of the Term before the change. */
+  was: string;
+  from: string;
+  to: string;
+}
+
+export interface TermMoved extends OfTerm {
+  kind: "term-moved";
+  was: string;
+  /** The ids of the contexts it moved between. */
+  from: string;
+  to: string;
+}
+
+export interface TermRedefined extends OfTerm {
+  kind: "term-redefined";
+  from: string;
+  to: string;
+}
+
+export interface StatusChanged extends OfTerm {
+  kind: "status-changed";
+  from: string;
+  to: string;
+}
+
+export type AmendedField = "kind" | "group" | "avoided words" | "replacement" | "former names";
+
+export interface TermAmended extends OfTerm {
+  kind: "term-amended";
+  fields: { field: AmendedField; from: string; to: string }[];
+  /** The Lineage this Term had until a Former Name joined it to an older one. */
+  joined?: string;
+}
+
+/** A Relation as a change tells of it. */
+export interface RelationRef {
+  /** One of RELATION_TYPES. */
+  type: string;
+  /** The verb as it was written. Only a relation of type "verb" has one. */
+  label?: string;
+  /** The id of the Term it points at, or null when what was written names no Term. */
+  target: string | null;
+  /** The name of the Term it points at, or what was written when it names none. */
+  targetName: string;
+  cardinality?: string;
+}
+
+interface OfRelation extends OfTerm {
+  relation: RelationRef;
+  /** The Lineage of the Term the Relation points at. */
+  targetLineage?: string;
+}
+
+export interface RelationAdded extends OfRelation {
+  kind: "relation-added";
+}
+
+export interface RelationRemoved extends OfRelation {
+  kind: "relation-removed";
+}
+
+export interface RelationReworded extends OfRelation {
+  kind: "relation-reworded";
+  /** The verbs, as they were written. `relation` is the Relation as it reads now. */
+  from: string;
+  to: string;
+}
+
+export interface QuantityChanged extends OfRelation {
+  kind: "quantity-changed";
+  /** One of CARDINALITIES, or null where no quantity is given. */
+  from: string | null;
+  to: string | null;
+}
+
+export interface ContextMapChanged {
+  kind: "context-map-changed";
+  what: "model" | "context" | "external-system" | "relationship";
+  change: "added" | "removed" | "changed";
+  /** The name of the context or external system, or the relationship written out. */
+  subject: string;
+  /** What about it changed, where it was changed and not added or removed. */
+  fields?: { field: string; from: string; to: string }[];
+}
+
+export type TermChange =
+  | TermAdded
+  | TermRemoved
+  | TermRenamed
+  | TermMoved
+  | TermRedefined
+  | StatusChanged
+  | TermAmended;
+export type RelationChange = RelationAdded | RelationRemoved | RelationReworded | QuantityChanged;
+export type ModelChange = TermChange | RelationChange | ContextMapChanged;
+
+export const CHANGE_KINDS: readonly ModelChange["kind"][] = [
+  "term-added",
+  "term-removed",
+  "term-renamed",
+  "term-moved",
+  "term-redefined",
+  "status-changed",
+  "term-amended",
+  "relation-added",
+  "relation-removed",
+  "relation-reworded",
+  "quantity-changed",
+  "context-map-changed",
+];
+
+/** One Term on both sides of a comparison. `before` is null for a Term added, `after` for one removed. */
+export interface Pair {
+  before: Term | null;
+  after: Term | null;
+}
+
+export interface Comparison {
+  changes: ModelChange[];
+  /** Every Term of either model, paired with itself on the other side where it is there. */
+  pairs: Pair[];
+}
+
+/** A model with nothing in it: what the first Revision of a History is compared with. */
+export const EMPTY_MODEL: Model = {
+  name: "",
+  summary: "",
+  contexts: [],
+  externalSystems: [],
+  contextRelationships: [],
+  terms: [],
+};
+
+const lower = (text: string): string => text.trim().toLowerCase();
+const listed = (items: string[]): string => items.toSorted().join(", ");
+
+/** Pair the Terms that left with the Terms that arrived, where one is the other under a new name or in a new place. */
+function match(removed: Term[], added: Term[]): Map<Term, Term> {
+  const pairs = new Map<Term, Term>();
+  const taken = new Set<Term>();
+  const pair = (before: Term, after: Term): void => {
+    pairs.set(after, before);
+    taken.add(before);
+  };
+  const free = (terms: Term[]): Term[] => terms.filter((t) => !taken.has(t) && !pairs.has(t));
+
+  // A Former Name says so outright.
+  for (const after of added) {
+    for (const former of after.renamedFrom) {
+      const before = free(removed).find(
+        (t) => lower(t.name) === lower(former.name) && t.context === (former.context ?? after.context),
+      );
+      if (before) {
+        pair(before, after);
+        break;
+      }
+    }
+  }
+  // The same name in another context is a move, where only one Term could be meant.
+  for (const after of free(added)) {
+    const same = (t: Term): boolean => lower(t.name) === lower(after.name);
+    const candidates = free(removed).filter((t) => same(t) && t.context !== after.context);
+    if (candidates.length === 1 && free(added).filter(same).length === 1) pair(candidates[0], after);
+  }
+  // The same definition, word for word, in the same context is a rename.
+  for (const after of free(added)) {
+    if (!after.definition) continue;
+    const same = (t: Term): boolean => t.context === after.context && t.definition === after.definition;
+    const candidates = free(removed).filter(same);
+    if (candidates.length === 1 && free(added).filter(same).length === 1) pair(candidates[0], after);
+  }
+  return pairs;
+}
+
+/** The context maps of the two models, compared. */
+function mapChanges(before: Model, after: Model): ContextMapChanged[] {
+  const changes: ContextMapChanged[] = [];
+  const differences = (pairs: [string, string, string][]): { field: string; from: string; to: string }[] =>
+    pairs.filter(([, from, to]) => from !== to).map(([field, from, to]) => ({ field, from, to }));
+  const compareAll = <T>(
+    what: ContextMapChanged["what"],
+    olds: T[],
+    news: T[],
+    key: (item: T) => string,
+    subject: (item: T, model: Model) => string,
+    fields: (a: T, b: T) => [string, string, string][],
+  ): void => {
+    const oldByKey = new Map(olds.map((item) => [key(item), item]));
+    const newByKey = new Map(news.map((item) => [key(item), item]));
+    for (const [k, item] of newByKey) {
+      const old = oldByKey.get(k);
+      if (!old) changes.push({ kind: "context-map-changed", what, change: "added", subject: subject(item, after) });
+      else {
+        const changed = differences(fields(old, item));
+        if (changed.length) {
+          changes.push({
+            kind: "context-map-changed",
+            what,
+            change: "changed",
+            subject: subject(item, after),
+            fields: changed,
+          });
+        }
+      }
+    }
+    for (const [k, item] of oldByKey) {
+      if (!newByKey.has(k)) {
+        changes.push({ kind: "context-map-changed", what, change: "removed", subject: subject(item, before) });
+      }
+    }
+  };
+
+  // A model that has only just come to be, or has gone, says so through its contexts and terms.
+  if (before.contexts.length && after.contexts.length) {
+    const changed = differences([
+      ["name", before.name, after.name],
+      ["summary", before.summary, after.summary],
+    ]);
+    if (changed.length) {
+      changes.push({
+        kind: "context-map-changed",
+        what: "model",
+        change: "changed",
+        subject: after.name,
+        fields: changed,
+      });
+    }
+  }
+  compareAll(
+    "context",
+    before.contexts,
+    after.contexts,
+    (c) => c.id,
+    (c) => c.name,
+    (a, b) => [
+      ["name", a.name, b.name],
+      ["role", a.role ?? "", b.role ?? ""],
+      ["summary", a.summary, b.summary],
+    ],
+  );
+  compareAll(
+    "external-system",
+    before.externalSystems,
+    after.externalSystems,
+    (s) => s.id,
+    (s) => s.name,
+    (a, b) => [
+      ["name", a.name, b.name],
+      ["summary", a.summary, b.summary],
+    ],
+  );
+  const end = (id: string, model: Model): string =>
+    model.contexts.find((c) => c.id === id)?.name ?? model.externalSystems.find((s) => s.id === id)?.name ?? id;
+  compareAll(
+    "relationship",
+    before.contextRelationships,
+    after.contextRelationships,
+    (r) => `${r.upstream}|${r.downstream}|${r.pattern ?? ""}`,
+    (r, model) => `${end(r.upstream, model)} → ${end(r.downstream, model)} (${r.pattern ?? "no pattern"})`,
+    (a, b) => [["description", a.description, b.description]],
+  );
+  return changes;
+}
+
+/**
+ * Every difference between two models, as Model Changes. A Term is the same Term on both sides
+ * when it has the same id, when the later one gives the earlier name as a Former Name, when it
+ * has moved to another context under the same name, or when it keeps its definition word for word.
+ */
+export function compare(before: Model, after: Model): Comparison {
+  const changes: ModelChange[] = [...mapChanges(before, after)];
+  const beforeById = new Map(before.terms.map((t) => [t.id, t]));
+  const afterById = new Map(after.terms.map((t) => [t.id, t]));
+  const matched = match(
+    before.terms.filter((t) => !afterById.has(t.id)),
+    after.terms.filter((t) => !beforeById.has(t.id)),
+  );
+  const earlier = (term: Term): Term | null => beforeById.get(term.id) ?? matched.get(term) ?? null;
+  const pairs: Pair[] = after.terms.map((term) => ({ before: earlier(term), after: term }));
+  const kept = new Set(pairs.map((p) => p.before));
+  for (const term of before.terms) if (!kept.has(term)) pairs.push({ before: term, after: null });
+
+  /** Where a Term of the earlier model is now: its id in the later model, or its old id marked as gone. */
+  const now = new Map<string, string>();
+  for (const { before: b, after: a } of pairs) if (b) now.set(b.id, a ? a.id : `gone:${b.id}`);
+
+  const ref = (relation: Relation, model: Map<string, Term>): RelationRef => ({
+    type: relation.type,
+    ...(relation.label ? { label: relation.label } : {}),
+    target: relation.target,
+    targetName: (relation.target ? model.get(relation.target)?.name : undefined) ?? relation.targetText,
+    ...(relation.cardinality ? { cardinality: relation.cardinality } : {}),
+  });
+  /** What a Relation points at, said the same way on both sides. */
+  const pointsAt = (relation: Relation, side: "before" | "after"): string => {
+    if (!relation.target) return `?${lower(relation.targetText)}`;
+    return side === "before" ? (now.get(relation.target) ?? relation.target) : relation.target;
+  };
+  const says = (relation: Relation): string => `${relation.type}|${relation.verb ?? ""}`;
+
+  // What left is told before what arrived and what stayed.
+  for (const { before: b, after: a } of [...pairs.filter((p) => !p.after), ...pairs.filter((p) => p.after)]) {
+    if (!b && a) {
+      changes.push({ kind: "term-added", term: a.id, name: a.name, context: a.context });
+      for (const relation of a.relations) {
+        changes.push({ kind: "relation-added", term: a.id, name: a.name, relation: ref(relation, afterById) });
+      }
+      continue;
+    }
+    if (b && !a) {
+      for (const relation of b.relations) {
+        changes.push({ kind: "relation-removed", term: b.id, name: b.name, relation: ref(relation, beforeById) });
+      }
+      changes.push({ kind: "term-removed", term: b.id, name: b.name, context: b.context });
+      continue;
+    }
+    if (!a || !b) continue;
+    const of = { term: a.id, name: a.name };
+    if (b.context !== a.context) changes.push({ kind: "term-moved", ...of, was: b.id, from: b.context, to: a.context });
+    if (b.name !== a.name) changes.push({ kind: "term-renamed", ...of, was: b.id, from: b.name, to: a.name });
+    if (b.definition !== a.definition) {
+      changes.push({ kind: "term-redefined", ...of, from: b.definition, to: a.definition });
+    }
+    if (b.status !== a.status) changes.push({ kind: "status-changed", ...of, from: b.status, to: a.status });
+
+    const formerNames = (t: Term): string =>
+      listed(t.renamedFrom.map((f) => (f.context && f.context !== t.context ? `${f.name} (${f.context})` : f.name)));
+    const replacement = (id: string | null, model: Map<string, Term>): string =>
+      id ? (model.get(id)?.name ?? id) : "";
+    const replacedSame = (b.replacedBy ? (now.get(b.replacedBy) ?? b.replacedBy) : null) === a.replacedBy;
+    const fields: TermAmended["fields"] = [];
+    if (b.kind !== a.kind) fields.push({ field: "kind", from: b.kind, to: a.kind });
+    if ((b.group ?? "") !== (a.group ?? "")) fields.push({ field: "group", from: b.group ?? "", to: a.group ?? "" });
+    if (listed(b.avoid) !== listed(a.avoid)) {
+      fields.push({ field: "avoided words", from: listed(b.avoid), to: listed(a.avoid) });
+    }
+    if (!replacedSame) {
+      fields.push({
+        field: "replacement",
+        from: replacement(b.replacedBy, beforeById),
+        to: replacement(a.replacedBy, afterById),
+      });
+    }
+    if (formerNames(b) !== formerNames(a)) {
+      fields.push({ field: "former names", from: formerNames(b), to: formerNames(a) });
+    }
+    if (fields.length) changes.push({ kind: "term-amended", ...of, fields });
+
+    // Relations. One counts as the same for as long as it says the same thing of the same two Terms.
+    const key = (relation: Relation, side: "before" | "after"): string =>
+      `${says(relation)}|${pointsAt(relation, side)}`;
+    const olds = new Map(b.relations.map((r) => [key(r, "before"), r]));
+    const news = new Map(a.relations.map((r) => [key(r, "after"), r]));
+    const quantity = (old: Relation, relation: Relation): void => {
+      if ((old.cardinality ?? null) === (relation.cardinality ?? null)) return;
+      changes.push({
+        kind: "quantity-changed",
+        ...of,
+        relation: ref(relation, afterById),
+        from: old.cardinality ?? null,
+        to: relation.cardinality ?? null,
+      });
+    };
+    const gone: Relation[] = [];
+    const arrived: Relation[] = [];
+    for (const [k, old] of olds) {
+      const relation = news.get(k);
+      if (relation) quantity(old, relation);
+      else gone.push(old);
+    }
+    for (const [k, relation] of news) if (!olds.has(k)) arrived.push(relation);
+
+    const settled = new Set<Relation>();
+    for (const relation of arrived) {
+      const target = pointsAt(relation, "after");
+      // One that was written before its Term existed, or outlives it, is the same Relation still.
+      const text = (r: Relation, model: Map<string, Term>): string =>
+        lower((r.target ? model.get(r.target)?.name : undefined) ?? r.targetText.split("/").at(-1) ?? "");
+      const same = gone.find(
+        (old) =>
+          !settled.has(old) &&
+          says(old) === says(relation) &&
+          !old.target !== !relation.target &&
+          text(old, beforeById) === text(relation, afterById),
+      );
+      if (same) {
+        settled.add(same).add(relation);
+        quantity(same, relation);
+        continue;
+      }
+      // One taken away and one put in between the same two Terms is the Relation given a new verb.
+      const between = (list: Relation[], side: "before" | "after"): Relation[] =>
+        list.filter((r) => !settled.has(r) && r.type === "verb" && pointsAt(r, side) === target);
+      const others = between(gone, "before");
+      if (relation.type === "verb" && others.length === 1 && between(arrived, "after").length === 1) {
+        const old = others[0];
+        settled.add(old).add(relation);
+        changes.push({
+          kind: "relation-reworded",
+          ...of,
+          relation: ref(relation, afterById),
+          from: old.label ?? old.verb ?? "",
+          to: relation.label ?? relation.verb ?? "",
+        });
+        quantity(old, relation);
+      }
+    }
+    for (const old of gone) {
+      if (!settled.has(old)) changes.push({ kind: "relation-removed", ...of, relation: ref(old, beforeById) });
+    }
+    for (const relation of arrived) {
+      if (!settled.has(relation)) changes.push({ kind: "relation-added", ...of, relation: ref(relation, afterById) });
+    }
+  }
+  return { changes, pairs };
+}
+
+/** A recorded change to a Repository. The author's address is not kept. */
+export interface Commit {
+  hash: string;
+  author: string;
+  /** When it was written, as an ISO date. */
+  time: string;
+  /** The first line of its message. */
+  subject: string;
+}
+
+/** One Revision as the store keeps it: its Commit and the Model Changes that led to it. */
+export interface StoredRevision {
+  commit: Commit;
+  /** True when the Translator could not read the files of this Commit in full. It has no changes. */
+  unreadable?: true;
+  /** The first thing the Translator could not read, in its own words. */
+  reason?: string;
+  changes: ModelChange[];
+}
+
+/** A Model Change and the Commit it was made in. */
+export interface Dated {
+  commit: Commit;
+  change: ModelChange;
+}
+
+/** One Term followed through every Revision, whatever it was called and wherever it was. */
+export interface Lineage {
+  id: string;
+  /** The id of the Term now, or null when the Term is no longer in the model. */
+  term: string | null;
+  /** The name it has now, or had last. */
+  name: string;
+  /** Every name it has gone by, oldest first. */
+  names: string[];
+  /** Its Model Changes, oldest first: those to the Term and those to the Relations it starts. */
+  changes: Dated[];
+}

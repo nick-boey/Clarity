@@ -1,0 +1,520 @@
+// The pieces every view is built from: term links, badges, definitions with their mentions linked,
+// relations read back as sentences, lint findings and the raw source lines behind a claim.
+
+import type { ContextRelationship, Finding, Relation, Source, Term } from "@clarity/model";
+import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarity/viewing";
+import type { ErrorPayload, SourcePayload } from "../payload.ts";
+import type { App } from "./app.ts";
+import { h, frag } from "./dom.ts";
+import { contextHref, termHref } from "./graphs.ts";
+import { changeCount } from "./past.ts";
+
+export interface TermLinkOptions {
+  /** The words to show, when they are not the term's name. */
+  text?: string;
+  /** The id of the context the link is read in. The term's own context is named when it is another one, and always when this is null. */
+  from?: string | null;
+  /** Whether the term's status is shown as a badge. */
+  badge?: boolean;
+}
+
+/** Which lines of a model file to show: `context` lines either side of `line`, or the lines from `from` to `to`. */
+export interface SourceWindow {
+  file: string;
+  line?: number;
+  from?: number;
+  to?: number;
+  context?: number;
+}
+
+export const KIND_HELP: Record<string, string> = {
+  entity: "A thing with identity that persists and changes.",
+  value: "A description with no identity of its own.",
+  event: "Something that happened.",
+  action: "Something done, usually a verb.",
+  state: "A condition a thing can be in.",
+  role: "A part a person or system plays.",
+  policy: "A rule that decides.",
+  concept: "Anything else.",
+};
+
+export const ROLE_HELP: Record<string, string> = {
+  core: "Core: what the business competes on.",
+  supporting: "Supporting: needed by the core, specific to this business.",
+  generic: "Generic: needed, but not specific to this business.",
+};
+
+export const TYPE_HELP: Record<string, string> = {
+  "is-a": "A is a kind of B",
+  has: "A has B (whole and part)",
+  references: "A refers to B without owning it",
+  "state-of": "A is a state of B",
+  produces: "A produces B",
+};
+
+/** The generic rules of docs/model.md, each in one line a domain expert can act on. */
+export const RULES: Record<string, string> = {
+  syntax: "A file could not be read as written. Terms from it may be missing until it is fixed.",
+  "duplicate-term": "A context defines the same term twice. Keep one definition.",
+  "unknown-context": "A term or a context relationship names a context that does not exist.",
+  "dangling-relation":
+    "A relation points at something that is not a term: the target was renamed, removed or never defined.",
+  "ambiguous-target": "A relation names a term that several contexts define, without saying which one it means.",
+  "missing-definition": "A term has no definition, so nobody can check what it means.",
+  "invalid-value": "A kind, status, relation type, cardinality or pattern is not one of the allowed values.",
+  "deprecated-without-replacement": "A term is deprecated but does not say which term to use instead.",
+  "uses-deprecated": "A current term still leans on a deprecated one, in a relation or in its definition.",
+  "undefined-mention": "A definition writes a word in bold, as a term, that is not defined anywhere in the model.",
+  "unrelated-mention":
+    "A term refers to a term of another context, but the Context Map shows no relationship between the two contexts.",
+  "avoid-collides": "A word listed as one to avoid is itself a term in the same context.",
+  "orphan-term":
+    "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing.",
+  "is-a-cycle": "“Is a kind of” relations form a loop.",
+  "shared-name":
+    "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",
+  "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
+};
+export const ruleHelp = (code: string): string =>
+  RULES[code] ?? "Reported by the adapter that reads this on-disk format.";
+
+const key = (text: string): string => text.trim().toLowerCase();
+export const anchorId = (text: string): string => `at-${key(text).replace(/[^a-z0-9]+/g, "-")}`;
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export function kindBadge(kind: string): HTMLSpanElement {
+  return h(
+    "span",
+    { class: "badge kind", title: KIND_HELP[kind] ?? `“${kind}” is not one of the allowed kinds.` },
+    kind,
+  );
+}
+
+export function statusBadge(status: string): HTMLSpanElement | null {
+  if (status === "accepted") return null;
+  const help: Record<string, string> = {
+    proposed: "Proposed: not yet accepted by a person.",
+    deprecated: "Deprecated: no longer to be used.",
+  };
+  return h(
+    "span",
+    { class: `badge status ${status}`, title: help[status] ?? `“${status}” is not one of the allowed statuses.` },
+    status,
+  );
+}
+
+export function roleBadge(role: string | null): HTMLSpanElement | null {
+  if (!role) return null;
+  return h("span", { class: `badge role ${role}`, title: ROLE_HELP[role] ?? role }, role);
+}
+
+export function contextLink(app: App, id: string): HTMLAnchorElement | HTMLSpanElement {
+  const context = app.ix.contextsById.get(id);
+  if (context) return h("a", { class: "context-link", href: contextHref(id) }, context.name);
+  const external = app.model.externalSystems.find((x) => x.id === id);
+  return h(
+    "span",
+    {
+      class: "external-name",
+      title: external ? `External system. ${external.summary}` : "Not a context or an external system",
+    },
+    external?.name ?? id,
+  );
+}
+
+/** A link to a term, marked when it is proposed or deprecated. `from` adds the context when it differs. */
+export function termLink(
+  app: App,
+  term: Term,
+  { text, from, badge = false }: TermLinkOptions = {},
+): HTMLAnchorElement | HTMLSpanElement {
+  const link = h(
+    "a",
+    {
+      class: ["term-link", term.status !== "accepted" ? term.status : null],
+      href: termHref(term.id),
+      title: term.status !== "accepted" ? `${term.name} is ${term.status}` : null,
+    },
+    text ?? term.name,
+  );
+  const elsewhere =
+    from !== undefined && term.context !== from
+      ? h("span", { class: "elsewhere" }, ` (${app.ix.contextsById.get(term.context)?.name ?? term.context})`)
+      : null;
+  if (!elsewhere && !badge) return link;
+  return h("span", { class: "term-ref" }, link, elsewhere, badge ? statusBadge(term.status) : null);
+}
+
+/**
+ * A definition as prose. Every **bold** word is a mention: linked to the term the model resolved it to,
+ * or visibly marked when it resolved to nothing.
+ */
+export function prose(app: App, term: Pick<Term, "definition" | "mentions" | "context">): DocumentFragment {
+  const mentions = new Map(term.mentions.map((m) => [key(m.text), m]));
+  const out = frag();
+  const pattern =
+    /\*\*([^*]+)\*\*|`([^`]+)`|(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])|(?<!\w)_([^_\s][^_]*)_(?!\w)|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  let cursor = 0;
+  for (const match of term.definition.matchAll(pattern)) {
+    if (match.index > cursor) out.append(term.definition.slice(cursor, match.index));
+    cursor = match.index + match[0].length;
+    const [, bold, code, star, underscore, linkText, linkUrl] = match;
+    if (bold != null) {
+      const mention = mentions.get(key(bold));
+      const target = mention?.target ? app.ix.termsById.get(mention.target) : null;
+      if (target) {
+        const link = termLink(app, target, { text: bold });
+        link.classList.add("mention");
+        if (target.context !== term.context)
+          link.title = `${target.name} in ${app.ix.contextsById.get(target.context)?.name ?? target.context}${target.status !== "accepted" ? ` (${target.status})` : ""}`;
+        out.append(link);
+        if (mention?.ambiguous)
+          out.append(
+            h(
+              "sup",
+              {
+                class: "ambiguous",
+                title: "Several contexts define this name. The link goes to the nearest one on the Context Map.",
+              },
+              "?",
+            ),
+          );
+      } else if (mention) {
+        out.append(
+          h(
+            "span",
+            { class: "mention unresolved", title: "Written as a term, but not defined anywhere in the model." },
+            bold,
+          ),
+        );
+      } else {
+        out.append(h("strong", {}, bold)); // the term naming itself
+      }
+    } else if (code != null) out.append(h("code", {}, code));
+    else if (star != null || underscore != null) out.append(h("em", {}, star ?? underscore));
+    else out.append(h("a", { href: linkUrl, rel: "noreferrer" }, linkText));
+  }
+  if (cursor < term.definition.length) out.append(term.definition.slice(cursor));
+  if (!term.definition) out.append(h("span", { class: "missing" }, "No definition."));
+  return out;
+}
+
+/** A relation read back as a sentence, with both terms linked. */
+export function sentence(
+  app: App,
+  term: Term,
+  relation: Relation,
+  { qualify = true }: { qualify?: boolean } = {},
+): HTMLSpanElement {
+  const parts = relationSentenceParts(app.model, term, relation, { qualify });
+  return h(
+    "span",
+    { class: ["sentence", relation.target ? null : "broken"] },
+    parts.map((part) => {
+      const linked = part.term ? app.ix.termsById.get(part.term) : null;
+      return linked ? termLink(app, linked, { text: part.text }) : part.text;
+    }),
+  );
+}
+
+/** A Context Map relationship as a sentence with both ends linked. What crosses the boundary is returned apart. */
+export function relationshipSentence(
+  app: App,
+  relationship: ContextRelationship,
+): { head: HTMLSpanElement; crossing: string | null } {
+  const parts = contextRelationshipSentenceParts(app.model, relationship);
+  const head = h(
+    "span",
+    { class: "sentence" },
+    parts.filter((p) => !p.description).map((p) => (p.end ? contextLink(app, p.end) : p.text)),
+  );
+  return { head, crossing: relationship.description || null };
+}
+
+/**
+ * Prose that is not a definition (what crosses a boundary), with the names of the terms of the given
+ * contexts linked where they are written with a capital, as the model writes them.
+ */
+export function linkTermNames(app: App, text: string, contextIds: string[]): DocumentFragment | string {
+  const candidates = new Map<string, Term>();
+  for (const id of contextIds) {
+    for (const t of app.model.terms)
+      if (t.context === id && t.name && !candidates.has(t.name)) candidates.set(t.name, t);
+  }
+  const names = [...candidates.keys()].toSorted((a, b) => b.length - a.length);
+  if (!names.length) return text;
+  const escape = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`(?<![\\w-])(${names.map(escape).join("|")})(?![\\w-])`, "g");
+  const out = frag();
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > cursor) out.append(text.slice(cursor, match.index));
+    const term = candidates.get(match[1]);
+    out.append(term ? termLink(app, term) : match[0]);
+    cursor = match.index + match[0].length;
+  }
+  out.append(text.slice(cursor));
+  return out;
+}
+
+/** The raw lines of a model file, fetched from /api/source. */
+export function sourceLines(app: App, { file, line, from, to, context }: SourceWindow): HTMLPreElement {
+  const pre = h("pre", { class: "source-lines" }, h("span", { class: "source-wait" }, " "));
+  const query = new URLSearchParams({ file });
+  if (line != null) query.set("line", String(line));
+  if (from != null) query.set("from", String(from));
+  if (to != null) query.set("to", String(to));
+  if (context != null) query.set("context", String(context));
+  void app.wait(
+    fetch(`/api/source?${query}`)
+      .then(async (response) => {
+        const body: SourcePayload | ErrorPayload = await response.json();
+        if (!response.ok || "error" in body) throw new Error("error" in body ? body.error : response.statusText);
+        const rows = body.lines;
+        while (rows.length > 1 && rows.at(-1)?.text.trim() === "" && rows.at(-1)?.n !== line) rows.pop();
+        pre.replaceChildren(
+          ...rows.map((row) =>
+            h(
+              "span",
+              { class: ["source-line", row.n === line ? "hit" : null] },
+              h("span", { class: "source-n" }, row.n),
+              h("span", { class: "source-text" }, row.text || " "),
+              "\n",
+            ),
+          ),
+        );
+      })
+      .catch((error: unknown) =>
+        pre.replaceChildren(
+          h(
+            "span",
+            { class: "source-error" },
+            `Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        ),
+      ),
+  );
+  return pre;
+}
+
+/** "booking.yaml:12" as a button that unfolds the lines it points at, in place. */
+export function sourceRef(
+  app: App,
+  source: Source | null | undefined,
+  { context = 3 }: { context?: number } = {},
+): HTMLSpanElement | null {
+  if (!source?.file) return null;
+  const label = `${source.file}${source.line ? `:${source.line}` : ""}`;
+  const id = `${app.route.path}|${label}`;
+  const holder = h("span", { class: "source-ref" });
+  const panel = h("div", { class: "source-inline" });
+  const button = h(
+    "button",
+    { type: "button", class: "source-button", title: "Show these lines as they are on disk", "aria-expanded": "false" },
+    label,
+  );
+  const show = (open: boolean): void => {
+    button.setAttribute("aria-expanded", String(open));
+    holder.classList.toggle("open", open);
+    if (open) {
+      app.openSources.add(id);
+      panel.replaceChildren(
+        sourceLines(app, { file: source.file, line: source.line, context: source.line ? context : 20 }),
+      );
+    } else {
+      app.openSources.delete(id);
+      panel.replaceChildren();
+    }
+  };
+  button.addEventListener("click", () => show(button.getAttribute("aria-expanded") !== "true"));
+  holder.append(button, panel);
+  if (app.openSources.has(id)) show(true);
+  return holder;
+}
+
+/** A finding's message with the term it is about turned into a link, where the message names it. */
+function messageWithLink(app: App, message: string, term: Term): DocumentFragment {
+  const quoted = `"${term.name}"`;
+  const at = message.indexOf(quoted);
+  if (at < 0) return frag(termLink(app, term, { from: null }), ": ", message);
+  return frag(message.slice(0, at), termLink(app, term), message.slice(at + quoted.length));
+}
+
+/** One lint finding, shown next to what it is about. */
+export function finding(
+  app: App,
+  d: Finding,
+  { showTerm = false, showCode = true }: { showTerm?: boolean; showCode?: boolean } = {},
+): HTMLDivElement {
+  const term = d.term ? app.ix.termsById.get(d.term) : null;
+  // A parser's message often carries an excerpt of the file after its first line; keep that as it was laid out.
+  const [message, ...excerpt] = d.message.split("\n");
+  const shown = excerpt.join("\n").replace(/^\n+|\s+$/g, "");
+  return h(
+    "div",
+    { class: `finding ${d.severity}` },
+    h(
+      "span",
+      { class: "finding-mark", title: d.severity },
+      { error: "Error", warning: "Warning", info: "Note" }[d.severity] ?? d.severity,
+    ),
+    h(
+      "span",
+      { class: "finding-body" },
+      showTerm && term ? messageWithLink(app, message, term) : message,
+      showCode ? h("span", { class: "finding-code", title: ruleHelp(d.code) }, d.code) : null,
+    ),
+    sourceRef(app, d.file ? { file: d.file, line: d.line } : null),
+    shown ? h("pre", { class: "finding-excerpt" }, shown) : null,
+  );
+}
+
+/** The findings about one term, errors and warnings first. Notes are left to the status badge and the Review page. */
+export function termFindings(app: App, term: Term, { notes = false }: { notes?: boolean } = {}): HTMLDivElement | null {
+  const list = (app.findingsByTerm.get(term.id) ?? []).filter((d) => notes || d.severity !== "info");
+  if (!list.length) return null;
+  return h(
+    "div",
+    { class: "findings" },
+    list.map((d) => finding(app, d)),
+  );
+}
+
+/** Words that must not be used for a term. */
+export function avoidLine(term: Term): DocumentFragment | null {
+  const former = term.renamedFrom ?? [];
+  if (!term.avoid.length && !former.length) return null;
+  return frag(
+    term.avoid.length
+      ? h(
+          "p",
+          { class: "avoid" },
+          h("span", { class: "avoid-label" }, "Do not say"),
+          term.avoid.map((word) => h("span", { class: "avoid-word" }, word)),
+        )
+      : null,
+    former.length
+      ? h(
+          "p",
+          { class: "avoid" },
+          h("span", { class: "avoid-label" }, "Renamed from"),
+          former.map((r) => h("span", { class: "avoid-word" }, r.name)),
+        )
+      : null,
+  );
+}
+
+/** A switch between a few views of the same page, kept in the address so reloads and links keep it. */
+export function segmented(
+  app: App,
+  name: string,
+  options: [value: string, label: string][],
+  current: string,
+): HTMLDivElement {
+  return h(
+    "div",
+    { class: "segmented", role: "tablist" },
+    options.map(([value, label]) =>
+      h(
+        "a",
+        {
+          role: "tab",
+          "aria-selected": String(value === current),
+          class: value === current ? "on" : null,
+          href: app.withQuery({ [name]: value === options[0][0] ? null : value, at: null }),
+          dataset: { keepScroll: "1" },
+        },
+        label,
+      ),
+    ),
+  );
+}
+
+/**
+ * One term as it reads in a glossary: name, kind and status, definition, words to avoid, relations, findings.
+ * `showChanges` adds how many Model Changes the History holds for it, once the History has arrived.
+ */
+export function termEntry(
+  app: App,
+  term: Term,
+  { showContext = false, showChanges = false }: { showContext?: boolean; showChanges?: boolean } = {},
+): HTMLElement {
+  const changes = showChanges && app.past ? changeCount(app.past, term.id) : 0;
+  return h(
+    "article",
+    { class: ["entry", term.status !== "accepted" ? term.status : null], id: anchorId(term.id) },
+    h(
+      "header",
+      { class: "entry-head" },
+      h("h4", {}, termLink(app, term)),
+      kindBadge(term.kind),
+      statusBadge(term.status),
+      showContext
+        ? h(
+            "span",
+            { class: "entry-context" },
+            "in ",
+            contextLink(app, term.context),
+            term.group ? ` · ${term.group}` : null,
+          )
+        : null,
+      changes
+        ? h(
+            "a",
+            {
+              class: "entry-changes",
+              href: `${termHref(term.id)}?at=timeline`,
+              title: `The History holds ${plural(changes, "Model Change")} for ${term.name}. Open its Timeline.`,
+            },
+            plural(changes, "change"),
+          )
+        : null,
+      h("span", { class: "entry-source" }, sourceRef(app, term.source, { context: 8 })),
+    ),
+    replacement(app, term),
+    h("p", { class: "definition" }, prose(app, term)),
+    avoidLine(term),
+    term.relations.length
+      ? h(
+          "ul",
+          { class: "claims compact" },
+          term.relations.map((r) => h("li", {}, sentence(app, term, r))),
+        )
+      : null,
+    termFindings(app, term),
+  );
+}
+
+/** For a deprecated term, what to say instead; for a term that replaced others, which. */
+export function replacement(app: App, term: Term): HTMLParagraphElement | null {
+  const next = term.replacedBy ? app.ix.termsById.get(term.replacedBy) : null;
+  const replaced = app.ix.replaces.get(term.id) ?? [];
+  if (term.status !== "deprecated" && !replaced.length) return null;
+  return h(
+    "p",
+    { class: "replacement" },
+    term.status === "deprecated"
+      ? next
+        ? frag("Deprecated. Say ", termLink(app, next, { from: term.context }), " instead.")
+        : "Deprecated, and no term is named to use instead."
+      : null,
+    replaced.length
+      ? frag(
+          term.status === "deprecated" ? " " : null,
+          "Replaces ",
+          joinList(replaced.map((t) => termLink(app, t, { from: term.context }))),
+          ".",
+        )
+      : null,
+  );
+}
+
+/** "a, b and c" out of nodes. */
+export function joinList(nodes: Node[]): DocumentFragment {
+  const out = frag();
+  nodes.forEach((node, i) => {
+    if (i > 0) out.append(i === nodes.length - 1 ? " and " : ", ");
+    out.append(node);
+  });
+  return out;
+}

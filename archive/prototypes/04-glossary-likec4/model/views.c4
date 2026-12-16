@@ -1,0 +1,111 @@
+// Two views per context. `<context>` is the one LikeC4 opens when the context is clicked on the
+// Context Map: its terms, and the terms of other contexts they are related to. `<context>-terms`
+// shows the terms of the context alone, which is easier to read when a context has many neighbours.
+// The views hold no facts of their own: every one follows from the model and could be generated.
+
+views {
+  view booking of booking {
+    title 'Booking and its neighbours'
+    include *
+    include booking.* <-> routing.*
+    include booking.* <-> handling.*
+    include booking.* <-> tracking.*
+    include booking.* <-> billing.*
+    include booking.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view booking-terms {
+    title 'Booking: terms'
+    include booking.*
+  }
+
+  view routing of routing {
+    title 'Routing and its neighbours'
+    include *
+    include routing.* <-> booking.*
+    include routing.* <-> voyages.*
+    include routing.* <-> tracking.*
+    include routing.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view routing-terms {
+    title 'Routing: terms'
+    include routing.*
+  }
+
+  view voyages of voyages {
+    title 'Voyage Scheduling and its neighbours'
+    include *
+    include voyages.* <-> routing.*
+    include voyages.* <-> handling.*
+    include voyages.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view voyages-terms {
+    title 'Voyage Scheduling: terms'
+    include voyages.*
+  }
+
+  view handling of handling {
+    title 'Handling and its neighbours'
+    include *
+    include handling.* <-> booking.*
+    include handling.* <-> voyages.*
+    include handling.* <-> tracking.*
+    include handling.* <-> billing.*
+    include handling.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view handling-terms {
+    title 'Handling: terms'
+    include handling.*
+  }
+
+  view tracking of tracking {
+    title 'Tracking and its neighbours'
+    include *
+    include tracking.* <-> booking.*
+    include tracking.* <-> routing.*
+    include tracking.* <-> handling.*
+    include tracking.* <-> locations.*
+    global predicate term-relations
+  }
+
+  view tracking-terms {
+    title 'Tracking: terms'
+    include tracking.*
+  }
+
+  view billing of billing {
+    title 'Billing and its neighbours'
+    include *
+    include billing.* <-> booking.*
+    include billing.* <-> handling.*
+    global predicate term-relations
+  }
+
+  view billing-terms {
+    title 'Billing: terms'
+    include billing.*
+  }
+
+  view locations of locations {
+    title 'Locations and its neighbours'
+    include *
+    include locations.* <-> booking.*
+    include locations.* <-> routing.*
+    include locations.* <-> voyages.*
+    include locations.* <-> handling.*
+    include locations.* <-> tracking.*
+    global predicate term-relations
+  }
+
+  view locations-terms {
+    title 'Locations: terms'
+    include locations.*
+  }
+}

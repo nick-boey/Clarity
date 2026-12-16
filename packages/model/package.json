@@ -1,0 +1,10 @@
+{
+  "name": "@clarity/model",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Domain Modelling: the Clarity Domain Model, the one form every Authored Format is read into.",
+  "type": "module",
+  "exports": {
+    ".": "./src/model.ts"
+  }
+}

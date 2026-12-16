@@ -1,0 +1,49 @@
+import "./domain.cml"
+
+BoundedContext Locations implements Locations {
+	domainVisionStatement = "The places the business talks about and how they are identified. It is
+		a small shared kernel: every context that names a Location means exactly the same thing by
+		it."
+
+	Aggregate Places {
+		"A place where **Cargo** can be handed over, moved from one **Vessel** to another or
+		 collected, known by its **UN/LOCODE**. Every context that names a Location means exactly
+		 the same thing by it."
+		Entity Location {
+			- UNLOCODE unlocode required hint="has" -- "is identified by"
+			- TimeZone timeZone required hint="has"
+		}
+
+		"A **Location** on the coast or on a waterway where **Vessel**s call. A Port is made up of
+		 one or more **Terminal**s."
+		Entity Port extends @Location {
+			hint = "avoid=Harbour|Dock"
+			- List<Terminal> terminals size="min=1" hint="has"
+		}
+
+		"A part of a **Port**, run by one operator, where **Cargo** is physically handled and from
+		 which **Handling Report**s are sent."
+		Entity Terminal {
+			hint = "avoid=Wharf|Quay|Yard"
+		}
+
+		"A **Location** away from the coast where **Cargo** could be handed over or collected.
+		 Proposed for the day the line carries cargo beyond the **Port**; until then every Location
+		 is a Port."
+		Entity InlandDepot extends @Location {
+			hint = "status=proposed"
+		}
+	}
+
+	Aggregate Identification {
+		"The five-character United Nations code for a **Location**: two letters for the country and
+		 three for the place, as in NLRTM for Rotterdam."
+		ValueObject UNLOCODE {
+			hint = "name=UN/LOCODE, avoid=Port Code|Location Code|LOCODE"
+		}
+
+		"The local clock that applies at a **Location**. Every time shown to a person is given in
+		 the Time Zone of the Location it concerns."
+		ValueObject TimeZone
+	}
+}

@@ -1,0 +1,125 @@
+import "./domain.cml"
+import "./routing.cml"
+import "./locations.cml"
+
+BoundedContext Booking implements Booking {
+	domainVisionStatement = "What a customer has asked the line to move, from where, to where and by
+		when. Booking owns the Cargo and the requirement placed on it, and says nothing about how
+		the journey is made."
+
+	Aggregate Bookings {
+		"A **Customer**'s accepted request to have one or more pieces of **Cargo** moved. A Booking
+		 stays open until every Cargo in it has been collected or the Booking is **Cancelled**."
+		Entity Booking {
+			hint = "avoid=Order|Reservation"
+			- Customer customer required -- "is placed by"
+			- List<Cargo> cargos size="min=1" hint="has"
+		}
+
+		"To accept a **Customer**'s request and open a **Booking**. Each **Cargo** in it is given a
+		 **Tracking ID** and a **Route Specification**, and the Customer is sent a
+		 **Booking Confirmation**."
+		Command Book {
+			- Booking booking hint="produces"
+			- BookingConfirmation bookingConfirmation hint="produces"
+		}
+
+		"The notice sent to the **Customer** when a **Booking** has been accepted. It quotes the
+		 **Tracking ID** of every **Cargo** in the Booking."
+		ValueObject BookingConfirmation {
+			hint = "kind=concept"
+			- Booking booking required -- "confirms"
+		}
+
+		"To withdraw a **Booking** at the **Customer**'s request. This is possible only while no
+		 **Receive** has been registered for any **Cargo** in it; after that the cargo has to go
+		 somewhere, so the Customer must **Change Destination** instead."
+		Command Cancel {
+			- Booking booking -- "withdraws"
+		}
+
+		"A **Booking** that has been withdrawn by **Cancel**. Its **Tracking ID**s are kept so that
+		 later questions can still be answered, but nothing more will happen to its **Cargo**."
+		ValueObject Cancelled {
+			hint = "kind=state"
+			- Booking booking hint="state-of"
+		}
+
+		"The list of sailings a clerk used to write on a **Booking** by hand. Retired when working
+		 out the journey became the job of Routing, where it is now the **Itinerary**."
+		ValueObject PlannedRoute {
+			hint = "kind=concept, status=deprecated, replacedBy=Itinerary"
+		}
+	}
+
+	Aggregate Cargo {
+		"The goods a **Customer** has booked to be moved as one unit, known to everyone by its
+		 **Tracking ID**. Its **Route Specification** says where it must go and by when; the
+		 **Itinerary** assigned to it says how it will get there."
+		Entity Cargo {
+			hint = "avoid=Shipment|Consignment|Freight"
+			- TrackingID trackingID required hint="has" -- "is identified by"
+			- RouteSpecification routeSpecification required hint="has"
+			- Itinerary itinerary nullable -- "is assigned"
+		}
+
+		"The reference given to a **Cargo** when it is booked, which the **Customer** quotes
+		 whenever they ask about it. It never changes and is never given to another Cargo."
+		ValueObject TrackingID {
+			hint = "avoid=Tracking Number|Cargo ID|Reference"
+		}
+
+		"What the **Customer** requires of a **Cargo**'s journey: its **Origin**, its
+		 **Destination** and its **Arrival Deadline**. It states the need only and says nothing
+		 about how the journey is to be made."
+		ValueObject RouteSpecification {
+			- Origin origin required hint="has"
+			- Destination destination required hint="has"
+			- ArrivalDeadline arrivalDeadline required hint="has"
+		}
+
+		"The **Location** where the **Customer** hands the **Cargo** over at the start of its
+		 journey."
+		ValueObject Origin {
+			hint = "kind=role"
+			- Location location required
+		}
+
+		"The **Location** where the **Cargo** is to be handed back at the end of its journey. The
+		 **Customer** may alter it after booking with **Change Destination**."
+		ValueObject Destination {
+			hint = "kind=role"
+			- Location location required
+		}
+
+		"The latest moment by which the **Cargo** must have reached its **Destination**, agreed with
+		 the **Customer** when it is booked."
+		ValueObject ArrivalDeadline {
+			hint = "avoid=Due Date|Delivery Date|ETA"
+		}
+
+		"To give a **Cargo** a new **Destination** after it has been booked, which replaces its
+		 **Route Specification**. If its **Itinerary** no longer leads to the right place the Cargo
+		 becomes **Misrouted** and needs a **Reroute**."
+		Command ChangeDestination {
+			- RouteSpecification routeSpecification hint="produces" -- "issues a new"
+		}
+	}
+
+	Aggregate Customers {
+		"The party that asks for **Cargo** to be moved and answers for the **Booking**. A Customer
+		 here is whoever makes the request; who pays for it is a matter for Billing, which uses the
+		 same word for something else."
+		ValueObject Customer {
+			hint = "kind=role, avoid=Shipper|Client"
+		}
+
+		"The party entitled to collect a **Cargo** at its **Destination** when that is not the
+		 **Customer**. Proposed: it is not yet settled whether a Consignee must be named when
+		 booking or may be named later."
+		ValueObject Consignee {
+			hint = "kind=role, status=proposed"
+			- Cargo cargo -- "is entitled to collect"
+		}
+	}
+}

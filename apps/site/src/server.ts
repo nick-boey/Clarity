@@ -1,0 +1,427 @@
+// The Site: serves one Clarity Domain Model and reloads it when a file changes.
+// The front end in ../web/ imports the Domain Modelling and Viewing packages unchanged, so the
+// browser and the command line read relations back with the same code. That code is TypeScript,
+// which a browser cannot run, so each .ts file is served as JavaScript with its types taken out.
+// oxc-transform takes them out; everything else here is Node built-ins.
+
+import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
+import type { Dirent, FSWatcher } from "node:fs";
+import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { createRequire } from "node:module";
+import { extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Finding, Model } from "@clarity/model";
+import { transformSync } from "oxc-transform";
+import type { ErrorPayload, HistoryPayload, ModelPayload, ReloadEvent, SourcePayload } from "../payload.ts";
+
+export type { HistoryPayload } from "../payload.ts";
+
+const WEB_DIR = fileURLToPath(new URL("../web/", import.meta.url));
+
+/** The only files outside ../web/ the browser may fetch. The page's import map names the first two. */
+const SHARED: Record<string, string> = {
+  "/packages/model.ts": fileURLToPath(import.meta.resolve("@clarity/model")),
+  "/packages/viewing.ts": fileURLToPath(import.meta.resolve("@clarity/viewing")),
+  "/vendor/elk.js": createRequire(import.meta.url).resolve("elkjs/lib/elk.bundled.js"),
+};
+
+const SCRIPT_TYPE = "text/javascript; charset=utf-8";
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".mjs": SCRIPT_TYPE,
+  ".js": SCRIPT_TYPE,
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+};
+
+const DEBOUNCE_MS = 100;
+const MAX_SOURCE_BYTES = 4 * 1024 * 1024;
+const MAX_SOURCE_LINES = 400;
+
+/** The real path of `relative` inside `root`, or null when it escapes `root` or is not a file. */
+function fileInside(root: string, relative: string | null): string | null {
+  if (typeof relative !== "string" || relative === "" || relative.includes("\0")) return null;
+  try {
+    const base = realpathSync(root);
+    const path = realpathSync(resolve(base, relative));
+    if (!path.startsWith(base.endsWith(sep) ? base : base + sep)) return null;
+    return statSync(path).isFile() ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A changed path we do not reload for: dependencies, dotfiles and editor leftovers. */
+function ignored(filename: string | null): boolean {
+  if (!filename) return false;
+  return filename.split(/[\\/]/).some((part) => part === "node_modules" || part.startsWith(".") || part.endsWith("~"));
+}
+
+/**
+ * Watch a directory and everything beneath it. `onChange` gets the changed path relative to `root`.
+ *
+ * On macOS and Windows this is fs.watch with { recursive: true }. On Linux that option (seen with
+ * Node 22) stops reporting a file once an editor has saved it by writing a temporary file and
+ * renaming it over the original, which is how many editors save. There we watch each directory
+ * instead (a directory watch reports its files by name) and add new directories as they appear.
+ */
+function watchTree(
+  root: string,
+  onChange: (filename: string | null) => void,
+  onError: (error: Error) => void,
+): () => void {
+  if (process.platform !== "linux") {
+    const watcher = watch(root, { recursive: true }, (_event, filename) => onChange(filename));
+    watcher.on("error", onError);
+    return () => watcher.close();
+  }
+  const watchers = new Map<string, FSWatcher>(); // directory -> FSWatcher
+  const scan = (dir: string): void => {
+    if (!watchers.has(dir)) {
+      try {
+        const watcher = watch(dir, (event, filename) => {
+          const changed = filename ? join(dir, filename) : dir;
+          if (event === "rename") rescan();
+          onChange(changed.slice(root.length + 1));
+        });
+        watcher.on("error", () => drop(dir));
+        watchers.set(dir, watcher);
+      } catch {
+        return; // gone again before we could watch it
+      }
+    }
+    let entries: Dirent[] = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) if (entry.isDirectory() && !ignored(entry.name)) scan(join(dir, entry.name));
+  };
+  const drop = (dir: string): void => {
+    watchers.get(dir)?.close();
+    watchers.delete(dir);
+  };
+  let pending: NodeJS.Timeout | undefined;
+  const rescan = (): void => {
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      for (const dir of watchers.keys()) {
+        try {
+          if (!statSync(dir).isDirectory()) drop(dir);
+        } catch {
+          drop(dir);
+        }
+      }
+      if (!watchers.has(root)) onError(new Error("the directory is gone"));
+      else scan(root);
+    }, 20);
+  };
+  scan(root);
+  if (!watchers.has(root)) throw new Error("the directory cannot be watched");
+  return () => {
+    clearTimeout(pending);
+    for (const dir of watchers.keys()) drop(dir);
+  };
+}
+
+/** The message and stack of whatever was thrown, which need not be an Error. */
+function thrown(error: unknown): { message: string; stack: string } {
+  const object = typeof error === "object" && error !== null ? error : {};
+  const message = "message" in object ? object.message : null;
+  const stack = "stack" in object ? object.stack : null;
+  return { message: String(message ?? error), stack: typeof stack === "string" ? stack : "" };
+}
+
+/** The JavaScript made from each .ts file served so far, by path, and the file's modification time when it was made. */
+const stripped = new Map<string, { mtimeMs: number; code: string }>();
+
+/**
+ * A TypeScript file as JavaScript the browser can run. Only the types are taken out: the imports
+ * stay as written, so the browser asks this server for each .ts file a script imports.
+ * The result is kept until the file is modified. Throws, with what is wrong and where, when the
+ * file cannot be read as TypeScript.
+ */
+function strip(path: string): string {
+  const { mtimeMs } = statSync(path);
+  const kept = stripped.get(path);
+  if (kept?.mtimeMs === mtimeMs) return kept.code;
+  const { code, errors } = transformSync(path, readFileSync(path, "utf8"), {
+    lang: "ts",
+    sourceType: "module",
+    typescript: { onlyRemoveTypeImports: true },
+  });
+  if (errors.length) throw new Error(errors.map((error) => error.codeframe ?? error.message).join("\n"));
+  stripped.set(path, { mtimeMs, code });
+  return code;
+}
+
+export interface ServeOptions {
+  /** The name of the on-disk format, shown in the header. */
+  format: string;
+  /** The directory watched and read. */
+  modelDir: string;
+  /** Loads, normalises and lints. May throw. */
+  loadModel: () => Promise<{ model: Model; diagnostics: Finding[] }>;
+  /** Reads the History of the model and what the Working Copy changes. Without it the Site has no History to show. */
+  loadHistory?: () => Promise<HistoryPayload>;
+  port?: number;
+  /** Defaults to the loopback address: the site is for the person at this machine. */
+  host?: string;
+}
+
+/** A running Site. */
+export interface Site {
+  url: string;
+  close: () => Promise<void>;
+}
+
+export async function serve({
+  format,
+  modelDir,
+  loadModel,
+  loadHistory,
+  port = 4600,
+  host = process.env.HOST ?? "127.0.0.1",
+}: ServeOptions): Promise<Site> {
+  const root = resolve(modelDir);
+
+  /** What /api/model answers with. `model` is always the last one that loaded. */
+  const state: ModelPayload = {
+    format,
+    modelDir: root,
+    version: 0,
+    loadedAt: null,
+    loadMs: null,
+    model: null,
+    diagnostics: [],
+    error: null,
+  };
+  const clients = new Set<ServerResponse>();
+
+  const broadcast = (event: string, data: ReloadEvent): void => {
+    for (const client of clients) client.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  let loading: Promise<void> | null = null;
+  let again = false;
+  async function reload(): Promise<void> {
+    if (loading) {
+      again = true;
+      return loading;
+    }
+    loading = (async () => {
+      do {
+        again = false;
+        const started = performance.now();
+        try {
+          const { model, diagnostics } = await loadModel();
+          state.model = model;
+          state.diagnostics = diagnostics ?? [];
+          state.loadedAt = new Date().toISOString();
+          state.error = null;
+        } catch (error) {
+          // Keep the last good model and say what went wrong.
+          state.error = { ...thrown(error), at: new Date().toISOString() };
+        }
+        state.loadMs = Math.round((performance.now() - started) * 10) / 10;
+        state.version += 1;
+      } while (again);
+      loading = null;
+      broadcast("reload", { version: state.version, ok: !state.error });
+    })();
+    return loading;
+  }
+
+  await reload();
+
+  let timer: NodeJS.Timeout | undefined;
+  const changed = (filename: string | null): void => {
+    if (ignored(filename)) return;
+    clearTimeout(timer);
+    timer = setTimeout(reload, DEBOUNCE_MS);
+  };
+  let stopWatching = () => {};
+  try {
+    stopWatching = watchTree(root, changed, (error) =>
+      process.stderr.write(`clarity: stopped watching ${root}: ${error.message}\n`),
+    );
+  } catch (error) {
+    process.stderr.write(
+      `clarity: cannot watch ${root} (${thrown(error).message}); the site will not reload on change.\n`,
+    );
+  }
+
+  const send = (
+    res: ServerResponse,
+    status: number,
+    body: string | Buffer | ModelPayload | HistoryPayload | SourcePayload | ErrorPayload,
+    type = "application/json; charset=utf-8",
+  ): void => {
+    const payload = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+    res.writeHead(status, { "content-type": type, "cache-control": "no-store" });
+    res.end(payload);
+  };
+
+  /** A TypeScript file, as the JavaScript `strip` makes of it. */
+  const sendScript = (req: IncomingMessage, res: ServerResponse, path: string): void => {
+    let code: string;
+    try {
+      code = strip(path);
+    } catch (error) {
+      // Broken code would fail in the browser with less to go on, so say what is wrong instead.
+      return send(res, 500, `${thrown(error).message}\n`, "text/plain; charset=utf-8");
+    }
+    res.writeHead(200, { "content-type": SCRIPT_TYPE, "cache-control": "no-cache" });
+    res.end(req.method === "HEAD" ? undefined : code);
+  };
+
+  const sendFile = (req: IncomingMessage, res: ServerResponse, path: string): void => {
+    if (extname(path) === ".ts") return sendScript(req, res, path);
+    res.writeHead(200, {
+      "content-type": TYPES[extname(path)] ?? "application/octet-stream",
+      "cache-control": "no-cache",
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    createReadStream(path)
+      .on("error", () => res.destroy())
+      .pipe(res);
+  };
+
+  /** The raw lines of a model file around a location, so a reader can see what a claim looks like on disk. */
+  const source = (query: URLSearchParams): { status: number; body: SourcePayload | ErrorPayload } => {
+    const file = query.get("file");
+    const path = fileInside(root, file);
+    if (file === null || !path)
+      return { status: 404, body: { error: `No such file in the model directory: ${file ?? ""}` } };
+    if (statSync(path).size > MAX_SOURCE_BYTES)
+      return { status: 413, body: { error: `${file} is too large to show.` } };
+    const all = readFileSync(path, "utf8").split(/\r?\n/);
+    if (all.length > 1 && all.at(-1) === "") all.pop();
+    const number = (name: string): number | null => {
+      const value = query.get(name);
+      return value != null && /^\d+$/.test(value) ? Number(value) : null;
+    };
+    const line = number("line");
+    const context = Math.min(number("context") ?? 6, MAX_SOURCE_LINES);
+    // Either an explicit range (from, to) or a window of `context` lines either side of `line`.
+    let from = number("from") ?? (line != null ? line - context : 1);
+    let to = number("to") ?? (line != null ? line + context : from + MAX_SOURCE_LINES - 1);
+    from = Math.max(1, Math.min(from, all.length || 1));
+    to = Math.max(from, Math.min(to, all.length, from + MAX_SOURCE_LINES - 1));
+    const lines = all.slice(from - 1, to).map((text, i) => ({ n: from + i, text }));
+    return { status: 200, body: { file, line, from, to, total: all.length, lines } };
+  };
+
+  /**
+   * The History, read when it is asked for. One reading follows another and none run side by side:
+   * a reading adds the commits it finds to the History Store, and two at once would add them twice.
+   */
+  let lastReading: Promise<unknown> = Promise.resolve();
+  const history = (read: () => Promise<HistoryPayload>): Promise<HistoryPayload> => {
+    const reading = lastReading.then(read);
+    lastReading = reading.catch(() => {});
+    return reading;
+  };
+
+  const server = createServer((req, res) => {
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "", "http://localhost");
+    } catch {
+      return send(res, 400, { error: "Bad request" });
+    }
+    const path = decodeURIComponent(url.pathname);
+    if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Read only" });
+
+    if (path === "/api/model") return send(res, 200, state);
+    if (path === "/api/source") {
+      const { status, body } = source(url.searchParams);
+      return send(res, status, body);
+    }
+    if (path === "/api/history") {
+      if (!loadHistory) return send(res, 404, { error: "This site was started without a History to show." });
+      history(loadHistory).then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/events") {
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+      });
+      res.write(`retry: 1000\nevent: hello\ndata: ${JSON.stringify({ version: state.version })}\n\n`);
+      clients.add(res);
+      req.on("close", () => clients.delete(res));
+      return undefined;
+    }
+    if (path.startsWith("/api/")) return send(res, 404, { error: "No such endpoint" });
+
+    if (SHARED[path]) return sendFile(req, res, SHARED[path]);
+    const asset = fileInside(WEB_DIR, path === "/" ? "index.html" : path.replace(/^\/+/, ""));
+    if (asset) return sendFile(req, res, asset);
+    return send(res, 404, "Not found", "text/plain; charset=utf-8");
+  });
+
+  // Keep idle event streams open through proxies and laptop sleeps.
+  const heartbeat = setInterval(() => {
+    for (const client of clients) client.write(": ping\n\n");
+  }, 25_000);
+  heartbeat.unref();
+
+  await new Promise<void>((done, fail) => {
+    server.once("error", (error: NodeJS.ErrnoException) => {
+      if (error.code === "EADDRINUSE") {
+        fail(
+          new Error(
+            `Port ${port} is already in use. Stop the other server or pick another port: clarity serve --port ${port + 1}`,
+          ),
+        );
+      } else if (error.code === "EACCES") {
+        fail(new Error(`Not allowed to listen on port ${port}. Pick a port above 1024: clarity serve --port 4600`));
+      } else {
+        fail(error);
+      }
+    });
+    server.listen(port, host, done);
+  }).catch((error: Error) => {
+    stopWatching();
+    clearInterval(heartbeat);
+    // The CLI prints the stack of anything thrown; this is the user's to fix, so keep it to one plain line.
+    error.stack = `clarity: ${error.message}`;
+    throw error;
+  });
+
+  const shown = host === "127.0.0.1" || host === "::1" ? "localhost" : host;
+  const address = server.address();
+  const url = `http://${shown}:${typeof address === "object" && address ? address.port : port}/`;
+  const terms = state.model?.terms.length ?? 0;
+  process.stdout.write(
+    `Clarity  ${url}\n  format  ${format}\n  model   ${root}\n  ${state.error ? `could not load: ${state.error.message}` : `${terms} terms loaded in ${state.loadMs} ms`}\n  watching for changes, Ctrl+C to stop\n`,
+  );
+
+  return {
+    url,
+    close: () =>
+      new Promise<void>((done) => {
+        stopWatching();
+        clearInterval(heartbeat);
+        clearTimeout(timer);
+        for (const client of clients) client.end();
+        server.close(() => done());
+        server.closeAllConnections?.();
+      }),
+  };
+}

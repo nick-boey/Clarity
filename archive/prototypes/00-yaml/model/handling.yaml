@@ -1,0 +1,140 @@
+context: handling
+terms:
+  - name: Handling Event
+    group: Handling Events
+    kind: event
+    definition: >-
+      A record that something was done to a **Cargo** at a **Location**, with the moment it was
+      done. Handling Events are facts: once registered they are never altered, and a mistake is put
+      right by a **Correction**.
+    avoid: [Scan, Movement, Milestone]
+    relations:
+      - { type: references, target: booking/Cargo, label: happened to, cardinality: "1" }
+      - { type: references, target: locations/Location, label: happened at, cardinality: "1" }
+      - { type: has, target: Completion Time, cardinality: "1" }
+      - { type: has, target: Registration Time, cardinality: "1" }
+
+  - name: Completion Time
+    group: Handling Events
+    kind: value
+    definition: >-
+      The moment the work recorded by a **Handling Event** was actually finished on the quay.
+
+  - name: Registration Time
+    group: Handling Events
+    kind: value
+    definition: >-
+      The moment a **Handling Event** was recorded by **Register**, which may be hours or days
+      after its **Completion Time**. Events are always put in order by Completion Time, never by
+      Registration Time.
+
+  - name: Handling History
+    group: Handling Events
+    kind: concept
+    definition: >-
+      All the **Handling Event**s registered for one **Cargo**, in order of **Completion Time**.
+    relations:
+      - { type: has, target: Handling Event, cardinality: "0..*" }
+      - { type: references, target: booking/Cargo, label: is kept for, cardinality: "1" }
+
+  - name: Handling Activity
+    group: Handling Events
+    kind: value
+    definition: >-
+      A description of something that could be done to a **Cargo**: a kind of **Handling Event** at
+      a **Location** and, for a **Load** or an **Unload**, the **Voyage** concerned. It carries no
+      time and does not say that anything has happened, so it is used to state what is expected.
+    relations:
+      - { type: references, target: Handling Event, label: describes a kind of }
+      - { type: references, target: locations/Location, cardinality: "1" }
+
+  - name: Receive
+    group: Kinds of Handling Event
+    kind: event
+    definition: >-
+      The **Handling Event** in which a **Cargo** is handed over by the **Customer** at its
+      **Origin** and comes into the line's care.
+    relations:
+      - { type: is-a, target: Handling Event }
+
+  - name: Load
+    group: Kinds of Handling Event
+    kind: event
+    definition: >-
+      The **Handling Event** in which a **Cargo** is put aboard the **Vessel** sailing a
+      **Voyage**.
+    relations:
+      - { type: is-a, target: Handling Event }
+      - { type: references, target: voyages/Voyage, label: is onto, cardinality: "1" }
+
+  - name: Unload
+    group: Kinds of Handling Event
+    kind: event
+    definition: >-
+      The **Handling Event** in which a **Cargo** is taken off a **Vessel** at a **Port**, whether
+      to stay there or to wait for another **Voyage**.
+    avoid: [Discharge, Lift-off]
+    relations:
+      - { type: is-a, target: Handling Event }
+      - { type: references, target: voyages/Voyage, label: is from, cardinality: "1" }
+
+  - name: Customs
+    group: Kinds of Handling Event
+    kind: event
+    definition: >-
+      The **Handling Event** in which the customs authority of a country releases a **Cargo** or
+      orders it held at the **Port**.
+    relations:
+      - { type: is-a, target: Handling Event }
+
+  - name: Claim
+    group: Kinds of Handling Event
+    kind: event
+    definition: >-
+      The **Handling Event** in which a **Cargo** is collected at its **Destination** by the
+      **Customer** or by someone they have named. It is the last event in a **Handling History**.
+    avoid: [Pickup, Delivery, Collection]
+    relations:
+      - { type: is-a, target: Handling Event }
+
+  - name: Correction
+    group: Kinds of Handling Event
+    kind: event
+    definition: >-
+      A **Handling Event** registered only to cancel out an earlier one that was recorded in error.
+      The mistaken event stays in the **Handling History**, so the record still shows what was once
+      believed.
+    relations:
+      - { type: is-a, target: Handling Event }
+      - { type: references, target: Handling Event, label: cancels out, cardinality: "1" }
+
+  - name: Inspect
+    group: Kinds of Handling Event
+    kind: event
+    status: deprecated
+    replacedBy: Customs
+    definition: >-
+      An earlier name for **Customs**. Retired because the word was also used for the line's own
+      damage checks, which are not recorded as **Handling Event**s.
+    relations:
+      - { type: is-a, target: Handling Event }
+
+  - name: Handling Report
+    group: Reporting
+    kind: concept
+    definition: >-
+      A message from a **Terminal** stating what was done to which **Cargo**, where and when. It is
+      only an assertion until **Register** has checked it.
+    avoid: [Scan Message, Terminal Message, EDI]
+    relations:
+      - { type: references, target: locations/Terminal, label: is sent by, cardinality: "1" }
+
+  - name: Register
+    group: Reporting
+    kind: action
+    definition: >-
+      To check a **Handling Report** and record what it states as a **Handling Event**. A report is
+      refused when its **Tracking ID**, **Location** or **Voyage Number** is not known.
+    relations:
+      - { type: references, target: Handling Report, label: checks, cardinality: "1" }
+      - { type: produces, target: Handling Event }

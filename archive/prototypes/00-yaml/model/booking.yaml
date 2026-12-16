@@ -1,0 +1,148 @@
+context: booking
+terms:
+  - name: Booking
+    group: Bookings
+    kind: entity
+    definition: >-
+      A **Customer**'s accepted request to have one or more pieces of **Cargo** moved. A Booking
+      stays open until every Cargo in it has been collected or the Booking is **Cancelled**.
+    avoid: [Order, Reservation]
+    relations:
+      - { type: references, target: Customer, label: is placed by, cardinality: "1" }
+      - { type: has, target: Cargo, cardinality: "1..*" }
+
+  - name: Book
+    group: Bookings
+    kind: action
+    definition: >-
+      To accept a **Customer**'s request and open a **Booking**. Each **Cargo** in it is given a
+      **Tracking ID** and a **Route Specification**, and the Customer is sent a
+      **Booking Confirmation**.
+    relations:
+      - { type: produces, target: Booking }
+      - { type: produces, target: Booking Confirmation }
+
+  - name: Booking Confirmation
+    group: Bookings
+    kind: concept
+    definition: >-
+      The notice sent to the **Customer** when a **Booking** has been accepted. It quotes the
+      **Tracking ID** of every **Cargo** in the Booking.
+    relations:
+      - { type: references, target: Booking, label: confirms, cardinality: "1" }
+
+  - name: Cancel
+    group: Bookings
+    kind: action
+    definition: >-
+      To withdraw a **Booking** at the **Customer**'s request. This is possible only while no
+      **Receive** has been registered for any **Cargo** in it; after that the cargo has to go
+      somewhere, so the Customer must **Change Destination** instead.
+    relations:
+      - { type: references, target: Booking, label: withdraws }
+
+  - name: Cancelled
+    group: Bookings
+    kind: state
+    definition: >-
+      A **Booking** that has been withdrawn by **Cancel**. Its **Tracking ID**s are kept so that
+      later questions can still be answered, but nothing more will happen to its **Cargo**.
+    relations:
+      - { type: state-of, target: Booking }
+
+  - name: Planned Route
+    group: Bookings
+    kind: concept
+    status: deprecated
+    replacedBy: routing/Itinerary
+    definition: >-
+      The list of sailings a clerk used to write on a **Booking** by hand. Retired when working out
+      the journey became the job of Routing, where it is now the **Itinerary**.
+
+  - name: Cargo
+    group: Cargo
+    kind: entity
+    definition: >-
+      The goods a **Customer** has booked to be moved as one unit, known to everyone by its
+      **Tracking ID**. Its **Route Specification** says where it must go and by when; the
+      **Itinerary** assigned to it says how it will get there.
+    avoid: [Shipment, Consignment, Freight]
+    relations:
+      - { type: has, target: Tracking ID, label: is identified by, cardinality: "1" }
+      - { type: has, target: Route Specification, cardinality: "1" }
+      - { type: references, target: routing/Itinerary, label: is assigned, cardinality: "0..1" }
+
+  - name: Tracking ID
+    group: Cargo
+    kind: value
+    definition: >-
+      The reference given to a **Cargo** when it is booked, which the **Customer** quotes whenever
+      they ask about it. It never changes and is never given to another Cargo.
+    avoid: [Tracking Number, Cargo ID, Reference]
+
+  - name: Route Specification
+    group: Cargo
+    kind: value
+    definition: >-
+      What the **Customer** requires of a **Cargo**'s journey: its **Origin**, its **Destination**
+      and its **Arrival Deadline**. It states the need only and says nothing about how the journey
+      is to be made.
+    relations:
+      - { type: has, target: Origin, cardinality: "1" }
+      - { type: has, target: Destination, cardinality: "1" }
+      - { type: has, target: Arrival Deadline, cardinality: "1" }
+
+  - name: Origin
+    group: Cargo
+    kind: role
+    definition: >-
+      The **Location** where the **Customer** hands the **Cargo** over at the start of its journey.
+    relations:
+      - { type: references, target: locations/Location, cardinality: "1" }
+
+  - name: Destination
+    group: Cargo
+    kind: role
+    definition: >-
+      The **Location** where the **Cargo** is to be handed back at the end of its journey. The
+      **Customer** may alter it after booking with **Change Destination**.
+    relations:
+      - { type: references, target: locations/Location, cardinality: "1" }
+
+  - name: Arrival Deadline
+    group: Cargo
+    kind: value
+    definition: >-
+      The latest moment by which the **Cargo** must have reached its **Destination**, agreed with
+      the **Customer** when it is booked.
+    avoid: [Due Date, Delivery Date, ETA]
+
+  - name: Change Destination
+    group: Cargo
+    kind: action
+    definition: >-
+      To give a **Cargo** a new **Destination** after it has been booked, which replaces its
+      **Route Specification**. If its **Itinerary** no longer leads to the right place the Cargo
+      becomes **Misrouted** and needs a **Reroute**.
+    relations:
+      - { type: produces, target: Route Specification, label: issues a new }
+
+  - name: Customer
+    group: Customers
+    kind: role
+    definition: >-
+      The party that asks for **Cargo** to be moved and answers for the **Booking**. A Customer
+      here is whoever makes the request; who pays for it is a matter for Billing, which uses the
+      same word for something else.
+    avoid: [Shipper, Client]
+
+  - name: Consignee
+    group: Customers
+    kind: role
+    status: proposed
+    definition: >-
+      The party entitled to collect a **Cargo** at its **Destination** when that is not the
+      **Customer**. Proposed: it is not yet settled whether a Consignee must be named when booking
+      or may be named later.
+    relations:
+      - { type: references, target: Cargo, label: is entitled to collect }

@@ -1,0 +1,178 @@
+name: Cargo Shipping
+summary: >-
+  A shipping line moves cargo between ports on behalf of its customers. A customer books cargo
+  with an origin, a destination and a deadline; the line plans the journey over scheduled voyages,
+  records what is done to the cargo at each port, tells the customer how far it has got, and
+  invoices for the carriage. The model is split into seven Bounded Contexts because different
+  parts of the business use the same words, such as Customer and Claim, for different things.
+
+contexts:
+  - id: booking
+    name: Booking
+    role: core
+    summary: >-
+      What a customer has asked the line to move, from where, to where and by when. Booking owns
+      the Cargo and the requirement placed on it, and says nothing about how the journey is made.
+    groups: [Bookings, Cargo, Customers]
+  - id: routing
+    name: Routing
+    role: core
+    summary: >-
+      How each Cargo will travel: the planned chain of Legs over scheduled Voyages that meets its
+      Route Specification, and whether a Cargo currently has such a plan.
+    groups: [Itineraries, Routing, Routing States]
+  - id: voyages
+    name: Voyage Scheduling
+    role: supporting
+    summary: >-
+      Which Vessels sail where and when. It holds the Voyages that Carriers publish, port call by
+      port call, and knows nothing about any particular customer's cargo.
+    groups: [Voyages, Port Calls, Carriers]
+  - id: handling
+    name: Handling
+    role: core
+    summary: >-
+      What has actually been done to each Cargo on the quay. Handling turns the reports sent by
+      Terminals into Handling Events, which are facts that are never altered afterwards.
+    groups: [Handling Events, Kinds of Handling Event, Reporting]
+  - id: tracking
+    name: Tracking
+    role: core
+    summary: >-
+      How far each Cargo has got and what should happen to it next. Everything here is derived by
+      comparing what was planned in Routing with what was recorded in Handling.
+    groups: [Delivery, Transport Status, Expectations]
+  - id: billing
+    name: Billing
+    role: generic
+    summary: >-
+      What is owed for moving Cargo and by whom. Billing prices each Booking from the Tariff,
+      invoices the paying Customer and follows up what is not paid.
+    groups: [Customers, Invoices, Charges]
+  - id: locations
+    name: Locations
+    role: supporting
+    summary: >-
+      The places the business talks about and how they are identified. It is a small shared kernel:
+      every context that names a Location means exactly the same thing by it.
+    groups: [Places, Identification]
+
+externalSystems:
+  - id: port-terminal-system
+    name: Port Terminal System
+    summary: >-
+      The operating systems run by terminal operators, each with its own message format and its own
+      words. They report what was done to cargo on the quay.
+  - id: carrier-schedule-feed
+    name: Carrier Schedule Feed
+    summary: >-
+      The sailing schedules that carriers publish for their vessels, with later corrections when a
+      sailing runs early or late.
+  - id: customs-authority
+    name: Customs Authority
+    summary: >-
+      The government body that decides whether cargo may enter or leave a country. It sends notices
+      releasing cargo or ordering it held.
+  - id: accounting-system
+    name: Accounting System
+    summary: >-
+      The company ledger in which invoices are posted and incoming payments are matched to them. It
+      reports which invoices have been paid.
+
+contextRelationships:
+  - upstream: booking
+    downstream: routing
+    pattern: customer-supplier
+    description: >-
+      Cargo and its Route Specification go to Routing, which hands back the Itinerary assigned to
+      the Cargo. Change Destination in Booking can leave a Cargo Misrouted.
+  - upstream: voyages
+    downstream: routing
+    pattern: open-host-service
+    description: >-
+      Voyage, Carrier Movement and Schedule, offered in one form to whoever needs to plan against
+      them. Routing builds every Leg on a Voyage.
+  - upstream: booking
+    downstream: tracking
+    pattern: customer-supplier
+    description: >-
+      Cargo, Tracking ID and Route Specification, so that a Tracking Query can be answered and a
+      Cargo recognised as Unloaded At Destination.
+  - upstream: routing
+    downstream: tracking
+    pattern: customer-supplier
+    description: >-
+      Itinerary and Leg, against which Tracking decides Misdirected, Next Expected Activity and
+      Estimated Time of Arrival. A Misdirected Cargo in turn calls for a Reroute.
+  - upstream: handling
+    downstream: tracking
+    pattern: published-language
+    description: >-
+      Handling Event and its kinds, Handling History and Handling Activity, published in one fixed
+      form from which Tracking derives each Delivery.
+  - upstream: booking
+    downstream: handling
+    pattern: customer-supplier
+    description: >-
+      Cargo and Tracking ID, so that a Handling Report can be matched to booked Cargo; Customer,
+      Origin and Destination, which give Receive and Claim their meaning.
+  - upstream: voyages
+    downstream: handling
+    pattern: customer-supplier
+    description: >-
+      Voyage, Voyage Number and Vessel, which every Load and Unload names.
+  - upstream: booking
+    downstream: billing
+    pattern: customer-supplier
+    description: >-
+      Booking and Cargo with its Origin and Destination, to be priced and invoiced. Booking's
+      Customer crosses too and is mapped to Billing's own, different Customer.
+  - upstream: port-terminal-system
+    downstream: handling
+    pattern: anticorruption-layer
+    description: >-
+      Terminal messages in each operator's own format, translated into Handling Reports so that no
+      terminal's wording reaches a Handling Event.
+  - upstream: carrier-schedule-feed
+    downstream: voyages
+    pattern: conformist
+    description: >-
+      Voyage Number, Port Call, Arrival and Departure, taken over exactly as each Carrier
+      publishes them.
+  - upstream: customs-authority
+    downstream: handling
+    pattern: conformist
+    description: >-
+      Release and hold notices, recorded as Customs events in the authority's own terms.
+  - upstream: accounting-system
+    downstream: billing
+    pattern: anticorruption-layer
+    description: >-
+      Payments received and balances outstanding, translated into Billing's Invoice, Overdue and
+      Credit Hold.
+  - upstream: locations
+    downstream: booking
+    pattern: shared-kernel
+    description: >-
+      Location, which every Origin and Destination names.
+  - upstream: locations
+    downstream: routing
+    pattern: shared-kernel
+    description: >-
+      Location, where each Leg loads and unloads and where a Transshipment takes place.
+  - upstream: locations
+    downstream: voyages
+    pattern: shared-kernel
+    description: >-
+      Port, which every Port Call visits.
+  - upstream: locations
+    downstream: handling
+    pattern: shared-kernel
+    description: >-
+      Location, where each Handling Event happened; Port and Terminal, from which Handling Reports
+      are sent.
+  - upstream: locations
+    downstream: tracking
+    pattern: shared-kernel
+    description: >-
+      Location, as the Last Known Location of a Cargo; Port, for a Cargo that is In Port.
