@@ -48,4 +48,4 @@ Use **Maintain** when a definition changes, **Synchronise** to bring the code in
 
 Copy the [model workflow](https://github.com/nick-boey/Clarity/blob/main/docs/ci.md#clarity-in-another-repositorys-ci) into `.github/workflows/model.yml`. It checks out Clarity separately, installs its dependencies and runs `lint --github` to put findings beside changed lines. Errors fail the job, warnings and notes leave it green.
 
-Use a full Git checkout for `clarity compare --base origin/main`. If the model lives below the root, pass `--model path/to/model` to both commands.
+Use a full Git checkout for `clarity comparison --base origin/main`. If the model lives below the root, pass `--model path/to/model` to both commands.

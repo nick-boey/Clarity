@@ -29,4 +29,4 @@ Look up the accepted term with `clarity term "Port Call"`. Find uses of Stop in 
 
 Run `clarity review` and `clarity sentences routing`. Take one proposed term or doubtful sentence at a time. For example, “Can an itinerary have no legs?” Record the answer in the glossary. An owner can reword a proposal, accept it or remove it.
 
-Finish each task with `clarity lint`. Resolve the errors and warnings introduced by the change. Check `clarity compare` before committing and use [History](/Clarity/history/) to see who recorded a decision.
+Finish each task with `clarity lint`. Resolve the errors and warnings introduced by the change. Check `clarity comparison` before committing and use [History](/Clarity/history/) to see who recorded a decision.
