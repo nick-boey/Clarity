@@ -1,8 +1,9 @@
 // The clarity command line. It is given a Translator and the directory a model lives in;
-// every command here works on the Clarity Domain Model and never on the files.
+// every command here works on the Clarity Domain Model and never on the files. The one exception
+// is init, which asks the Translator for the files that start a model and writes them.
 
-import { readdirSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
 import type { CheckAdapter } from "@clarity/checking";
 import { findTerms, index, verbs } from "@clarity/model";
@@ -14,12 +15,16 @@ import {
   termCard,
   termGraphMermaid,
 } from "@clarity/viewing";
+// The one package Clarity is published as is the root of this repository, so its version is there.
+import manifest from "../../../package.json" with { type: "json" };
 import { githubAnnotations } from "./github.ts";
 import { comparisonCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
 import { renameCommand } from "./rename.ts";
 
 export const HELP = `Usage: clarity <command> [options]
 
+  init [directory]           Start a model: write a map, and a first glossary in the directory.
+                             Glossaries already there are listed in the map. Nothing is overwritten.
   lint [--json|--github]     Check the model. Exits 1 when there are errors.
                              --github prints each finding as an annotation for a pull request.
   check [--json]             Run the Checks the model asks for against the code. Exits 1 when there are errors.
@@ -39,13 +44,42 @@ export const HELP = `Usage: clarity <command> [options]
   rename <old> <new>         Give a term a new name everywhere the model uses it, and note the old one.
   serve [--port 4600]        The local site, reloading when a model file changes.
 
+  Options go before or after the command.
+
   --model <dir>              Read the model from this directory, not the current one.
   --branch <name>            history, timeline, serve: follow this branch, not the one checked out.
   --rebuild                  history: forget what was kept and read every commit again.
   --limit <n>                history: show only the newest n commits.
   --base <branch>            comparison: start from where the commit left this branch.
-  --dry-run                  rename: say what would change, and change nothing.
+  --dry-run                  init, rename: say what would be written, and write nothing.
+  --version                  The version of clarity, and the format versions it reads.
+  --help                     This text.
 `;
+
+/** The options that are followed by a value. */
+const VALUE_OPTIONS = new Set(["--port", "--context", "-c", "--model", "--branch", "--limit", "--base"]);
+
+/**
+ * Tell the command from its options, wherever each was typed. The command is the first word that
+ * is neither an option nor the value of one. `--name=value` is read as `--name value`.
+ */
+export function splitArgv(argv: string[]): { command: string | undefined; rest: string[]; args: string[] } {
+  const words = argv.flatMap((word) => {
+    const equals = word.indexOf("=");
+    return word.startsWith("--") && equals > 0 ? [word.slice(0, equals), word.slice(equals + 1)] : [word];
+  });
+  const positional: number[] = [];
+  for (let i = 0; i < words.length; i += 1) {
+    if (VALUE_OPTIONS.has(words[i])) i += 1;
+    else if (!words[i].startsWith("-")) positional.push(i);
+  }
+  const [at, ...others] = positional;
+  return {
+    command: at === undefined ? undefined : words[at],
+    rest: words.filter((_, i) => i !== at),
+    args: others.map((i) => words[i]),
+  };
+}
 
 /** What a format-specific command is given. */
 export interface CommandContext {
@@ -55,7 +89,7 @@ export interface CommandContext {
   args: string[];
   /** The options that start with two hyphens, as they were typed. */
   flags: Set<string>;
-  /** Everything after the command, as it was typed. */
+  /** Everything that was typed but the command, in the order it was typed. */
   argv: string[];
   modelDir: string;
   print: (text?: string) => void;
@@ -104,25 +138,55 @@ export async function runCli({
   checks = [],
 }: CliOptions): Promise<number | undefined> {
   const { format, load } = translator;
-  const [command, ...rest] = argv;
+  const { command, rest, args } = splitArgv(argv);
   const flags = new Set(rest.filter((a) => a.startsWith("--")));
   const option = (name: string, short?: string): string | undefined => {
     const i = rest.findIndex((a) => a === `--${name}` || (short && a === `-${short}`));
     return i >= 0 ? rest[i + 1] : undefined;
   };
-  const optionValues = new Set(
-    [option("port"), option("context", "c"), option("model"), option("branch"), option("limit"), option("base")].filter(
-      Boolean,
-    ),
-  );
   const modelOption = option("model");
   if (modelOption) modelDir = resolve(modelOption);
-  const args = rest.filter((a) => !a.startsWith("-") && !optionValues.has(a));
   const json = flags.has("--json");
 
-  if (!command || command === "help" || command === "--help") {
+  if (flags.has("--version")) {
+    print(`clarity ${manifest.version}`);
+    if (translator.versions) print(`${format} ${translator.versions.join(", ")}`);
+    return 0;
+  }
+
+  if (!command || command === "help" || flags.has("--help") || rest.includes("-h")) {
     print(`${HELP}\nFormat: ${format}\nModel:  ${relative(process.cwd(), modelDir) || "."}`);
     if (Object.keys(commands).length) print(`\nFormat-specific commands: ${Object.keys(commands).join(", ")}`);
+    return 0;
+  }
+
+  if (command === "init") {
+    if (!translator.start) return fail(`The ${format} has no way to start a model.`);
+    if (args.length > 1) return fail("One directory at most: clarity init [directory]");
+    const contextDir = args[0] === undefined ? undefined : relative(modelDir, resolve(modelDir, args[0]));
+    if (contextDir?.startsWith("..")) return fail(`${args[0]} is not inside ${modelDir}.`);
+    // The model is named after its directory until someone gives it a better name.
+    const files = translator.start(modelDir, {
+      name: basename(modelDir),
+      contextDir: contextDir?.split("\\").join("/"),
+    });
+    if (!files) {
+      process.stderr.write("There is already a model here. Nothing was written. Try: clarity lint\n");
+      return 1;
+    }
+    const dryRun = flags.has("--dry-run");
+    for (const file of files) {
+      if (dryRun) {
+        print(`Would write ${file.path}:\n\n${file.text.replace(/^/gm, "    ")}`);
+        continue;
+      }
+      const path = join(modelDir, file.path);
+      mkdirSync(dirname(path), { recursive: true });
+      // "wx" fails when the file is there, so nothing is ever overwritten.
+      writeFileSync(path, file.text, { flag: "wx" });
+      print(`Wrote ${file.path}`);
+    }
+    if (!dryRun) print("\nPut your own words in place of the examples, then run: clarity lint");
     return 0;
   }
 

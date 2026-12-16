@@ -13,6 +13,7 @@
   },
   "ignorePatterns": [
     "archive/**",
+    "dist/**",
     "website/dist/**",
     "website/.astro/**",
     "website/public/examples/**",
