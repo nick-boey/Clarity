@@ -7,7 +7,7 @@ Open [Clarity’s history](/Clarity/examples/clarity/#/history) or run `clarity 
 
 ## What a revision contains
 
-A revision is the model read from one commit. Clarity follows the first parent at a merge, so changes from a branch appear together when the branch lands. Files you’ve edited since the last commit form the working copy. Use `clarity compare` to see those edits.
+A revision is the model read from one commit. Clarity follows the first parent at a merge, so changes from a branch appear together when the branch lands. Files you’ve edited since the last commit form the working copy. Use `clarity comparison` to see those edits.
 
 ## Follow a rename
 
@@ -26,4 +26,4 @@ A missing file or malformed glossary can prevent Clarity from reading an old rev
 
 Use `git show <commit>:GLOSSARY-MAP.md` to inspect the map at that point. If history starts later than expected, check whether the clone is shallow. Fetch the missing commits before rebuilding the local history with `clarity history --rebuild`.
 
-See [Commands](/Clarity/commands/#compare) for comparisons and [History internals](/Clarity/spec/history/) for matching and storage.
+See [the comparison command](/Clarity/commands/#comparison) for examples and [History internals](/Clarity/spec/history/) for matching and storage.

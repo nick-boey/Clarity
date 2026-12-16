@@ -15,7 +15,7 @@ clarity lint --json > /tmp/clarity-before.json
 
 Without a map, Clarity reports `map-missing` and tries each `GLOSSARY.md` as a separate context. If the glossary lives in a wiki or another file, copy a small section into the [glossary format](/Clarity/format/) first. Check the term count. A long list under the wrong heading can give you zero terms.
 
-Hundreds of orphan warnings are common when definitions have no links. Fix errors that prevent reading a file first. To see just those errors with `jq`, run `clarity lint --json | jq '.[] | select(.severity == "error")'`. This filters the display. Keep the unfiltered check in CI.
+If a context has no relations yet, Clarity groups its [orphan terms](/Clarity/findings/#orphan-term) into one warning. Once you add a relation, it reports each remaining orphan separately. Fix errors that prevent reading a file first. To see just those errors with `jq`, run `clarity lint --json | jq '.[] | select(.severity == "error")'`. This filters the display. Keep the unfiltered check in CI.
 
 ## Decide where words change meaning
 
@@ -48,4 +48,4 @@ Use **Maintain** when a definition changes, **Synchronise** to bring the code in
 
 Copy the [model workflow](https://github.com/nick-boey/Clarity/blob/main/docs/ci.md#clarity-in-another-repositorys-ci) into `.github/workflows/model.yml`. It checks out Clarity separately, installs its dependencies and runs `lint --github` to put findings beside changed lines. Errors fail the job, warnings and notes leave it green.
 
-Use a full Git checkout for `clarity compare --base origin/main`. If the model lives below the root, pass `--model path/to/model` to both commands.
+Use a full Git checkout for `clarity comparison --base origin/main`. If the model lives below the root, pass `--model path/to/model` to both commands.
