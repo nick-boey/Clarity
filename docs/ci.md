@@ -42,6 +42,8 @@ When a test fails, a picture of the page is kept in `test-results/`. In CI the p
 
 A release is cut from `main` by [`.github/workflows/release.yml`](../.github/workflows/release.yml), and by nothing else. Nobody publishes from their own machine.
 
+An agent working in this repository has the same steps as a skill, with how to choose the version: [`.claude/skills/release/SKILL.md`](../.claude/skills/release/SKILL.md).
+
 1. In a pull request, set the `version` in `package.json` and head the newest entry of [`CHANGELOG.md`](../CHANGELOG.md) with it: `## 0.1.0 (2027-01-05)`. Keep the line `Glossary Format: 1` in the entry. It lists the versions of the Glossary Format the release reads.
 2. Merge the pull request.
 3. On GitHub, open Actions, choose Release, and run the workflow on `main`. Type the version. Leave "publish" off.
