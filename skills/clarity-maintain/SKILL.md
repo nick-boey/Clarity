@@ -124,7 +124,7 @@ Do one change at a time, and run `clarity lint` after each.
 1. Test the word against the Admission Rule.
 2. Put it in the `GLOSSARY.md` of its context, under the `### Group` it belongs with.
 3. Write the definition in the words the person used. If you had to choose the words yourself, say so in your report.
-4. Write `- _Status_: proposed`. Leave the status out only if a Domain Owner has told you directly that this term, as now worded, is accepted.
+4. Write `- _Status_: proposed`. A Domain Owner who gives you a word and its meaning has asked for the term, and has not yet accepted it. Leave the status out only if they say, in so many words, that the term is accepted. Otherwise write it as Proposed, show them the term as written, and ask.
 5. Relate it. State each relation from the new term, so that no Accepted term is changed: `- _belongs to_: exactly one **Itinerary**`. Take the verb from `clarity verbs` where one fits. State only what the person said or the definition says. A term with no relation and no mention is reported as an `orphan-term`. If you cannot truthfully relate it, ask the person how it stands to the terms around it.
 6. List under `_Avoid_` the other words the person said they do not want used for it.
 
