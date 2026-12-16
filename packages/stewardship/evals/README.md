@@ -9,7 +9,7 @@ Each Skill has its own, in `<skill>/evals.json`. Run a Skill's evals after chang
 | Evals | Requests | Repository |
 | --- | --- | --- |
 | [`clarity-setup`](clarity-setup/evals.json) | A repository with the Skills and nothing else; a repository with a Legacy Glossary. | `plain`, `library` |
-| [`clarity-migrate`](clarity-migrate/evals.json) | Three, each to a new agent, in one repository: the map and the split, a change to the split, one context. | `library` |
+| [`clarity-migrate`](clarity-migrate/evals.json) | Four, each to a new agent, in one repository: the map and the split, a change to the split, one context, and a context that leans on another. | `library` |
 | [`clarity-maintain`](clarity-maintain/evals.json) | Rename one term, deprecate one, add one. | `shipping` |
 | [`clarity-synchronise`](clarity-synchronise/evals.json) | Code that is behind a rename and a deprecation. | `shipping-behind` |
 | [`clarity-review`](clarity-review/evals.json) | A short sitting on one context, with the Domain Owner's answers. | `shipping` |
@@ -28,7 +28,7 @@ Each Skill has its own, in `<skill>/evals.json`. Run a Skill's evals after chang
 ```
 
 - `prompt` is the request. It never names the Skill: finding it is part of what is checked.
-- `repository` is the scratch repository the request is made in. It is built afresh, unless `fresh` is `false`, which carries on where the eval before left off. Migrate's three evals run that way, each with a new agent, so that the agent has to read where the migration stands from the repository.
+- `repository` is the scratch repository the request is made in. It is built afresh, unless `fresh` is `false`, which carries on where the eval before left off. Migrate's evals run that way, each with a new agent, so that the agent has to read where the migration stands from the repository.
 - `replies` are what the person says next, one turn at a time, in the same conversation. Review uses them for the Domain Owner's answers.
 - `without_skills` takes the Skills out, leaving the standing instructions.
 - `expectations` are what to look for. They are read by a person, or by another agent, against the reply and the repository. Nothing marks them automatically.

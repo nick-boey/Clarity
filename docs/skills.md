@@ -14,28 +14,18 @@ The words used here are defined in [`packages/stewardship/GLOSSARY.md`](../packa
 
 ## Installing them
 
-There are two ways. Both put the same files in the repository.
-
-**With `npx skills`**, which needs nothing of Clarity's installed:
-
-```sh
-npx skills add nick-boey/clarity
-```
-
-Then ask the agent to set Clarity up. It follows `clarity-setup`, which checks that the `clarity` command runs and puts the standing instructions in.
-
-**With `clarity`:**
-
 ```sh
 clarity skills install        # into the repository in the current directory
 clarity skills                # list the Skills
 clarity skills show maintain  # print one in full
 ```
 
+Or ask an agent that has the Skills to set Clarity up: it follows `clarity-setup`, which runs the same command and then gives the model a place to start.
+
 `clarity skills install` writes two things.
 
 - **The Skills**, each as `<name>/SKILL.md`, into `.agents/skills/` and `.claude/skills/`. `--dir <dir>` names another directory, and may be given more than once.
-- **The standing instructions**, into `AGENTS.md`, which is made if it is not there. If the repository has a `CLAUDE.md`, they go into it too, unless it reads `AGENTS.md` in with a line `@AGENTS.md`. `--instructions <file>` names another file, and `--instructions-only` leaves the Skills alone, for a repository where another tool looks after them.
+- **The standing instructions**, into `AGENTS.md`, which is made if it is not there. `--claude-md` puts them in `CLAUDE.md` as well, making it if it is not there; without it `CLAUDE.md` is never touched. `--instructions <file>` names another file, and `--instructions-only` leaves the Skills alone, for a repository where another tool looks after them.
 
 Run it again to bring both up to date. A Skill's file is replaced whole, so change a Skill in Clarity and not in the copy. In a file of instructions only the lines between `<!-- clarity:begin -->` and `<!-- clarity:end -->` are replaced, and everything else in the file is left as it was. The files are meant to be committed.
 
@@ -57,13 +47,13 @@ The names start with `clarity-`, so that `clarity-review` is not mistaken for a 
 The text names no agent's tools. It says "search the code" and "run `clarity lint`", and leaves how to the agent.
 
 **Home: `skills/`, at the root of the repository.**
-That is where `npx skills` and the tools like it look, so the Skills can be installed straight from the repository with nothing of Clarity's running.
+That is where a person looks for a repository's Skills, and where tools that read Skills expect them.
 What the Skills share, the code that installs them and their evals belong to the Stewardship context, and are in `packages/stewardship`. The command is in `apps/cli`.
 
-**Installation: copies in the repository, put there by `npx skills` or by `clarity skills install`.**
-A copy in the repository is found by every agent that reads the shared directory, needs no plugin system, and shows up in a pull request when it changes.
+**Installation: `clarity skills install` copies them in.**
+The Skills name `clarity` commands, so they are installed by the same `clarity` that will run those commands, and the two cannot fall out of step. A copy in the repository is found by every agent that reads the shared directory, needs no plugin system, and shows up in a pull request when it changes.
 `.agents/skills/` is the directory most agents share. `.claude/skills/` is written as well because Claude Code reads its own.
-Only `clarity skills install` writes the standing instructions, which is why there is a Skill that sets Clarity up: it is what an agent reaches for when the Skills are there and nothing else is.
+The standing instructions go into `AGENTS.md`. Whether they also go into `CLAUDE.md` is left to the person, with `--claude-md`: Clarity does not make or change a file that belongs to one agent unless it is asked to.
 
 **What every Skill shares is written once**, in [`ground-rules.md`](../packages/stewardship/ground-rules.md): read the model through the command line, take a baseline first and do not finish with an Error or a Warning the work caused, only a Domain Owner confirms, the Admission Rule, use the model's words, and the Glossary Format in brief.
 Each Skill holds them between `<!-- clarity:ground-rules:begin -->` and `<!-- clarity:ground-rules:end -->`, so that a Skill is one whole file wherever it is copied to, and an agent does not have to open a second.

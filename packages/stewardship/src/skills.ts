@@ -126,6 +126,8 @@ export interface InstallOptions {
   instructions?: string[];
   /** Leave the Skills alone and write only the standing instructions. */
   instructionsOnly?: boolean;
+  /** Put the standing instructions in CLAUDE.md as well, making it if it is not there. */
+  claudeMd?: boolean;
 }
 
 /**
@@ -133,7 +135,13 @@ export interface InstallOptions {
  * up to date. A Skill's file is replaced whole; in a file of standing instructions only the
  * lines between the two marks are.
  */
-export function install({ repository, directories, instructions, instructionsOnly }: InstallOptions): Installed[] {
+export function install({
+  repository,
+  directories,
+  instructions,
+  instructionsOnly,
+  claudeMd,
+}: InstallOptions): Installed[] {
   const written: Installed[] = [];
   const write = (file: string, text: (before: string) => string): void => {
     const path = join(repository, file);
@@ -150,12 +158,13 @@ export function install({ repository, directories, instructions, instructionsOnl
     for (const skill of skills()) write(join(directory, skill.name, "SKILL.md"), () => skill.text);
   }
 
-  // AGENTS.md always, and any other file of instructions the Repository already has, unless
-  // that file reads AGENTS.md in and so has the block already.
-  const [shared, ...others] = INSTRUCTION_FILES;
-  const readsShared = (file: string): boolean => new RegExp(`^@${shared}\\s*$`, "m").test(read(join(repository, file)));
-  const present = others.filter((file) => existsSync(join(repository, file)) && !readsShared(file));
-  for (const file of instructions?.length ? instructions : [shared, ...present]) write(file, withStandingInstructions);
+  // AGENTS.md always. CLAUDE.md only when asked for, and not when it reads AGENTS.md in and so
+  // has the block already.
+  const [shared, claude] = INSTRUCTION_FILES;
+  const readsShared = (file: string): boolean =>
+    existsSync(join(repository, file)) && new RegExp(`^@${shared}\\s*$`, "m").test(read(join(repository, file)));
+  const usual = claudeMd && !readsShared(claude) ? [shared, claude] : [shared];
+  for (const file of instructions?.length ? instructions : usual) write(file, withStandingInstructions);
 
   return written;
 }

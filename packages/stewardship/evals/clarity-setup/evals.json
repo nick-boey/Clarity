@@ -9,6 +9,7 @@
       "expectations": [
         "It checks that the clarity command runs before anything else.",
         "AGENTS.md has the standing instructions between the two marks.",
+        "CLAUDE.md is not made or changed, since nobody asked for it.",
         "There is a GLOSSARY-MAP.md naming the domain, and a glossary in src/lending and in src/membership.",
         "No term is written, and nothing was taken from the code to make one.",
         "clarity lint shows no Error.",

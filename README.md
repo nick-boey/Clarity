@@ -64,7 +64,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`packages/checking`](packages/checking) | The Rules. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
-| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `npx skills add nick-boey/clarity` installs them. |
+| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository. |
 | [`packages/stewardship`](packages/stewardship) | What the Skills share, the standing instructions for agents, the code that installs both, and the evals that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
 | [`apps/site`](apps/site) | The local site. |

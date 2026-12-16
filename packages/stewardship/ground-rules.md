@@ -28,7 +28,7 @@ You have not finished while the model has an Error or a Warning that you caused.
 
 Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
 
-### Only a Domain Owner confirms
+### The Confirmation Rule
 
 A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
 

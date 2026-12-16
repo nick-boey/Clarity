@@ -36,12 +36,15 @@ export function skillsCommand(argv: string[], print: (text?: string) => void): n
       directories: values(argv, "dir"),
       instructions: values(argv, "instructions"),
       instructionsOnly: argv.includes("--instructions-only"),
+      claudeMd: argv.includes("--claude-md"),
     });
     for (const { file, outcome } of written) print(`${outcome.padEnd(9)} ${file}`);
     const what = argv.includes("--instructions-only")
       ? "The standing instructions are"
       : `${all.length} Skills and the standing instructions are`;
     print(`\n${what} in ${repository}`);
+    if (!written.some((w) => w.file === INSTRUCTION_FILES[1]) && !values(argv, "instructions").length)
+      print(`${INSTRUCTION_FILES[1]} was left alone. Add --claude-md to put the standing instructions in it as well.`);
     return 0;
   }
 

@@ -40,7 +40,7 @@ You have not finished while the model has an Error or a Warning that you caused.
 
 Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
 
-### Only a Domain Owner confirms
+### The Confirmation Rule
 
 A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
 
@@ -117,7 +117,11 @@ The standing instructions are the few rules every agent reads at the start of ev
 - If the Skills were put in by another tool, run `clarity skills install --instructions-only`, so that two tools do not look after the same files.
 - Otherwise run `clarity skills install`. It puts the Skills in `.agents/skills/` and `.claude/skills/` as well, and brings them up to date if they are there.
 
-Either way the instructions go into `AGENTS.md`, which is made if it is not there, and into `CLAUDE.md` if the repository has one. Only the lines between the two marks are written. Say which files were changed.
+Either way the instructions go into `AGENTS.md`, which is made if it is not there. Only the lines between the two marks are written.
+
+Claude Code reads `CLAUDE.md` and not `AGENTS.md`. If the repository has a `CLAUDE.md`, or the person works with Claude Code, ask whether the instructions should go there as well. If they say yes, add `--claude-md` to the command. Do not write to `CLAUDE.md` without asking.
+
+Say which files were changed.
 
 ## 4. Give the model a place to start
 

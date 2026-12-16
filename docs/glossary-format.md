@@ -111,8 +111,9 @@ One paragraph that says what the domain is.
 - Only plain `key: value` lines of the front matter are read, and only that one key. Any other line there is left for other tools. A glossary may have front matter too; it is skipped.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
-- A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership` and `separate-ways`.
+- A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways` and `unknown`.
 - `separate-ways`, written with `↔`, records a decision that two contexts are not connected. It relates nothing: a term of one that points at a term of the other is still reported. Two contexts with no relationship at all have not been decided either way.
+- `unknown`, written with `↔`, says that two contexts are connected and nobody has yet decided how. It relates them like any other pattern, and is reported as a warning until a pattern is chosen.
 - Something left out is a path in backticks, relative to the map, and a note of why after a dash. Glossaries at or below that path are not read and not reported as unlisted. The section is optional.
 
 ## What the Translator reports

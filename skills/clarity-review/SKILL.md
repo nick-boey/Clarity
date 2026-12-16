@@ -40,7 +40,7 @@ You have not finished while the model has an Error or a Warning that you caused.
 
 Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
 
-### Only a Domain Owner confirms
+### The Confirmation Rule
 
 A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
 
@@ -106,7 +106,7 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 
 Gather the items for this context only, in this order. Each item appears once, under the first heading it fits.
 
-1. **Errors and Warnings.** From `clarity lint`, those whose file is this context's glossary.
+1. **Errors and Warnings.** From `clarity lint`, those whose file is this context's glossary, and those about a relationship of this context in the Context Map, such as a pattern that is still unknown.
 2. **Proposed terms.** From `clarity review`, those of this context.
 3. **What has changed since the last Review.** From `clarity compare <tag>` (or the commit the owner named): terms added, renamed, redefined or moved, relations added, removed or reworded.
 4. **Deprecated terms, and names shared with another context.** From `clarity review`.
@@ -143,6 +143,7 @@ Change the glossary straight after each answer, then run `clarity lint`.
 | Call it something else | Change the name, add `- _Renamed from_: Old Name`, and change every relation and mention that lint then reports. |
 | Take it out | Remove the term, then every relation and mention that lint reports. |
 | It is no longer used | Add `- _Status_: deprecated`, and `- _Replaced by_: **Term**` if they name one. |
+| How two contexts work together | Write the pattern they name in the Context Map, in place of `unknown`. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, and `separate-ways` for two contexts that are deliberately not connected. If they do not know the names, describe each in a line and write the one they choose. |
 | That sentence is false | Remove the relation, or change its verb, quantity or target as they say. |
 | Something is missing | Add the term or relation in their words. A term they dictate and accept in the same breath needs no status line; otherwise it is Proposed. |
 | Open | Change nothing. Add a line to the `## Open questions` section at the end of the glossary: the term, the question, and who can answer it. Create the section if it is not there. It is prose, and Clarity does not read it. |

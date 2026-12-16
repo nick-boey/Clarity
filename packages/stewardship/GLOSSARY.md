@@ -22,7 +22,12 @@ Who decides what the words of a domain model mean, and how people and agents cha
 **Admission Rule**: What a word must satisfy to become a **Term**: a person who works in the domain would say it, it means one thing within its **Bounded Context**, and it does not name a detail of how the software is built.
 - _Avoid_: Entry criteria, Inclusion test
 
-**Propose**: To put a new **Term**, or a change to one, into the model as **Proposed**. Anyone can Propose, an **Agent** included.
+**Confirmation Rule**: Who may settle what a word means: only a **Domain Owner** makes a **Term** **Accepted**, or changes or takes out one that is. An **Agent** does so only on a Domain Owner's direct instruction about that Term, and on its own may only **Propose**.
+- _Avoid_: Approval rule, Sign-off rule
+- _Status_: proposed
+- _Kind_: policy
+
+**Propose**: To put a new **Term** into the model as **Proposed**, or to change one that is still Proposed. Anyone can Propose, an **Agent** included. A change to an **Accepted** Term is not something an Agent Proposes on its own: it reports its doubt to a **Domain Owner** and leaves the Term as it is.
 - _Avoid_: Suggest, Draft
 - _Kind_: action
 
@@ -39,7 +44,7 @@ Who decides what the words of a domain model mean, and how people and agents cha
 **Skill**: A written procedure that an **Agent** follows to do one job on a **Domain Model**. A Skill reads the model through the command line, and has not finished while the model has an **Error** or a **Warning** that it caused. Clarity comes with four: **Migrate**, **Maintain**, **Synchronise** and **Review**.
 - _Avoid_: Prompt, Playbook, Workflow
 
-**Standing Instructions**: The few rules a **Repository** gives every **Agent** at the start of every session, before it follows any **Skill**: where the **Domain Model** is and how to read it, to use its words, who may **Confirm**, and which Skill to reach for.
+**Standing Instructions**: The few rules a **Repository** gives every **Agent** at the start of every session, before it follows any **Skill**: where the **Domain Model** is and how to read it, to use its words, the **Admission Rule** and the **Confirmation Rule**, and which Skill to reach for. They are kept in a file the Repository already gives its Agents, between two marks, so that the rest of the file is left alone.
 - _Avoid_: System prompt, Agent rules
 - _Status_: proposed
 - _points at_: one or more **Skill**

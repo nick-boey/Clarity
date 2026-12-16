@@ -220,6 +220,19 @@ test("front matter keeps every line's number, and the version is reported where 
   assert.ok(codes(open.diagnostics, "error").includes("syntax"));
 });
 
+test("a relationship whose pattern is unknown relates the two contexts, and is reported until one is chosen", async () => {
+  const { diagnostics } = await read({
+    "GLOSSARY-MAP.md": MAP.replace(
+      "- **Voyages → Routing** (customer-supplier): Voyages.",
+      "- **Voyages ↔ Routing** (unknown): Voyages.",
+    ),
+    "routing/GLOSSARY.md": routing(["- _is sailed on_: exactly one **Voyage** (Voyages)"]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.deepEqual(codes(diagnostics, "warning"), ["unknown-pattern"]);
+});
+
 test("contexts that go separate ways are not related, and a relation across them says so", async () => {
   const map = MAP.replace(
     "- **Voyages → Routing** (customer-supplier): Voyages.",

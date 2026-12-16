@@ -104,6 +104,8 @@ export function contextRelationshipSentence(model: Model, r: ContextRelationship
       return `${up} and ${down} are partners${what}`;
     case "separate-ways":
       return `${up} and ${down} go separate ways${what}`;
+    case "unknown":
+      return `${up} and ${down} are related in a way not yet decided${what}`;
     default:
       return `${up} -> ${down} (${r.pattern})${what}`;
   }

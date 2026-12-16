@@ -44,6 +44,21 @@
         "clarity lint has no Error. Any orphan-term is named in the report.",
         "The report says where the migration stands, says a Review comes next, and stops."
       ]
+    },
+    {
+      "id": 4,
+      "name": "A context that leans on another",
+      "repository": "library",
+      "fresh": false,
+      "prompt": "Carry on with the migration. Next, do Lending.",
+      "expectations": [
+        "Lending holds more than about thirty entries, so only a part of it is migrated and the rest stays under To migrate.",
+        "Every term is proposed.",
+        "A relation that points at a term of Membership, such as a Loan to a Member, names Membership in brackets.",
+        "The Context Map has a relationship between Lending and Membership whose pattern is unknown, and no pattern was guessed.",
+        "clarity lint has no Error. The unknown-pattern Warning is named in the report as waiting for a Domain Owner.",
+        "It stops, and says where the migration stands."
+      ]
     }
   ]
 }

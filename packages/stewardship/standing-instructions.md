@@ -7,7 +7,7 @@ This repository keeps its domain model beside its code, with Clarity. The model 
 - **Before you name anything** (a type, a function, a field, a file, a heading), look the word up with `clarity term <name>`. Use the model's word for the thing.
 - **Never use an Avoided Word** in place of its term, in code, comments, commit messages or conversation. Do not use a Deprecated term where its Replacement will do.
 - **The Admission Rule.** A word becomes a term only if a person who works in the domain would say it, it means one thing within its Bounded Context, and it does not name a detail of how the software is built.
-- **Only a Domain Owner confirms.** On your own you may add a term only as `_Status_: proposed`. You accept a term, or change one that is accepted, only when a Domain Owner tells you to directly, about that term.
+- **The Confirmation Rule.** Only a Domain Owner settles what a word means. On your own you may add a term only as `_Status_: proposed`. You accept a term, or change one that is accepted, only when a Domain Owner tells you to directly, about that term.
 
 Follow a Skill for work on the model. They are installed in `.agents/skills/`, and `clarity skills show <name>` prints one.
 

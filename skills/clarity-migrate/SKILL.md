@@ -44,7 +44,7 @@ You have not finished while the model has an Error or a Warning that you caused.
 
 Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
 
-### Only a Domain Owner confirms
+### The Confirmation Rule
 
 A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
 
@@ -220,7 +220,7 @@ A Legacy Glossary seldom states a relation, so this is most of the work. Go thro
 4. **Use few verbs.** Start from the ones the definitions use most: `has`, `belongs to`, `is for`. Then run `clarity verbs`. It shows each verb that is used only once or twice: for each, use a verb the model already has if one says the same thing, and keep the new one only if none does.
 5. **Give a quantity** only when the words give one: "one", "each", "one or more", "any number".
 6. **Do not invent.** Never write a relation because a term would otherwise be reported as an orphan. If you believe a relation holds and nothing written says so, put it in your report as a question.
-7. **Across a boundary.** A relation can point only at a term that is already in the model. If the target is still waiting in another context's `## To migrate`, leave the relation out and note it there, on the entry's line, so that the step for that context adds it. When the target is a term of another context, its context's name follows in brackets, and the Context Map must relate the two contexts. Add the relationship to `## Relationships` in the map, saying what crosses the boundary. Choose the pattern that fits; where you cannot tell, write `customer-supplier` with the context that defines the term upstream, and list it in your report for a Domain Owner to check.
+7. **Across a boundary.** A relation can point only at a term that is already in the model. If the target is still waiting in another context's `## To migrate`, leave the relation out and note it there, on the entry's line, so that the step for that context adds it. When the target is a term of another context, its context's name follows in brackets, and the Context Map must relate the two contexts. Add the relationship to `## Relationships` in the map, saying what crosses the boundary. A Legacy Glossary almost never says how two contexts work together, so write the pattern as unknown: `- **Collection ↔ Lending** (unknown): Copy and Title, which every Loan names.` Clarity reports each as an `unknown-pattern` Warning until a Domain Owner chooses the pattern. Write a named pattern only if the person told you which it is.
 8. **Go back for what earlier steps left.** Look at the notes left for this context, and at the definitions of terms already migrated that name a term you have just brought in. Make those names bold and add the relations that were waiting.
 
 Read the result back as sentences: `clarity sentences <context>`. Take out any sentence you could not defend from the Legacy Glossary's words.
@@ -233,7 +233,9 @@ Run `clarity lint`.
 - **Warnings you caused by a slip:** fix them. An `undefined-mention` means a word is bold that is not a term yet: take the bold off.
 - **`orphan-term`:** a term with no relation and no mention. First look again: does its definition, or another, truly say nothing about how it stands to the rest? If it names something that is not migrated yet, say so in your report: a later step will clear it. If nothing does, leave it unrelated. Clarity is gaining a way to set such Warnings aside while a migration is under way, so that they wait for a Domain Owner and do not block the work: look in `clarity help` for it, and use it if it is there. If it is not, list the orphan terms in your report. Do not silence them in any other way.
 
-The step is finished when lint shows no Error, and no Warning that you caused other than the orphan terms you have set aside or reported.
+- **`unknown-pattern`:** a relationship you added to the Context Map. It is meant to stand until a Domain Owner chooses the pattern. List each in your report.
+
+The step is finished when lint shows no Error, and no Warning that you caused other than the unknown patterns and the orphan terms you have reported.
 
 ## Step D: close
 
@@ -253,7 +255,7 @@ Report, briefly:
 - what was left behind, and why;
 - the relations proposed, with the count, and the command that reads them back: `clarity sentences <context>`;
 - the orphan terms, the relations waiting on a later step, and your questions;
-- any relationship you added to the Context Map, with the pattern you chose;
+- any relationship you added to the Context Map, each with its pattern still unknown;
 - where the migration stands: each context with the number of terms in it and the number of entries still to migrate;
 - what the person can do now: change the split, ask for the next context by name, or hold a Review of a context that is done with the `clarity-review` Skill.
 

@@ -48,7 +48,7 @@ test("every Skill carries the ground rules as they are written", () => {
   for (const heading of [
     "Read the model through the command line",
     "Take a baseline first",
-    "Only a Domain Owner confirms",
+    "The Confirmation Rule",
     "The Admission Rule",
     "Use the model's words",
   ])
@@ -105,24 +105,37 @@ test("installing puts each Skill where agents look, and adds AGENTS.md", () => {
 test("installing leaves what a file of instructions already says as it was", () => {
   const repository = scratch();
   const before = "# Our rules\n\nUse tabs.\n";
-  writeFileSync(join(repository, "CLAUDE.md"), before);
+  writeFileSync(join(repository, "AGENTS.md"), before);
   install({ repository });
-  const after = read(repository, "CLAUDE.md");
+  const after = read(repository, "AGENTS.md");
   assert.ok(after.startsWith(`${before}\n${BLOCK_BEGIN}\n`));
-  assert.ok(read(repository, "AGENTS.md").startsWith(BLOCK_BEGIN));
 
   // What a person writes around the block afterwards is kept when the block is brought up to date.
   const edited = `${after.replace("Use tabs.", "Use spaces.").replace("## The domain model", "## An older heading")}\n## After\n`;
-  writeFileSync(join(repository, "CLAUDE.md"), edited);
+  writeFileSync(join(repository, "AGENTS.md"), edited);
   const again = install({ repository });
-  assert.equal(again.find((w) => w.file === "CLAUDE.md")?.outcome, "updated");
-  assert.equal(read(repository, "CLAUDE.md"), `${after.replace("Use tabs.", "Use spaces.")}\n## After\n`);
+  assert.equal(again.find((w) => w.file === "AGENTS.md")?.outcome, "updated");
+  assert.equal(read(repository, "AGENTS.md"), `${after.replace("Use tabs.", "Use spaces.")}\n## After\n`);
+});
+
+test("CLAUDE.md is written to only when asked for", () => {
+  const repository = scratch();
+  writeFileSync(join(repository, "CLAUDE.md"), "# Rules\n");
+  assert.ok(!install({ repository }).some((w) => w.file === "CLAUDE.md"));
+  assert.equal(read(repository, "CLAUDE.md"), "# Rules\n");
+
+  assert.equal(install({ repository, claudeMd: true }).find((w) => w.file === "CLAUDE.md")?.outcome, "updated");
+  assert.ok(read(repository, "CLAUDE.md").startsWith(`# Rules\n\n${BLOCK_BEGIN}\n`));
+
+  // Asked for where there is none, it is made.
+  const empty = scratch();
+  assert.equal(install({ repository: empty, claudeMd: true }).find((w) => w.file === "CLAUDE.md")?.outcome, "added");
 });
 
 test("a CLAUDE.md that reads AGENTS.md in is left alone", () => {
   const repository = scratch();
   writeFileSync(join(repository, "CLAUDE.md"), "@AGENTS.md\n");
-  const written = install({ repository });
+  const written = install({ repository, claudeMd: true });
   assert.ok(!written.some((w) => w.file === "CLAUDE.md"));
   assert.equal(read(repository, "CLAUDE.md"), "@AGENTS.md\n");
   assert.ok(read(repository, "AGENTS.md").includes(BLOCK_BEGIN));

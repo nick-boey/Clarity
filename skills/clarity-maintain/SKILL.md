@@ -40,7 +40,7 @@ You have not finished while the model has an Error or a Warning that you caused.
 
 Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
 
-### Only a Domain Owner confirms
+### The Confirmation Rule
 
 A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
 
@@ -140,7 +140,7 @@ Do this only on a Domain Owner's direct instruction, and write their words. Put 
 
 ### Relate two terms
 
-Add one list item to the term the relation starts from. Reuse a verb the model already has (`clarity verbs`). Give a quantity only if the person stated it. If the target is in another context, its context's name follows in brackets, and the Context Map must relate the two contexts. If it does not, lint reports an `unrelated-mention`: ask a Domain Owner whether the two contexts are related, and how. Do not add a relationship to the Context Map on your own.
+Add one list item to the term the relation starts from. Reuse a verb the model already has (`clarity verbs`). Give a quantity only if the person stated it. If the target is in another context, its context's name follows in brackets, and the Context Map must relate the two contexts. If it does not, lint reports an `unrelated-mention`: ask a Domain Owner whether the two contexts are related, and how. Add a relationship to the Context Map only when they say the two are related. If they cannot yet say how, write its pattern as `unknown`, which Clarity reports as a Warning until one is chosen.
 
 ### Deprecate a term
 
