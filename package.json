@@ -12,9 +12,11 @@
   "scripts": {
     "clarity": "node apps/cli/bin/clarity.ts",
     "lint:model": "node apps/cli/bin/clarity.ts lint",
+    "lint:example": "node apps/cli/bin/clarity.ts lint --model examples/cargo-shipping",
     "serve": "node apps/cli/bin/clarity.ts serve",
     "test": "node --test \"packages/**/*.test.ts\" \"apps/**/*.test.ts\" \"test/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/site/web/tsconfig.json",
+    "test:site": "node --test \"apps/site/test/browser/*.browser.ts\"",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/site/web/tsconfig.json && tsc -p apps/site/test/browser/tsconfig.json",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -25,6 +27,7 @@
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "playwright": "1.63.0",
     "typescript": "^7.0.2"
   },
   "engines": {

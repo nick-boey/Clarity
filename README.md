@@ -57,6 +57,8 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. |
 | [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one form every format is read into, and the Rules applied to it. |
 | [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
+| [`docs/ci.md`](docs/ci.md) | How every change is checked, how a release is cut, and Clarity in another repository's CI. |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and when the Glossary Format changed. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
 | [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
 | [`packages/checking`](packages/checking) | The Rules. |
@@ -75,4 +77,11 @@ npm run lint           # oxlint, with its type-aware rules
 npm run format         # oxfmt
 npm test
 npm run check          # all of the above, and Clarity's own model
+npm run test:site      # the Site, in a real browser
 ```
+
+## Checks and releases
+
+Every pull request and every push to `main` runs `npm run check` on Node 22.18 and on the current Node, checks the example model, and opens every page of the Site in a browser.
+A release is cut from `main` by a workflow that a person starts: it runs the same checks, publishes to npm and creates the GitHub release.
+[`docs/ci.md`](docs/ci.md) says how both work, and gives a workflow that another repository can copy to check its own model on every pull request.
