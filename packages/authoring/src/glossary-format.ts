@@ -552,8 +552,9 @@ export function readGlossary(
       if (!reserved) {
         // Any other key is a verb. A slip in a reserved key would otherwise pass as one, so a key
         // that looks like a reserved one and has no term in bold after it is reported as the slip.
-        const guess = didYouMeanKey(a.key);
-        if (guess && (target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k))) {
+        const slip = target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k);
+        const guess = slip ? didYouMeanKey(a.key) : null;
+        if (guess) {
           report(
             "error",
             "unknown-annotation",
