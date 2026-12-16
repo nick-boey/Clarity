@@ -74,7 +74,7 @@ export async function readLikeC4(dir) {
   try {
     const fileOf = (path) => posix(relative(dir, path.startsWith("file:") ? fileURLToPath(path) : path));
     const text = (value) => (value == null ? "" : typeof value === "string" ? value : (value.md ?? value.txt ?? "")).trim();
-    const diagnostic = (severity) => (d) => ({ severity, code: "likec4", message: oneLine(d.message), file: fileOf(d.sourceFsPath), line: d.line + 1 });
+    const diagnostic = (severity) => (d) => ({ severity, code: "likec4", message: oneLine(d.message).split(`${dir}${sep}`).join(""), file: fileOf(d.sourceFsPath), line: d.line + 1 });
     const diagnostics = [...likec4.getErrors().map(diagnostic("error")), ...likec4.getWarnings().map(diagnostic("warning"))];
     const model = likec4.syncComputedModel();
     const where = (params) => {
@@ -118,7 +118,7 @@ export async function readLikeC4(dir) {
 async function readLikeC4Cached(dir, files) {
   if (process.env.CLARITY_NO_CACHE) return readLikeC4(dir);
   const version = JSON.parse(readFileSync(new URL("./node_modules/likec4/package.json", import.meta.url), "utf8")).version;
-  const hash = createHash("sha256").update(`likec4-adapter-2 likec4@${version}\0`);
+  const hash = createHash("sha256").update(`likec4-adapter-4 likec4@${version}\0`);
   for (const file of files) hash.update(`${posix(relative(dir, file))}\0`).update(readFileSync(file)).update("\0");
   const cacheDir = join(tmpdir(), "clarity-likec4-cache");
   const cacheFile = join(cacheDir, `${hash.digest("hex").slice(0, 32)}.json`);
@@ -144,7 +144,9 @@ async function readLikeC4Cached(dir, files) {
 export async function load(dir) {
   const files = walk(dir);
   const likec4 = await readLikeC4Cached(dir, files.filter((f) => /\.(c4|likec4|md|json)$/.test(f)));
-  const diagnostics = [...likec4.diagnostics];
+  // LikeC4 reports an unresolved reference twice on the same line; once is enough.
+  const unresolved = new Set(likec4.diagnostics.filter((d) => /^Could not resolve reference/.test(d.message)).map((d) => `${d.file}:${d.line}`));
+  const diagnostics = likec4.diagnostics.filter((d) => !(/^(Target|Source) not resolved/.test(d.message) && unresolved.has(`${d.file}:${d.line}`)));
   const report = (severity, code, message, at) => diagnostics.push({ severity, code, message, ...(at?.file ? { file: at.file } : {}), ...(at?.line ? { line: at.line } : {}) });
 
   const byFqn = new Map(likec4.elements.map((e) => [e.fqn, e]));
@@ -321,7 +323,7 @@ export async function load(dir) {
   // nested in the wrong place. The differences that follow from that are noise: report the cause only.
   const syntaxError = diagnostics.find((d) => d.code === "likec4" && d.severity === "error" && /^(Expecting|Redundant input|Reserved word)/.test(d.message));
   if (syntaxError) {
-    const derived = new Set(["term-without-element", "element-without-term", "misplaced-element", "wrong-context", "id-mismatch", "context-without-glossary", "glossary-without-context"]);
+    const derived = new Set(["term-without-element", "element-without-term", "misplaced-element", "wrong-context", "id-mismatch", "context-without-glossary", "glossary-without-context", "mixed-relation", "unknown-relation-kind"]);
     const consequence = /^(Invalid parent-child relationship|Could not resolve reference|Target not resolved|Source not resolved)/;
     const kept = diagnostics.filter((d) => !derived.has(d.code) && !(d.code === "likec4" && consequence.test(d.message)));
     const dropped = diagnostics.length - kept.length;
