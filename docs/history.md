@@ -81,7 +81,7 @@ clarity compare --base main        # where this branch left main, against the ne
 
 ## In the site
 
-`clarity serve` shows the same things. The History page lists every Revision with its changes, what is changed and not yet committed, and the terms that have changed most. Each term's page has its Timeline, and each context's page says how often each of its terms has changed.
+`clarity serve` shows the same things. The History page lists every Revision with its changes, what is changed and not yet committed, and the terms that have changed most. With `--branch`, what is not yet committed is shown only when the named branch's newest commit is the one checked out, since the files belong to that commit; otherwise the page says why it is left out. Each term's page has its Timeline, and each context's page says how often each of its terms has changed.
 
 ![The History page](screenshots/clarity-history.png)
 
