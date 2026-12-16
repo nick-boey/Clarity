@@ -2,6 +2,8 @@
 
 A shipping line moves cargo between ports on behalf of its customers. A customer books cargo with an origin, a destination and a deadline; the line plans the journey over scheduled voyages, records what is done to the cargo at each port, tells the customer how far it has got, and invoices for the carriage. The model is split into seven Bounded Contexts because different parts of the business use the same words, such as Customer and Claim, for different things.
 
+- _Format version_: 1
+
 ## Contexts
 
 - [Booking](booking/GLOSSARY.md) `booking` (core)

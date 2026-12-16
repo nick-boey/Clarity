@@ -116,6 +116,9 @@ export function parseGlossary(text, file) {
         case "replaced by":
           term.replacedBy = value.replace(/^\*\*|\*\*$/g, "");
           break;
+        case "renamed from":
+          term.renamedFrom = [...(term.renamedFrom ?? []), ...list(value)];
+          break;
         default:
           term.annotations.push({ key, value, line });
       }
@@ -154,6 +157,7 @@ export function parseGlossary(text, file) {
 
 const CONTEXT_ITEM = /^[-*]\s+\[(.+?)\]\((.+?)\)\s+`([^`]+)`(?:\s+\(([^)]+)\))?\s*(?:[—–-]+\s*(.*))?$/;
 const SYSTEM_ITEM = /^[-*]\s+\*\*(.+?)\*\*\s+`([^`]+)`\s*(?:[—–-]+\s*(.*))?$/;
+const FORMAT_VERSION_LINE = /^(?:[-*+]\s+)?_Format version_\s*:\s*(.*)$/i;
 const RELATIONSHIP_ITEM = /^[-*]\s+\*\*(.+?)\s*(→|->|↔|<->)\s*(.+?)\*\*\s+\(([^)]+)\)\s*:?\s*(.*)$/;
 
 export function parseGlossaryMap(text, file) {
@@ -172,7 +176,9 @@ export function parseGlossaryMap(text, file) {
       return;
     }
     if (!section) {
-      summary.push(trimmed);
+      const version = FORMAT_VERSION_LINE.exec(trimmed);
+      if (version) result.formatVersion = { value: version[1].trim(), line };
+      else summary.push(trimmed);
       return;
     }
     if (!/^[-*]\s/.test(trimmed)) return; // prose between lists is allowed

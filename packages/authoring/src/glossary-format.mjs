@@ -10,7 +10,7 @@
 //   - _Kind_: value
 //   - _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
 //
-// Six keys are reserved: Avoid, Status, Replaced by, Kind, Is a and State of. Any other key is a
+// Seven keys are reserved: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. Any other key is a
 // verb of the model's own, and the item is a relation told by that verb. The format is specified
 // in docs/glossary-format.md.
 //
@@ -26,12 +26,14 @@ export const MAP_FILE = "GLOSSARY-MAP.md";
 export const GLOSSARY_FILE = "GLOSSARY.md";
 
 export const FORMAT = "Glossary Format";
+/** The editions of the format this Translator reads, newest first. A map states its own in "_Format version_". */
+export const FORMAT_VERSIONS = ["1"];
 /** The two relations Clarity gives a meaning of its own. Every other relation is told by a verb. */
 export const RESERVED_RELATIONS = { "is a": "is-a", "state of": "state-of" };
 /** How a quantity is written, and what it stands for. The words are the ones `clarity sentences` prints. */
 export const CARDINALITY_WORDS = { "exactly one": "1", "at most one": "0..1", "any number of": "0..*", "one or more": "1..*" };
 /** The reserved keys, as they are written. A key that is none of these is a verb. */
-export const KEYS = ["Avoid", "Status", "Replaced by", "Kind", "Is a", "State of"];
+export const KEYS = ["Avoid", "Status", "Replaced by", "Renamed from", "Kind", "Is a", "State of"];
 
 const ONCE_ONLY = ["status", "replaced by", "kind"];
 const key = (text) => String(text).trim().toLowerCase();
@@ -41,6 +43,7 @@ const KEY_ALIASES = {
   "is-a": "Is a", isa: "Is a", "is an": "Is a", "is a kind of": "Is a", "kind of": "Is a", "type of": "Is a", extends: "Is a",
   "state-of": "State of", "is a state of": "State of", "status of": "State of",
   "replaced-by": "Replaced by", replacedby: "Replaced by", "use instead": "Replaced by", "superseded by": "Replaced by",
+  "renamed-from": "Renamed from", supersedes: "Renamed from", formerly: "Renamed from", "formerly called": "Renamed from", previously: "Renamed from", "was called": "Renamed from", "old name": "Renamed from",
   synonyms: "Avoid", aliases: "Avoid", "do not use": "Avoid", type: "Kind", deprecated: "Status", state: "Status",
 };
 // The keys of the format this one grew out of, where the verb was written inside the value.
@@ -233,6 +236,7 @@ export function readGlossary(text, file, { contextId = () => null, contextNames 
     const seenOnce = new Map();
     const seenRelations = new Map();
     const relations = [];
+    const renamedFrom = [];
     let replacedBy;
     for (const a of own) {
       const k = key(a.key);
@@ -253,6 +257,24 @@ export function readGlossary(text, file, { contextId = () => null, contextNames 
         continue;
       }
       if (k === "avoid" || k === "status" || k === "kind") continue; // read by the shared parser
+      if (k === "renamed from") {
+        // Old names are plain words, since they are no longer terms: "Leg" or "Leg (Routing)".
+        for (const written of a.value.split(",").map((v) => v.trim()).filter(Boolean)) {
+          const m = /^\*{0,2}([^*()]+?)\*{0,2}(?:\s*\(([^()]+)\))?$/.exec(written);
+          if (!m) {
+            report("error", "malformed-relation", `"${t.name}", _Renamed from_: "${written}" should be an old name in plain words, with the context it was in after it in brackets if that was another one.`, a.line);
+            continue;
+          }
+          const context = m[2] ? contextId(m[2].trim()) : ownContext;
+          if (m[2] && !context) {
+            const guess = nearest(m[2], contextNames);
+            report("error", "unknown-context", `"${t.name}", _Renamed from_, names the context "${m[2].trim()}", which the map does not list.${guess ? ` Did you mean (${guess})?` : ""}`, a.line);
+            continue;
+          }
+          renamedFrom.push({ name: m[1].trim(), ...(context ? { context } : {}) });
+        }
+        continue;
+      }
       const target = parseRelationValue(a.value);
       const reserved = RESERVED_RELATIONS[k];
       if (!reserved) {
@@ -313,6 +335,7 @@ export function readGlossary(text, file, { contextId = () => null, contextNames 
       definition: t.definition,
       avoid: t.avoid,
       ...(replacedBy ? { replacedBy } : {}),
+      ...(renamedFrom.length ? { renamedFrom } : {}),
       relations,
       source: t.source,
     };
@@ -517,6 +540,7 @@ export async function load(dir) {
   /** @type {{ id: string, name: string|null, path: string, role: string|null, summary: string, source?: object }[]} */
   let listed;
   let excluded = [];
+  let formatVersion = FORMAT_VERSIONS[0];
 
   if (existsSync(mapPath)) {
     const text = readFileSync(mapPath, "utf8");
@@ -524,6 +548,10 @@ export async function load(dir) {
     diagnostics.push(...map.diagnostics);
     unknownMapSections(text, MAP_FILE, diagnostics);
     excluded = leftOut(text, diagnostics);
+    if (map.formatVersion && !FORMAT_VERSIONS.includes(map.formatVersion.value)) {
+      diagnostics.push({ severity: "error", code: "unknown-format-version", message: `The map says format version "${map.formatVersion.value}". This Clarity reads ${FORMAT_VERSIONS.length === 1 ? `version ${FORMAT_VERSIONS[0]}` : `versions ${FORMAT_VERSIONS.join(", ")}`}, and reads the files as the newest of those.`, file: MAP_FILE, line: map.formatVersion.line });
+    }
+    formatVersion = map.formatVersion && FORMAT_VERSIONS.includes(map.formatVersion.value) ? map.formatVersion.value : FORMAT_VERSIONS[0];
     model.name = map.name ?? undefined;
     model.summary = map.summary;
     model.externalSystems = map.externalSystems;
@@ -587,7 +615,7 @@ export async function load(dir) {
   model.terms = model.terms.map((term, i) => ({ term, i })).sort((a, b) => pathOf.get(a.term.context).localeCompare(pathOf.get(b.term.context)) || a.i - b.i).map(({ term }) => term);
   for (const { sections, file, context } of sectionsToCheck) checkProse(sections, file, context, model, diagnostics);
 
-  return { ...finish(model, diagnostics), files: [...(existsSync(mapPath) ? [MAP_FILE] : []), ...files.filter((f) => f.text !== null).map((f) => f.entry.path)] };
+  return { ...finish(model, diagnostics), formatVersion, files: [...(existsSync(mapPath) ? [MAP_FILE] : []), ...files.filter((f) => f.text !== null).map((f) => f.entry.path)] };
 }
 
 /**

@@ -57,6 +57,7 @@ The model is plain JSON.
       "definition": "Markdown. Other terms are written in **bold**.",
       "avoid": ["Shipment", "Consignment"],   // words that must not be used for this term
       "replacedBy": null,              // for a deprecated term: the id of the term to use instead
+      "renamedFrom": [],               // names it used to go by: { name, context }
       "relations": [
         {
           "type": "verb",                 // is-a | state-of | verb
@@ -105,8 +106,9 @@ Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` ru
 
 ### Context relationship patterns
 
-`customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`.
-For the two symmetric patterns (`shared-kernel`, `partnership`) the order of `upstream` and `downstream` carries no meaning.
+`customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`.
+For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the order of `upstream` and `downstream` carries no meaning.
+`separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
 
 ## What a Translator hands over
 
@@ -142,6 +144,8 @@ The Translator reports what only it can know, such as a line it cannot read.
 | `undefined-mention` | warning | A definition puts a word in **bold** that is not a term anywhere in the model. |
 | `unrelated-mention` | warning | A definition mentions, or a relation targets, a term of a context that the Context Map does not relate to this one. |
 | `avoid-collides` | warning | A word listed under `avoid` is itself a term in the same context. |
+| `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
+| `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
 | `orphan-term` | warning | A term takes part in no relation and no definition mentions it. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |

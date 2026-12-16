@@ -73,6 +73,8 @@ export function contextRelationshipSentence(model, r) {
       return `${up} and ${down} share a kernel${what}`;
     case "partnership":
       return `${up} and ${down} are partners${what}`;
+    case "separate-ways":
+      return `${up} and ${down} go separate ways${what}`;
     default:
       return `${up} -> ${down} (${r.pattern})${what}`;
   }
@@ -88,6 +90,7 @@ export function termCard(model, term) {
   lines.push("");
   lines.push(`  ${term.definition}`);
   if (term.avoid.length) lines.push("", `  Avoid: ${term.avoid.join(", ")}`);
+  if (term.renamedFrom.length) lines.push("", `  Renamed from: ${term.renamedFrom.map((r) => (r.context === term.context ? r.name : `${r.name} [${contextsById.get(r.context)?.name ?? r.context}]`)).join(", ")}`);
   if (term.replacedBy) lines.push("", `  Replaced by: ${termsById.get(term.replacedBy)?.name} (${term.replacedBy})`);
   const replaced = replaces.get(term.id) ?? [];
   if (replaced.length) lines.push("", `  Replaces: ${replaced.map((t) => t.name).join(", ")}`);
@@ -120,7 +123,7 @@ export function contextMapMermaid(model) {
   for (const c of model.contexts) lines.push(`  ${mermaidId(c.id)}["${mermaidText(c.name)}"]:::${c.role ?? "context"}`);
   for (const s of model.externalSystems) lines.push(`  ${mermaidId(s.id)}(["${mermaidText(s.name)}"]):::external`);
   for (const r of model.contextRelationships) {
-    const arrow = SYMMETRIC_PATTERNS.includes(r.pattern) ? "<-->" : r.pattern === "anticorruption-layer" ? "-.->" : "-->";
+    const arrow = r.pattern === "separate-ways" ? "-.-" : SYMMETRIC_PATTERNS.includes(r.pattern) ? "<-->" : r.pattern === "anticorruption-layer" ? "-.->" : "-->";
     lines.push(`  ${mermaidId(r.upstream)} ${arrow}|"${mermaidText(r.pattern)}"| ${mermaidId(r.downstream)}`);
   }
   lines.push("  classDef core stroke-width:3px", "  classDef external stroke-dasharray: 4 3");

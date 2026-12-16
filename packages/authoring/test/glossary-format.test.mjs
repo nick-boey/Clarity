@@ -114,3 +114,33 @@ test("a glossary under a path the map leaves out is not reported as unlisted", a
   const unlisted = diagnostics.filter((d) => d.code === "glossary-unlisted").map((d) => d.file);
   assert.deepEqual(unlisted, ["elsewhere/GLOSSARY.md"]);
 });
+
+test("Renamed from gives a term its former names, in this context or another", async () => {
+  const { model: m, diagnostics } = await model(["- _Renamed from_: Stretch, Sailing (Voyages)"]);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.deepEqual(term(m, "Leg").renamedFrom, [{ name: "Stretch", context: "routing" }, { name: "Sailing", context: "voyages" }]);
+  const still = await model(["- _Renamed from_: Itinerary"]);
+  assert.ok(codes(still.diagnostics, "warning").includes("renamed-from-current"));
+  const slip = await model(["- _Supersedes_: Stretch"]);
+  assert.match(slip.diagnostics.find((d) => d.code === "unknown-annotation").message, /Did you mean "_Renamed from_"/);
+});
+
+test("the map states the format version, and an unknown one is reported", async () => {
+  const withVersion = (v) => MAP.replace("## Contexts", `- _Format version_: ${v}\n\n## Contexts`);
+  const files = (v) => ({ "GLOSSARY-MAP.md": withVersion(v), "routing/GLOSSARY.md": routing([]), "voyages/GLOSSARY.md": VOYAGES });
+  const known = await read(files("1"));
+  assert.deepEqual(codes(known.diagnostics, "error"), []);
+  assert.equal(known.model.summary, "Moving cargo.");
+  const unknown = await read(files("9"));
+  assert.deepEqual(codes(unknown.diagnostics, "error"), ["unknown-format-version"]);
+});
+
+test("contexts that go separate ways are not related, and a relation across them says so", async () => {
+  const map = MAP.replace("- **Voyages → Routing** (customer-supplier): Voyages.", "- **Voyages ↔ Routing** (separate-ways): Routing plans without live schedules.");
+  const files = { "GLOSSARY-MAP.md": map, "routing/GLOSSARY.md": routing(["- _is sailed on_: exactly one **Voyage** (Voyages)"]), "voyages/GLOSSARY.md": VOYAGES };
+  const { diagnostics } = await read(files);
+  const [finding] = diagnostics.filter((d) => d.code === "unrelated-mention");
+  assert.match(finding.message, /go separate ways/);
+  const both = await read({ ...files, "GLOSSARY-MAP.md": map.replace("## Relationships\n", "## Relationships\n\n- **Voyages → Routing** (customer-supplier): Voyages.") });
+  assert.ok(codes(both.diagnostics, "warning").includes("contradictory-relationship"));
+});

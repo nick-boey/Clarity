@@ -48,13 +48,14 @@ Any other `##` section is prose for people and is not read, so it is the place f
 
 ## Keys
 
-Six keys are reserved.
+Seven keys are reserved.
 
 | Key | Value | Meaning |
 | --- | --- | --- |
 | `_Avoid_` | Words, separated by commas | Words that must not be used in place of this term. |
 | `_Status_` | `proposed`, `accepted` or `deprecated` | Where the term stands. A term with no status is accepted. |
-| `_Replaced by_` | `**Term**` | For a deprecated term, the term to use instead. |
+| `_Replaced by_` | `**Term**` | For a deprecated term, the term to use instead. The deprecated term stays in the model. |
+| `_Renamed from_` | Old names, separated by commas | Names this term used to go by. An old name is plain words, with the context it was in after it in brackets if that was another one: `Stretch` or `Sailing (Voyage Scheduling)`. It is what lets a term's history be followed across a rename. |
 | `_Kind_` | `entity`, `value`, `event`, `action`, `state`, `role`, `policy` or `concept` | What sort of word the term is. Optional; a term with no kind is a concept. |
 | `_Is a_` | `**Term**` | This term is a kind of that one. |
 | `_State of_` | `**Term**` | This term is a state of that one. |
@@ -83,6 +84,8 @@ Every relation reads back as a sentence (`clarity sentences`): "An Itinerary has
 
 One paragraph that says what the domain is.
 
+- _Format version_: 1
+
 ## Contexts
 
 - [Routing](routing/GLOSSARY.md) `routing` (core)
@@ -102,9 +105,11 @@ One paragraph that says what the domain is.
 - `fixtures/` — Glossaries used as test data.
 ```
 
+- `_Format version_` says which edition of this format the model's files are written in. It is stated here once, for the whole model, and never in a glossary. This document describes version 1. Where the line is missing, the files are read as the newest version that reads them without an error.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
-- A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel` and `partnership`.
+- A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership` and `separate-ways`.
+- `separate-ways`, written with `↔`, records a decision that two contexts are not connected. It relates nothing: a term of one that points at a term of the other is still reported. Two contexts with no relationship at all have not been decided either way.
 - Something left out is a path in backticks, relative to the map, and a note of why after a dash. Glossaries at or below that path are not read and not reported as unlisted. The section is optional.
 
 ## What the Translator reports
@@ -117,6 +122,7 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `glossary-missing` | error | The map lists a glossary that is not there. |
 | `glossary-unlisted` | warning | A `GLOSSARY.md` is not listed in the map. |
 | `duplicate-context` | error | The map lists the same context id twice. |
+| `unknown-format-version` | error | The map states a format version this Clarity does not read. |
 | `unknown-map-section` | error | The map has a list under a heading that is not Contexts, External systems, Relationships or Left out. |
 | `title-mismatch`, `summary-mismatch` | warning | The map and a glossary disagree about a context's name or summary. |
 | `no-language-section` | error | A glossary has no `## Language` heading. |

@@ -48,6 +48,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 **Revision Comparison**: Every **Model Change** between the **Revision**s at two **Commit**s, or between a Revision and the **Working Copy**, worked out by comparing the two directly. It shows where the model ended up and not each step on the way: a **Term** added and then removed in between does not appear. The two Commits need not be on the **Mainline**, so it is how a branch is reviewed before it is merged: the branch's newest Commit is compared with the Commit at which it left the Mainline. Comparing the newest Commit with the Working Copy shows what has been changed and not yet committed. The Model Changes of a **History** are those of comparing each Revision with the one before it.
 - _Avoid_: Diff view, Compare, Changes report
 - _compares_: one or more **Revision**
+- _points at_: one or more **Commit**
 - _compares_: at most one **Working Copy**
 - _has_: any number of **Model Change**
 
@@ -61,7 +62,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: event
 - _Is a_: **Model Change**
 
-**Term Renamed**: A **Term** given a new name within its **Bounded Context**. One **Commit** that takes a Term out under one name and puts one in under another is read as a rename, and the **Lineage** carries on, when the new Term keeps the old **Definition** or lists the old name as an **Avoided Word**. Otherwise it is read as a **Term Removed** and a **Term Added**.
+**Term Renamed**: A **Term** given a new name within its **Bounded Context**. One **Commit** that takes a Term out under one name and puts one in under another is read as a rename, and the **Lineage** carries on, when the new Term gives the old name as a **Former Name** or keeps the old **Definition** word for word. Otherwise it is read as a **Term Removed** and a **Term Added**. A Former Name written in a later Commit joins the two Lineages after the fact, which is how a rename that was missed is put right.
 - _Kind_: event
 - _Is a_: **Model Change**
 

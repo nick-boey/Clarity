@@ -2,6 +2,8 @@
 
 Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into six Bounded Contexts: what a model is, how it is written, how it has changed, how it is checked, how it is shown, and who decides what its words mean.
 
+- _Format version_: 1
+
 ## Contexts
 
 - [Domain Modelling](packages/model/GLOSSARY.md) `model` (core)
@@ -32,6 +34,7 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - **Checking → Stewardship** (customer-supplier): Findings, which a Skill must clear before it has finished.
 - **Viewing → Stewardship** (open-host-service): The command line and the JSON View, through which a Skill reads the model, and the Review Queue and Sentences that a Review works through.
 - **History → Stewardship** (customer-supplier): Who Confirmed a Term, and when.
+- **Stewardship → Codebase** (conformist): The language of the Domain Model, which Synchronise carries into the code.
 - **Git → History** (conformist): Commits, each of which is read as one Revision. They are the only source of truth for the History.
 - **Codebase → Checking** (anticorruption-layer): The names used in code, which a Check Adapter turns from one programming language's conventions into plain words.
 - **Linter → Checking** (conformist): The form of rule a Linter accepts, which a Check Adapter writes its rules in.

@@ -17,8 +17,11 @@ export const PATTERNS = [
   "published-language",
   "shared-kernel",
   "partnership",
+  "separate-ways",
 ];
-export const SYMMETRIC_PATTERNS = ["shared-kernel", "partnership"];
+export const SYMMETRIC_PATTERNS = ["shared-kernel", "partnership", "separate-ways"];
+/** The pattern that records a decision not to connect two contexts. It relates nothing. */
+export const SEPARATE_WAYS = "separate-ways";
 
 /** "Route Specification" -> "route-specification"; "UN/LOCODE" -> "un-locode". */
 export function slug(text) {
@@ -101,12 +104,16 @@ export function normalise(raw) {
   });
 
   // Two contexts are related when the Context Map joins them directly, in either direction.
+  // Two that go separate ways are recorded as deliberately unconnected, which relates nothing.
   const related = new Set();
+  const apart = new Set();
   for (const r of contextRelationships) {
-    related.add(`${r.upstream}|${r.downstream}`);
-    related.add(`${r.downstream}|${r.upstream}`);
+    const pairs = r.pattern === SEPARATE_WAYS ? apart : related;
+    pairs.add(`${r.upstream}|${r.downstream}`);
+    pairs.add(`${r.downstream}|${r.upstream}`);
   }
   const areRelated = (a, b) => a === b || related.has(`${a}|${b}`);
+  const areApart = (a, b) => apart.has(`${a}|${b}`);
 
   const terms = [];
   const byContext = new Map(contexts.map((c) => [c.id, new Map()]));
@@ -122,6 +129,8 @@ export function normalise(raw) {
       definition: String(t.definition ?? "").replace(/\s+/g, " ").trim(),
       avoid: [...(t.avoid ?? [])],
       replacedBy: t.replacedBy ?? null,
+      // Names this term used to go by, each in this context unless another is given.
+      renamedFrom: (t.renamedFrom ?? []).map((r) => (typeof r === "string" ? { name: r, context: contextId ?? null } : { name: r.name, context: contextIds.get(key(r.context ?? "")) ?? contextId ?? null })),
       relations: (t.relations ?? []).map((r) => ({
         type: r.type,
         target: r.target,
@@ -228,7 +237,7 @@ export function normalise(raw) {
     contextRelationships,
     terms,
   };
-  return { model, diagnostics, areRelated };
+  return { model, diagnostics, areRelated, areApart };
 }
 
 /** Look-ups the views share. */
@@ -254,7 +263,7 @@ export function index(model) {
 export function findTerms(model, query, contextQuery) {
   const q = key(query);
   let found = model.terms.filter((t) => t.id === q || key(t.name) === q || key(`${t.context}/${t.name}`) === q);
-  if (found.length === 0) found = model.terms.filter((t) => t.avoid.some((a) => key(a) === q));
+  if (found.length === 0) found = model.terms.filter((t) => t.avoid.some((a) => key(a) === q) || t.renamedFrom.some((r) => key(r.name) === q));
   if (contextQuery) {
     const c = key(contextQuery);
     const context = model.contexts.find((x) => key(x.id) === c || key(x.name) === c);

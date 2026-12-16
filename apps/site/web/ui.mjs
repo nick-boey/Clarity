@@ -256,8 +256,12 @@ export function termFindings(app, term, { notes = false } = {}) {
 
 /** Words that must not be used for a term. */
 export function avoidLine(term) {
-  if (!term.avoid.length) return null;
-  return h("p", { class: "avoid" }, h("span", { class: "avoid-label" }, "Do not say"), term.avoid.map((word) => h("span", { class: "avoid-word" }, word)));
+  const former = term.renamedFrom ?? [];
+  if (!term.avoid.length && !former.length) return null;
+  return frag(
+    term.avoid.length ? h("p", { class: "avoid" }, h("span", { class: "avoid-label" }, "Do not say"), term.avoid.map((word) => h("span", { class: "avoid-word" }, word))) : null,
+    former.length ? h("p", { class: "avoid" }, h("span", { class: "avoid-label" }, "Renamed from"), former.map((r) => h("span", { class: "avoid-word" }, r.name))) : null,
+  );
 }
 
 /** A switch between a few views of the same page, kept in the address so reloads and links keep it. */

@@ -32,6 +32,7 @@ What a domain model is made of, and the one form of it that everything else in C
 - _has_: exactly one **Status**
 - _has_: at most one **Kind**
 - _has_: any number of **Avoided Word**
+- _has_: any number of **Former Name**
 - _belongs to_: at most one **Group**
 
 **Definition**: One paragraph that says what a **Term** means, in the words of the domain and with no detail of how anything is built.
@@ -44,6 +45,10 @@ What a domain model is made of, and the one form of it that everything else in C
 
 **Avoided Word**: A word that must not be used in place of a **Term**, usually a synonym that would blur its meaning.
 - _Avoid_: Alias, Synonym
+
+**Former Name**: A name that a **Term** used to go by, written on the Term so that it can be followed across the change of name. A Former Name is no longer a Term. It differs from an **Avoided Word**, which was never the Term's name, and from a **Replacement**, where the old Term stays in the model.
+- _Avoid_: Alias, Old name, Previous name
+- _Status_: proposed
 
 **Group**: A heading under which related **Term**s of one **Bounded Context** are listed, in the order they should be read.
 - _Avoid_: Section, Category
@@ -103,8 +108,9 @@ What a domain model is made of, and the one form of it that everything else in C
 - _Avoid_: Dependency, Coupling
 - _has_: exactly one **Pattern**
 - _has_: one or more **Bounded Context**
+- _has_: at most one **External System**
 
-**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel.
+**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet.
 - _Avoid_: Integration style
 
 **External System**: Something outside the **Domain Model** that a **Bounded Context** exchanges information with. It has no **Term**s of its own.

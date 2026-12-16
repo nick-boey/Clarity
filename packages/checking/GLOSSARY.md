@@ -34,6 +34,7 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 - _Avoid_: Scan, Conformance test, Gate
 - _produces_: any number of **Finding**
 - _works on_: any number of **Context Scope**
+- _works on_: exactly one **Clarity Domain Model** (Domain Modelling)
 
 **Check Adapter**: The **Adapter** that carries out a **Check** for one programming language or tool. It either runs the Check itself and returns **Finding**s, or writes rules for a linter to enforce in its place.
 - _Avoid_: Checker, Scanner, Linter plugin

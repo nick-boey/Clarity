@@ -50,7 +50,7 @@ export function contextMapGraph(model, { focus } = {}) {
       to: r.downstream,
       label: r.pattern ?? "?",
       arrow: !SYMMETRIC_PATTERNS.includes(r.pattern),
-      classes: [r.pattern === "anticorruption-layer" ? "dashed" : null],
+      classes: [r.pattern === "anticorruption-layer" || r.pattern === "separate-ways" ? "dashed" : null],
       title: contextRelationshipSentence(model, r),
     });
   }

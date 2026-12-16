@@ -1,11 +1,11 @@
 // The Rules: the tests that hold for any Authored Format, because they are about the model and
 // not its files. Each is listed in docs/model.md.
 
-import { CARDINALITIES, KINDS, PATTERNS, RELATION_TYPES, ROLES, STATUSES } from "@clarity/model";
+import { CARDINALITIES, KINDS, PATTERNS, RELATION_TYPES, ROLES, SEPARATE_WAYS, STATUSES } from "@clarity/model";
 
 const says = (relation) => (relation.type === "verb" ? relation.verb : relation.type);
 
-export function applyRules(model, areRelated) {
+export function applyRules(model, areRelated, areApart = () => false) {
   const diagnostics = [];
   const report = (severity, code, message, term, at) =>
     diagnostics.push({
@@ -19,6 +19,7 @@ export function applyRules(model, areRelated) {
 
   const byId = new Map(model.terms.map((t) => [t.id, t]));
   const contextName = (id) => model.contexts.find((c) => c.id === id)?.name ?? id;
+  const unrelated = (a, b) => (areApart(a, b) ? "the Context Map says the two contexts go separate ways" : "the Context Map does not relate the two contexts");
 
   for (const context of model.contexts) {
     if (context.role && !ROLES.includes(context.role)) {
@@ -26,6 +27,9 @@ export function applyRules(model, areRelated) {
     }
   }
   for (const r of model.contextRelationships) {
+    if (r.pattern === SEPARATE_WAYS && model.contextRelationships.some((o) => o.pattern !== SEPARATE_WAYS && [o.upstream, o.downstream].includes(r.upstream) && [o.upstream, o.downstream].includes(r.downstream))) {
+      report("warning", "contradictory-relationship", `${contextName(r.upstream)} and ${contextName(r.downstream)} are said to go separate ways, and another relationship joins them. One of the two is wrong.`, null, r.source);
+    }
     if (!PATTERNS.includes(r.pattern)) {
       report("error", "invalid-value", `The relationship ${r.upstream} -> ${r.downstream} has pattern "${r.pattern}"; use one of ${PATTERNS.join(", ")}.`, null, r.source);
     }
@@ -54,6 +58,12 @@ export function applyRules(model, areRelated) {
     if (term.status === "deprecated" && !term.replacedBy) {
       report("warning", "deprecated-without-replacement", `"${term.name}" is deprecated and names no term to use instead.`, term);
     }
+    for (const former of term.renamedFrom) {
+      const still = model.terms.find((t) => t !== term && t.context === former.context && t.name.toLowerCase() === former.name.toLowerCase());
+      if (still) {
+        report("warning", "renamed-from-current", `"${term.name}" says it was renamed from "${former.name}", but "${former.name}" is still a term in ${contextName(former.context)}. If one gave way to the other, deprecate "${former.name}" and name "${term.name}" as its replacement.`, term);
+      }
+    }
     if (term.status === "proposed") {
       report("info", "proposed-term", `"${term.name}" (${contextName(term.context)}) is proposed and not yet accepted.`, term);
     }
@@ -75,7 +85,7 @@ export function applyRules(model, areRelated) {
         report("warning", "uses-deprecated", `"${term.name}" ${says(relation)} "${target.name}", which is deprecated.`, term, at);
       }
       if (!areRelated(term.context, target.context)) {
-        report("warning", "unrelated-mention", `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but the Context Map does not relate the two contexts.`, term, at);
+        report("warning", "unrelated-mention", `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but ${unrelated(term.context, target.context)}.`, term, at);
       }
     }
 
@@ -89,7 +99,7 @@ export function applyRules(model, areRelated) {
         report("warning", "uses-deprecated", `The definition of "${term.name}" mentions "${target.name}", which is deprecated.`, term);
       }
       if (!areRelated(term.context, target.context)) {
-        report("warning", "unrelated-mention", `The definition of "${term.name}" (${contextName(term.context)}) mentions "${target.name}" (${contextName(target.context)}), but the Context Map does not relate the two contexts.`, term);
+        report("warning", "unrelated-mention", `The definition of "${term.name}" (${contextName(term.context)}) mentions "${target.name}" (${contextName(target.context)}), but ${unrelated(term.context, target.context)}.`, term);
       }
     }
 
