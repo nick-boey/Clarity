@@ -42,8 +42,13 @@ export async function exportSite(directory, destination) {
   await copyFile(join(web, "app.css"), join(destination, "app.css"));
   await copyFile(elk, join(destination, "elk.js"));
   await build({
-    entryPoints: [join(web, "app.ts")],
-    outfile: join(destination, "app.js"),
+    entryPoints: [
+      join(web, "app.ts"),
+      resolve(import.meta.dirname, "../src/example.ts"),
+      resolve(import.meta.dirname, "../src/styles/example.css"),
+    ],
+    outdir: destination,
+    entryNames: "[name]",
     bundle: true,
     format: "esm",
     target: "es2022",
@@ -52,12 +57,20 @@ export async function exportSite(directory, destination) {
   const html = (await readFile(join(web, "index.html"), "utf8"))
     .replace("<html ", "<html data-static ")
     .replace(/<script type="importmap">[\s\S]*?<\/script>/, "")
-    .replace('"/app.css"', '"./app.css"')
+    .replace(
+      '"/app.css" />',
+      '"./app.css" /><link rel="stylesheet" href="./example.css" /><script type="module" src="./example.js"></script>',
+    )
     .replace('"/vendor/elk.js"', '"./elk.js"')
     .replace('"/app.ts"', '"./app.js"')
     .replace(
       '<span class="reload" id="reload" aria-live="polite"></span>',
-      '<a id="reload" href="../../">Clarity docs</a>',
+      `<select id="example-theme" aria-label="Colour scheme" autocomplete="off">
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+        <option value="" selected>Auto</option>
+      </select>
+      <a id="reload" href="../../">Docs</a>`,
     );
   await writeFile(join(destination, "index.html"), html);
 }

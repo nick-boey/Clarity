@@ -1,0 +1,65 @@
+@import "./terrain.css";
+/* These overrides travel only with the two published examples. */
+:root[data-static] {
+  --bg: light-dark(#fcf8ed, #181d1c);
+  --panel: light-dark(#fffdf7, #212a26);
+  --sunken: light-dark(#f1eddf, #161b19);
+  --ink: light-dark(#302b23, #f7efdc);
+  --ink-2: light-dark(#4f493f, #d6d8cb);
+  --ink-3: light-dark(#645f52, #adb9ac);
+  --line: light-dark(#dad2bf, #444f46);
+  --line-2: light-dark(#bbb49f, #637366);
+  --accent: light-dark(#a23d1f, #f3a276);
+  --accent-soft: light-dark(#fce6d5, #4e3227);
+  --node: var(--panel);
+  --node-line: light-dark(#586f60, #8daa93);
+  --edge: light-dark(#52665c, #9db49d);
+  --error: light-dark(#b42318, #f3a39c);
+  --error-soft: light-dark(#fcebe9, #3a1d1b);
+  --warning: light-dark(#8a5300, #e8c172);
+  --warning-soft: light-dark(#fbf1da, #33290f);
+  --info: light-dark(#3f5873, #a8c0dc);
+  --info-soft: light-dark(#ecf1f6, #1c2634);
+  --mark: light-dark(#fde9a8, #5b4a12);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+.side {
+  background: light-dark(#a2ad997a, #060b0ac4);
+}
+#example-theme {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 14px;
+  cursor: pointer;
+}
+@media (max-width: 650px) {
+  .top {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .counts {
+    display: none;
+  }
+  .search {
+    min-width: 82px;
+  }
+  #reload {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+/* The sidebar stays open on tablets, leaving less room for the context table. */
+@media (max-width: 960px) {
+  table.contexts {
+    display: block;
+    overflow-x: auto;
+  }
+}

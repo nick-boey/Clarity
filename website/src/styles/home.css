@@ -68,7 +68,7 @@ html[data-has-hero] {
   font: 430 17px/1.65 var(--sl-font);
   letter-spacing: -0.015em;
   max-width: 490px;
-  color: #514b40;
+  color: var(--sl-color-text);
 }
 .actions {
   display: flex;
@@ -88,17 +88,17 @@ html[data-has-hero] {
   padding: 0 21px;
   height: 48px;
   border-radius: 5px;
-  border: 1px solid #aaa28f;
+  border: 1px solid var(--outline);
 }
 .actions a:first-child {
-  background: #364f41;
-  color: #fffdf6;
+  background: var(--forest);
+  color: var(--paper);
   border-color: transparent;
 }
 .actions a:hover,
 .actions a:focus-visible {
   background: var(--rust);
-  color: white;
+  color: var(--paper);
 }
 .routes {
   width: 50%;
@@ -107,7 +107,7 @@ html[data-has-hero] {
 
 .routes text {
   text-anchor: middle;
-  fill: #263d32;
+  fill: var(--branch);
 }
 .routes .edge polyline {
   fill: none;
@@ -120,7 +120,7 @@ html[data-has-hero] {
 }
 .routes .node rect {
   fill: var(--paper);
-  stroke: #52665c;
+  stroke: var(--outline);
   stroke-width: 1.6;
 }
 .routes .node text {
@@ -128,8 +128,8 @@ html[data-has-hero] {
   letter-spacing: -0.03em;
 }
 .routes .focus rect {
-  fill: #364f41;
-  stroke: #364f41;
+  fill: var(--forest);
+  stroke: var(--forest);
 }
 .routes .focus text {
   fill: var(--paper);
@@ -141,7 +141,7 @@ html[data-has-hero] {
 }
 .routes .node:hover text,
 .routes .node:focus-visible text {
-  fill: white;
+  fill: var(--paper);
 }
 .terminal {
   width: 53%;
@@ -151,6 +151,12 @@ html[data-has-hero] {
   border-radius: 7px;
   box-shadow: 0 7px 18px #39271617;
   padding-bottom: 1.1rem;
+}
+[data-theme="dark"] .terminal {
+  background: #101614;
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 7px 18px #050a0822;
 }
 .terminal div {
   padding: 1rem 1.3rem 0;
@@ -197,7 +203,7 @@ html[data-has-hero] {
   margin-bottom: 8px;
 }
 .models a {
-  border-bottom: 1px solid #cfc4ae;
+  border-bottom: 1px solid var(--rule);
   font: 600 23px/1.4 var(--display);
   letter-spacing: -0.04em;
   display: flex;
@@ -260,6 +266,12 @@ html[data-has-hero] {
     padding: 0 12px;
     gap: 8px;
     height: 44px;
+  }
+  [data-theme="dark"] .terminal {
+    background: #101614;
+    box-shadow:
+      0 0 0 1px var(--rule),
+      0 7px 18px #050a0822;
   }
   .terminal div {
     padding-inline: 12px;

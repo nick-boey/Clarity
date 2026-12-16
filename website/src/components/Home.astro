@@ -7,7 +7,6 @@ const map = base + "examples/clarity/";
 ---
 
 <div class="landscape">
-  <canvas aria-hidden="true"></canvas>
   <div class="sheet">
     <div class="splash">
       <div class="intro plateau">
@@ -74,7 +73,6 @@ const map = base + "examples/clarity/";
   </div>
 </div>
 <script>
-  import { drawTerrain } from "../terrain";
   const screen = document.querySelector<HTMLElement>(".landscape")!;
   const button = screen.querySelector("button")!;
   button.addEventListener("click", async () => {
@@ -91,13 +89,4 @@ const map = base + "examples/clarity/";
       button.disabled = false;
     }, 1800);
   });
-  let pending = 0;
-  const redraw = () => {
-    cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(() => drawTerrain(screen));
-  };
-  const observer = new ResizeObserver(redraw);
-  observer.observe(screen);
-  for (const element of screen.querySelectorAll(".plateau, .routes")) observer.observe(element);
-  document.fonts.ready.then(redraw);
 </script>
