@@ -28,6 +28,7 @@ npm run clarity -- term Revision        # everything about one term
 npm run clarity -- history              # every commit that changed the model, and what it changed
 npm run clarity -- timeline Revision    # how one term has changed, commit by commit
 npm run clarity -- compare              # what has changed and is not yet committed
+npm run clarity -- rename Leg Passage --dry-run --model examples/cargo-shipping   # what a rename would change
 npm run serve                           # the local site, at http://localhost:4600
 ```
 
@@ -60,7 +61,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/ci.md`](docs/ci.md) | How every change is checked, how a release is cut, and Clarity in another repository's CI. |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and when the Glossary Format changed. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
-| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
+| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format: its Parser, and a Writer that renames a term. |
 | [`packages/checking`](packages/checking) | The Rules. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |

@@ -216,6 +216,48 @@ export interface Translator {
   read: (files: ModelFiles) => Promise<Translated>;
   /** Whether a path is one of the files this format keeps a model in. */
   holdsModel: (path: string) => boolean;
+  /** Writes changes to a model back into its files. A Translator need not have one. */
+  writer?: Writer;
+}
+
+/** A new name for one term. */
+export interface Rename {
+  /** The id of the term to rename. */
+  term: string;
+  /** The name it is to have. */
+  to: string;
+}
+
+/** One line a Writer changed, added or took out. */
+export interface WrittenLine {
+  file: string;
+  line: number;
+  /** What the line holds, in a few words. */
+  what: string;
+}
+
+/** What a Writer gives back. It writes nothing to disk itself. */
+export interface Written {
+  /** The new text of each file that changed, by its path. A file that is not here is as it was. */
+  files: Record<string, string>;
+  /** Each line that was changed, by its number before the change. */
+  changed: WrittenLine[];
+  /** Lines that still hold the old words in plain text, which only a person can judge. */
+  leftAlone: WrittenLine[];
+  /** Why nothing was changed, when the change was refused. */
+  refused?: string;
+}
+
+/**
+ * The Writer of a Translator: the part that writes to the files of its Authored Format. It changes
+ * only what it is asked to, so that files it is given and not asked to change come back as they were.
+ */
+export interface Writer {
+  /**
+   * Gives a term a new name everywhere the model uses it: its definition, the relations that point
+   * at it, the mentions of it in definitions, and a Former Name so that History follows it.
+   */
+  rename: (files: ModelFiles, rename: Rename) => Promise<Written>;
 }
 
 export interface Normalised {

@@ -112,7 +112,7 @@ For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the
 
 ## What a Translator hands over
 
-A Translator reads one Authored Format. It is an object of four parts:
+A Translator reads one Authored Format. It is an object of four parts, and may have a fifth, a Writer:
 
 ```ts
 export interface Translator {
@@ -124,6 +124,8 @@ export interface Translator {
   read: (files: ModelFiles) => Promise<Translated>;
   /** Whether a path is one of the files this format keeps a model in. */
   holdsModel: (path: string) => boolean;
+  /** Writes changes to a model back into its files. A Translator need not have one. */
+  writer?: Writer;
 }
 
 interface Translated {
@@ -140,6 +142,29 @@ The raw model is the shape above with three relaxations, so that a Translator st
 - `id` on a term is omitted. It is assigned when the model is normalised.
 - A relation `target`, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name, resolved in the declaring term's context first, then in any other context if exactly one defines it) or `"routing/Itinerary"` (context id or name, a slash, then the term name).
 - `status` defaults to `accepted`, `kind` to `concept`, `avoid` and `relations` to empty.
+
+### The Writer
+
+A Writer is the part of a Translator that writes to the files. So far it does one thing:
+
+```ts
+export interface Writer {
+  /** Gives a term a new name everywhere the model uses it. */
+  rename: (files: ModelFiles, rename: { term: string; to: string }) => Promise<Written>;
+}
+
+interface Written {
+  files: Record<string, string>;   // the new text of each file that changed, by path
+  changed: WrittenLine[];          // { file, line, what } for each line changed
+  leftAlone: WrittenLine[];        // lines that still say the old name in plain words
+  refused?: string;                // why nothing was changed, when the rename was refused
+}
+```
+
+A Writer writes nothing to disk: it is given the files and gives back the new text of those that changed, and `clarity rename` writes them.
+A file it is not asked to change comes back as it was.
+The Writer for the Glossary Format does not print a file from the model. It rewrites the lines that state what changed and leaves every other line, and every line ending, alone.
+Writing a whole model out, which would move a model from one format to another, is not built.
 
 A finding is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
 The Translator reports what only it can know, such as a line it cannot read.

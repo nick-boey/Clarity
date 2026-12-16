@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { check } from "@clarity/checking";
+import type { Finding, Model, ModelFiles, Written } from "@clarity/model";
+import { fileLines, filesOnDisk, read, rename, translator } from "../src/glossary-format.ts";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+
+const MAP = `---
+glossary-format: 1
+---
+
+# Shipping
+
+Moving cargo.
+
+## Contexts
+
+- [Routing](routing/GLOSSARY.md) \`routing\` (core)
+- [Voyages](voyages/GLOSSARY.md) \`voyages\` (supporting)
+- [Billing](billing/GLOSSARY.md) \`billing\` (generic)
+
+## Relationships
+
+- **Routing → Voyages** (customer-supplier): Each Leg, which a Voyage sails.
+- **Routing ↔ Billing** (separate-ways): Nothing.
+`;
+const ROUTING = `# Routing
+
+Finding a way. A Leg is one part of it.
+
+## Language
+
+### Routes
+
+**Itinerary**: The way a cargo is to go, as an ordered list of **Legs**. Each **Leg**'s end
+is the next **Leg**'s start.
+- _Avoid_: Route plan, Path
+- _has_: one or more **Leg**
+
+**Leg**: One stretch of an **Itinerary**. A Leg is sailed once, and a **Leg** never
+crosses land.
+- _Avoid_: Segment, Stretch
+- _Kind_: value
+- _belongs to_: exactly one **Itinerary**
+
+**Hop**: An older word.
+- _Status_: deprecated
+- _Replaced by_: **Leg**
+
+**Transshipment**: Moving a cargo from one **Leg** to another.
+- _Is a_: **Leg**
+- _State of_: **Leg**
+
+## Notes
+
+A **Leg** was once called a hop.
+`;
+const VOYAGES = `# Voyages
+
+Sailings.
+
+## Language
+
+### Sailing
+
+**Voyage**: One sailing of a ship, which carries the cargo of any number of **Leg**s.
+- _sails_: any number of **Leg** (Routing)
+`;
+const BILLING = `# Billing
+
+Charging.
+
+## Language
+
+### Charges
+
+**Leg**: One part of an invoice, which has nothing to do with routing.
+
+**Charge**: An amount owed for one **Leg**.
+- _is for_: exactly one **Leg**
+`;
+const FILES: Record<string, string> = {
+  "GLOSSARY-MAP.md": MAP,
+  "routing/GLOSSARY.md": ROUTING,
+  "voyages/GLOSSARY.md": VOYAGES,
+  "billing/GLOSSARY.md": BILLING,
+};
+
+const inMemory = (files: Record<string, string>): ModelFiles => ({
+  paths: () => Object.keys(files),
+  read: (path) => files[path] ?? null,
+});
+const checked = async (files: Record<string, string>): Promise<{ model: Model; diagnostics: Finding[] }> =>
+  check(await read(inMemory(files)));
+const renamed = (files: Record<string, string>, term: string, to: string): Promise<Written> =>
+  rename(inMemory(files), { term, to });
+const lines = (written: Written, path: string): string[] => written.files[path].split("\n");
+
+test("a file taken apart into its lines and put back together is the same, byte for byte", () => {
+  const texts = [
+    "",
+    "one line",
+    "ends with a newline\n",
+    "\n\nblank lines\n\n",
+    "﻿windows\r\nline endings\r\n",
+    "mixed\r\nendings\nand none at the end",
+  ];
+  for (const dir of [root, join(root, "examples/cargo-shipping")]) {
+    const paths = filesOnDisk(dir).paths();
+    assert.ok(paths.length > 5);
+    for (const path of paths) texts.push(readFileSync(join(dir, path), "utf8"));
+  }
+  for (const text of texts) assert.equal(fileLines(text).text(), text);
+});
+
+test("the Translator for the Glossary Format has a Writer", () => {
+  assert.equal(typeof translator.writer?.rename, "function");
+});
+
+test("a rename the Writer refuses changes no file of Clarity's own model or of the example", async () => {
+  // Every file is read and every term's lines are found before the rename is refused or made, so
+  // a rename to the same name is the whole of reading and writing back with nothing changed.
+  for (const dir of [root, join(root, "examples/cargo-shipping")]) {
+    const files = filesOnDisk(dir);
+    const { model } = check(await read(files));
+    for (const term of model.terms.slice(0, 3)) {
+      const written = await rename(files, { term: term.id, to: term.name });
+      assert.ok(written.refused);
+      assert.deepEqual(written.files, {});
+    }
+  }
+});
+
+test("renaming a term and renaming it back leaves every file as it was but for the Former Name", async () => {
+  for (const dir of [root, join(root, "examples/cargo-shipping")]) {
+    const files = filesOnDisk(dir);
+    const { model } = check(await read(files));
+    const before = Object.fromEntries(files.paths().map((path) => [path, files.read(path) ?? ""]));
+    for (const term of model.terms.filter((t) => t.relations.length > 1).slice(0, 5)) {
+      const there = await renamed(before, term.id, "Quite Another Name");
+      assert.equal(there.refused, undefined);
+      const between = { ...before, ...there.files };
+      const back = await renamed(between, `${term.context}/quite-another-name`, term.name);
+      assert.equal(back.refused, undefined);
+      const after = { ...between, ...back.files };
+      for (const path of Object.keys(before)) {
+        const kept = after[path].split("\n").filter((l) => l !== "- _Renamed from_: Quite Another Name");
+        assert.equal(kept.join("\n"), before[path], `${path} after renaming ${term.name} there and back`);
+      }
+    }
+  }
+});
+
+test("a rename changes the name, the relations that point at it, the mentions of it, and notes the old name", async () => {
+  const before = await checked(FILES);
+  assert.deepEqual(
+    before.diagnostics.filter((d) => d.severity === "error"),
+    [],
+  );
+  const written = await renamed(FILES, "routing/leg", "Passage");
+  assert.equal(written.refused, undefined);
+  assert.deepEqual(Object.keys(written.files).toSorted(), ["routing/GLOSSARY.md", "voyages/GLOSSARY.md"]);
+
+  const routing = written.files["routing/GLOSSARY.md"];
+  // Plural and possessive endings stay as they were written, inside the bold or outside it.
+  assert.match(
+    routing,
+    /an ordered list of \*\*Passages\*\*\. Each \*\*Passage\*\*'s end\nis the next \*\*Passage\*\*'s start\./,
+  );
+  assert.match(routing, /- _has_: one or more \*\*Passage\*\*\n/);
+  // The term's own name, a bold mention of itself, and the old name noted after Avoid.
+  assert.match(
+    routing,
+    /\*\*Passage\*\*: One stretch of an \*\*Itinerary\*\*\. A Leg is sailed once, and a \*\*Passage\*\* never\ncrosses land\.\n- _Avoid_: Segment, Stretch\n- _Renamed from_: Leg\n- _Kind_: value\n/,
+  );
+  assert.match(routing, /- _Replaced by_: \*\*Passage\*\*\n/);
+  assert.match(routing, /- _Is a_: \*\*Passage\*\*\n- _State of_: \*\*Passage\*\*\n/);
+  // Prose outside the language is not read, and so not rewritten.
+  assert.match(routing, /A \*\*Leg\*\* was once called a hop\./);
+  assert.match(routing, /Finding a way\. A Leg is one part of it\./);
+
+  // Another context: the mention, and the relation with its context in brackets.
+  const voyages = written.files["voyages/GLOSSARY.md"];
+  assert.match(voyages, /any number of \*\*Passage\*\*s\.\n- _sails_: any number of \*\*Passage\*\* \(Routing\)\n/);
+
+  // A term of the same name in a context that goes its own way is another term, and is left alone.
+  assert.equal(written.files["billing/GLOSSARY.md"], undefined);
+  assert.equal(written.files["GLOSSARY-MAP.md"], undefined);
+
+  // Only the lines that say something of the term changed, and one was added.
+  for (const path of Object.keys(written.files)) {
+    const was = FILES[path].split("\n");
+    const now = lines(written, path).filter((l) => l !== "- _Renamed from_: Leg");
+    assert.equal(now.length, was.length);
+    const differing = now.flatMap((l, i) => (l === was[i] ? [] : [i + 1]));
+    assert.deepEqual(
+      differing,
+      written.changed.filter((c) => c.file === path && !c.what.startsWith("a Former Name")).map((c) => c.line),
+    );
+  }
+
+  // What still says "Leg" in plain words is listed for a person, and bold words that mean Billing's Leg are not.
+  const left = written.leftAlone.map((l) => `${l.file}:${l.line}`);
+  assert.ok(left.includes("GLOSSARY-MAP.md:17"));
+  assert.ok(left.includes("routing/GLOSSARY.md:3"));
+  assert.ok(left.includes("routing/GLOSSARY.md:14"));
+  assert.ok(left.includes("routing/GLOSSARY.md:30"));
+  assert.ok(!left.some((l) => l.startsWith("billing/")));
+
+  const after = await checked({ ...FILES, ...written.files });
+  const told = (d: Finding): string => `${d.code}: ${d.message}`.replaceAll("Passage", "Leg");
+  // The two terms called Leg no longer share a name, and nothing else is reported that was not before.
+  const but = (found: Finding[]): string[] =>
+    found
+      .filter((d) => d.code !== "shared-name")
+      .map(told)
+      .toSorted();
+  assert.deepEqual(but(after.diagnostics), but(before.diagnostics));
+  const passage = after.model.terms.find((t) => t.id === "routing/passage");
+  assert.deepEqual(passage?.renamedFrom, [{ name: "Leg", context: "routing" }]);
+  const pointing = (m: Model, id: string): number =>
+    m.terms.reduce((n, t) => n + t.relations.filter((r) => r.target === id).length + (t.replacedBy === id ? 1 : 0), 0);
+  assert.equal(pointing(after.model, "routing/passage"), pointing(before.model, "routing/leg"));
+  assert.equal(pointing(after.model, "billing/leg"), 1);
+});
+
+test("line endings, front matter and a missing last newline come through a rename", async () => {
+  const files = {
+    "GLOSSARY-MAP.md": MAP,
+    "routing/GLOSSARY.md": `---\nowner: someone\n---\n${ROUTING}`.replaceAll("\n", "\r\n"),
+    "voyages/GLOSSARY.md": VOYAGES.replace(/\n$/, ""),
+    "billing/GLOSSARY.md": `${BILLING}\n**Fee**: A small charge`,
+  };
+  const written = await renamed(files, "routing/leg", "Passage");
+  const routing = written.files["routing/GLOSSARY.md"];
+  assert.ok(routing.startsWith("---\r\nowner: someone\r\n---\r\n# Routing\r\n"));
+  assert.ok(!/[^\r]\n/.test(routing));
+  assert.match(routing, /- _Avoid_: Segment, Stretch\r\n- _Renamed from_: Leg\r\n- _Kind_: value\r\n/);
+  assert.ok(written.files["voyages/GLOSSARY.md"].endsWith("- _sails_: any number of **Passage** (Routing)"));
+
+  // A term that is the last line of a file with no newline is given one, so that the Former Name has a line.
+  const fee = await renamed(files, "billing/fee", "Surcharge");
+  assert.ok(fee.files["billing/GLOSSARY.md"].endsWith("\n**Surcharge**: A small charge\n- _Renamed from_: Fee"));
+});
+
+test("a term that had Former Names keeps them, and one that takes a word it avoided no longer avoids it", async () => {
+  const first = await renamed(FILES, "routing/leg", "Stretch");
+  assert.match(first.files["routing/GLOSSARY.md"], /- _Avoid_: Segment\n- _Renamed from_: Leg\n- _Kind_: value\n/);
+  const second = await renamed({ ...FILES, ...first.files }, "routing/stretch", "Passage");
+  assert.match(
+    second.files["routing/GLOSSARY.md"],
+    /- _Avoid_: Segment\n- _Renamed from_: Leg, Stretch\n- _Kind_: value\n/,
+  );
+  // Taking an old name back takes it off the Former Names.
+  const third = await renamed({ ...FILES, ...first.files, ...second.files }, "routing/passage", "Leg");
+  assert.match(
+    third.files["routing/GLOSSARY.md"],
+    /\*\*Leg\*\*: One stretch.*\n.*\n- _Avoid_: Segment\n- _Renamed from_: Stretch, Passage\n/,
+  );
+});
+
+test("a rename that would leave two terms of one name, or a term named by an Avoided Word, is refused", async () => {
+  const refused = async (term: string, to: string): Promise<string> => {
+    const written = await renamed(FILES, term, to);
+    assert.deepEqual(written.files, {});
+    assert.deepEqual(written.changed, []);
+    return written.refused ?? "";
+  };
+  assert.match(await refused("routing/leg", "Itinerary"), /already a term in Routing/);
+  assert.match(await refused("routing/leg", "path"), /Avoided Word of "Itinerary"/);
+  assert.match(await refused("routing/leg", "Leg"), /already called that/);
+  assert.match(await refused("routing/leg", "  "), /cannot be the name/);
+  assert.match(await refused("routing/nothing", "Something"), /no term/);
+  // The same word in another context is that context's own business.
+  assert.equal((await renamed(FILES, "billing/charge", "Itinerary")).refused, undefined);
+});

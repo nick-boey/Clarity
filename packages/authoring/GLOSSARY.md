@@ -58,6 +58,6 @@ How a domain model is written down in files, and how those files become the one 
 - _has_: any number of **Finding** (Checking)
 - _points at_: any number of **Source Location**
 
-**Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what would let a model be moved from one format to another, or a rename be made everywhere at once. A Translator need not have one.
+**Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what lets a rename be made everywhere at once, and what would let a model be moved from one format to another. A Translator need not have one.
 - _Avoid_: Generator, Exporter, Serialiser
 - _works on_: exactly one **Authored Format**
