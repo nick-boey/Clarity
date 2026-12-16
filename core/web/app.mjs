@@ -2,7 +2,7 @@
 // so it is the same for every on-disk format. Routes live in the hash; a change on disk arrives
 // as a server-sent event and the current view is redrawn in place.
 
-import { index } from "/core/model.mjs";
+import { index, verbs } from "/core/model.mjs";
 import { diagram } from "./diagram.mjs";
 import { append, h } from "./dom.mjs";
 import { contextHref, termHref } from "./graphs.mjs";
@@ -12,6 +12,7 @@ import { overview } from "./views/overview.mjs";
 import { reviewView } from "./views/review.mjs";
 import { searchModel, searchView } from "./views/search.mjs";
 import { termView } from "./views/term.mjs";
+import { verbsView } from "./views/verbs.mjs";
 
 const FIGURE_FRAME = 34; // a figure's padding and border, left and right
 const main = document.getElementById("main");
@@ -195,6 +196,7 @@ function viewFor(route) {
     };
   }
   if (kind === "review") return { view: reviewView(app), title: "Review" };
+  if (kind === "verbs") return { view: verbsView(app), title: "Verbs" };
   if (kind === "search") return { view: searchView(app), title: "Search" };
   return { view: notFound("Nothing here", "This address does not match any view."), title: "Not found" };
 }
@@ -345,6 +347,7 @@ function chrome() {
   append(side, [
     item("#/", "Context Map", { active: !kind }),
     item("#/review", "Review", { active: kind === "review", extra: queue ? h("span", { class: ["side-n", errors ? "error" : "warning"], title: `${plural(errors, "error")}, ${plural(warnings, "warning")}, ${proposed} proposed` }, queue) : null }),
+    item("#/verbs", "Verbs", { active: kind === "verbs", extra: h("span", { class: "side-meta" }, h("span", { class: "side-count" }, verbs(model).length)) }),
     h("p", { class: "side-heading" }, "Bounded Contexts"),
     model.contexts.map((c) => {
       const stats = app.contextStats.get(c.id);

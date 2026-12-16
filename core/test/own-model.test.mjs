@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { load } from "../../prototypes/02-glossary-md/adapter.mjs";
-import { check } from "../src/model.mjs";
+import { load } from "../authoring/glossary-format.mjs";
+import { check, verbs } from "../src/model.mjs";
 
 const dir = fileURLToPath(new URL("../", import.meta.url));
 
@@ -13,8 +13,15 @@ test("Clarity's own domain model has no errors and no warnings", async () => {
   assert.deepEqual(problems, []);
 });
 
-test("Clarity's own model uses only the three agreed relation types", async () => {
+test("every relation in Clarity's own model is a kind of, a state of, or told by a verb", async () => {
   const { model } = check(await load(dir));
-  const types = new Set(model.terms.flatMap((t) => t.relations.map((r) => r.type)));
-  for (const type of types) assert.ok(["is-a", "state-of", "references"].includes(type), `unexpected relation type ${type}`);
+  const relations = model.terms.flatMap((t) => t.relations);
+  assert.ok(relations.length > 50);
+  for (const r of relations) {
+    assert.ok(["is-a", "state-of", "verb"].includes(r.type), `unexpected relation type ${r.type}`);
+    assert.equal(Boolean(r.verb), r.type === "verb");
+  }
+  const list = verbs(model);
+  assert.equal(list[0].verb, "has");
+  assert.equal(list.reduce((n, v) => n + v.uses, 0), relations.filter((r) => r.type === "verb").length);
 });

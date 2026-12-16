@@ -19,17 +19,20 @@ Clarity describes itself in the format it recommends: [`core/GLOSSARY-MAP.md`](c
 Terms marked `proposed` are waiting for the owner's confirmation.
 
 ```sh
-node core/clarity.mjs lint      # or review, sentences, term <name>, serve
+node core/clarity.mjs lint      # or review, sentences, verbs, term <name>, serve
 ```
+
+The format is specified in [`docs/glossary-format.md`](docs/glossary-format.md).
 
 ## What is here
 
 | Path | What it is |
 | --- | --- |
 | [`docs/assessment.md`](docs/assessment.md) | The comparison of the formats, with a recommendation. |
+| [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. It is the format the assessment recommended, with the owner's decisions applied. |
 | [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one shape every format is read into, and the generic lint rules. |
 | [`example/`](example/README.md) | The example domain every prototype stores: cargo shipping, with deliberate flaws for the linter to find. |
-| [`core/`](core/) | What every format shares: normalising and linting the model, the CLI, and the local site. |
+| [`core/`](core/) | What every format shares: normalising and linting the model, the CLI, and the local site. Also the Translator for the Glossary Format, and Clarity's own model. |
 | [`prototypes/`](prototypes/CONTRACT.md) | One directory per on-disk format, each with the example model, an adapter and its findings. |
 
 | Prototype | The model is stored as |

@@ -3,7 +3,7 @@
 
 import { readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { check, findTerms, index } from "./model.mjs";
+import { check, findTerms, index, verbs } from "./model.mjs";
 import { contextMapMermaid, contextRelationshipSentence, relationSentence, termCard, termGraphMermaid } from "./render.mjs";
 
 const HELP = `Usage: clarity <command> [options]
@@ -15,6 +15,7 @@ const HELP = `Usage: clarity <command> [options]
   term <name> [-c context]   Everything about one term: definition, relations in and out, mentions.
   sentences [context]        Every relation read back as a sentence, to be confirmed or disputed.
   review                     What needs a person: proposed and deprecated terms, and warnings.
+  verbs [verb] [--json]      The verbs the relations use, most used first, to be merged over time.
   mermaid [context|map]      A Mermaid diagram drawn from the model.
   stats                      Sizes: files, lines, terms, relations.
   export                     The whole model as JSON (docs/model.md).
@@ -71,7 +72,7 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
   }
 
   const { model, diagnostics } = await loadChecked();
-  const { contextsById } = index(model);
+  const { contextsById, termsById } = index(model);
   const findContext = (query) => model.contexts.find((c) => c.id === query?.toLowerCase() || c.name.toLowerCase() === query?.toLowerCase());
   const errors = diagnostics.filter((d) => d.severity === "error");
   const location = (d) => (d.file ? `${d.file}${d.line ? `:${d.line}` : ""}` : "");
@@ -153,6 +154,31 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
       section("Errors", errors.map((d) => `${d.code}: ${d.message}`));
       section("Warnings", diagnostics.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`));
       section("Same name, different contexts", diagnostics.filter((d) => d.code === "shared-name").map((d) => d.message));
+      return 0;
+    }
+    case "verbs": {
+      const all = verbs(model);
+      const list = args.length ? all.filter((v) => v.verb === args.join(" ").toLowerCase()) : all;
+      if (args.length && !list.length) return fail(`No relation uses the verb "${args.join(" ")}". Try: clarity verbs`);
+      if (json) {
+        print(JSON.stringify(list, null, 2));
+        return 0;
+      }
+      if (!args.length) {
+        const total = all.reduce((n, v) => n + v.uses, 0);
+        const once = all.filter((v) => v.uses === 1).length;
+        print(`${all.length} verbs tell ${total} relations; ${once} ${once === 1 ? "is" : "are"} used once.\n`);
+      }
+      const width = Math.max(0, ...list.map((v) => v.verb.length));
+      const name = (id, text) => termsById.get(id)?.name ?? `${text} (unresolved)`;
+      for (const v of list) {
+        const where = Object.entries(v.contexts).map(([id, n]) => `${contextsById.get(id)?.name ?? id} ${n}`).join(", ");
+        print(`${String(v.uses).padStart(4)}  ${v.verb.padEnd(width)}  ${where}${v.similar.length ? `   (like: ${v.similar.join(", ")})` : ""}`);
+        // The rarely used verbs are the ones to question, so their relations are shown in full.
+        if (v.uses <= 2 || args.length) {
+          for (const r of v.relations) print(`        ${name(r.from)} → ${name(r.target, r.targetText)}${r.source?.file ? `  (${r.source.file}${r.source.line ? `:${r.source.line}` : ""})` : ""}`);
+        }
+      }
       return 0;
     }
     case "mermaid": {

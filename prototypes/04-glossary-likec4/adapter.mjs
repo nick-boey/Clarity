@@ -18,7 +18,10 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseGlossary } from "../../core/src/glossary-md.mjs";
-import { KINDS, PATTERNS, RELATION_TYPES, ROLES, slug } from "../../core/src/model.mjs";
+import { KINDS, PATTERNS, ROLES, slug } from "../../core/src/model.mjs";
+
+// The five relation types this prototype was built on. The core has since moved to open verbs.
+const RELATION_TYPES = ["is-a", "has", "references", "state-of", "produces"];
 
 /** Words LikeC4 1.61 will not accept as an element identifier. */
 export const RESERVED = new Set(

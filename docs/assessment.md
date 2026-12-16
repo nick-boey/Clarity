@@ -247,18 +247,20 @@ These findings matter more than the choice of format.
 
 ## Decisions
 
-The five questions this assessment raised have been answered by the owner. They are recorded here; the prototypes still implement what they were built with, and [Clarity's own domain model](../core/GLOSSARY-MAP.md) is written to the decisions.
+The questions this assessment raised have been answered by the owner. They are recorded here.
+The prototypes are kept as they were built, for the comparison. The decisions are implemented in [the Glossary Format](glossary-format.md) and its Translator, and [Clarity's own domain model](../core/GLOSSARY-MAP.md) is written to them.
 
 1. **`kind` is optional.** A term without one is a concept.
-2. **Three relation types, not five:** one term is a kind of another, is a state of another, or is associated with another in the way a verb says. `has`, `references` and `produces` become the third, told apart by their verb. This is close to the source: Evans prescribes no list of relation types, only associations made tractable by a direction, a multiplicity and a name, plus generalisation as UML draws it.
-3. **One status per term, and nothing else.** There is no separate record of who confirmed a term or when. That is read from the Git history of the files, as is the evolution of the model as a whole.
-4. **One glossary per Bounded Context, beside that context's code**, with a map that lists them, so that a codebase can be migrated one context at a time.
-5. **No automated checks of code for now, but a port for them.** Clarity is built as ports and adapters: a Translator for each Authored Format on the way in, View Adapters on the way out, and Check Adapters for checks against code, of which none is built yet.
+2. **The verb is the key.** A relation says that one term is a kind of another, is a state of another, or is related to another in the way a verb says. Only the first two have keys of their own; every other relation is keyed by its verb, and a model may use any verb it needs. The verbs in use are listed so that a team can merge them over time. This is close to the source: Evans prescribes no list of relation types, only associations made tractable by a direction, a multiplicity and a name, plus generalisation as UML draws it.
+3. **`_Avoid_` is a list item** under the term, like every other key.
+4. **One status per term, and nothing else.** There is no separate record of who confirmed a term or when. That is read from the Git history of the files, as is the evolution of the model as a whole. Git is the source of truth for that history; anything kept to make it quick to query must be rebuildable from Git.
+5. **One glossary per Bounded Context, beside that context's code**, with a map that lists them, so that a codebase can be migrated one context at a time.
+6. **No automated checks of code for now, but a port for them.** Clarity is built as ports and adapters: a Translator for each Authored Format on the way in, View Adapters on the way out, and Check Adapters for checks against code, of which none is built yet.
 
 ## Suggested next steps
 
-1. Write the format down as a specification from prototype 02's README, `docs/model.md` and the decisions above, and bring the core and the Translator into line with them (three relation types; the general relation needs a key of its own).
-2. Fold prototype 02's parser changes into the shared glossary parser, and add the plain-prose mention rule.
+1. Build the History: read each commit that touched the model as a Revision, compare consecutive Revisions into Model Changes, and settle how a rename is told from a removal and an addition.
+2. Give the Translator a Writer, so that the old format can be migrated by tool, and add the plain-prose mention rule.
 3. Add a generated, lint-checked Mermaid block per group as an opt-in, reusing prototype 03's freshness check.
 4. Write the skills against the CLI: *migrate* (point the linter at an existing glossary, work through orphans and undefined mentions with the owner, add relations), *maintain* (add or change a term and leave lint clean), and *review* (walk a person through `clarity review` and `clarity sentences` for one context).
 5. Run it on a real glossary with its owner, and measure agent writing reliability across models.

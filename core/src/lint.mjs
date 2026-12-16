@@ -1,7 +1,9 @@
 // The generic lint rules: the ones that hold for any on-disk format, because they are about the
 // model and not its syntax. Each is listed in docs/model.md.
 
-import { CARDINALITIES, KINDS, PATTERNS, RELATION_TYPES, ROLES, STATUSES } from "./model.mjs";
+import { CARDINALITIES, KINDS, LEGACY_RELATION_TYPES, PATTERNS, RELATION_TYPES, ROLES, STATUSES } from "./model.mjs";
+
+const says = (relation) => (relation.type === "verb" ? relation.verb : relation.type);
 
 export function lint(model, areRelated) {
   const diagnostics = [];
@@ -58,8 +60,11 @@ export function lint(model, areRelated) {
 
     for (const relation of term.relations) {
       const at = relation.source ?? term.source;
-      if (!RELATION_TYPES.includes(relation.type)) {
+      if (!RELATION_TYPES.includes(relation.type) && !(relation.type in LEGACY_RELATION_TYPES)) {
         report("error", "invalid-value", `"${term.name}" has a relation of type "${relation.type}"; use one of ${RELATION_TYPES.join(", ")}.`, term, at);
+      }
+      if (relation.type === "verb" && !relation.verb) {
+        report("error", "invalid-value", `"${term.name}" -> "${relation.targetText}" has no verb to say how the two are related.`, term, at);
       }
       if (relation.cardinality != null && !CARDINALITIES.includes(relation.cardinality)) {
         report("error", "invalid-value", `"${term.name}" -> "${relation.targetText}" has cardinality "${relation.cardinality}"; use one of ${CARDINALITIES.join(", ")}.`, term, at);
@@ -67,10 +72,10 @@ export function lint(model, areRelated) {
       const target = byId.get(relation.target);
       if (!target) continue;
       if (target.status === "deprecated" && term.status !== "deprecated") {
-        report("warning", "uses-deprecated", `"${term.name}" ${relation.type} "${target.name}", which is deprecated.`, term, at);
+        report("warning", "uses-deprecated", `"${term.name}" ${says(relation)} "${target.name}", which is deprecated.`, term, at);
       }
       if (!areRelated(term.context, target.context)) {
-        report("warning", "unrelated-mention", `"${term.name}" (${contextName(term.context)}) ${relation.type} "${target.name}" (${contextName(target.context)}), but the Context Map does not relate the two contexts.`, term, at);
+        report("warning", "unrelated-mention", `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but the Context Map does not relate the two contexts.`, term, at);
       }
     }
 

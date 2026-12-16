@@ -97,7 +97,7 @@ function claimRow(app, term, relation, { qualify = true } = {}) {
   return h(
     "li",
     {},
-    h("div", { class: "claim-line" }, sentence(app, term, relation, { qualify }), h("span", { class: "claim-meta" }, h("span", { class: "claim-type" }, relation.type), sourceRef(app, relation.source ?? term.source))),
+    h("div", { class: "claim-line" }, sentence(app, term, relation, { qualify }), h("span", { class: "claim-meta" }, relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type), sourceRef(app, relation.source ?? term.source))),
   );
 }
 
@@ -142,7 +142,7 @@ function fromOutside(app, context) {
             "div",
             { class: "claim-line" },
             sentence(app, term, relation, { qualify: false }),
-            h("span", { class: "claim-meta" }, h("span", { class: "claim-from" }, "from ", contextLink(app, term.context)), h("span", { class: "claim-type" }, relation.type), sourceRef(app, relation.source ?? term.source)),
+            h("span", { class: "claim-meta" }, h("span", { class: "claim-from" }, "from ", contextLink(app, term.context)), relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type), sourceRef(app, relation.source ?? term.source)),
           ),
         ),
       ),

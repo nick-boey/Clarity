@@ -57,9 +57,10 @@ The model is plain JSON.
       "replacedBy": null,              // for a deprecated term: the id of the term to use instead
       "relations": [
         {
-          "type": "has",
+          "type": "verb",                 // is-a | state-of | verb
           "target": "booking/route-specification",
-          "label": "is booked against",   // optional: the domain's own verb
+          "label": "is booked against",   // the verb as it was written
+          "verb": "is booked against",    // the verb in lower case, to group relations by
           "cardinality": "1"              // optional: 1 | 0..1 | 0..* | 1..*
         }
       ],
@@ -85,20 +86,22 @@ It is deliberately about language, not code.
 | `policy` | A rule that decides. |
 | `concept` | Anything else. The default. |
 
-### Relation types
+### Relations
 
-A relation is a directed association from the term that declares it to its `target`.
-The set is closed and small so that every relation can be read back as a sentence.
+A relation runs from the term that declares it to its `target`, and reads back as a sentence.
+It says one of three things.
 
 | Type | Read as | Example |
 | --- | --- | --- |
 | `is-a` | *A* is a kind of *B* | A Receive is a kind of Handling Event. |
-| `has` | *A* has *B* (whole and part, with a cardinality) | An Itinerary has one or more Legs. |
-| `references` | *A* refers to *B* without owning it | A Leg refers to a Voyage. |
 | `state-of` | *A* is a state of *B* | Misdirected is a state of a Cargo. |
-| `produces` | *A* produces *B* | Book produces a Cargo. |
+| `verb` | *A* is related to *B* in the way its verb says | A Leg is sailed on exactly one Voyage. |
 
-A `label` replaces the default verb with the domain's own: `{type: references, label: "is loaded onto", target: Voyage}` reads "A Leg is loaded onto a Voyage".
+The verb is the model's own, and a model may use any verb it needs.
+Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` rule follows the first, and both are drawn differently.
+`verbs(model)` in `core/src/model.mjs`, the `clarity verbs` command and the Verbs page of the site list the verbs in use, so that a team can merge them over time.
+
+The prototypes were built on five types. The other three, `has`, `references` and `produces`, are still read from them: each is treated as a `verb` relation whose verb is its `label`, or the type's own words ("has", "refers to", "produces") when it has none.
 
 ### Context relationship patterns
 

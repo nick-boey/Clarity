@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Clarity's own domain model: GLOSSARY-MAP.md here, and a GLOSSARY.md for each Bounded Context.
-// It is read by the Translator for the Glossary Format, which for now lives in prototype 02.
+// It is read by the Translator for the Glossary Format, in authoring/.
 import { fileURLToPath } from "node:url";
-import { load } from "../prototypes/02-glossary-md/adapter.mjs";
+import { FORMAT, load } from "./authoring/glossary-format.mjs";
 import { main } from "./src/cli.mjs";
 
-main({ format: "GLOSSARY.md with relations", load, modelDir: fileURLToPath(new URL("./", import.meta.url)) });
+main({ format: FORMAT, load, modelDir: fileURLToPath(new URL("./", import.meta.url)) });

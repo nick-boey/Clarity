@@ -109,7 +109,7 @@ function claim(app, term, relation, { qualify, from }) {
       "div",
       { class: "claim-line" },
       sentence(app, term, relation, { qualify }),
-      h("span", { class: "claim-meta" }, from ? h("span", { class: "claim-from" }, "from ", contextLink(app, from)) : null, h("span", { class: "claim-type" }, relation.type), sourceRef(app, relation.source ?? term.source)),
+      h("span", { class: "claim-meta" }, from ? h("span", { class: "claim-from" }, "from ", contextLink(app, from)) : null, relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type), sourceRef(app, relation.source ?? term.source)),
     ),
   );
 }

@@ -5,7 +5,12 @@ import { lint } from "./lint.mjs";
 
 export const KINDS = ["entity", "value", "event", "action", "state", "role", "policy", "concept"];
 export const STATUSES = ["accepted", "proposed", "deprecated"];
-export const RELATION_TYPES = ["is-a", "has", "references", "state-of", "produces"];
+// A relation says one of three things: a term is a kind of another, is a state of another, or is
+// related to another in the way a verb says. The verb is the model's own and any verb may be used.
+export const RELATION_TYPES = ["is-a", "state-of", "verb"];
+// The prototypes were built on five types. These three are still read: each is a relation told
+// by a verb, and the type's own words are the verb when none is written.
+export const LEGACY_RELATION_TYPES = { has: "has", references: "refers to", produces: "produces" };
 export const CARDINALITIES = ["1", "0..1", "0..*", "1..*"];
 export const ROLES = ["core", "supporting", "generic"];
 export const PATTERNS = [
@@ -125,6 +130,7 @@ export function normalise(raw) {
         type: r.type,
         target: r.target,
         ...(r.label ? { label: String(r.label).trim() } : {}),
+        ...(r.type === "verb" || r.type in LEGACY_RELATION_TYPES ? { verb: key(r.label || LEGACY_RELATION_TYPES[r.type] || "") } : {}),
         ...(r.cardinality != null ? { cardinality: String(r.cardinality) } : {}),
         ...(r.source ? { source: r.source } : {}),
       })),
@@ -174,9 +180,9 @@ export function normalise(raw) {
       } else {
         relation.target = null;
         if (ambiguous) {
-          report("error", "ambiguous-target", `"${term.name}" ${relation.type} "${relation.targetText}", which ${ambiguous.map((a) => a.context).join(" and ")} both define. Write it as "<context>/${relation.targetText}".`, at);
+          report("error", "ambiguous-target", `"${term.name}" ${relation.type === "verb" ? relation.verb : relation.type} "${relation.targetText}", which ${ambiguous.map((a) => a.context).join(" and ")} both define. Write it as "<context>/${relation.targetText}".`, at);
         } else {
-          report("error", "dangling-relation", `"${term.name}" ${relation.type} "${relation.targetText}", which is not a term.`, at);
+          report("error", "dangling-relation", `"${term.name}" ${relation.type === "verb" ? relation.verb : relation.type} "${relation.targetText}", which is not a term.`, at);
         }
       }
     }
@@ -269,4 +275,45 @@ export function findTerms(model, query, contextQuery) {
     found = found.filter((t) => t.context === context?.id);
   }
   return found;
+}
+
+const AUXILIARIES = ["is", "are", "was", "were", "be", "been", "can", "may", "must", "will", "should"];
+const IRREGULAR = { has: "have", had: "have", having: "have" };
+
+/** The word a verb turns on: "is sailed on" -> "sailed", "has as an end" -> "have", "holds" -> "hold". */
+function headWord(verb) {
+  const words = verb.split(/\s+/).filter(Boolean);
+  const head = words.find((w) => !AUXILIARIES.includes(w)) ?? words[0] ?? "";
+  return IRREGULAR[head] ?? (head.length > 3 ? head.replace(/(es|s)$/, "") : head);
+}
+
+/**
+ * Every verb the model's relations use, most used first, each with the relations that use it and
+ * the other verbs that turn on the same word. It is the list to read when verbs are to be merged.
+ * @returns {{ verb: string, uses: number, contexts: Record<string, number>, similar: string[],
+ *             relations: { from: string, target: string|null, targetText: string, cardinality?: string, source?: object }[] }[]}
+ */
+export function verbs(model) {
+  const found = new Map();
+  for (const term of model.terms) {
+    for (const relation of term.relations) {
+      if (!relation.verb) continue;
+      if (!found.has(relation.verb)) found.set(relation.verb, { verb: relation.verb, uses: 0, contexts: {}, similar: [], relations: [] });
+      const entry = found.get(relation.verb);
+      entry.uses += 1;
+      entry.contexts[term.context] = (entry.contexts[term.context] ?? 0) + 1;
+      entry.relations.push({
+        from: term.id,
+        target: relation.target,
+        targetText: relation.targetText,
+        ...(relation.cardinality ? { cardinality: relation.cardinality } : {}),
+        ...(relation.source ?? term.source ? { source: relation.source ?? term.source } : {}),
+      });
+    }
+  }
+  const list = [...found.values()];
+  for (const entry of list) {
+    entry.similar = list.filter((other) => other !== entry && headWord(other.verb) === headWord(entry.verb)).map((other) => other.verb).sort();
+  }
+  return list.sort((a, b) => b.uses - a.uses || a.verb.localeCompare(b.verb));
 }
