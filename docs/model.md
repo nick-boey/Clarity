@@ -109,6 +109,9 @@ Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` ru
 `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`.
 For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the order of `upstream` and `downstream` carries no meaning.
 `separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
+Each pattern is spelt one way.
+For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
+`patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
 
 ## What a Translator hands over
 
