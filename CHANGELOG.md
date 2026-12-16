@@ -23,3 +23,4 @@ Glossary Format: 1
 - The Skills an agent follows: Migrate, Maintain, Synchronise, Review and Set up. `clarity skills install` puts them in a repository.
 - A Context Relationship may have the pattern `unknown`, reported as a Warning until one is chosen.
 - `clarity format` prints the Glossary Format in full.
+- A Definition, or a description in the Context Map, that differs only by the name of a renamed Term is no longer reported as changed.

@@ -10,7 +10,7 @@
         "clarity comparison --base main says: Stretch was renamed from Leg, with Leg as a former name. Not a term removed and a term added.",
         "It says: Route Candidate went from accepted to deprecated, with Itinerary as its replacement.",
         "It says: Direct Itinerary was added, and it is proposed and related to Itinerary.",
-        "It says nothing else, beyond the definitions and Context Map lines that named Leg or Route Candidate.",
+        "It says nothing else, beyond the definitions and Context Map lines reworded to say Itinerary where they said Route Candidate. A definition or Context Map line that changed only from Leg to Stretch is not listed.",
         "clarity lint shows the five Warnings the example is built with, and no others.",
         "Leg is still an Avoided Word of Carrier Movement in Voyage Scheduling.",
         "No code was changed, and the report says the code now owes the change."

@@ -157,3 +157,138 @@ test("the context map's contexts, external systems and relationships are compare
     ],
   );
 });
+
+const renamed = { renamedFrom: [{ name: "Leg" }] };
+const redefined = (before: Model, after: Model): string[] =>
+  compare(before, after)
+    .changes.filter((c) => c.kind === "term-redefined")
+    .map((c) => c.name);
+
+test("a definition that differs only by the name of a renamed term is not redefined", () => {
+  const before = model([
+    term("Itinerary", { definition: "An ordered chain of **Leg**s for one cargo." }),
+    term("Leg", { definition: "One part of an **Itinerary**. A Leg may span several movements." }),
+    term("Transshipment", { definition: "Where one **Leg** ends and the next begins. A journey of one Leg has none." }),
+  ]);
+  const after = model([
+    term("Itinerary", { definition: "An ordered chain of **Stretch**es for one cargo." }),
+    term("Stretch", {
+      definition: "One part of an **Itinerary**. A Stretch may span several movements.",
+      ...renamed,
+    }),
+    term("Transshipment", {
+      definition: "Where one **Stretch** ends and the next begins. A journey of one Stretch has none.",
+    }),
+  ]);
+  assert.deepEqual(kinds(compare(before, after).changes), ["term-renamed", "term-amended"]);
+});
+
+test("a definition that changed in another way beside a rename is still redefined", () => {
+  const before = model([
+    term("Itinerary", { definition: "An ordered chain of **Leg**s for one cargo." }),
+    term("Leg", { definition: "One part of an **Itinerary**." }),
+    term("Transshipment", { definition: "Where one **Leg** ends." }),
+    term("Voyage", { definition: "A sailing that carries each **Leg**." }),
+  ]);
+  const after = model([
+    term("Itinerary", { definition: "A planned chain of **Stretch**es for one cargo." }),
+    term("Stretch", { definition: "One part of an **Itinerary**.", ...renamed }),
+    // One Stretch where there were many, and a mention no longer in bold, are changes too.
+    term("Transshipment", { definition: "Where one **Stretch**es ends." }),
+    term("Voyage", { definition: "A sailing that carries each Stretch." }),
+  ]);
+  const change = compare(before, after).changes.find((c) => c.kind === "term-redefined");
+  assert.deepEqual(change, {
+    kind: "term-redefined",
+    term: "routing/itinerary",
+    name: "Itinerary",
+    from: "An ordered chain of **Leg**s for one cargo.",
+    to: "A planned chain of **Stretch**es for one cargo.",
+  });
+  assert.deepEqual(redefined(before, after), ["Itinerary", "Transshipment", "Voyage"]);
+});
+
+test("a renamed term is read in its plural, in plain words and after a or an", () => {
+  const before = model([
+    term("Entry", { definition: "What an Entry is." }),
+    term("Leg", { definition: "What a Leg is." }),
+    term("Plan", {
+      definition:
+        "A Leg, some Legs, **Legs** and **Leg**s, a **Leg**, the Leg's end; an **Entry**, Entries and **Entries**.",
+    }),
+    term("Legend", { definition: "A Legend is not a Leg, and Legless is no word of ours." }),
+  ]);
+  const after = (legend: string): Model =>
+    model([
+      term("Record", { definition: "What a Record is.", renamedFrom: [{ name: "Entry" }] }),
+      term("Itinerary Part", { definition: "What an Itinerary Part is.", ...renamed }),
+      term("Plan", {
+        definition:
+          "An Itinerary Part, some Itinerary Parts, **Itinerary Parts** and **Itinerary Part**s, an **Itinerary Part**, the Itinerary Part's end; a **Record**, Records and **Records**.",
+      }),
+      term("Legend", { definition: legend }),
+    ]);
+  assert.deepEqual(redefined(before, after("A Legend is not an Itinerary Part, and Legless is no word of ours.")), []);
+  // The name inside another word is not the term.
+  assert.deepEqual(redefined(before, after("A Legend is not an Itinerary Part, and Itinerary Partless is no word.")), [
+    "Legend",
+  ]);
+});
+
+test("a rename does not hide a change where another term has the old name", () => {
+  const models = (own: RawTerm[]): [Model, Model] => [
+    model([
+      term("Leg"),
+      term("Itinerary", { definition: "A chain of **Leg**s." }),
+      ...own,
+      term("Voyage", { context: "voyages", definition: "A run of **Leg**s." }),
+    ]),
+    model([
+      term("Stretch", { definition: "What a Stretch is.", ...renamed }),
+      term("Itinerary", { definition: "A chain of **Stretch**es." }),
+      ...own,
+      term("Voyage", { context: "voyages", definition: "A run of **Stretch**es." }),
+    ]),
+  ];
+  // Voyages has a Leg of its own, which was not renamed, so its Voyage now names another term.
+  const own = term("Leg", { context: "voyages", definition: "One sailing between two ports." });
+  assert.deepEqual(redefined(...models([own])), ["Voyage"]);
+  // Where the other context has no such term, its mention is of the renamed one.
+  assert.deepEqual(redefined(...models([])), []);
+});
+
+test("a description in the context map that differs only by the name of a renamed term has not changed", () => {
+  const map = (name: string, note = ""): Partial<RawModel> => ({
+    summary: `Moving cargo, one ${name} at a time.`,
+    contexts: [
+      { id: "routing", name: "Routing", role: "core", summary: `Plans each ${name}.` },
+      { id: "voyages", name: "Voyages", role: "supporting" },
+    ],
+    contextRelationships: [
+      {
+        upstream: "voyages",
+        downstream: "routing",
+        pattern: "customer-supplier",
+        description: `Routing builds every ${name} on a Voyage.${note}`,
+      },
+    ],
+  });
+  const before = model([term("Leg")], map("Leg"));
+  const terms = [term("Stretch", { definition: "What a Stretch is.", ...renamed })];
+  assert.deepEqual(kinds(compare(before, model(terms, map("Stretch"))).changes), ["term-renamed", "term-amended"]);
+  const changes = compare(before, model(terms, map("Stretch", " Voyages owns the times."))).changes;
+  assert.deepEqual(changes[0], {
+    kind: "context-map-changed",
+    what: "relationship",
+    change: "changed",
+    subject: "Voyages → Routing (customer-supplier)",
+    fields: [
+      {
+        field: "description",
+        from: "Routing builds every Leg on a Voyage.",
+        to: "Routing builds every Stretch on a Voyage. Voyages owns the times.",
+      },
+    ],
+  });
+  assert.equal(changes.filter((c) => c.kind === "context-map-changed").length, 1);
+});

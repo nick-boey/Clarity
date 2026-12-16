@@ -202,18 +202,79 @@ function match(removed: Term[], added: Term[]): Map<Term, Term> {
   return pairs;
 }
 
+/** Every way prose writes a name: "Leg", "Legs", "**Leg**s", "**Legs**", and "Itineraries" for "Itinerary". */
+function written(name: string): RegExp {
+  const exact = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const ies = /[^aeiou]y$/i.test(name) ? `${exact(name.slice(0, -1))}(ies)|` : "()";
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${ies}${exact(name)}(\\*\\*)?(es|s)?)(?![\\p{L}\\p{N}])`, "gu");
+}
+
+/** The contexts a piece of prose belongs to, or null when it belongs to the whole model. */
+type Place = string[] | null;
+
+/**
+ * Tells whether two pieces of prose say the same thing. They do when they are the same word for
+ * word, and when they differ only by the names of Terms renamed between the two models. A name
+ * stands for the renamed Term unless another Term where the prose is written has that name.
+ */
+function sameProse(
+  before: Model,
+  after: Model,
+  pairs: Pair[],
+): (from: string, to: string, was: Place, is: Place) => boolean {
+  const renames = pairs
+    .flatMap(({ before: b, after: a }) => (b && a && b.name !== a.name ? [{ b, a }] : []))
+    // Each renamed Term is written as one character that no prose holds.
+    .map(({ b, a }, i) => ({
+      b,
+      a,
+      mark: String.fromCharCode(0xe000 + i),
+      old: written(b.name),
+      new: written(a.name),
+    }));
+  const plural = "\uf8ff";
+  const taken = (model: Model, term: Term, place: Place): boolean =>
+    model.terms.some(
+      (t) => t !== term && lower(t.name) === lower(term.name) && (place === null || place.includes(t.context)),
+    );
+  const read = (text: string, side: "b" | "a", place: Place): string => {
+    let out = text;
+    // The longest name on this side first, so that one name inside another is not read in its place.
+    for (const rename of renames.toSorted((x, y) => y[side].name.length - x[side].name.length)) {
+      if (taken(side === "b" ? before : after, rename[side], place)) continue;
+      out = out.replace(
+        side === "b" ? rename.old : rename.new,
+        (_, ies: string | undefined, bold: string | undefined, s: string | undefined) =>
+          `${rename.mark}${bold ?? ""}${ies || s ? plural : ""}`,
+      );
+    }
+    // "a Leg" may become "an Itinerary Part".
+    return out.replace(/\b([Aa])n(?=\s+(?:\*\*)?[\ue000-\uf8fe])/g, "$1");
+  };
+  return (from, to, was, is) =>
+    from === to || (renames.length > 0 && renames.length < 0x1800 && read(from, "b", was) === read(to, "a", is));
+}
+
 /** The context maps of the two models, compared. */
-function mapChanges(before: Model, after: Model): ContextMapChanged[] {
+function mapChanges(
+  before: Model,
+  after: Model,
+  same: (from: string, to: string, was: Place, is: Place) => boolean,
+): ContextMapChanged[] {
   const changes: ContextMapChanged[] = [];
-  const differences = (pairs: [string, string, string][]): { field: string; from: string; to: string }[] =>
-    pairs.filter(([, from, to]) => from !== to).map(([field, from, to]) => ({ field, from, to }));
+  /** Each field with what it was and is, and where it is written when it is prose that may name Terms. */
+  type Field = [string, string, string, Place?];
+  const differences = (pairs: Field[]): { field: string; from: string; to: string }[] =>
+    pairs
+      .filter(([, from, to, place]) => (place === undefined ? from !== to : !same(from, to, place, place)))
+      .map(([field, from, to]) => ({ field, from, to }));
   const compareAll = <T>(
     what: ContextMapChanged["what"],
     olds: T[],
     news: T[],
     key: (item: T) => string,
     subject: (item: T, model: Model) => string,
-    fields: (a: T, b: T) => [string, string, string][],
+    fields: (a: T, b: T) => Field[],
   ): void => {
     const oldByKey = new Map(olds.map((item) => [key(item), item]));
     const newByKey = new Map(news.map((item) => [key(item), item]));
@@ -244,7 +305,7 @@ function mapChanges(before: Model, after: Model): ContextMapChanged[] {
   if (before.contexts.length && after.contexts.length) {
     const changed = differences([
       ["name", before.name, after.name],
-      ["summary", before.summary, after.summary],
+      ["summary", before.summary, after.summary, null],
     ]);
     if (changed.length) {
       changes.push({
@@ -265,7 +326,7 @@ function mapChanges(before: Model, after: Model): ContextMapChanged[] {
     (a, b) => [
       ["name", a.name, b.name],
       ["role", a.role ?? "", b.role ?? ""],
-      ["summary", a.summary, b.summary],
+      ["summary", a.summary, b.summary, [b.id]],
     ],
   );
   compareAll(
@@ -276,7 +337,7 @@ function mapChanges(before: Model, after: Model): ContextMapChanged[] {
     (s) => s.name,
     (a, b) => [
       ["name", a.name, b.name],
-      ["summary", a.summary, b.summary],
+      ["summary", a.summary, b.summary, null],
     ],
   );
   const end = (id: string, model: Model): string =>
@@ -287,7 +348,7 @@ function mapChanges(before: Model, after: Model): ContextMapChanged[] {
     after.contextRelationships,
     (r) => `${r.upstream}|${r.downstream}|${r.pattern ?? ""}`,
     (r, model) => `${end(r.upstream, model)} → ${end(r.downstream, model)} (${r.pattern ?? "no pattern"})`,
-    (a, b) => [["description", a.description, b.description]],
+    (a, b) => [["description", a.description, b.description, [b.upstream, b.downstream]]],
   );
   return changes;
 }
@@ -296,9 +357,10 @@ function mapChanges(before: Model, after: Model): ContextMapChanged[] {
  * Every difference between two models, as Model Changes. A Term is the same Term on both sides
  * when it has the same id, when the later one gives the earlier name as a Former Name, when it
  * has moved to another context under the same name, or when it keeps its definition word for word.
+ * A definition, or a description in the context map, that differs only by the name of a Term
+ * renamed between the two models has not changed.
  */
 export function compare(before: Model, after: Model): Comparison {
-  const changes: ModelChange[] = [...mapChanges(before, after)];
   const beforeById = new Map(before.terms.map((t) => [t.id, t]));
   const afterById = new Map(after.terms.map((t) => [t.id, t]));
   const matched = match(
@@ -309,6 +371,8 @@ export function compare(before: Model, after: Model): Comparison {
   const pairs: Pair[] = after.terms.map((term) => ({ before: earlier(term), after: term }));
   const kept = new Set(pairs.map((p) => p.before));
   for (const term of before.terms) if (!kept.has(term)) pairs.push({ before: term, after: null });
+  const sameText = sameProse(before, after, pairs);
+  const changes: ModelChange[] = [...mapChanges(before, after, sameText)];
 
   /** Where a Term of the earlier model is now: its id in the later model, or its old id marked as gone. */
   const now = new Map<string, string>();
@@ -348,7 +412,7 @@ export function compare(before: Model, after: Model): Comparison {
     const of = { term: a.id, name: a.name };
     if (b.context !== a.context) changes.push({ kind: "term-moved", ...of, was: b.id, from: b.context, to: a.context });
     if (b.name !== a.name) changes.push({ kind: "term-renamed", ...of, was: b.id, from: b.name, to: a.name });
-    if (b.definition !== a.definition) {
+    if (!sameText(b.definition, a.definition, [b.context], [a.context])) {
       changes.push({ kind: "term-redefined", ...of, from: b.definition, to: a.definition });
     }
     if (b.status !== a.status) changes.push({ kind: "status-changed", ...of, from: b.status, to: a.status });

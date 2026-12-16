@@ -20,6 +20,8 @@ Suppose the team calls a stretch of a journey a **Leg** now. Rename the term, up
 
 Run `clarity timeline Leg`. The timeline follows the same name within a context and uses the former name to join the two parts of the history. If you also moved it, write `- _Renamed from_: Stretch (Routing)` to identify its previous context. Without that information a rename can look like a removal and an addition.
 
+A definition that mentions the term changes its text when the term is renamed. Clarity doesn’t report it as redefined when the new name is the only difference. If the definition changed in another way too, it’s reported as usual.
+
 ## Unreadable commits
 
 A missing file or malformed glossary can prevent Clarity from reading an old revision in full. It marks that revision **Unreadable** and compares the readable revisions on either side. You can see the combined change, but you can’t assign individual edits to the skipped commit.

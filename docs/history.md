@@ -28,7 +28,7 @@ Every difference between two Revisions is one of these.
 | `term-added`, `term-removed` | A term that was not there before, or is no longer there. |
 | `term-renamed` | A term under a new name in the same context. |
 | `term-moved` | A term in another context under the same name. |
-| `term-redefined` | A new definition, with the old and the new. |
+| `term-redefined` | A new definition, with the old and the new. A definition that differs only by the name of a renamed term is not a new one. |
 | `status-changed` | A new status: who proposed, accepted or deprecated the term, and when. |
 | `term-amended` | A new kind, group, replacement, avoided words or former names. |
 | `relation-added`, `relation-removed` | A relation that was not there before, or is no longer there. |
@@ -47,6 +47,15 @@ A Lineage is one term followed through every Revision. Between two Revisions a t
 
 Anything else is one term removed and another added.
 A `_Renamed from_` written in a later commit joins the two Lineages after the fact, which is how a rename that was missed is put right.
+
+### When a definition is the same definition
+
+Renaming a term changes the text of every definition that mentions it. A definition that differs only by the name of a term renamed between the same two Revisions is the same definition, so it is not reported as `term-redefined`. One that changed in some other way as well is reported, with the old and the new text in full.
+
+- **What counts as the name.** The name as it is written, capitals included: in bold or in plain words, in the singular or the plural (`**Leg**s`, `**Legs**`, `Legs`, and `Itineraries` for `Itinerary`). A word that only holds the name, such as `Legend`, is not it. `a` and `an` before the name are read as one word, so `a Leg` may become `an Itinerary Part`.
+- **What still counts as a change.** A mention that gains or loses its bold, or goes from one to many, has changed.
+- **Whose name it is.** A name stands for the renamed term unless another term in the same context has that name. Where Routing renames its Leg and Voyage Scheduling keeps a Leg of its own, a definition in Voyage Scheduling that goes from Leg to Stretch now names another term, and is reported.
+- **The context map.** The same holds for the summary of the model, of a context and of an external system, and for the description of a relationship. For a relationship, the contexts looked at are the two it joins; for the summary of the model or of an external system, all of them.
 
 ### When a relation is the same relation
 
@@ -78,7 +87,7 @@ clarity comparison v1.0 v2.0       # two commits, compared directly
 clarity comparison --base main     # where this branch left main, against the newest commit
 ```
 
-`comparison` shows a Revision Comparison: where the model ended up and not each step on the way: a term added and then removed in between does not appear.
+`comparison` shows a Revision Comparison: where the model ended up and not each step on the way: a term added and then removed in between does not appear. A rename is told once, as the rename and the Former Name, and not again for each definition that mentions the term.
 
 ## In the site
 
