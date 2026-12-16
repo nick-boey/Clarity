@@ -16,6 +16,7 @@ import {
 } from "@clarity/viewing";
 import { githubAnnotations } from "./github.ts";
 import { comparisonCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
+import { renameCommand } from "./rename.ts";
 
 export const HELP = `Usage: clarity <command> [options]
 
@@ -35,6 +36,7 @@ export const HELP = `Usage: clarity <command> [options]
   history [--changes]        Every commit that changed the model, newest first, and what it changed.
   timeline <name>            How one term has changed, commit by commit, whatever it was called.
   comparison [from] [to]     What differs between two commits, or between a commit and the files now.
+  rename <old> <new>         Give a term a new name everywhere the model uses it, and note the old one.
   serve [--port 4600]        The local site, reloading when a model file changes.
 
   --model <dir>              Read the model from this directory, not the current one.
@@ -42,6 +44,7 @@ export const HELP = `Usage: clarity <command> [options]
   --rebuild                  history: forget what was kept and read every commit again.
   --limit <n>                history: show only the newest n commits.
   --base <branch>            comparison: start from where the commit left this branch.
+  --dry-run                  rename: say what would change, and change nothing.
 `;
 
 /** What a format-specific command is given. */
@@ -156,6 +159,8 @@ export async function runCli({
       return telling(() => timelineCommand(past));
     case "comparison":
       return telling(() => comparisonCommand(past));
+    case "rename":
+      return renameCommand({ ...past, diagnostics, files: filesRead ?? [] });
     case "lint": {
       if (json) {
         print(JSON.stringify(diagnostics, null, 2));

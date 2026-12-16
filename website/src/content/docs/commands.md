@@ -142,6 +142,14 @@ Revision  [History]  3 changes in 1 commit
 Nothing in the model changed.
 ```
 
+## rename
+
+`clarity rename Leg Passage` gives a term a new name everywhere the model uses it: its definition, the relations that point at it and each mention in bold. It adds a `_Renamed from_` line, so the term's history carries on. Use `-c` or `--context` when several contexts share the name, and `--dry-run` to see what would change without changing anything. Plain-word uses are listed for you to check by hand.
+
+```text
+Renamed "Leg" to "Passage" in Routing: 9 lines in 3 files.
+```
+
 ## serve
 
 `clarity serve` starts a local site and reloads it when the files change. Use `--port 4601` to change the port and `--branch <name>` to choose the branch for History. The default port is 4600. The `PORT` environment variable sets the fallback port and `HOST` sets the listening address. Keep the default loopback address for local use.

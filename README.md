@@ -32,6 +32,7 @@ npm run clarity -- term Revision        # everything about one term
 npm run clarity -- history              # every commit that changed the model, and what it changed
 npm run clarity -- timeline Revision    # how one term has changed, commit by commit
 npm run clarity -- comparison           # what has changed and is not yet committed
+npm run clarity -- rename Leg Passage --dry-run --model examples/cargo-shipping   # what a rename would change
 npm run serve                           # the local site, at http://localhost:4600
 ```
 
@@ -66,7 +67,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/checks.md`](docs/checks.md) | Checks: tests of code against the model, and the Port for adding one. |
 | [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
-| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
+| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format: its Parser, and a Writer that renames a term. |
 | [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the first Check. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |

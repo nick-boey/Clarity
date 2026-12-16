@@ -36,6 +36,9 @@ import type {
 } from "@clarity/model";
 import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
+import { rename } from "./writer.ts";
+
+export { fileLines, rename } from "./writer.ts";
 
 export type { LineSource, Section, SectionLine } from "./glossary-md.ts";
 
@@ -1221,4 +1224,4 @@ export async function loadFile(path: string): Promise<LoadedFile> {
 }
 
 /** The Translator for the Glossary Format. */
-export const translator: Translator = { format: FORMAT, load, read, holdsModel };
+export const translator: Translator = { format: FORMAT, load, read, holdsModel, writer: { rename } };
