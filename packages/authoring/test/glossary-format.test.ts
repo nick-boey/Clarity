@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { check } from "@clarity/checking";
 import { verbs } from "@clarity/model";
 import type { Finding, Model, Severity, Term } from "@clarity/model";
+import { contextMapMermaid } from "@clarity/viewing";
 import { load } from "../src/glossary-format.ts";
 
 const MAP = `# Shipping
@@ -241,6 +242,62 @@ test("contexts that go separate ways are not related, and a relation across them
     ),
   });
   assert.ok(codes(both.diagnostics, "warning").includes("contradictory-relationship"));
+});
+
+test("one end of a relationship may be every other context, and is written out as one relationship for each", async () => {
+  const map = (line: string): string =>
+    MAP.replace("(supporting)\n", "(supporting)\n- [Money](money/GLOSSARY.md) `money` (generic)\n").replace(
+      "- **Voyages → Routing** (customer-supplier): Voyages.",
+      line,
+    );
+  const files = (line: string): Record<string, string> => ({
+    "GLOSSARY-MAP.md": map(line),
+    "routing/GLOSSARY.md": routing(["- _is priced in_: exactly one **Currency** (Money)"]),
+    "voyages/GLOSSARY.md": VOYAGES,
+    "money/GLOSSARY.md":
+      "# Money\n\nAmounts.\n\n## Language\n\n### Amounts\n\n**Currency**: What a **Voyage** is priced in.\n",
+  });
+
+  const shared = await read(files("- **Money ↔ Every other context** (shared-kernel): Amounts and currencies."));
+  assert.deepEqual(codes(shared.diagnostics, "error"), []);
+  assert.ok(!codes(shared.diagnostics).includes("unrelated-mention"));
+  assert.deepEqual(
+    shared.model.contextRelationships.map((r) => [r.upstream, r.downstream, r.pattern, r.description]),
+    [
+      ["money", "routing", "shared-kernel", "Amounts and currencies."],
+      ["money", "voyages", "shared-kernel", "Amounts and currencies."],
+    ],
+  );
+  const edges = contextMapMermaid(shared.model)
+    .split("\n")
+    .filter((l) => l.includes("<-->"));
+  assert.deepEqual(edges, ['  money <-->|"shared-kernel"| routing', '  money <-->|"shared-kernel"| voyages']);
+
+  // It may be the upstream end, and it relates nothing where the pattern is separate ways.
+  const upstream = await read(files("- **every other context → Money** (conformist): Prices."));
+  assert.deepEqual(
+    upstream.model.contextRelationships.map((r) => [r.upstream, r.downstream]),
+    [
+      ["routing", "money"],
+      ["voyages", "money"],
+    ],
+  );
+  const apart = await read(files("- **Money ↔ every other context** (separate-ways): Nothing is priced yet."));
+  assert.equal(apart.diagnostics.filter((d) => /go separate ways/.test(d.message)).length, 2);
+
+  // Other words for it are not read, and the Error names the words that are.
+  for (const line of [
+    "- **Money ↔ all contexts** (shared-kernel): Amounts.",
+    "- **Money ↔ every context** (shared-kernel): Amounts.",
+    "- **every other context ↔ every other context** (shared-kernel): Amounts.",
+  ]) {
+    const { model: read_, diagnostics } = await read(files(line));
+    assert.deepEqual(read_.contextRelationships, []);
+    const [error] = diagnostics.filter((d) => d.severity === "error");
+    assert.equal(error.code, "syntax");
+    assert.match(error.message, /"every other context"/);
+    assert.equal(error.line, 13);
+  }
 });
 
 test("a pattern spelt another way is an error that names the accepted spelling", async () => {

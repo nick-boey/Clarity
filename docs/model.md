@@ -108,6 +108,7 @@ Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` ru
 
 `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`.
 For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the order of `upstream` and `downstream` carries no meaning.
+A relationship always has two ends, each one context or external system. A context that is related to every other in the same way has one relationship with each of them; an Authored Format may give a short way to write that (the Glossary Format has `every other context`), and the Translator writes it out.
 `separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
 Each pattern is spelt one way.
 For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
