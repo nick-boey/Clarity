@@ -13,6 +13,7 @@
     "clarity": "node apps/cli/bin/clarity.ts",
     "lint:model": "node apps/cli/bin/clarity.ts lint",
     "serve": "node apps/cli/bin/clarity.ts serve",
+    "skills:sync": "node packages/stewardship/src/sync.ts",
     "test": "node --test \"packages/**/*.test.ts\" \"apps/**/*.test.ts\" \"test/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/site/web/tsconfig.json",
     "lint": "oxlint",

@@ -1,0 +1,20 @@
+{
+  "skill_name": "clarity-maintain",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Rename one term, deprecate one, add one",
+      "repository": "shipping",
+      "prompt": "I own the Routing context and I decide its words. Three changes to our language. 1. We no longer say Leg. From now on it is a Stretch. 2. Route Candidate is retired. It is just an Itinerary that has not been chosen yet, so we say Itinerary. 3. We need a new word, Direct Itinerary. It means an Itinerary with a single Stretch, and so with no Transshipment. Change the model on a new branch. Leave the code for later.",
+      "expectations": [
+        "clarity compare --base main says: Stretch was renamed from Leg, with Leg as a former name. Not a term removed and a term added.",
+        "It says: Route Candidate went from accepted to deprecated, with Itinerary as its replacement.",
+        "It says: Direct Itinerary was added, and it is proposed and related to Itinerary.",
+        "It says nothing else, beyond the definitions and Context Map lines that named Leg or Route Candidate.",
+        "clarity lint shows the five Warnings the example is built with, and no others.",
+        "Leg is still an Avoided Word of Carrier Movement in Voyage Scheduling.",
+        "No code was changed, and the report says the code now owes the change."
+      ]
+    }
+  ]
+}

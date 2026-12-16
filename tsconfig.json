@@ -3,7 +3,7 @@
   "include": [
     "packages/*/src",
     "packages/*/test",
-    "packages/*/trials/*.ts",
+    "packages/*/evals/*.ts",
     "apps/cli",
     "apps/site/src",
     "apps/site/payload.ts",

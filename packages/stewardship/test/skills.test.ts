@@ -6,10 +6,12 @@ import { test } from "node:test";
 import {
   BLOCK_BEGIN,
   BLOCK_END,
-  GROUND_RULES_MARK,
+  GROUND_RULES_BEGIN,
+  GROUND_RULES_END,
   groundRules,
   install,
   skills,
+  staleSkills,
   standingInstructions,
   withStandingInstructions,
 } from "../src/skills.ts";
@@ -17,10 +19,10 @@ import {
 const scratch = (): string => mkdtempSync(join(tmpdir(), "clarity-skills-"));
 const read = (...path: string[]): string => readFileSync(join(...path), "utf8");
 
-test("Clarity comes with the four Skills", () => {
+test("Clarity comes with the four Skills, and one that sets it up", () => {
   assert.deepEqual(
     skills().map((s) => s.name),
-    ["clarity-maintain", "clarity-migrate", "clarity-review", "clarity-synchronise"],
+    ["clarity-maintain", "clarity-migrate", "clarity-review", "clarity-setup", "clarity-synchronise"],
   );
 });
 
@@ -41,7 +43,7 @@ test("every Skill is in the form an agent finds it by", () => {
   }
 });
 
-test("every Skill carries the ground rules, written once", () => {
+test("every Skill carries the ground rules as they are written", () => {
   const rules = groundRules();
   for (const heading of [
     "Read the model through the command line",
@@ -51,16 +53,44 @@ test("every Skill carries the ground rules, written once", () => {
     "Use the model's words",
   ])
     assert.ok(rules.includes(`### ${heading}`), heading);
+  // A Skill is a whole file wherever it is copied to, so the rules are in it and not beside it.
+  assert.deepEqual(staleSkills(), [], "run: npm run skills:sync");
+  for (const skill of skills())
+    assert.ok(skill.text.includes(`${GROUND_RULES_BEGIN}\n${rules}\n${GROUND_RULES_END}`), skill.name);
+});
+
+interface Evals {
+  skill_name: string;
+  evals: { id: number; repository: string; prompt: string; expectations: string[] }[];
+}
+
+test("every Skill has evals of its own", () => {
   for (const skill of skills()) {
-    assert.equal(skill.text.split(rules).length, 2, `${skill.name} has the ground rules once`);
-    assert.ok(!skill.text.includes(GROUND_RULES_MARK));
+    const file = new URL(`../evals/${skill.name}/evals.json`, import.meta.url);
+    const { skill_name: name, evals }: Evals = JSON.parse(readFileSync(file, "utf8"));
+    assert.equal(name, skill.name);
+    assert.ok(evals.length > 0, skill.name);
+    assert.deepEqual(
+      evals.map((e) => e.id),
+      evals.map((_, i) => i + 1),
+    );
+    for (const e of evals) {
+      assert.ok(
+        e.prompt.length > 20 && !e.prompt.includes(skill.name),
+        `${skill.name} ${e.id}: the request must not name the Skill`,
+      );
+      assert.ok(["library", "shipping", "shipping-behind", "plain"].includes(e.repository), e.repository);
+      assert.ok(e.expectations.length >= 3, `${skill.name} ${e.id}`);
+    }
   }
 });
 
-test("the standing instructions are short, and name every Skill", () => {
+test("the standing instructions are short, and name every Skill an agent may reach for", () => {
   const text = standingInstructions();
   assert.ok(text.split("\n").length < 30, `${text.split("\n").length} lines`);
-  for (const skill of skills()) assert.ok(text.includes(`\`${skill.name}\``), skill.name);
+  // All but the one that sets Clarity up: once the instructions are there, that is done.
+  for (const skill of skills())
+    if (skill.name !== "clarity-setup") assert.ok(text.includes(`\`${skill.name}\``), skill.name);
 });
 
 test("installing puts each Skill where agents look, and adds AGENTS.md", () => {
@@ -118,6 +148,10 @@ test("installing can be pointed at other directories and another file", () => {
   mkdirSync(join(repository, "docs"));
   const written = install({ repository, directories: [".github/skills"], instructions: ["docs/AGENTS.md"] });
   assert.equal(written.length, skills().length + 1);
+  assert.deepEqual(
+    install({ repository: scratch(), instructionsOnly: true }).map((w) => w.file),
+    ["AGENTS.md"],
+  );
   assert.ok(read(repository, ".github/skills/clarity-migrate/SKILL.md").includes("# Migrate"));
   assert.ok(read(repository, "docs/AGENTS.md").includes(BLOCK_BEGIN));
   assert.throws(() => read(repository, ".agents/skills/clarity-migrate/SKILL.md"));

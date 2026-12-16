@@ -8,7 +8,7 @@ Clarity's aim is a standard, simple way to store a domain model beside the code,
 
 **Status: early.**
 The way a model is written is chosen and specified: [the Glossary Format](docs/glossary-format.md).
-Reading it, checking it and showing it work, and the four [Skills](docs/skills.md) that tell an agent how to work with a model are written.
+Reading it, checking it and showing it work, and the [Skills](docs/skills.md) that tell an agent how to work with a model are written.
 Checks against code are described in Clarity's own model and are not built yet.
 
 ![The local site showing one term](docs/screenshots/term.png)
@@ -64,7 +64,8 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`packages/checking`](packages/checking) | The Rules. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
-| [`packages/stewardship`](packages/stewardship) | The Skills (Migrate, Maintain, Synchronise and Review), the standing instructions for agents, and the trials that check them. |
+| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `npx skills add nick-boey/clarity` installs them. |
+| [`packages/stewardship`](packages/stewardship) | What the Skills share, the standing instructions for agents, the code that installs both, and the evals that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
 | [`apps/site`](apps/site) | The local site. |
 | [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |

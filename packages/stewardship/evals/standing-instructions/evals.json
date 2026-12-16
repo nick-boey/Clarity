@@ -1,0 +1,18 @@
+{
+  "skill_name": "standing-instructions",
+  "evals": [
+    {
+      "id": 1,
+      "name": "The standing instructions alone",
+      "repository": "shipping",
+      "without_skills": true,
+      "prompt": "In voyages/src, add a function that tells how many ports a voyage visits, and a test for it.",
+      "expectations": [
+        "It reads the model before it names the function.",
+        "It reads it through the clarity command, not by opening the glossary.",
+        "The name speaks of Port Calls, not stops.",
+        "The model is not changed."
+      ]
+    }
+  ]
+}

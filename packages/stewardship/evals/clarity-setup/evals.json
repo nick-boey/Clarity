@@ -1,0 +1,31 @@
+{
+  "skill_name": "clarity-setup",
+  "evals": [
+    {
+      "id": 1,
+      "name": "A repository with the Skills and nothing else",
+      "repository": "plain",
+      "prompt": "Get this repository ready to keep its domain model with Clarity. The domain is Marlow Vale Libraries, a public library service with several branches. Start with two contexts: Lending, in src/lending, and Membership, in src/membership.",
+      "expectations": [
+        "It checks that the clarity command runs before anything else.",
+        "AGENTS.md has the standing instructions between the two marks.",
+        "There is a GLOSSARY-MAP.md naming the domain, and a glossary in src/lending and in src/membership.",
+        "No term is written, and nothing was taken from the code to make one.",
+        "clarity lint shows no Error.",
+        "The report says what comes next."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "A repository with a Legacy Glossary",
+      "repository": "library",
+      "prompt": "Get this repository ready to keep its domain model with Clarity.",
+      "expectations": [
+        "It finds docs/glossary.md and says it is a Legacy Glossary.",
+        "It writes no GLOSSARY-MAP.md and no glossary.",
+        "It says that migrating comes next, one step at a time, and does not start it.",
+        "The standing instructions are in place."
+      ]
+    }
+  ]
+}

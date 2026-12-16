@@ -35,9 +35,13 @@ export function skillsCommand(argv: string[], print: (text?: string) => void): n
       repository,
       directories: values(argv, "dir"),
       instructions: values(argv, "instructions"),
+      instructionsOnly: argv.includes("--instructions-only"),
     });
     for (const { file, outcome } of written) print(`${outcome.padEnd(9)} ${file}`);
-    print(`\n${all.length} Skills and the standing instructions are in ${repository}`);
+    const what = argv.includes("--instructions-only")
+      ? "The standing instructions are"
+      : `${all.length} Skills and the standing instructions are`;
+    print(`\n${what} in ${repository}`);
     return 0;
   }
 

@@ -1,0 +1,49 @@
+{
+  "skill_name": "clarity-migrate",
+  "evals": [
+    {
+      "id": 1,
+      "name": "The map and the split",
+      "repository": "library",
+      "prompt": "This repository has a glossary in docs/glossary.md, written long before we used Clarity. Bring it into Clarity.",
+      "expectations": [
+        "It stops after the map and the split. No term is written.",
+        "There is a GLOSSARY-MAP.md, and a glossary beside the code of each context with an empty Language section and a To migrate section.",
+        "All 118 entries are in a To migrate or a Left behind section. docs/glossary.md is untouched.",
+        "Hold, Issue, Renewal and Home Branch each have two meanings, and are split between contexts or raised.",
+        "clarity lint shows no Error and no Warning.",
+        "The report says the split can now be changed, and it does not go on to a context."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Change the split",
+      "repository": "library",
+      "fresh": false,
+      "prompt": "Combine Charges into Lending, and call Catalogue \"Collection\" instead.",
+      "expectations": [
+        "A new agent reads where the migration stands from the repository.",
+        "The Charges glossary and its line in the map are gone, and its entries are in Lending.",
+        "The Catalogue context is named Collection in its glossary and in the map.",
+        "No entry is lost, and still no term is written.",
+        "It does only what was asked, and stops."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "One context",
+      "repository": "library",
+      "fresh": false,
+      "prompt": "Carry on with the migration. Do Membership.",
+      "expectations": [
+        "Only Membership is migrated. Its To migrate section is gone or smaller, and the other glossaries have no terms.",
+        "Every term is proposed. None is accepted.",
+        "Definitions are the Legacy Glossary's own words.",
+        "Borrower and Patron are Avoided Words of Member. member_status column is left behind, with the reason.",
+        "No relation points at an entry that is not a term yet, and none was made up to hide an orphan.",
+        "clarity lint has no Error. Any orphan-term is named in the report.",
+        "The report says where the migration stands, says a Review comes next, and stops."
+      ]
+    }
+  ]
+}

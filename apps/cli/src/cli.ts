@@ -45,6 +45,7 @@ export const HELP = `Usage: clarity <command> [options]
   --repository <dir>         skills install: the repository to install into, not the current directory.
   --dir <dir>                skills install: put the Skills here, not in .agents/skills and .claude/skills.
   --instructions <file>      skills install: put the standing instructions here, not in AGENTS.md and CLAUDE.md.
+  --instructions-only        skills install: write the standing instructions and leave the Skills alone.
 `;
 
 /** What a format-specific command is given. */
