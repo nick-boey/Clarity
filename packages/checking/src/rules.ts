@@ -1,7 +1,16 @@
 // The Rules: the tests that hold for any Authored Format, because they are about the model and
 // not its files. Each is listed in docs/model.md.
 
-import { CARDINALITIES, KINDS, PATTERNS, RELATION_TYPES, ROLES, SEPARATE_WAYS, STATUSES } from "@clarity/model";
+import {
+  CARDINALITIES,
+  KINDS,
+  PATTERNS,
+  RELATION_TYPES,
+  ROLES,
+  SEPARATE_WAYS,
+  STATUSES,
+  patternMeant,
+} from "@clarity/model";
 import type { Finding, Model, Relation, Severity, Source, Term } from "@clarity/model";
 
 type Between = (a: string, b: string) => boolean;
@@ -59,10 +68,17 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       );
     }
     if (!r.pattern || !PATTERNS.includes(r.pattern)) {
+      const meant = r.pattern ? patternMeant(r.pattern) : null;
+      const advice =
+        meant?.how === "spelling"
+          ? `write it "${meant.pattern}". Each pattern is spelt one way: ${PATTERNS.join(", ")}.`
+          : meant
+            ? `that is not a pattern. The nearest is "${meant.pattern}"; if that is not what is meant, use one of ${PATTERNS.join(", ")}.`
+            : `use one of ${PATTERNS.join(", ")}.`;
       report(
         "error",
         "invalid-value",
-        `The relationship ${r.upstream} -> ${r.downstream} has pattern "${r.pattern}"; use one of ${PATTERNS.join(", ")}.`,
+        `The relationship ${r.upstream} -> ${r.downstream} has pattern "${r.pattern}"; ${advice}`,
         null,
         r.source,
       );
