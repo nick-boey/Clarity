@@ -1,0 +1,130 @@
+# Cuts a release from main: checks, builds, publishes to npm, and creates the GitHub release.
+# docs/ci.md says how to use it and what the owner sets up first.
+#
+# It runs only when a person starts it, and it publishes only when they tick "publish".
+# Without that tick it is a rehearsal: everything runs and nothing leaves the repository.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, as package.json has it (0.1.0, with no "v")
+        required: true
+        type: string
+      publish:
+        description: Publish to npm and create the GitHub release. Left off, this is a rehearsal.
+        required: true
+        type: boolean
+        default: false
+
+# Each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Where the package that is published lives. Change this if it is not the root.
+  PACKAGE_DIR: .
+  NODE_VERSION: "26"
+
+jobs:
+  checks:
+    name: Checks
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml
+
+  build:
+    name: Check the release and build it
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Release only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::A release is cut from main, and this run is on $GITHUB_REF."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Check that the version is ready
+        # package.json is at this version and is not private, and CHANGELOG.md has an entry for it
+        # that states the Glossary Format.
+        run: node scripts/release.ts check "$VERSION"
+      - name: Check that the version has not been released already
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::The tag v$VERSION already exists."
+            exit 1
+          fi
+          name=$(node -p "require('./$PACKAGE_DIR/package.json').name")
+          if npm view "$name@$VERSION" version > /dev/null 2>&1; then
+            echo "::error::$name $VERSION is already on npm."
+            exit 1
+          fi
+      - name: Build
+        run: npm run build --if-present
+      - name: Pack what would be published
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          npm pack --pack-destination "$RUNNER_TEMP/release"
+          node scripts/release.ts notes "$VERSION" > "$RUNNER_TEMP/release/notes.md"
+          {
+            echo "### Release $VERSION"
+            echo
+            cat "$RUNNER_TEMP/release/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+        working-directory: ${{ env.PACKAGE_DIR }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    # Never by accident: only when a person ticked "publish", only in this repository, only from main.
+    if: inputs.publish && github.repository == 'nick-boey/Clarity' && github.ref == 'refs/heads/main'
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The owner can require an approval for this environment, and name it to npm as the only one trusted.
+    environment: release
+    permissions:
+      contents: write # to create the tag and the GitHub release
+      id-token: write # to prove to npm which workflow is publishing (trusted publishing)
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # No code from the repository runs in this job: it publishes the file the build job packed.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          registry-url: https://registry.npmjs.org
+      - name: Publish to npm, with provenance
+        run: npm publish release/*.tgz --provenance --access public
+      - name: Create the tag and the GitHub release
+        run: >
+          gh release create "v$VERSION" release/*.tgz
+          --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA"
+          --title "v$VERSION"
+          --notes-file release/notes.md
