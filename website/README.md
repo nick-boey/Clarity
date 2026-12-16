@@ -11,6 +11,8 @@ Run `npm run docs` to build the Astro and Starlight site, generate the Pagefind 
 
 Edit the guides in `website/src/content/docs`. The build reads the specifications directly from `docs/`, adjusts links and writes temporary copies under `src/content/docs/spec`. Restart the development server after changing a specification or model. For a diagram in MDX, use the Mermaid component in `relations.mdx`.
 
+The contour map scrolls with the guides by default. Turn off **Scroll background** below the sidebar links to keep it fixed. The browser remembers this setting across documentation pages.
+
 To export another model from a Git repository, run `node website/scripts/export.mjs PATH_TO_MODEL OUTPUT_DIRECTORY`. Choose an empty output directory. Serve the files over HTTP. A copy contains the glossary sources, history and any uncommitted model edits.
 
 ## Publish

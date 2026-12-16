@@ -1,4 +1,5 @@
 ---
+import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
 import Arrow from "./Arrow.astro";
 import { Icon } from "@astrojs/starlight/components";
 import Search from "@astrojs/starlight/components/Search.astro";
@@ -13,12 +14,25 @@ const home = Boolean(Astro.locals.starlightRoute.entry.data.hero);
   </a>
   <nav aria-label="Site">
     <a href={base + "getting-started/"}>Documentation</a>
-    <a href={base + "#examples"}>Examples</a>
+    <details class="example-menu">
+      <summary>
+        Examples <Icon name="down-caret" size="16px" />
+      </summary>
+      <div>
+        <a href={base + "examples/clarity/"}>
+          Clarity Domain Map <Arrow />
+        </a>
+        <a href={base + "examples/cargo/"}>
+          Cargo shipping <Arrow />
+        </a>
+      </div>
+    </details>
     <a href={repo + "/blob/main/LICENSE"}>
       MIT licence <Arrow />
     </a>
   </nav>
   <Search />
+  <ThemeSelect />
   <a class="github" href={repo} aria-label="Clarity on GitHub">
     <Icon name="github" size="20px" />
     <span>
@@ -31,3 +45,21 @@ const home = Boolean(Astro.locals.starlightRoute.entry.data.hero);
     </a>
   )}
 </div>
+
+<script>
+  import { mountTerrain } from "../terrain";
+  mountTerrain(document.querySelector<HTMLElement>(".landscape"), document.querySelector("main .sl-container"));
+
+  const menu = document.querySelector<HTMLDetailsElement>(".example-menu")!;
+  const closeOutside = (event: Event) => {
+    if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+  };
+  document.addEventListener("click", closeOutside);
+  document.addEventListener("focusin", closeOutside);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu.open) {
+      menu.open = false;
+      menu.querySelector("summary")!.focus();
+    }
+  });
+</script>
