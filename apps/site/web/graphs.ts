@@ -99,7 +99,11 @@ export function contextMapGraph(model: Model, { focus }: { focus?: string } = {}
       to: r.downstream,
       label: r.pattern ?? "?",
       arrow: !SYMMETRIC_PATTERNS.includes(r.pattern ?? ""),
-      classes: [r.pattern === "anticorruption-layer" || r.pattern === "separate-ways" ? "dashed" : null],
+      classes: [
+        r.pattern === "anticorruption-layer" || r.pattern === "separate-ways" || r.pattern === "unknown"
+          ? "dashed"
+          : null,
+      ],
       title: contextRelationshipSentence(model, r),
     });
   }

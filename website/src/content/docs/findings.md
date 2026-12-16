@@ -57,6 +57,10 @@ The map, a relation or a former name points to an unknown context. Change `**Voy
 
 The same pair of contexts has both `separate-ways` and a connecting pattern such as `partnership`. Check whether they exchange anything and remove the relationship that contradicts the answer.
 
+### unknown-pattern
+
+A relationship in the map has the pattern `unknown`: the two contexts are connected and nobody has decided how. Ask a domain owner how they work together and write the pattern in its place, as in `(customer-supplier)`.
+
 ## Terms and annotations
 
 ### syntax

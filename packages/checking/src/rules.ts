@@ -9,6 +9,7 @@ import {
   ROLES,
   SEPARATE_WAYS,
   STATUSES,
+  UNKNOWN_PATTERN,
   patternMeant,
 } from "@clarity/model";
 import type { Finding, Model, Relation, Severity, Source, Term } from "@clarity/model";
@@ -63,6 +64,15 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         "warning",
         "contradictory-relationship",
         `${contextName(r.upstream)} and ${contextName(r.downstream)} are said to go separate ways, and another relationship joins them. One of the two is wrong.`,
+        null,
+        r.source,
+      );
+    }
+    if (r.pattern === UNKNOWN_PATTERN) {
+      report(
+        "warning",
+        "unknown-pattern",
+        `${contextName(r.upstream)} and ${contextName(r.downstream)} are related, and how they work together is marked unknown. A Domain Owner has yet to choose the pattern.`,
         null,
         r.source,
       );

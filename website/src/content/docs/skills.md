@@ -5,15 +5,21 @@ description: Decide who may change an accepted term and how to review an agentâ€
 
 A domain owner is a person who decides what a word means in a particular context. An agent can propose a term on its own. It needs a direct instruction from an owner to change an accepted definition or confirm a proposal.
 
-Clarity describes four procedures in its [Stewardship glossary](/Clarity/examples/clarity/#/context/stewardship). This version has no bundled skill files. Use these procedures as instructions for an agent or follow them yourself.
+Clarity comes with four Skills, written procedures an agent follows, and one more that sets Clarity up. They are defined in its [Stewardship glossary](/Clarity/examples/clarity/#/context/stewardship).
+
+```sh
+clarity skills install
+```
+
+That copies them into `.agents/skills/` and `.claude/skills/`. Then ask your agent to set Clarity up. It checks the command, starts the model, and offers to write the standing instructions into `AGENTS.md` or `CLAUDE.md`. `clarity skills show maintain` prints a Skill in full. What follows is each one in brief.
 
 ## Migrate
 
-Work through one legacy glossary at a time. Keep words that a person working in the domain would use. Leave out class names that describe only the implementation. Give each term one meaning, mark it `proposed` and ask the owner about it before moving to the next one.
+Migrate takes one step each time it is asked: first the map and the split into contexts, then one context at a time, so that you can combine, rename or delete glossaries in between. Keep words that a person working in the domain would use. Leave out class names that describe only the implementation. Give each term one meaning, mark it `proposed` and ask the owner about it before moving to the next one.
 
 ## Maintain
 
-When the language changes, edit the glossary first. Use `_Renamed from_` for a new name with the same meaning. If the old term remains in use but should be phased out, mark it `deprecated` and name its replacement.
+When the language changes, edit the glossary first. Use `clarity rename` for a new name with the same meaning; it adds `_Renamed from_`. If the old term remains in use but should be phased out, mark it `deprecated` and name its replacement.
 
 ```markdown
 **Stop**: A scheduled visit to a port.

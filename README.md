@@ -11,8 +11,7 @@ Clarity's aim is a standard, simple way to store a domain model beside the code,
 **Status: early.**
 The way a model is written is chosen and specified: [the Glossary Format](docs/glossary-format.md).
 Reading it, checking it and showing it work.
-A first [Check](docs/checks.md) of code against the model works.
-The skills for agents are described in Clarity's own model and are not built yet.
+A first [Check](docs/checks.md) of code against the model works, and the [Skills](docs/skills.md) that tell an agent how to work with a model are written.
 
 ![The local site showing one term](docs/screenshots/term.png)
 
@@ -27,6 +26,7 @@ npx clarity init            # start a model: GLOSSARY-MAP.md and a first GLOSSAR
 npx clarity lint            # check it
 npx clarity serve           # the local site, at http://localhost:4600
 npx clarity history         # every commit that changed the model, and what it changed
+npx clarity skills install  # the Skills an agent follows; then ask your agent to set Clarity up
 npx clarity --help          # every command
 ```
 
@@ -66,6 +66,8 @@ npm run clarity -- timeline Revision    # how one term has changed, commit by co
 npm run clarity -- comparison           # what has changed and is not yet committed
 npm run clarity -- rename Leg Passage --dry-run --model examples/cargo-shipping   # what a rename would change
 npm run serve                           # the local site, at http://localhost:4600
+npm run clarity -- skills               # the Skills an agent follows, and how to install them
+npm run clarity -- format               # how the files are written, as an agent is told it
 ```
 
 Add `--model examples/cargo-shipping` to read the example model instead: `npm run clarity -- lint --model examples/cargo-shipping`.
@@ -94,6 +96,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. |
 | [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one form every format is read into, and the Rules applied to it. |
 | [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
+| [`docs/skills.md`](docs/skills.md) | The Skills: what they are, how they are installed in a repository, and how they are checked. |
 | [`docs/ci.md`](docs/ci.md) | How every change is checked, how a release is cut, and Clarity in another repository's CI. |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and when the Glossary Format changed. |
 | [`docs/checks.md`](docs/checks.md) | Checks: tests of code against the model, and the Port for adding one. |
@@ -103,6 +106,8 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the first Check. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
+| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |
+| [`packages/stewardship`](packages/stewardship) | What the Skills share, the standing instructions for agents, the code that installs both, and the evals that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
 | [`apps/site`](apps/site) | The local site. |
 | [`scripts/build.ts`](scripts/build.ts) | The build that makes the published package. |

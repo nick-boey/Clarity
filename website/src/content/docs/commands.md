@@ -175,3 +175,20 @@ Clarity  http://localhost:4600/
 ```
 
 Press Ctrl+C to stop the server.
+
+## skills
+
+`clarity skills` lists the Skills that come with Clarity, and `clarity skills show maintain` prints one in full. `clarity skills install` copies them into `.agents/skills/` and `.claude/skills/` of the repository in the current directory, and brings them up to date when run again. Use `--repository <dir>` to install into another repository and `--dir <dir>` to choose the directory they go in. `clarity skills instructions` prints the standing instructions, which an agent puts in the repository's own file when it sets Clarity up.
+
+```text
+added     .agents/skills/clarity-maintain/SKILL.md
+```
+
+## format
+
+`clarity format` prints the Glossary Format in full: how a glossary and a map are written, the patterns of the Context Map, and what the Translator reports. It is what an agent reads before it writes a model.
+
+```text
+# The Glossary Format
+```
+

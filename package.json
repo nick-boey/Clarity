@@ -33,6 +33,7 @@
     "lint:model": "node apps/cli/bin/clarity.ts lint",
     "lint:example": "node apps/cli/bin/clarity.ts lint --model examples/cargo-shipping",
     "serve": "node apps/cli/bin/clarity.ts serve",
+    "skills:sync": "node packages/stewardship/src/sync.ts",
     "build": "node scripts/build.ts",
     "prepack": "npm run build",
     "test": "node --test \"packages/**/*.test.ts\" \"apps/**/*.test.ts\" \"test/**/*.test.ts\"",

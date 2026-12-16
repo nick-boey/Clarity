@@ -43,6 +43,16 @@ test("the installed command starts a model and lints it", () => {
   assert.match(clarity("lint"), /^0 errors, 0 warnings, /m);
 });
 
+test("the installed command installs the Skills, and prints what an agent reads", () => {
+  assert.match(clarity("skills", "install"), /^added {5}\.agents\/skills\/clarity-maintain\/SKILL\.md$/m);
+  assert.ok(readdirSync(join(repository, ".claude", "skills")).includes("clarity-setup"));
+  assert.match(clarity("skills", "instructions"), /^<!-- clarity:begin -->\n## The domain model/);
+  assert.match(clarity("format"), /^# The Glossary Format/);
+  // Left in place, they would be part of what the next test commits. They are not the model.
+  rmSync(join(repository, ".agents"), { recursive: true });
+  rmSync(join(repository, ".claude"), { recursive: true });
+});
+
 test("the installed command reads the History", () => {
   writeFileSync(join(repository, ".gitignore"), "node_modules\n");
   git("init", "--quiet", "--initial-branch=main");

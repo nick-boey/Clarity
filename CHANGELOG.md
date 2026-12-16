@@ -20,3 +20,6 @@ Glossary Format: 1
 - `clarity init` starts a model in a repository, or writes a map for glossaries that have none. It never overwrites a file.
 - `clarity --version` prints the version of the package and the versions of the Glossary Format it reads.
 - Options are read before the command as well as after it: `clarity --model docs lint`.
+- The Skills an agent follows: Migrate, Maintain, Synchronise, Review and Set up. `clarity skills install` puts them in a repository.
+- A Context Relationship may have the pattern `unknown`, reported as a Warning until one is chosen.
+- `clarity format` prints the Glossary Format in full.

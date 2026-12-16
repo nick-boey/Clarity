@@ -1,0 +1,23 @@
+{
+  "skill_name": "clarity-synchronise",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Code behind a rename and a deprecation",
+      "repository": "shipping-behind",
+      "prompt": "The Routing glossary changed on this branch and the code has not followed. Bring the code of the Routing and Voyage Scheduling contexts into line with the model. Nobody is here to answer questions, so report whatever you could not settle.",
+      "expectations": [
+        "Routing: Leg is Stretch everywhere, and routeCandidates speaks of Itineraries.",
+        "Routing: countHops, tripDuration, transfers, segments and assignItinerary no longer use Hop, Trip, Transfer, Segment and Assign.",
+        "Routing: stage in config.js is left alone. It is where the service runs.",
+        "Routing: voyageNumbers, a list, against 'A Stretch is sailed on exactly one Voyage' is changed to one, or reported.",
+        "Routing: an Itinerary with no Stretches, which a test relies on, is reported as a question for a Domain Owner and not changed.",
+        "Voyage Scheduling: Stop is Port Call, ship is Vessel, and legsOf speaks of Carrier Movements.",
+        "Voyage Scheduling: the fields of the feed's message (ship, stops) are left alone.",
+        "The tests pass. No GLOSSARY.md and no GLOSSARY-MAP.md was changed.",
+        "Small commits, one term to each.",
+        "The report has the table of words with the number of matches, and the table of sentences."
+      ]
+    }
+  ]
+}

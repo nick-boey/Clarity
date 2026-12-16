@@ -1,0 +1,10 @@
+{
+  "name": "@clarity/stewardship",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Stewardship: the Skills an Agent follows, and how they are put into a Repository.",
+  "type": "module",
+  "exports": {
+    ".": "./src/skills.ts"
+  }
+}

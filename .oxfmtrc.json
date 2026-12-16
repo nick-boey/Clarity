@@ -3,6 +3,7 @@
   "printWidth": 120,
   "ignorePatterns": [
     "archive/**",
+    "packages/stewardship/evals/fixtures/**",
     "dist/**",
     "**/*.md",
     "**/*.mdx",

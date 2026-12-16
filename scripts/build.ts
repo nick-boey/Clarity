@@ -3,12 +3,13 @@
 //   dist/clarity.js     the command line, every package and the Site's server, as one file
 //   dist/web/app.js     the Site's front end, as one file for the browser
 //   dist/web/           the page and its styles
+//   dist/skills/        the Skills, with the few files the command line reads beside them
 //
 // Nothing inside this repository needs it: Node runs the .ts files as they are. It exists because
 // Node will not do that for a file under node_modules, which is where an installed Clarity lives.
 // rolldown makes one bundle for each entry point; `npm pack` and `npm publish` run this first.
 
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "rolldown";
 
@@ -49,3 +50,10 @@ let page = readFileSync(at("apps/site/web/index.html"), "utf8");
 page = replaceOnce(page, /[ \t]*<script type="importmap">.*?<\/script>\n/s, "");
 page = replaceOnce(page, /src="\/app\.ts"/, 'src="/app.js"');
 writeFileSync(at("dist/web/index.html"), page);
+
+// What the command line reads as it runs and cannot be bundled: the Skills it installs, what they
+// share, the standing instructions, and the description of the format that `clarity format` prints.
+cpSync(at("skills"), at("dist/skills"), { recursive: true });
+copyFileSync(at("packages/stewardship/ground-rules.md"), at("dist/ground-rules.md"));
+copyFileSync(at("packages/stewardship/standing-instructions.md"), at("dist/standing-instructions.md"));
+copyFileSync(at("docs/glossary-format.md"), at("dist/glossary-format.md"));
