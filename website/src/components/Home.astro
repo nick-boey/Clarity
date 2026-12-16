@@ -10,19 +10,19 @@ const map = base + "examples/clarity/";
 const install = ["npm install --save-dev clarity-ddd", "npx clarity skills install"];
 const words = "Set Clarity up in this repository.";
 const harnesses = [
-  { id: "claude-code", name: "Claude Code", run: install, then: "Then, in Claude Code:", ask: "/clarity-setup" },
+  { id: "claude-code", name: "Claude Code", run: install, lead: "Then, in Claude Code:", ask: "/clarity-setup" },
   {
     id: "claude-desktop",
     name: "Claude Desktop",
     run: install,
-    then: "Then open the repository in the Code tab:",
+    lead: "Then open the repository in the Code tab:",
     ask: "/clarity-setup",
   },
-  { id: "codex", name: "Codex", run: install, then: "Then, in Codex:", ask: "$clarity-setup" },
-  { id: "cursor", name: "Cursor", run: install, then: "Then, in the Agent chat:", ask: "/clarity-setup" },
-  { id: "copilot", name: "GitHub Copilot", run: install, then: "Then ask Copilot:", ask: words },
-  { id: "gemini", name: "Gemini CLI", run: install, then: "Then ask Gemini:", ask: words },
-  { id: "other", name: "Another agent", run: install, then: "Then ask your agent:", ask: words },
+  { id: "codex", name: "Codex", run: install, lead: "Then, in Codex:", ask: "$clarity-setup" },
+  { id: "cursor", name: "Cursor", run: install, lead: "Then, in the Agent chat:", ask: "/clarity-setup" },
+  { id: "copilot", name: "GitHub Copilot", run: install, lead: "Then ask Copilot:", ask: words },
+  { id: "gemini", name: "Gemini CLI", run: install, lead: "Then ask Gemini:", ask: words },
+  { id: "other", name: "Another agent", run: install, lead: "Then ask your agent:", ask: words },
   {
     id: "none",
     name: "No agent",
@@ -87,7 +87,7 @@ const harnesses = [
             ))}
             {h.ask && (
               <>
-                <p class="then"># {h.then}</p>
+                <p class="then"># {h.lead}</p>
                 <p>
                   <b aria-hidden="true">›</b> <span>{h.ask}</span>
                 </p>
