@@ -14,7 +14,7 @@
   "ignorePatterns": ["archive/**", "dist/**"],
   "overrides": [
     {
-      "files": ["**/*.test.ts"],
+      "files": ["**/*.test.ts", "**/*.browser.ts"],
       "rules": {
         "typescript/no-floating-promises": "off"
       }

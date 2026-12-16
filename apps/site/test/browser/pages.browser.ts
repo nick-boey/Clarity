@@ -1,0 +1,132 @@
+// Every page of the Site, drawn in a real browser for Clarity's own model and for the example
+// model. A page fails when it logs an error, when a request fails, or when a view cannot be drawn.
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { chromium } from "playwright";
+import type { Browser, BrowserContextOptions } from "playwright";
+import { EXAMPLE, ROOT, contextHash, openPage, scrollsSideways, startSite, termHash } from "./harness.ts";
+import type { RunningSite, Watched } from "./harness.ts";
+
+let browser: Browser;
+before(async () => {
+  browser = await chromium.launch();
+});
+after(() => browser.close());
+
+/** The pages that are the same for every model, and one context and one term of this model. */
+async function eachKindOfPage(site: RunningSite, watched: Watched, each: (hash: string) => Promise<void>) {
+  const term = site.model.terms.find((t) => t.relations.length > 0) ?? site.model.terms[0];
+  const pages: [hash: string, selector: string][] = [
+    ["#/", ".view.overview"],
+    [contextHash(term.context), ".view.context"],
+    [`${contextHash(term.context)}?view=sentences`, ".view.context"],
+    [termHash(term.id), ".view.term"],
+    [`${termHash(term.id)}?at=timeline`, ".view.term #timeline"],
+    ["#/review", ".view.review"],
+    [`#/search?q=${encodeURIComponent(term.name)}`, ".view.search-view .result"],
+    ["#/verbs", ".view.verbs"],
+    ["#/history", ".view.history"],
+  ];
+  for (const [hash, selector] of pages) {
+    await watched.show(hash, selector);
+    await each(hash);
+  }
+}
+
+for (const [name, dir] of [
+  ["Clarity's own model", ROOT],
+  ["the example model", EXAMPLE],
+] as const) {
+  describe(`the Site, showing ${name}`, () => {
+    let site: RunningSite;
+    before(async () => {
+      site = await startSite(dir);
+    });
+    after(() => site.stop());
+
+    const withPage = async (options: BrowserContextOptions, run: (watched: Watched) => Promise<void>) => {
+      const watched = await openPage(browser, site, options);
+      try {
+        await run(watched);
+        await watched.check("at the end");
+      } finally {
+        await watched.close();
+      }
+    };
+
+    test("the Context Map, Review, Verbs and Search draw without an error", () =>
+      withPage({}, async (watched) => {
+        const { page } = watched;
+        await watched.show("#/", ".view.overview");
+        assert.equal(await page.title(), `Context Map · ${site.model.name} · Clarity`);
+        // The Context Map is a diagram with one node for each context.
+        await page.waitForFunction(
+          (n) => document.querySelectorAll("#main svg.graph .node.context").length >= n,
+          site.model.contexts.length,
+        );
+        await watched.show("#/review", ".view.review");
+        await watched.show("#/verbs", ".view.verbs");
+        const term = site.model.terms[0];
+        await watched.show(`#/search?q=${encodeURIComponent(term.name)}`, ".view.search-view .result");
+        assert.ok((await page.locator(".result").first().innerText()).includes(term.name));
+        await watched.show("#/search?q=zzzz-no-such-word", ".view.search-view .empty");
+        await watched.show("#/no-such-page", ".view");
+        assert.match(await page.locator("#main h1").innerText(), /Nothing here/);
+      }));
+
+    test("every context draws, as a glossary and as sentences", () =>
+      withPage({}, async (watched) => {
+        for (const context of site.model.contexts) {
+          await watched.show(contextHash(context.id), ".view.context");
+          assert.equal(await watched.page.title(), `${context.name} · ${site.model.name} · Clarity`);
+          await watched.show(`${contextHash(context.id)}?view=sentences`, ".view.context");
+        }
+      }));
+
+    test("every term draws, with its Timeline", () =>
+      withPage({}, async (watched) => {
+        assert.ok(site.model.terms.length > 50);
+        for (const term of site.model.terms) {
+          await watched.show(termHash(term.id), ".view.term #timeline");
+          // The heading is the name, and under it the kind of term.
+          const [heading] = (await watched.page.locator("#main h1").first().innerText()).split("\n");
+          assert.equal(heading, term.name);
+        }
+        // Following the link to a Timeline lands on it.
+        const term = site.model.terms[0];
+        await watched.show(`${termHash(term.id)}?at=timeline`, ".view.term #timeline");
+        assert.match(await watched.page.locator("#timeline").innerText(), /^Timeline/);
+      }));
+
+    test("the History lists the Revisions read from Git", () =>
+      withPage({}, async (watched) => {
+        await watched.show("#/history", ".view.history");
+        // Both models are in this repository, so there is a History, however little of it was fetched.
+        assert.match(await watched.page.locator(".view.history .lede").innerText(), /^\d+ Revisions? on /);
+        assert.ok(await watched.page.locator(".view.history h2", { hasText: "Revisions" }).count());
+      }));
+
+    test("every kind of page draws in the dark scheme", () =>
+      withPage({ colorScheme: "dark" }, async (watched) => {
+        const light = (colour: string): number => {
+          const [r, g, b] = (colour.match(/\d+/g) ?? []).map(Number);
+          return (r + g + b) / 3;
+        };
+        await eachKindOfPage(site, watched, async (hash) => {
+          const { background, ink } = await watched.page.evaluate(() => ({
+            background: getComputedStyle(document.body).backgroundColor,
+            ink: getComputedStyle(document.body).color,
+          }));
+          assert.ok(light(background) < 60 && light(ink) > 180, `${hash}: ${ink} on ${background} is not dark`);
+        });
+      }));
+
+    test("every kind of page fits a narrow window, 640 px wide", () =>
+      withPage({ viewport: { width: 640, height: 900 } }, async (watched) => {
+        await eachKindOfPage(site, watched, async (hash) => {
+          assert.equal(await scrollsSideways(watched.page), false, `${hash} scrolls sideways at 640 px`);
+        });
+      }));
+  });
+}
