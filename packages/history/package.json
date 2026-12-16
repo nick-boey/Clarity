@@ -1,0 +1,17 @@
+{
+  "name": "@clarity/history",
+  "version": "0.0.0",
+  "private": true,
+  "description": "History: how a model has changed over time, read from the commits that changed its files.",
+  "type": "module",
+  "exports": {
+    ".": "./src/history.ts",
+    "./changes": "./src/changes.ts"
+  },
+  "dependencies": {
+    "@clarity/model": "*"
+  },
+  "devDependencies": {
+    "@clarity/authoring": "*"
+  }
+}

@@ -1,11 +1,11 @@
-// The clarity command line. It is given a Translator's `load` and the directory a model lives in;
+// The clarity command line. It is given a Translator and the directory a model lives in;
 // every command here works on the Clarity Domain Model and never on the files.
 
 import { readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { check } from "@clarity/checking";
 import { findTerms, index, verbs } from "@clarity/model";
-import type { Context, Finding, Load, Model, Severity, Term } from "@clarity/model";
+import type { Context, Finding, Model, Severity, Term, Translator } from "@clarity/model";
 import {
   contextMapMermaid,
   contextRelationshipSentence,
@@ -13,6 +13,7 @@ import {
   termCard,
   termGraphMermaid,
 } from "@clarity/viewing";
+import { compareCommand, historyCommand, telling, timelineCommand } from "./history.ts";
 
 const HELP = `Usage: clarity <command> [options]
 
@@ -27,9 +28,16 @@ const HELP = `Usage: clarity <command> [options]
   mermaid [context|map]      A Mermaid diagram drawn from the model.
   stats                      Sizes: files, lines, terms, relations.
   export                     The whole model as JSON (docs/model.md).
+  history [--changes]        Every commit that changed the model, newest first, and what it changed.
+  timeline <name>            How one term has changed, commit by commit, whatever it was called.
+  compare [from] [to]        What differs between two commits, or between a commit and the files now.
   serve [--port 4600]        The local site, reloading when a model file changes.
 
   --model <dir>              Read the model from this directory, not the current one.
+  --branch <name>            history, timeline: follow this branch, not the one checked out.
+  --rebuild                  history: forget what was kept and read every commit again.
+  --limit <n>                history: show only the newest n commits.
+  --base <branch>            compare: start from where the commit left this branch.
 `;
 
 /** What a format-specific command is given. */
@@ -50,10 +58,8 @@ export interface CommandContext {
 export type Command = (context: CommandContext) => Promise<number | void>;
 
 export interface CliOptions {
-  /** The name of the Authored Format, shown in output. */
-  format: string;
-  /** The Translator. */
-  load: Load;
+  /** The Translator of the Authored Format the model is written in. */
+  translator: Translator;
   /** Where the model's files live. */
   modelDir: string;
   argv?: string[];
@@ -82,19 +88,23 @@ function walk(dir: string): string[] {
 
 /** Run one command. It gives the exit code, or nothing when the command keeps running. */
 export async function runCli({
-  format,
-  load,
+  translator,
   modelDir,
   argv = process.argv.slice(2),
   commands = {},
 }: CliOptions): Promise<number | undefined> {
+  const { format, load } = translator;
   const [command, ...rest] = argv;
   const flags = new Set(rest.filter((a) => a.startsWith("--")));
   const option = (name: string, short?: string): string | undefined => {
     const i = rest.findIndex((a) => a === `--${name}` || (short && a === `-${short}`));
     return i >= 0 ? rest[i + 1] : undefined;
   };
-  const optionValues = new Set([option("port"), option("context", "c"), option("model")].filter(Boolean));
+  const optionValues = new Set(
+    [option("port"), option("context", "c"), option("model"), option("branch"), option("limit"), option("base")].filter(
+      Boolean,
+    ),
+  );
   const modelOption = option("model");
   if (modelOption) modelDir = resolve(modelOption);
   const args = rest.filter((a) => !a.startsWith("-") && !optionValues.has(a));
@@ -125,7 +135,14 @@ export async function runCli({
   const extra = Object.hasOwn(commands, command) ? commands[command] : undefined;
   if (extra) return (await extra({ model, diagnostics, args, flags, argv: rest, modelDir, print })) ?? 0;
 
+  const past = { translator, modelDir, model, args, flags, option, print };
   switch (command) {
+    case "history":
+      return telling(() => historyCommand(past));
+    case "timeline":
+      return telling(() => timelineCommand(past));
+    case "compare":
+      return telling(() => compareCommand(past));
     case "lint": {
       if (json) {
         print(JSON.stringify(diagnostics, null, 2));

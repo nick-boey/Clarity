@@ -192,8 +192,31 @@ export interface Translated {
   formatVersion?: string;
 }
 
-/** A Translator: reads the files of one Authored Format below `dir`. */
+/** Reads the files of one Authored Format below `dir`. */
 export type Load = (dir: string) => Promise<Translated>;
+
+/**
+ * The files a model is read from, wherever they are kept: a directory on disk, or the files of
+ * one commit. Paths are relative to the model's directory, with "/" between their parts.
+ */
+export interface ModelFiles {
+  /** The paths of the files that hold the model, in order. */
+  paths(): string[];
+  /** The text of one file, or null when there is no such file. */
+  read(path: string): string | null;
+}
+
+/** A Translator: the reader of one Authored Format. */
+export interface Translator {
+  /** The name of the Authored Format. */
+  format: string;
+  /** Reads the model kept below a directory on disk. */
+  load: Load;
+  /** Reads the model kept in any set of files. */
+  read: (files: ModelFiles) => Promise<Translated>;
+  /** Whether a path is one of the files this format keeps a model in. */
+  holdsModel: (path: string) => boolean;
+}
 
 export interface Normalised {
   model: Model;

@@ -1,0 +1,284 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { translator } from "@clarity/authoring";
+import { compareRevisions, memoryStore, openHistory } from "../src/history.ts";
+import type { History, HistoryStore, Lineage, StoredRevision } from "../src/history.ts";
+
+const MAP = `---
+glossary-format: 1
+---
+
+# Shipping
+
+Moving cargo.
+
+## Contexts
+
+- [Routing](routing/GLOSSARY.md) \`routing\` (core)
+- [Voyages](voyages/GLOSSARY.md) \`voyages\` (supporting)
+
+## Relationships
+
+- **Voyages → Routing** (customer-supplier): Voyages.
+`;
+const glossary = (title: string, terms: string[]): string =>
+  `# ${title}\n\nA context.\n\n## Language\n\n### Things\n\n${terms.join("\n\n")}\n`;
+const ITINERARY = "**Itinerary**: A way from one place to another.\n- _has_: one or more **Stretch**";
+const STRETCH = "**Stretch**: One part of a journey.";
+const VOYAGE = "**Voyage**: One sailing of a ship.";
+
+/** A repository in a new directory, with what a test needs to write files and make commits in it. */
+function repository(inside = "") {
+  const root = mkdtempSync(join(tmpdir(), "clarity-history-"));
+  const dir = join(root, inside);
+  const git = (...args: string[]): string =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_AUTHOR_NAME: "Ada",
+        GIT_AUTHOR_EMAIL: "ada@example.com",
+        GIT_COMMITTER_NAME: "Ada",
+        GIT_COMMITTER_EMAIL: "ada@example.com",
+      },
+    }).trim();
+  const write = (files: Record<string, string | null>): void => {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      if (text === null) rmSync(join(dir, path));
+      else writeFileSync(join(dir, path), text);
+    }
+  };
+  const commit = (subject: string, files: Record<string, string | null> = {}): string => {
+    write(files);
+    git("add", "-A");
+    git("commit", "--quiet", "--allow-empty", "-m", subject);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "--quiet", "-b", "main");
+  return { root, dir, git, write, commit };
+}
+
+const routing = (...terms: string[]): Record<string, string> => ({ "routing/GLOSSARY.md": glossary("Routing", terms) });
+const start = (repo: ReturnType<typeof repository>): string =>
+  repo.commit("Start the model", {
+    "GLOSSARY-MAP.md": MAP,
+    ...routing(ITINERARY, STRETCH),
+    "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE]),
+  });
+const open = (
+  repo: ReturnType<typeof repository>,
+  store: HistoryStore = memoryStore(),
+  rebuild = false,
+): Promise<History> => openHistory({ dir: repo.dir, translator, store, rebuild });
+const kinds = (revision: StoredRevision): string[] => revision.changes.map((c) => c.kind);
+const lineage = (history: History, name: string): Lineage => {
+  const found = [...history.lineages.values()].find((l) => l.name === name);
+  assert.ok(found, `no lineage is called ${name}`);
+  return found;
+};
+const told = (l: Lineage): string[] => l.changes.map((c) => `${c.commit.subject}: ${c.change.kind}`);
+
+test("each commit that changed the model is a revision, with what it changed and who made it", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit("Write a README", { "README.md": "Hello.\n" });
+  repo.commit("Accept a quantity", routing(ITINERARY.replace("one or more", "any number of"), STRETCH));
+  const history = await open(repo);
+  assert.deepEqual(
+    history.revisions.map((r) => r.commit.subject),
+    ["Start the model", "Accept a quantity"],
+  );
+  assert.equal(history.revisions[0].commit.author, "Ada");
+  assert.deepEqual(
+    kinds(history.revisions[0]).filter((k) => k !== "context-map-changed"),
+    ["term-added", "relation-added", "term-added", "term-added"],
+  );
+  assert.deepEqual(kinds(history.revisions[1]), ["quantity-changed"]);
+  assert.equal(history.lineages.size, 3);
+});
+
+test("a lineage follows a term through a rename, and renaming adds no relations", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit("Call it a Leg", routing(ITINERARY.replace("Stretch", "Leg"), STRETCH.replace("Stretch", "Leg")));
+  const history = await open(repo);
+  assert.deepEqual(kinds(history.revisions[1]), ["term-renamed"]);
+  const leg = lineage(history, "Leg");
+  assert.deepEqual(leg.names, ["Stretch", "Leg"]);
+  assert.equal(leg.term, "routing/leg");
+  assert.equal(history.lineageOf.get("routing/leg"), leg.id);
+  assert.deepEqual(told(leg), ["Start the model: term-added", "Call it a Leg: term-renamed"]);
+  // The relation is one relation still: it runs between the same two lineages.
+  assert.deepEqual(told(lineage(history, "Itinerary")), [
+    "Start the model: term-added",
+    "Start the model: relation-added",
+  ]);
+});
+
+test("an unreadable revision is passed over, and what changed across it falls to the next one read", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit("Lose a glossary", { "voyages/GLOSSARY.md": null });
+  repo.commit("Put it back, with a ship", {
+    "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE, "**Ship**: A vessel."]),
+  });
+  const history = await open(repo);
+  assert.deepEqual(
+    history.revisions.map((r) => r.unreadable ?? false),
+    [false, true, false],
+  );
+  assert.match(history.revisions[1].reason ?? "", /there is no such file/);
+  assert.deepEqual(kinds(history.revisions[2]), ["term-added"]);
+});
+
+test("catching up reads only the commits made since, and gives what reading them all again gives", async () => {
+  const repo = repository();
+  start(repo);
+  const store = memoryStore();
+  assert.equal((await open(repo, store)).read, 1);
+  repo.commit("Call it a Leg", routing(ITINERARY.replace("Stretch", "Leg"), STRETCH.replace("Stretch", "Leg")));
+  repo.commit("Drop the Itinerary", routing("**Leg**: One part of a journey."));
+  repo.commit("Bring in a Segment", routing("**Segment**: A piece of a route between two ports."));
+  repo.commit("Say what it was", routing("**Segment**: A piece of a route between two ports.\n- _Renamed from_: Leg"));
+  const caughtUp = await open(repo, store);
+  assert.equal(caughtUp.read, 4);
+  assert.equal(caughtUp.rebuilt, false);
+  assert.equal((await open(repo, store)).read, 0);
+  const again = await open(repo, store, true);
+  assert.equal(again.rebuilt, true);
+  assert.deepEqual(again.revisions, caughtUp.revisions);
+  assert.deepEqual([...again.lineages], [...caughtUp.lineages]);
+  // One more commit on top of a store that was only replayed, not read: the lineages still hold.
+  repo.commit(
+    "Accept it",
+    routing("**Segment**: A piece of a route between two ports.\n- _Renamed from_: Leg\n- _Kind_: value"),
+  );
+  const later = await open(repo, store);
+  assert.deepEqual(later.revisions, (await open(repo, memoryStore())).revisions);
+});
+
+test("a Former Name written later joins the two lineages after the fact", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit(
+    "Bring in a Segment",
+    routing(ITINERARY.replace("Stretch", "Segment"), "**Segment**: A piece of a route."),
+  );
+  const apart = await open(repo);
+  assert.equal(lineage(apart, "Stretch").term, null);
+  assert.notEqual(lineage(apart, "Stretch").id, lineage(apart, "Segment").id);
+  repo.commit(
+    "Say what it was",
+    routing(ITINERARY.replace("Stretch", "Segment"), "**Segment**: A piece of a route.\n- _Renamed from_: Stretch"),
+  );
+  const joined = await open(repo);
+  const segment = lineage(joined, "Segment");
+  assert.deepEqual(segment.names, ["Stretch", "Segment"]);
+  assert.deepEqual(told(segment), [
+    "Start the model: term-added",
+    "Bring in a Segment: term-removed",
+    "Bring in a Segment: term-added",
+    "Say what it was: term-amended",
+  ]);
+  assert.equal(joined.lineageOf.get("routing/segment"), segment.id);
+  assert.equal([...joined.lineages.values()].filter((l) => l.names.includes("Stretch")).length, 1);
+});
+
+test("the mainline takes the first parent, so a merged branch's changes appear once, at the merge", async () => {
+  const repo = repository();
+  start(repo);
+  repo.git("checkout", "--quiet", "-b", "ships");
+  repo.commit("Add a ship", { "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE, "**Ship**: A vessel."]) });
+  repo.commit("Add a port", {
+    "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE, "**Ship**: A vessel.", "**Port**: A harbour."]),
+  });
+  repo.git("checkout", "--quiet", "main");
+  repo.commit("Write a README", { "README.md": "Hello.\n" });
+  repo.git("merge", "--quiet", "--no-ff", "-m", "Merge ships", "ships");
+  const history = await open(repo);
+  assert.deepEqual(
+    history.revisions.map((r) => r.commit.subject),
+    ["Start the model", "Merge ships"],
+  );
+  assert.deepEqual(kinds(history.revisions[1]), ["term-added", "term-added"]);
+  const onBranch = await openHistory({ dir: repo.dir, translator, store: memoryStore(), branch: "ships" });
+  assert.deepEqual(
+    onBranch.revisions.map((r) => r.commit.subject),
+    ["Start the model", "Add a ship", "Add a port"],
+  );
+});
+
+test("a store whose checkpoint was rewritten away is rebuilt", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit("Call it a Leg", routing(ITINERARY.replace("Stretch", "Leg"), STRETCH.replace("Stretch", "Leg")));
+  const store = memoryStore();
+  await open(repo, store);
+  repo.git("commit", "--quiet", "--amend", "-m", "Call it a Leg, said better");
+  const history = await open(repo, store);
+  assert.equal(history.rebuilt, true);
+  assert.deepEqual(
+    history.revisions.map((r) => r.commit.subject),
+    ["Start the model", "Call it a Leg, said better"],
+  );
+});
+
+test("by default the store is a file among Git's own, and a damaged one is rebuilt", async () => {
+  const repo = repository("docs/model");
+  start(repo);
+  const first = await openHistory({ dir: repo.dir, translator });
+  assert.equal(first.revisions.length, 1);
+  const path = join(repo.root, ".git", "clarity", "history-docs-model-main.jsonl");
+  assert.ok(existsSync(path));
+  assert.equal(repo.git("status", "--porcelain"), "");
+  const second = await openHistory({ dir: repo.dir, translator });
+  assert.equal(second.read, 0);
+  assert.deepEqual(second.revisions, first.revisions);
+  writeFileSync(path, "not what was written\n");
+  const third = await openHistory({ dir: repo.dir, translator });
+  assert.equal(third.rebuilt, true);
+  assert.deepEqual(third.revisions, first.revisions);
+});
+
+test("a revision comparison compares two commits directly, or a commit with the working copy", async () => {
+  const repo = repository();
+  const first = start(repo);
+  repo.commit("Add a ship", { "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE, "**Ship**: A vessel."]) });
+  repo.commit("Take it away again", { "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE]) });
+  const across = await compareRevisions({ dir: repo.dir, translator, from: first, to: "HEAD" });
+  assert.deepEqual(across.changes, []);
+  repo.write(routing(ITINERARY, STRETCH, "**Port**: A harbour."));
+  const uncommitted = await compareRevisions({ dir: repo.dir, translator });
+  assert.equal(uncommitted.to.commit, null);
+  assert.deepEqual(
+    uncommitted.changes.map((c) => c.kind),
+    ["term-added"],
+  );
+  repo.git("checkout", "--quiet", "-b", "ports");
+  repo.commit("Add a port");
+  repo.git("checkout", "--quiet", "main");
+  repo.commit("Add a ship again", { "voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE, "**Ship**: A vessel."]) });
+  const branch = await compareRevisions({ dir: repo.dir, translator, base: "main", to: "ports" });
+  assert.equal(branch.from.commit?.subject, "Take it away again");
+  assert.deepEqual(
+    branch.changes.map((c) => c.kind),
+    ["term-added"],
+  );
+  repo.write({ "GLOSSARY-MAP.md": MAP.replace("glossary-format: 1", "glossary-format: 9") });
+  const broken = await compareRevisions({ dir: repo.dir, translator });
+  assert.equal(broken.to.unreadable, true);
+  assert.deepEqual(broken.changes, []);
+});
+
+test("outside a repository there is no history, and it says so", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "clarity-nowhere-"));
+  await assert.rejects(openHistory({ dir, translator }), /not inside a Git repository/);
+});

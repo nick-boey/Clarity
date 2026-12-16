@@ -18,8 +18,8 @@
 // in glossary-md.ts. This file gives the keys their meaning and reports what only this
 // format can get wrong.
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import type {
   Finding,
   RawContext,
@@ -28,8 +28,10 @@ import type {
   RawModel,
   RawRelation,
   RawTerm,
+  ModelFiles,
   Severity,
   Translated,
+  Translator,
 } from "@clarity/model";
 import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
@@ -750,17 +752,50 @@ export function proseRelationships(
   return found;
 }
 
-function findGlossaries(dir: string, root: string = dir): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir).toSorted()) {
-    if (name === "node_modules" || name.startsWith(".")) continue;
-    const path = join(dir, name);
-    // A directory with a map of its own holds another model, and is left to that map.
-    if (statSync(path).isDirectory()) {
-      if (!existsSync(join(path, MAP_FILE))) out.push(...findGlossaries(path, root));
-    } else if (name === GLOSSARY_FILE) out.push(relative(root, path).split(sep).join("/"));
-  }
-  return out;
+/** Whether a path is one of the files the Glossary Format keeps a model in. */
+export function holdsModel(path: string): boolean {
+  const parts = path.split("/");
+  const name = parts.at(-1);
+  if (name !== GLOSSARY_FILE && name !== MAP_FILE) return false;
+  return !parts.slice(0, -1).some((part) => part === "node_modules" || part.startsWith("."));
+}
+
+/** The model files below a directory on disk. */
+export function filesOnDisk(dir: string): ModelFiles {
+  const walk = (at: string, prefix: string): string[] => {
+    const out: string[] = [];
+    for (const name of readdirSync(at).toSorted()) {
+      if (name === "node_modules" || name.startsWith(".")) continue;
+      const path = join(at, name);
+      if (statSync(path).isDirectory()) out.push(...walk(path, `${prefix}${name}/`));
+      else if (holdsModel(`${prefix}${name}`)) out.push(`${prefix}${name}`);
+    }
+    return out;
+  };
+  return {
+    paths: () => walk(dir, ""),
+    read: (path) => {
+      try {
+        return readFileSync(join(dir, path), "utf8");
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+/** The glossaries among the files, leaving out those under a directory that has a map of its own. */
+function findGlossaries(paths: string[]): string[] {
+  // A directory with a map of its own holds another model, and is left to that map.
+  const nested = paths
+    .filter((p) => p !== MAP_FILE && p.endsWith(`/${MAP_FILE}`))
+    .map((p) => p.slice(0, -MAP_FILE.length));
+  return paths.filter(
+    (p) =>
+      (p === GLOSSARY_FILE || p.endsWith(`/${GLOSSARY_FILE}`)) &&
+      holdsModel(p) &&
+      !nested.some((dir) => p.startsWith(dir)),
+  );
 }
 
 function unknownMapSections(text: string, file: string, diagnostics: Finding[]): void {
@@ -904,8 +939,8 @@ function leftOut(text: string, diagnostics: Finding[]): string[] {
  * The text of a glossary with its front matter set aside. A glossary may have front matter for
  * other tools to read; the format version is not stated there, and is reported when it is.
  */
-function glossaryText(path: string, file: string, diagnostics: Finding[]): string {
-  const front = readFrontMatter(readFileSync(path, "utf8"), file);
+function glossaryText(raw: string, file: string, diagnostics: Finding[]): string {
+  const front = readFrontMatter(raw, file);
   diagnostics.push(...front.diagnostics);
   const version = front.entries.get(FORMAT_VERSION_KEY);
   if (version) {
@@ -920,7 +955,13 @@ function glossaryText(path: string, file: string, diagnostics: Finding[]): strin
   return front.body;
 }
 
+/** Read the model kept below a directory on disk. */
 export async function load(dir: string): Promise<Loaded> {
+  return read(filesOnDisk(dir));
+}
+
+/** Read the model kept in any set of files: a directory on disk, or the files of one commit. */
+export async function read(source: ModelFiles): Promise<Loaded> {
   const diagnostics: Finding[] = [];
   const model: ReadModel = {
     name: undefined,
@@ -930,14 +971,14 @@ export async function load(dir: string): Promise<Loaded> {
     contextRelationships: [],
     terms: [],
   };
-  const glossaries = findGlossaries(dir);
-  const mapPath = join(dir, MAP_FILE);
+  const glossaries = findGlossaries(source.paths());
+  const mapText = source.read(MAP_FILE);
   let listed: ListedContext[];
   let excluded: string[] = [];
   let formatVersion = FORMAT_VERSIONS[0];
 
-  if (existsSync(mapPath)) {
-    const front = readFrontMatter(readFileSync(mapPath, "utf8"), MAP_FILE);
+  if (mapText !== null) {
+    const front = readFrontMatter(mapText, MAP_FILE);
     const text = front.body;
     const map = parseGlossaryMap(text, MAP_FILE);
     diagnostics.push(...front.diagnostics, ...map.diagnostics);
@@ -1010,9 +1051,9 @@ export async function load(dir: string): Promise<Loaded> {
       continue;
     }
     seenIds.set(entry.id, entry);
-    const path = join(dir, entry.path);
+    const raw = source.read(entry.path);
     let text: string | null = null;
-    if (existsSync(path) && statSync(path).isFile()) text = glossaryText(path, entry.path, diagnostics);
+    if (raw !== null) text = glossaryText(raw, entry.path, diagnostics);
     else
       diagnostics.push({
         severity: "error",
@@ -1103,10 +1144,7 @@ export async function load(dir: string): Promise<Loaded> {
   return {
     ...finish(model, diagnostics),
     formatVersion,
-    files: [
-      ...(existsSync(mapPath) ? [MAP_FILE] : []),
-      ...files.filter((f) => f.text !== null).map((f) => f.entry.path),
-    ],
+    files: [...(mapText !== null ? [MAP_FILE] : []), ...files.filter((f) => f.text !== null).map((f) => f.entry.path)],
   };
 }
 
@@ -1141,3 +1179,6 @@ export async function loadFile(path: string): Promise<LoadedFile> {
   checkProse(glossary.sections, file, id, model, diagnostics);
   return { ...finish(model, diagnostics), sections: glossary.sections, text };
 }
+
+/** The Translator for the Glossary Format. */
+export const translator: Translator = { format: FORMAT, load, read, holdsModel };

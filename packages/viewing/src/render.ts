@@ -2,6 +2,7 @@
 // The central idea: every relation can be read back as a sentence a domain expert can dispute.
 
 import { SEPARATE_WAYS, SYMMETRIC_PATTERNS, index } from "@clarity/model";
+import type { ModelChange, RelationRef } from "@clarity/history/changes";
 import type { ContextRelationship, Model, Relation, Term } from "@clarity/model";
 
 /** One piece of a sentence. A piece that names a term or an end of a relationship says which. */
@@ -289,4 +290,61 @@ export function contextRelationshipSentenceParts(model: Model, r: ContextRelatio
   if (cursor < head.length) parts.push({ text: head.slice(cursor) });
   if (what) parts.push({ text: what, description: true });
   return parts;
+}
+
+/** A Relation as a change tells of it, read back: "Itinerary has one or more Leg". */
+function relationRead(name: string, relation: RelationRef, label = relation.label): string {
+  if (relation.type === "is-a") return `${name} is a kind of ${relation.targetName}`;
+  if (relation.type === "state-of") return `${name} is a state of ${relation.targetName}`;
+  const quantity = relation.cardinality ? CARDINALITY_WORDS[relation.cardinality] : undefined;
+  return [name, label ?? relation.type, quantity, relation.targetName].filter(Boolean).join(" ");
+}
+
+const MAP_SUBJECTS: Record<string, string> = {
+  model: "The model",
+  context: "The context",
+  "external-system": "The external system",
+  relationship: "The relationship",
+};
+
+/**
+ * One Model Change as a sentence: "Leg was renamed from Stretch." `contextName` gives the name of
+ * a context from its id; without it the id is shown.
+ */
+export function changeSentence(change: ModelChange, contextName: (id: string) => string = (id) => id): string {
+  const quantity = (cardinality: string | null): string =>
+    cardinality ? (CARDINALITY_WORDS[cardinality] ?? cardinality) : "no quantity";
+  switch (change.kind) {
+    case "term-added":
+      return `${change.name} was added to ${contextName(change.context)}.`;
+    case "term-removed":
+      return `${change.name} was removed from ${contextName(change.context)}.`;
+    case "term-renamed":
+      return `${change.to} was renamed from ${change.from}.`;
+    case "term-moved":
+      return `${change.name} was moved from ${contextName(change.from)} to ${contextName(change.to)}.`;
+    case "term-redefined":
+      return `${change.name} was redefined.`;
+    case "status-changed":
+      return `${change.name} went from ${change.from} to ${change.to}.`;
+    case "term-amended":
+      return `${change.name} was amended: ${change.fields
+        .map((f) => `${f.field} ${f.from ? `"${f.from}"` : "none"} → ${f.to ? `"${f.to}"` : "none"}`)
+        .join("; ")}.`;
+    case "relation-added":
+      return `"${relationRead(change.name, change.relation)}" was added.`;
+    case "relation-removed":
+      return `"${relationRead(change.name, change.relation)}" was removed.`;
+    case "relation-reworded":
+      return `"${relationRead(change.name, change.relation, change.from)}" now reads "${relationRead(change.name, change.relation)}".`;
+    case "quantity-changed":
+      return `"${relationRead(change.name, { ...change.relation, cardinality: undefined })}" went from ${quantity(change.from)} to ${quantity(change.to)}.`;
+    case "context-map-changed": {
+      const subject = change.what === "model" ? MAP_SUBJECTS.model : `${MAP_SUBJECTS[change.what]} ${change.subject}`;
+      if (change.change !== "changed") return `${subject} was ${change.change}.`;
+      return `${subject} changed its ${(change.fields ?? []).map((f) => f.field).join(" and ")}.`;
+    }
+    default:
+      return "";
+  }
 }

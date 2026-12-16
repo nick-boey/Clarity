@@ -8,6 +8,7 @@
     ".": "./src/render.ts"
   },
   "dependencies": {
+    "@clarity/history": "*",
     "@clarity/model": "*"
   }
 }

@@ -78,7 +78,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: event
 - _Is a_: **Model Change**
 
-**Term Amended**: Anything else about a **Term** changed: its **Kind**, its **Group**, its **Avoided Word**s or its **Replacement**.
+**Term Amended**: Anything else about a **Term** changed: its **Kind**, its **Group**, its **Avoided Word**s, its **Former Name**s or its **Replacement**.
 - _Kind_: event
 - _Is a_: **Model Change**
 
@@ -100,7 +100,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: event
 - _Is a_: **Model Change**
 
-**Context Map Changed**: A **Bounded Context**, an **External System** or a **Context Relationship** added, removed or changed.
+**Context Map Changed**: A **Bounded Context**, an **External System** or a **Context Relationship** added, removed or changed, or the **Domain Model** itself given a new name or summary.
 - _Kind_: event
 - _Is a_: **Model Change**
 

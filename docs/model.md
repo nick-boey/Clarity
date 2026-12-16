@@ -112,12 +112,28 @@ For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the
 
 ## What a Translator hands over
 
-A Translator is a module that exports one function:
+A Translator reads one Authored Format. It is an object of four parts:
 
-```js
-/** @returns {Promise<{ model: RawModel, diagnostics: Finding[], files?: string[] }>} */
-export async function load(dir) { … }
+```ts
+export interface Translator {
+  /** The name of the Authored Format. */
+  format: string;
+  /** Reads the model kept below a directory on disk. */
+  load: (dir: string) => Promise<Translated>;
+  /** Reads the model kept in any set of files: a directory, or the files of one commit. */
+  read: (files: ModelFiles) => Promise<Translated>;
+  /** Whether a path is one of the files this format keeps a model in. */
+  holdsModel: (path: string) => boolean;
+}
+
+interface Translated {
+  model: RawModel;
+  diagnostics: Finding[];
+  files?: string[];
+}
 ```
+
+`read` and `holdsModel` are what let [History](history.md) read the model as it stood at any commit, without checking the commit out.
 
 The raw model is the shape above with three relaxations, so that a Translator stays small:
 

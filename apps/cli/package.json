@@ -13,6 +13,7 @@
   "dependencies": {
     "@clarity/authoring": "*",
     "@clarity/checking": "*",
+    "@clarity/history": "*",
     "@clarity/model": "*",
     "@clarity/site": "*",
     "@clarity/viewing": "*"
