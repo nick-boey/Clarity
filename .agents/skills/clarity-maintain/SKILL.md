@@ -160,7 +160,7 @@ Only on a Domain Owner's direct instruction. Prefer deprecating: a Deprecated te
 ## 4. Check your work
 
 1. `clarity lint`. Compare it with the baseline. Nothing new may remain.
-2. `clarity comparison --base main` (name the branch your work will join, if it is not `main`). It lists every change to the model since your branch left that one. Read every line. Each must be a change you were asked for, a term you Proposed, or what follows from one of those: a rename also shows every definition that names the term as redefined. Anything else is an accident: undo it.
+2. `clarity comparison --base main` (name the branch your work will join, if it is not `main`). It lists every change to the model since your branch left that one. Read every line. Each must be a change you were asked for, or a term you Proposed. Anything else is an accident: undo it.
 3. Read your own words. Check the commit message, the code you named and your report against the Avoided Words of the contexts you touched.
 
 Commit as the repository's own rules say. Keep the change to the model in a commit of its own where you can, so that the History reads cleanly.

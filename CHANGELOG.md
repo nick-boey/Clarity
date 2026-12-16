@@ -24,3 +24,4 @@ Glossary Format: 1
 - A Context Relationship may have the pattern `unknown`, reported as a Warning until one is chosen.
 - `clarity format` prints the Glossary Format in full.
 - A word such as `extends` is read as a Verb when its line reads as a Relation. It is reported as a slip in a Reserved Key only when the line cannot be read as one.
+- A Definition, or a description in the Context Map, that differs only by the name of a renamed Term is no longer reported as changed.

@@ -123,14 +123,9 @@ test("clarity rename leaves a model that lints clean and a History with one Term
   repo.git("commit", "--quiet", "-m", "Call a Leg a Passage");
   const history = await openHistory({ dir: repo.dir, translator, store: memoryStore() });
   const changes = history.revisions.at(-1)?.changes ?? [];
-  // One Term Renamed, the Former Name that says so, and the two definitions that mention the term
-  // by its new name. No term is added or removed, and no relation.
-  assert.deepEqual(changes.map((c) => c.kind).toSorted(), [
-    "term-amended",
-    "term-redefined",
-    "term-redefined",
-    "term-renamed",
-  ]);
+  // One Term Renamed and the Former Name that says so. The definitions that mention the term by
+  // its new name are not redefined. No term is added or removed, and no relation.
+  assert.deepEqual(changes.map((c) => c.kind).toSorted(), ["term-amended", "term-renamed"]);
   const renamed = changes.find((c) => c.kind === "term-renamed");
   assert.ok(renamed?.kind === "term-renamed");
   assert.equal(renamed.from, "Leg");
