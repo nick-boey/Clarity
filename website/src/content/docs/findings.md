@@ -29,6 +29,10 @@ Two map entries use the same ID, for example `routing`. Give each context its ow
 
 The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring version 1.
 
+### unknown-check
+
+The map's front matter asks for a Check that does not exist, such as `checks: avoided-word`. Correct the name; the message lists the Checks there are. `clarity check` reports this, not `clarity lint`.
+
 ### format-version-misplaced
 
 The version appears below the map title or inside a glossary. Put `glossary-format: 1` between two lines of `---` at the very top of the map and remove the other declaration.

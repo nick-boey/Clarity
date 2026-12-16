@@ -22,7 +22,7 @@ export default defineConfig({
       sidebar: [
         { label: "Guides", items: ["getting-started", "adopting", "skills"] },
         { label: "Glossary format", items: ["format", "relations", "spec/glossary-format"] },
-        { label: "Reference", items: ["commands", "findings", "history", "spec/model", "spec/history"] },
+        { label: "Reference", items: ["commands", "findings", "history", "spec/model", "spec/history", "spec/checks"] },
         {
           label: "Examples",
           items: [

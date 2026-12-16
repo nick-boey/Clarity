@@ -257,6 +257,22 @@ export interface RawModel {
   terms?: RawTerm[];
 }
 
+/** The code that the language of one context applies to: a directory, and everything below it. */
+export interface ContextScope {
+  /** The id of the context. */
+  context: string;
+  /** The directory, relative to the model's directory, with "/" between its parts. "" is the model's directory itself. */
+  dir: string;
+}
+
+/** A Check that the model's files ask to be run, by name, with whatever they say about how. */
+export interface CheckAsked {
+  check: string;
+  /** What the files say about how to run it, as they wrote it. The Check gives each option its meaning. */
+  options: Record<string, string>;
+  source?: Source;
+}
+
 /** What a Translator's `load` returns. */
 export interface Translated {
   model: RawModel;
@@ -264,6 +280,12 @@ export interface Translated {
   /** The files that were read, relative to the model's directory. */
   files?: string[];
   formatVersion?: string;
+  /** The Context Scope of each context, for a Check to know which code to hold to which words. */
+  scopes?: ContextScope[];
+  /** The Checks the model's files ask for. None are run unless asked for. */
+  checks?: CheckAsked[];
+  /** Paths below the model's directory that are no part of it, and that no Check should read. */
+  leftOut?: string[];
 }
 
 /** Reads the files of one Authored Format below `dir`. */
