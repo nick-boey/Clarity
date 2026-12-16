@@ -112,6 +112,7 @@ One paragraph that says what the domain is.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
 - A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership` and `separate-ways`.
+- One end of a relationship may be the words `every other context`, in any case: `- **Money ↔ every other context** (shared-kernel): Amounts and currencies.` It is read as one relationship for each context the map lists, other than the one named at the other end. External systems are not counted. Only one end may be written so, and the other end must be a context. No other words are read for it: `all contexts` is an Error that names the words to write.
 - `separate-ways`, written with `↔`, records a decision that two contexts are not connected. It relates nothing: a term of one that points at a term of the other is still reported. Two contexts with no relationship at all have not been decided either way.
 - Something left out is a path in backticks, relative to the map, and a note of why after a dash. Glossaries at or below that path are not read and not reported as unlisted. The section is optional.
 
