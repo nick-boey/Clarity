@@ -11,7 +11,15 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["archive/**", "dist/**"],
+  "ignorePatterns": [
+    "archive/**",
+    "dist/**",
+    "website/dist/**",
+    "website/.astro/**",
+    "website/public/examples/**",
+    "website/node_modules/**",
+    "website/package-lock.json"
+  ],
   "overrides": [
     {
       "files": ["**/*.test.ts", "**/*.browser.ts"],

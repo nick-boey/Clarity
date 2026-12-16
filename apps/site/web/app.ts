@@ -6,6 +6,7 @@
 import { index, verbs } from "@clarity/model";
 import type { Finding, Index, Model, Source, Term } from "@clarity/model";
 import type { ErrorPayload, HelloEvent, HistoryPayload, ModelPayload } from "../payload.ts";
+import { fetchPayload, published } from "./data.ts";
 import { diagram } from "./diagram.ts";
 import type { DiagramOptions } from "./diagram.ts";
 import { append, h } from "./dom.ts";
@@ -642,6 +643,7 @@ function chrome(): void {
 
 function reloadNote({ flash = false }: { flash?: boolean } = {}): void {
   const note = byId("reload", HTMLElement);
+  if (published) return;
   const { data } = app;
   if (!data) return;
   note.className = "reload";
@@ -712,7 +714,7 @@ document.addEventListener("keydown", (event) => {
 async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
   let data: ModelPayload;
   try {
-    const response = await fetch("/api/model");
+    const response = await fetchPayload("model");
     data = await response.json();
   } catch {
     app.connected = false;
@@ -742,7 +744,7 @@ async function refreshHistory(): Promise<void> {
   let text: string;
   let payload: HistoryPayload;
   try {
-    const response = await fetch("/api/history");
+    const response = await fetchPayload("history");
     text = await response.text();
     const body: HistoryPayload | ErrorPayload = JSON.parse(text);
     payload = "history" in body ? body : { history: null, uncommitted: null, error: body.error };
@@ -783,4 +785,4 @@ function listen(): void {
 
 history.scrollRestoration = "manual";
 await refresh();
-listen();
+if (!published) listen();

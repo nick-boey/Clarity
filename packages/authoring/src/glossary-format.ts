@@ -21,6 +21,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import type {
+  CheckAsked,
   Finding,
   RawContext,
   RawContextRelationship,
@@ -937,7 +938,38 @@ function leftOut(text: string, diagnostics: Finding[]): string[] {
   return paths;
 }
 
-/** The Translator's Parser: read GLOSSARY-MAP.md and every glossary it lists. */
+/** The key in the map's front matter that names the Checks to run, separated by commas. */
+export const CHECKS_KEY = "checks";
+
+/**
+ * The Checks a map's front matter asks for: `checks: avoided-words`. Any other key that begins
+ * with the name of a Check and a hyphen is an option of that Check: `avoided-words-skip: Path`.
+ */
+function checksAsked(entries: Map<string, { value: string; line: number }>): CheckAsked[] {
+  const asked = entries.get(CHECKS_KEY);
+  if (!asked) return [];
+  const names = [
+    ...new Set(
+      asked.value
+        .split(",")
+        .map((name) => key(name))
+        .filter(Boolean),
+    ),
+  ];
+  return names.map((check) => {
+    const options: Record<string, string> = {};
+    for (const [name, { value }] of entries) {
+      if (name.startsWith(`${check}-`)) options[name.slice(check.length + 1)] = value;
+    }
+    return { check, options, source: { file: MAP_FILE, line: asked.line } };
+  });
+}
+
+/** The directories below the top that have a map of their own, and so hold another model. */
+function nestedModels(paths: string[]): string[] {
+  return paths.filter((p) => p !== MAP_FILE && p.endsWith(`/${MAP_FILE}`)).map((p) => p.slice(0, -MAP_FILE.length - 1));
+}
+
 /**
  * The text of a glossary with its front matter set aside. A glossary may have front matter for
  * other tools to read; the format version is not stated there, and is reported when it is.
@@ -979,9 +1011,11 @@ export async function read(source: ModelFiles): Promise<Loaded> {
   let listed: ListedContext[];
   let excluded: string[] = [];
   let formatVersion = FORMAT_VERSIONS[0];
+  let checks: CheckAsked[] = [];
 
   if (mapText !== null) {
     const front = readFrontMatter(mapText, MAP_FILE);
+    checks = checksAsked(front.entries);
     const text = front.body;
     const map = parseGlossaryMap(text, MAP_FILE);
     diagnostics.push(...front.diagnostics, ...map.diagnostics);
@@ -1148,6 +1182,12 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     ...finish(model, diagnostics),
     formatVersion,
     files: [...(mapText !== null ? [MAP_FILE] : []), ...files.filter((f) => f.text !== null).map((f) => f.entry.path)],
+    // A context's code is whatever lies in the directory its glossary sits in, and below it.
+    scopes: files
+      .filter((f) => f.text !== null)
+      .map(({ entry }) => ({ context: entry.id, dir: entry.path.includes("/") ? posix.dirname(entry.path) : "" })),
+    checks,
+    leftOut: [...excluded, ...nestedModels(source.paths())],
   };
 }
 
