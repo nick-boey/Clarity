@@ -9,8 +9,13 @@ const dir = fileURLToPath(new URL("../", import.meta.url));
 
 test("Clarity's own domain model has no errors and no warnings", async () => {
   const { model, diagnostics } = check(await load(dir));
-  assert.deepEqual(model.contexts.map((c) => c.id), ["model", "authoring", "history", "checking", "viewing", "stewardship"]);
-  const problems = diagnostics.filter((d) => d.severity !== "info").map((d) => `${d.code}: ${d.message} (${d.file}:${d.line})`);
+  assert.deepEqual(
+    model.contexts.map((c) => c.id),
+    ["model", "authoring", "history", "checking", "viewing", "stewardship"],
+  );
+  const problems = diagnostics
+    .filter((d) => d.severity !== "info")
+    .map((d) => `${d.code}: ${d.message} (${d.file}:${d.line})`);
   assert.deepEqual(problems, []);
 });
 
@@ -24,5 +29,8 @@ test("every relation in Clarity's own model is a kind of, a state of, or told by
   }
   const list = verbs(model);
   assert.equal(list[0].verb, "has");
-  assert.equal(list.reduce((n, v) => n + v.uses, 0), relations.filter((r) => r.type === "verb").length);
+  assert.equal(
+    list.reduce((n, v) => n + v.uses, 0),
+    relations.filter((r) => r.type === "verb").length,
+  );
 });

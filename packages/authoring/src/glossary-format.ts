@@ -1,0 +1,1114 @@
+// The Translator for the Glossary Format, the first Authored Format.
+//
+//   GLOSSARY-MAP.md             the domain, its contexts, external systems and Context Map
+//   <context>/GLOSSARY.md       the terms of one Bounded Context, kept beside that context's code
+//
+// A term is a paragraph, `**Term**: definition`, and under it a list with one fact per item:
+//
+//   **Leg**: One stretch of an **Itinerary** on which the **Cargo** stays aboard a single **Voyage**.
+//   - _Avoid_: Segment, Hop, Stage
+//   - _Kind_: value
+//   - _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
+//
+// Seven keys are reserved: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. Any other key is a
+// verb of the model's own, and the item is a relation told by that verb. The format is specified
+// in docs/glossary-format.md.
+//
+// The structure (headings, terms, definitions, `_Key_: value` lines) is read by the shared parser
+// in glossary-md.ts. This file gives the keys their meaning and reports what only this
+// format can get wrong.
+
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
+import type {
+  Finding,
+  RawContext,
+  RawContextRelationship,
+  RawExternalSystem,
+  RawModel,
+  RawRelation,
+  RawTerm,
+  Severity,
+  Translated,
+} from "@clarity/model";
+import { parseGlossary, parseGlossaryMap } from "./glossary-md.ts";
+import type { Annotation, LineSource, Section } from "./glossary-md.ts";
+
+export type { LineSource, Section, SectionLine } from "./glossary-md.ts";
+
+export const MAP_FILE = "GLOSSARY-MAP.md";
+export const GLOSSARY_FILE = "GLOSSARY.md";
+
+export const FORMAT = "Glossary Format";
+/** The editions of the format this Translator reads, newest first. A map states its own in "_Format version_". */
+export const FORMAT_VERSIONS: readonly string[] = ["1"];
+/** The two relations Clarity gives a meaning of its own. Every other relation is told by a verb. */
+export const RESERVED_RELATIONS: Record<string, string> = { "is a": "is-a", "state of": "state-of" };
+/** How a quantity is written, and what it stands for. The words are the ones `clarity sentences` prints. */
+export const CARDINALITY_WORDS: Record<string, string> = {
+  "exactly one": "1",
+  "at most one": "0..1",
+  "any number of": "0..*",
+  "one or more": "1..*",
+};
+/** The reserved keys, as they are written. A key that is none of these is a verb. */
+export const KEYS: readonly string[] = ["Avoid", "Status", "Replaced by", "Renamed from", "Kind", "Is a", "State of"];
+
+const ONCE_ONLY = ["status", "replaced by", "kind"];
+const key = (text: string): string => text.trim().toLowerCase();
+
+// What people write when they mean one of the reserved keys.
+const KEY_ALIASES: Record<string, string> = {
+  "is-a": "Is a",
+  isa: "Is a",
+  "is an": "Is a",
+  "is a kind of": "Is a",
+  "kind of": "Is a",
+  "type of": "Is a",
+  extends: "Is a",
+  "state-of": "State of",
+  "is a state of": "State of",
+  "status of": "State of",
+  "replaced-by": "Replaced by",
+  replacedby: "Replaced by",
+  "use instead": "Replaced by",
+  "superseded by": "Replaced by",
+  "renamed-from": "Renamed from",
+  supersedes: "Renamed from",
+  formerly: "Renamed from",
+  "formerly called": "Renamed from",
+  previously: "Renamed from",
+  "was called": "Renamed from",
+  "old name": "Renamed from",
+  synonyms: "Avoid",
+  aliases: "Avoid",
+  "do not use": "Avoid",
+  type: "Kind",
+  deprecated: "Status",
+  state: "Status",
+};
+// The keys of the format this one grew out of, where the verb was written inside the value.
+const OLD_KEYS: Record<string, string> = { has: "has", "refers to": "refers to", produces: "produces" };
+// What people write when they mean one of the cardinalities.
+const CARDINALITY_ALIASES: Record<string, string> = {
+  "1": "exactly one",
+  "0..1": "at most one",
+  "0..*": "any number of",
+  "1..*": "one or more",
+  "*": "any number of",
+  "0..n": "any number of",
+  "1..n": "one or more",
+  "zero or more": "any number of",
+  "zero or one": "at most one",
+  "one or many": "one or more",
+  "at least one": "one or more",
+  "exactly 1": "exactly one",
+  "zero or many": "any number of",
+  "0 or more": "any number of",
+  "1 or more": "one or more",
+};
+/** A verb is plain words: letters, digits, spaces, hyphens and apostrophes. */
+const VERB = /^[\p{L}\p{N}][\p{L}\p{N} '’-]*$/u;
+
+/** Why the value of a relation line cannot be read. */
+export interface RelationProblem {
+  code: string;
+  message: string;
+}
+
+/** What the value of a relation line says, when it can be read. */
+export interface RelationTarget {
+  /** The name of the term it points at. */
+  name: string;
+  /** The context named in brackets after the term, as it was written. */
+  context?: string;
+  /** The words before the quantity. */
+  label?: string;
+  /** What the quantity stands for: one of the values of CARDINALITY_WORDS. */
+  cardinality?: string;
+  /** Never there. It is what tells a value that was read from one that was not. */
+  problem?: undefined;
+}
+
+export type RelationValue = RelationTarget | { problem: RelationProblem };
+
+/** A `_Key_: value` line of a file, with whether it was a list item. */
+interface AnnotationLine extends Annotation {
+  listed: boolean;
+}
+
+/** A relation as a glossary states it. */
+export interface GlossaryRelation extends RawRelation {
+  source: LineSource;
+  /** How the target was written. It is taken off before the model is handed over. */
+  written?: { name: string; qualified: boolean };
+}
+
+/** A term as one glossary states it, without the context the glossary is for. */
+export interface GlossaryTerm extends RawTerm {
+  name: string;
+  group: string | null;
+  definition: string;
+  avoid: string[];
+  renamedFrom?: { name: string; context?: string }[];
+  relations: GlossaryRelation[];
+  source: LineSource;
+}
+
+/** One GLOSSARY.md as `readGlossary` reads it. */
+export interface Glossary {
+  title: string | null;
+  summary: string;
+  groups: string[];
+  terms: GlossaryTerm[];
+  /** The `##` sections other than "Language". */
+  sections: Section[];
+  diagnostics: Finding[];
+}
+
+export interface ReadGlossaryOptions {
+  /** Resolve the name in a `(Context)` qualifier; null when unknown. */
+  contextId?: (name: string) => string | null;
+  /** For "did you mean". */
+  contextNames?: string[];
+  /** The id of the context this file holds. */
+  ownContext?: string | null;
+}
+
+/** Two terms a sentence joins, and the relation line that would say so. */
+export interface ProsePair {
+  subject: string;
+  object: string;
+  suggestion: string;
+}
+
+/** A sentence of a "## Relationships" section that joins terms. */
+export interface ProseRelationship {
+  sentence: string;
+  line: number;
+  /** The title of the section it is in. */
+  section: string;
+  pairs: ProsePair[];
+}
+
+/** What `load` returns: what every Translator hands over, with the format version and the files always there. */
+export interface Loaded extends Translated {
+  files: string[];
+  formatVersion: string;
+}
+
+/** What `loadFile` returns. */
+export interface LoadedFile extends Translated {
+  /** The file's `##` sections other than "Language". */
+  sections: Section[];
+  /** The file's contents. */
+  text: string;
+}
+
+/** A context whose glossary is to be read: one the map lists, or one found when there is no map. */
+interface ListedContext {
+  id: string;
+  name: string | null;
+  path: string;
+  role: string | null;
+  summary: string;
+  source?: LineSource;
+}
+
+/** A term with the id of the context whose glossary states it. */
+interface PlacedTerm extends GlossaryTerm {
+  context: string;
+}
+
+/** A context of the model while its files are read. */
+interface ReadContext extends RawContext {
+  id: string;
+  name: string;
+  groups: string[];
+}
+
+/** The model while its files are read: a raw model with every list present. */
+interface ReadModel extends RawModel {
+  contexts: ReadContext[];
+  externalSystems: RawExternalSystem[];
+  contextRelationships: RawContextRelationship[];
+  terms: PlacedTerm[];
+}
+
+function distance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let previous = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const current = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return row[b.length];
+}
+
+/** The nearest of `candidates` to `text`, when it is near enough to be a slip of the hand. */
+export function nearest(text: string, candidates: readonly string[]): string | null {
+  const t = key(text);
+  let best: { candidate: string; d: number } | null = null;
+  for (const candidate of candidates) {
+    const d = distance(t, key(candidate));
+    if (d <= Math.max(1, Math.floor(key(candidate).length / 3)) && (!best || d < best.d)) best = { candidate, d };
+  }
+  return best?.candidate ?? null;
+}
+
+/** What a table holds under a name. A name such as "constructor" is not in any table. */
+const held = (table: Record<string, string>, name: string): string | undefined =>
+  Object.hasOwn(table, name) ? table[name] : undefined;
+
+const didYouMeanKey = (text: string): string | null => held(KEY_ALIASES, key(text)) ?? nearest(text, KEYS);
+
+/** The forms a word in running prose may stand for: "Legs" -> "Leg", "Itineraries" -> "Itinerary". */
+export function singulars(text: string): string[] {
+  const t = text.trim().replace(/[’']s$/i, "");
+  const forms = [t];
+  if (/ies$/i.test(t)) forms.push(t.replace(/ies$/i, "y"));
+  if (/es$/i.test(t)) forms.push(t.replace(/es$/i, ""));
+  if (/s$/i.test(t)) forms.push(t.replace(/s$/i, ""));
+  return forms;
+}
+
+/**
+ * Read the value of a relation line: `[quantity] **Target** [(Context)]`. Words before the
+ * quantity come back as `label`; in this format there should be none, since the verb is the key.
+ */
+export function parseRelationValue(value: string): RelationValue {
+  const bold = [...value.matchAll(/\*\*(.+?)\*\*/g)];
+  if (bold.length === 0) {
+    const link = /\[([^\]]+)\]\([^)]*\)/.exec(value);
+    const guess = (
+      link
+        ? link[1]
+        : (value
+            .replace(/\([^)]*\)\s*$/, "")
+            .trim()
+            .split(/\s+/)
+            .slice(-1)[0] ?? "")
+    ).replace(/[*_]/g, "");
+    const hint = link
+      ? " A link is not read: to point into another context, name it in brackets after the term, as in **Voyage** (Voyage Scheduling)."
+      : "";
+    return {
+      problem: {
+        code: "target-not-bold",
+        message: `The term it points at must be written in bold${guess ? `: **${guess}**` : ", as in **Leg**"}.${hint}`,
+      },
+    };
+  }
+  if (bold.length > 1) {
+    return {
+      problem: {
+        code: "malformed-relation",
+        message: `It names ${bold.length} terms (${bold.map((b) => b[0]).join(", ")}). One relation per line: repeat the key on a line of its own for each.`,
+      },
+    };
+  }
+  const [whole, name] = bold[0];
+  const before = value.slice(0, bold[0].index).trim();
+  const after = value.slice(bold[0].index + whole.length).trim();
+
+  let context: string | undefined;
+  if (after) {
+    const qualifier = /^\(([^()]+)\)$/.exec(after);
+    if (!qualifier) {
+      const plural = /^(s|es)\b/.test(value.slice(bold[0].index + whole.length));
+      const message = plural
+        ? `Write the term's name exactly as it is defined, without a plural ending: ${whole}, not ${whole}${after}.`
+        : `"${after}" follows the term. Only the name of another context in brackets may follow it, as in "**Voyage** (Voyage Scheduling)"; a verb goes before the term.`;
+      return { problem: { code: "malformed-relation", message } };
+    }
+    context = qualifier[1].trim();
+  }
+
+  let label = before;
+  let cardinality: string | undefined;
+  const lower = before.toLowerCase();
+  for (const [words, value_] of Object.entries(CARDINALITY_WORDS)) {
+    if (lower === words || lower.endsWith(` ${words}`)) {
+      cardinality = value_;
+      label = before.slice(0, before.length - words.length).trim();
+      break;
+    }
+  }
+  if (!cardinality) {
+    for (const [alias, words] of Object.entries(CARDINALITY_ALIASES)) {
+      if (lower === alias || lower.endsWith(` ${alias}`)) {
+        return {
+          problem: {
+            code: "malformed-relation",
+            message: `"${alias}" is not how a number is written here. Write "${words}": the four are ${Object.keys(CARDINALITY_WORDS).join(", ")}.`,
+          },
+        };
+      }
+    }
+  }
+  if (/[*_[\]]/.test(label)) {
+    return {
+      problem: {
+        code: "malformed-relation",
+        message: `"${label}" has Markdown in it. Only a quantity may come before the term.`,
+      },
+    };
+  }
+  return {
+    name: name.trim(),
+    ...(context ? { context } : {}),
+    ...(label ? { label } : {}),
+    ...(cardinality ? { cardinality } : {}),
+  };
+}
+
+// The shared parser wants `_Key_: value` at the start of a line. Here every such line is a list
+// item, so that GitHub shows each on a line of its own, and the bullet is taken off first.
+const BULLET = /^\s{0,3}[-*+]\s+(?=_[^_]+_\s*:)/;
+const ANNOTATION = /^_([^_]+)_\s*:\s*(.*)$/;
+
+/** Every `_Key_: value` line of the file, by line number, with whether it was a list item. */
+function annotationLines(lines: string[]): Map<number, AnnotationLine> {
+  const found = new Map<number, AnnotationLine>();
+  let inFence = false;
+  lines.forEach((raw, i) => {
+    if (raw.trim().startsWith("```")) inFence = !inFence;
+    if (inFence) return;
+    const listed = BULLET.test(raw);
+    const m = ANNOTATION.exec(raw.replace(BULLET, "").trim());
+    if (m) found.set(i + 1, { key: m[1].trim(), value: m[2].trim(), listed, line: i + 1 });
+  });
+  return found;
+}
+
+/** Read one GLOSSARY.md. `file` is its path, as diagnostics should show it. */
+export function readGlossary(
+  text: string,
+  file: string,
+  { contextId = () => null, contextNames = [], ownContext = null }: ReadGlossaryOptions = {},
+): Glossary {
+  const diagnostics: Finding[] = [];
+  const report = (severity: Severity, code: string, message: string, line?: number): void => {
+    diagnostics.push({ severity, code, message, file, ...(line ? { line } : {}) });
+  };
+
+  const lines = text.split(/\r?\n/);
+  const parsed = parseGlossary(lines.map((l) => l.replace(BULLET, "")).join("\n"), file);
+  diagnostics.push(...parsed.diagnostics);
+  const reported = new Set(parsed.diagnostics.map((d) => d.line));
+  const annotations = annotationLines(lines);
+  const headingLines = lines.map((l, i) => (/^#{1,6}\s/.test(l.trim()) ? i + 1 : 0)).filter(Boolean);
+
+  if (!lines.some((l) => /^##\s+Language\s*$/.test(l.trim()))) {
+    report(
+      "error",
+      "no-language-section",
+      `There is no "## Language" heading, so no term in this file can be read. Terms go under "## Language", in "### Group" sections.`,
+      1,
+    );
+  }
+
+  const resolveTarget = (target: RelationTarget, line: number, what: string): string | null => {
+    if (!target.context) return target.name;
+    const id = contextId(target.context);
+    if (!id) {
+      const guess = nearest(target.context, contextNames);
+      report(
+        "error",
+        "unknown-context",
+        `${what} names the context "${target.context}", which the map does not list.${guess ? ` Did you mean (${guess})?` : ""}`,
+        line,
+      );
+      return null;
+    }
+    if (id === ownContext) {
+      report(
+        "warning",
+        "redundant-qualifier",
+        `${what} says (${target.context}), but that is this file's own context. Leave the brackets out.`,
+        line,
+      );
+    }
+    return `${id}/${target.name}`;
+  };
+
+  const plainAvoid: number[] = [];
+  const terms = parsed.terms.map((t, i): GlossaryTerm => {
+    const start = t.source.line;
+    const nextTerm = parsed.terms[i + 1]?.source.line ?? Infinity;
+    const nextHeading = headingLines.find((l) => l > start) ?? Infinity;
+    const end = Math.min(nextTerm, nextHeading, lines.length + 1);
+    const own: AnnotationLine[] = [];
+    for (let line = start + 1; line < end; line++) {
+      const annotation = annotations.get(line);
+      if (annotation) own.push(annotation);
+    }
+
+    // Layout: every key is a list item. `_Avoid_` on a plain line is how older glossaries have it;
+    // it is still read, and reported once for the file below.
+    for (const a of own) {
+      if (a.listed) continue;
+      if (key(a.key) === "avoid") plainAvoid.push(a.line);
+      else
+        report(
+          "warning",
+          "annotation-layout",
+          `Write "_${a.key}_" as a list item ("- _${a.key}_: ${a.value}"). On a plain line it runs into the definition when the file is shown on GitHub.`,
+          a.line,
+        );
+    }
+    // The shared parser warns of stray text only after a key it does not itself know. Cover the rest.
+    if (own.length) {
+      for (let line = own[0].line + 1; line < end; line++) {
+        const stray = lines[line - 1].trim();
+        if (stray && !annotations.has(line) && !reported.has(line)) {
+          report(
+            "warning",
+            "syntax",
+            `Text after the annotations of "${t.name}" is not part of its definition; move it above them.`,
+            line,
+          );
+        }
+      }
+    }
+
+    const seenOnce = new Map<string, number>();
+    const seenRelations = new Map<string, number>();
+    const relations: GlossaryRelation[] = [];
+    const renamedFrom: { name: string; context?: string }[] = [];
+    let replacedBy: string | undefined;
+    for (const a of own) {
+      const k = key(a.key);
+      if (ONCE_ONLY.includes(k)) {
+        if (seenOnce.has(k)) {
+          report(
+            "error",
+            "duplicate-annotation",
+            `"${t.name}" has "_${a.key}_" twice (also on line ${seenOnce.get(k)}). A term has one; the last one written is the one read.`,
+            a.line,
+          );
+        } else seenOnce.set(k, a.line);
+      }
+      if (k === "replaced by") {
+        const target = parseRelationValue(a.value);
+        if (target.problem) {
+          report("error", target.problem.code, `"${t.name}", _Replaced by_: ${target.problem.message}`, a.line);
+        } else if (target.label || target.cardinality) {
+          report(
+            "error",
+            "malformed-relation",
+            `"${t.name}", _Replaced by_: only the term may be named, as in "_Replaced by_: **${target.name}**".`,
+            a.line,
+          );
+        } else {
+          replacedBy = resolveTarget(target, a.line, `"${t.name}", _Replaced by_,`) ?? undefined;
+        }
+        continue;
+      }
+      if (k === "avoid" || k === "status" || k === "kind") continue; // read by the shared parser
+      if (k === "renamed from") {
+        // Old names are plain words, since they are no longer terms: "Leg" or "Leg (Routing)".
+        for (const written of a.value
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean)) {
+          const m = /^\*{0,2}([^*()]+?)\*{0,2}(?:\s*\(([^()]+)\))?$/.exec(written);
+          if (!m) {
+            report(
+              "error",
+              "malformed-relation",
+              `"${t.name}", _Renamed from_: "${written}" should be an old name in plain words, with the context it was in after it in brackets if that was another one.`,
+              a.line,
+            );
+            continue;
+          }
+          const context = m[2] ? contextId(m[2].trim()) : ownContext;
+          if (m[2] && !context) {
+            const guess = nearest(m[2], contextNames);
+            report(
+              "error",
+              "unknown-context",
+              `"${t.name}", _Renamed from_, names the context "${m[2].trim()}", which the map does not list.${guess ? ` Did you mean (${guess})?` : ""}`,
+              a.line,
+            );
+            continue;
+          }
+          renamedFrom.push({ name: m[1].trim(), ...(context ? { context } : {}) });
+        }
+        continue;
+      }
+      const target = parseRelationValue(a.value);
+      const reserved = held(RESERVED_RELATIONS, k);
+      if (!reserved) {
+        // Any other key is a verb. A slip in a reserved key would otherwise pass as one, so a key
+        // that looks like a reserved one and has no term in bold after it is reported as the slip.
+        const guess = didYouMeanKey(a.key);
+        if (guess && (target.problem?.code === "target-not-bold" || held(KEY_ALIASES, k))) {
+          report(
+            "error",
+            "unknown-annotation",
+            `"_${a.key}_" under "${t.name}" is not a key of this format. Did you mean "_${guess}_"? The reserved keys are ${KEYS.map((x) => `_${x}_`).join(", ")}; any other key is a verb and is followed by a term in bold.`,
+            a.line,
+          );
+          continue;
+        }
+        if (!VERB.test(a.key)) {
+          report(
+            "error",
+            "malformed-relation",
+            `"_${a.key}_" under "${t.name}" should be a verb in plain words, such as "_is sailed on_".`,
+            a.line,
+          );
+          continue;
+        }
+      }
+      if (target.problem) {
+        report("error", target.problem.code, `"${t.name}", _${a.key}_: ${target.problem.message}`, a.line);
+        continue;
+      }
+      if (reserved && (target.label || target.cardinality)) {
+        report(
+          "error",
+          "malformed-relation",
+          `"${t.name}", _${a.key}_: only the term may be named, as in "_${a.key}_: **${target.name}**".`,
+          a.line,
+        );
+        continue;
+      }
+      if (!reserved && target.label) {
+        const verb = held(OLD_KEYS, k) ? target.label : `${a.key} ${target.label}`;
+        const quantity = Object.entries(CARDINALITY_WORDS).find(([, v]) => v === target.cardinality)?.[0];
+        report(
+          "error",
+          "malformed-relation",
+          `"${t.name}", _${a.key}_: "${target.label}" comes before the term. The verb is the key: write "- _${verb}_: ${quantity ? `${quantity} ` : ""}**${target.name}**${target.context ? ` (${target.context})` : ""}".`,
+          a.line,
+        );
+        continue;
+      }
+      const type = reserved ?? "verb";
+      const verb = reserved ? "" : key(a.key).replace(/\s+/g, " ");
+      const written = `${type}|${verb}|${key(target.name)}|${key(target.context ?? "")}`;
+      if (seenRelations.has(written)) {
+        report(
+          "warning",
+          "duplicate-annotation",
+          `"${t.name}" states the same relation twice (also on line ${seenRelations.get(written)}).`,
+          a.line,
+        );
+        continue;
+      }
+      seenRelations.set(written, a.line);
+      const resolved = resolveTarget(target, a.line, `"${t.name}", _${a.key}_,`);
+      if (!resolved) continue;
+      relations.push({
+        type,
+        target: resolved,
+        ...(verb ? { label: verb } : {}),
+        ...(target.cardinality ? { cardinality: target.cardinality } : {}),
+        source: { file, line: a.line },
+        written: { name: target.name, qualified: Boolean(target.context) },
+      });
+    }
+    if (replacedBy && t.status !== "deprecated") {
+      report(
+        "warning",
+        "replacement-without-deprecation",
+        `"${t.name}" names a replacement but is not deprecated. Add "- _Status_: deprecated", or take "_Replaced by_" away.`,
+        seenOnce.get("replaced by"),
+      );
+    }
+
+    return {
+      name: t.name,
+      group: t.group,
+      ...(t.kind ? { kind: t.kind } : {}),
+      ...(t.status ? { status: t.status } : {}),
+      definition: t.definition,
+      avoid: t.avoid,
+      ...(replacedBy ? { replacedBy } : {}),
+      ...(renamedFrom.length ? { renamedFrom } : {}),
+      relations,
+      source: t.source,
+    };
+  });
+
+  if (plainAvoid.length) {
+    report(
+      "warning",
+      "annotation-layout",
+      `${plainAvoid.length === 1 ? `"_Avoid_" is` : `${plainAvoid.length} "_Avoid_" lines are`} on a plain line under the definition. Write each as the first list item under its term: "- _Avoid_: …".`,
+      plainAvoid[0],
+    );
+  }
+
+  const ungrouped = terms.filter((t) => !t.group);
+  if (ungrouped.length && ungrouped.length === terms.length) {
+    report(
+      "warning",
+      "ungrouped-term",
+      `None of the ${terms.length} terms is under a "### Group" heading. Group them, so that a reader meets related terms together.`,
+      ungrouped[0].source.line,
+    );
+  } else {
+    for (const t of ungrouped)
+      report(
+        "warning",
+        "ungrouped-term",
+        `"${t.name}" is under "## Language" but under no "### Group" heading.`,
+        t.source.line,
+      );
+  }
+
+  return {
+    title: parsed.title,
+    summary: parsed.summary,
+    groups: parsed.groups,
+    terms,
+    sections: parsed.sections,
+    diagnostics,
+  };
+}
+
+// The old habit this format replaces: a "## Relationships" section of sentences that no tool reads.
+const CARDINALITY_IN_PROSE: [RegExp, string][] = [
+  [/\b(one or more|at least one|one or many)\b/i, "one or more"],
+  [/\b(zero or more|any number of|zero or many)\b/i, "any number of"],
+  [/\b(at most one|zero or one|an optional)\b/i, "at most one"],
+  [/\b(exactly one|a single|only one)\b/i, "exactly one"],
+];
+
+/** A relation line that says what a sentence between two bold terms says, as nearly as can be guessed. */
+export function suggestRelationLine(between: string, targetName: string): string {
+  let verb = between
+    .trim()
+    .replace(/[.,;:]+$/, "")
+    .trim();
+  let cardinality = "";
+  for (const [pattern, words] of CARDINALITY_IN_PROSE) {
+    if (pattern.test(verb)) {
+      cardinality = `${words} `;
+      verb = verb.replace(pattern, " ");
+      break;
+    }
+  }
+  verb = verb
+    .replace(/\b(an|a|the|its|their|each|every|some)\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  if (/^(is|are) (a|an) (state|status) of$/.test(verb) || /^(is|are) (a|an) (state|status)$/.test(verb))
+    return `- _State of_: **${targetName}**`;
+  if (/^(is|are)( a| an)?( kind| type| sort| form)?( of)?$/.test(verb) && verb !== "is of" && verb !== "are of")
+    return `- _Is a_: **${targetName}**`;
+  return `- _${VERB.test(verb) ? verb : "refers to"}_: ${cardinality}**${targetName}**`;
+}
+
+/**
+ * The sentences of a glossary's "## Relationships" sections that join two terms, each with the
+ * terms it names and a suggested relation line.
+ * `termName` gives the defined name a bold word stands for, or null.
+ */
+export function proseRelationships(
+  sections: Section[],
+  termName: (text: string) => string | null,
+): ProseRelationship[] {
+  const found: ProseRelationship[] = [];
+  for (const section of sections.filter((s) => /^relationships?$/i.test(s.title))) {
+    for (const { text, line } of section.lines) {
+      if (!/^\s*[-*+]\s+/.test(text)) continue;
+      const sentence = text.replace(/^\s*[-*+]\s+/, "").trim();
+      const bold = [...sentence.matchAll(/\*\*([^*]+)\*\*/g)];
+      const named = bold.flatMap((b) => {
+        const name = termName(b[1]);
+        return name ? [{ at: b.index, end: b.index + b[0].length, name }] : [];
+      });
+      if (named.length < 2) continue;
+      const [subject, ...rest] = named;
+      const pairs: ProsePair[] = [];
+      let from = subject.end;
+      for (const object of rest) {
+        if (object.name === subject.name) continue;
+        const between = sentence
+          .slice(from, object.at)
+          .replace(/^(e?s)\b/, "")
+          .replace(/^\s*(,|and|or)\s+/, "");
+        pairs.push({
+          subject: subject.name,
+          object: object.name,
+          suggestion: suggestRelationLine(between || "", object.name),
+        });
+        from = object.end;
+      }
+      if (pairs.length) found.push({ sentence, line, section: section.title, pairs });
+    }
+  }
+  return found;
+}
+
+function findGlossaries(dir: string, root: string = dir): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir).toSorted()) {
+    if (name === "node_modules" || name.startsWith(".")) continue;
+    const path = join(dir, name);
+    // A directory with a map of its own holds another model, and is left to that map.
+    if (statSync(path).isDirectory()) {
+      if (!existsSync(join(path, MAP_FILE))) out.push(...findGlossaries(path, root));
+    } else if (name === GLOSSARY_FILE) out.push(relative(root, path).split(sep).join("/"));
+  }
+  return out;
+}
+
+function unknownMapSections(text: string, file: string, diagnostics: Finding[]): void {
+  const known = ["contexts", "external systems", "relationships", "left out"];
+  let section: { title: string; line: number; warned: boolean } | null = null;
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const heading = /^(#{2,6})\s+(.*)$/.exec(raw.trim());
+    if (heading) {
+      section = { title: heading[2].trim(), line: i + 1, warned: false };
+      return;
+    }
+    if (section && !known.includes(key(section.title)) && !section.warned && /^[-*]\s/.test(raw.trim())) {
+      section.warned = true;
+      const guess =
+        nearest(section.title, ["Contexts", "External systems", "Relationships", "Left out"]) ??
+        (/relation/i.test(section.title) ? "Relationships" : /system/i.test(section.title) ? "External systems" : null);
+      diagnostics.push({
+        severity: "error",
+        code: "unknown-map-section",
+        message: `The list under "${section.title}" is not read: the map's sections are Contexts, External systems, Relationships and Left out.${guess ? ` Did you mean "## ${guess}"?` : ""}`,
+        file,
+        line: section.line,
+      });
+    }
+  });
+}
+
+/**
+ * Check what can only be checked once every file is read, and strip what the core does not need.
+ * A relation whose target is defined only in another context must say so in brackets, so that
+ * the text never hides that a boundary is crossed.
+ */
+function finish(model: ReadModel, diagnostics: Finding[]): Translated {
+  const byContext = new Map<string, Set<string>>(model.contexts.map((c) => [c.id, new Set()]));
+  for (const t of model.terms) byContext.get(t.context)?.add(key(t.name));
+  const nameOf = (id: string): string => model.contexts.find((c) => c.id === id)?.name ?? id;
+  for (const term of model.terms) {
+    for (const relation of term.relations) {
+      if (!relation.written) continue;
+      const { name, qualified } = relation.written;
+      delete relation.written;
+      if (qualified || byContext.get(term.context)?.has(key(name))) continue;
+      const elsewhere = [...byContext]
+        .filter(([id, names]) => id !== term.context && names.has(key(name)))
+        .map(([id]) => id);
+      if (elsewhere.length === 1) {
+        diagnostics.push({
+          severity: "warning",
+          code: "unqualified-target",
+          message: `"${term.name}" points at "${name}", which ${nameOf(term.context)} does not define; ${nameOf(elsewhere[0])} does. Write **${name}** (${nameOf(elsewhere[0])}) so the line shows it crosses a boundary.`,
+          ...relation.source,
+        });
+      }
+    }
+  }
+  return { model, diagnostics };
+}
+
+/** Flag what a "## Relationships" section says that no relation line says. */
+function checkProse(
+  sections: Section[],
+  file: string,
+  context: string,
+  model: ReadModel,
+  diagnostics: Finding[],
+): void {
+  const own = model.terms.filter((t) => t.context === context);
+  const termName = (text: string): string | null => {
+    for (const form of singulars(text)) {
+      const found = own.find((t) => key(t.name) === key(form)) ?? model.terms.find((t) => key(t.name) === key(form));
+      if (found) return found.name;
+    }
+    return null;
+  };
+  const points = (from: string, to: string): boolean =>
+    model.terms.some(
+      (t) => key(t.name) === key(from) && t.relations.some((r) => key(r.written?.name ?? "") === key(to)),
+    );
+  const joined = (a: string, b: string): boolean => points(a, b) || points(b, a);
+  const sentences = proseRelationships(sections, termName);
+  let covered = 0;
+  for (const s of sentences) {
+    const missing = s.pairs.filter((p) => !joined(p.subject, p.object));
+    if (!missing.length) {
+      covered += 1;
+      continue;
+    }
+    for (const p of missing) {
+      diagnostics.push({
+        severity: "warning",
+        code: "prose-relationship",
+        message: `"${s.sentence}" joins ${p.subject} and ${p.object}, but only in prose: no relation line says so. Under **${p.subject}**, perhaps: ${p.suggestion}`,
+        file,
+        line: s.line,
+      });
+    }
+  }
+  const first = sections.find((s) => /^relationships?$/i.test(s.title));
+  if (covered && sentences.length && first) {
+    diagnostics.push({
+      severity: "info",
+      code: "prose-relationship",
+      message: `${covered} of the ${sentences.length} sentences under "## ${first.title}" repeat what relation lines already state. They can be deleted: "clarity sentences" prints them from the relations.`,
+      file,
+      line: first.line,
+    });
+  }
+}
+
+/**
+ * The directories and files a map's "## Left out" section names: glossaries that sit below the map
+ * and are deliberately not part of the model, such as fixtures and archives.
+ * Each is a list item that starts with a path in backticks; what follows the path says why.
+ */
+function leftOut(text: string, diagnostics: Finding[]): string[] {
+  const paths: string[] = [];
+  let inSection = false;
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const heading = /^#{2,6}\s+(.*)$/.exec(raw.trim());
+    if (heading) {
+      inSection = key(heading[1]) === "left out";
+      return;
+    }
+    if (!inSection || !/^[-*+]\s/.test(raw.trim())) return;
+    const path = /^[-*+]\s+`([^`]+)`/.exec(raw.trim());
+    if (path) paths.push(posix.normalize(path[1]).replace(/\/+$/, ""));
+    else
+      diagnostics.push({
+        severity: "error",
+        code: "syntax",
+        message: `An item under "## Left out" starts with a path in backticks, as in "- \`archive/\` — why it is left out".`,
+        file: MAP_FILE,
+        line: i + 1,
+      });
+  });
+  return paths;
+}
+
+/** The Translator's Parser: read GLOSSARY-MAP.md and every glossary it lists. */
+export async function load(dir: string): Promise<Loaded> {
+  const diagnostics: Finding[] = [];
+  const model: ReadModel = {
+    name: undefined,
+    summary: "",
+    contexts: [],
+    externalSystems: [],
+    contextRelationships: [],
+    terms: [],
+  };
+  const glossaries = findGlossaries(dir);
+  const mapPath = join(dir, MAP_FILE);
+  let listed: ListedContext[];
+  let excluded: string[] = [];
+  let formatVersion = FORMAT_VERSIONS[0];
+
+  if (existsSync(mapPath)) {
+    const text = readFileSync(mapPath, "utf8");
+    const map = parseGlossaryMap(text, MAP_FILE);
+    diagnostics.push(...map.diagnostics);
+    unknownMapSections(text, MAP_FILE, diagnostics);
+    excluded = leftOut(text, diagnostics);
+    if (map.formatVersion && !FORMAT_VERSIONS.includes(map.formatVersion.value)) {
+      diagnostics.push({
+        severity: "error",
+        code: "unknown-format-version",
+        message: `The map says format version "${map.formatVersion.value}". This Clarity reads ${FORMAT_VERSIONS.length === 1 ? `version ${FORMAT_VERSIONS[0]}` : `versions ${FORMAT_VERSIONS.join(", ")}`}, and reads the files as the newest of those.`,
+        file: MAP_FILE,
+        line: map.formatVersion.line,
+      });
+    }
+    formatVersion =
+      map.formatVersion && FORMAT_VERSIONS.includes(map.formatVersion.value)
+        ? map.formatVersion.value
+        : FORMAT_VERSIONS[0];
+    model.name = map.name ?? undefined;
+    model.summary = map.summary;
+    model.externalSystems = map.externalSystems;
+    model.contextRelationships = map.contextRelationships;
+    listed = map.contexts.map((c) => ({ ...c, path: posix.normalize(c.path.replace(/#.*$/, "")) }));
+  } else {
+    // No map: every glossary found is a context, named by its H1. Enough to read old files with.
+    diagnostics.push({
+      severity: "error",
+      code: "map-missing",
+      message: `There is no ${MAP_FILE}. Each GLOSSARY.md found is read as a context of its own, with no Context Map between them.`,
+      file: MAP_FILE,
+    });
+    listed = glossaries.map((path) => ({
+      id: path.includes("/") ? path.split("/").slice(-2)[0] : "glossary",
+      name: null,
+      path,
+      role: null,
+      summary: "",
+    }));
+  }
+
+  const seenIds = new Map<string, ListedContext>();
+  const files: { entry: ListedContext; text: string | null }[] = [];
+  for (const entry of listed) {
+    const line = entry.source?.line;
+    const first = seenIds.get(entry.id);
+    if (first) {
+      // With no map the id comes from the directory's name, so two directories of one name collide.
+      if (first.source?.line)
+        diagnostics.push({
+          severity: "error",
+          code: "duplicate-context",
+          message: `The map lists the context \`${entry.id}\` twice (also on line ${first.source.line}).`,
+          file: MAP_FILE,
+          line,
+        });
+      else
+        diagnostics.push({
+          severity: "error",
+          code: "duplicate-context",
+          message: `${first.path} and ${entry.path} would both be the context \`${entry.id}\`, so only the first is read. A ${MAP_FILE} gives each its own id.`,
+          file: entry.path,
+        });
+      continue;
+    }
+    seenIds.set(entry.id, entry);
+    const path = join(dir, entry.path);
+    let text: string | null = null;
+    if (existsSync(path) && statSync(path).isFile()) text = readFileSync(path, "utf8");
+    else
+      diagnostics.push({
+        severity: "error",
+        code: "glossary-missing",
+        message: `The map lists ${entry.name} at ${entry.path}, and there is no such file.`,
+        file: MAP_FILE,
+        line,
+      });
+    files.push({ entry, text });
+    const title = text === null ? null : (/^#\s+(.*)$/m.exec(text)?.[1].trim() ?? null);
+    model.contexts.push({
+      id: entry.id,
+      name: entry.name ?? title ?? entry.id,
+      role: entry.role,
+      summary: entry.summary,
+      groups: [],
+      ...(entry.source ? { source: entry.source } : {}),
+    });
+  }
+  for (const path of glossaries) {
+    if (excluded.some((out) => path === out || path.startsWith(`${out}/`))) continue;
+    if (!listed.some((entry) => entry.path === path)) {
+      diagnostics.push({
+        severity: "warning",
+        code: "glossary-unlisted",
+        message: `${path} is not listed in ${MAP_FILE}, so its terms are not part of the model. Add a line for it under "## Contexts".`,
+        file: path,
+        line: 1,
+      });
+    }
+  }
+
+  const contextId = (name: string): string | null =>
+    model.contexts.find((c) => key(c.name) === key(name) || key(c.id) === key(name))?.id ?? null;
+  const contextNames = model.contexts.map((c) => c.name);
+  const sectionsToCheck: { sections: Section[]; file: string; context: string }[] = [];
+  for (const { entry, text } of files) {
+    if (text === null) continue;
+    const context = model.contexts.find((c) => c.id === entry.id);
+    if (!context) continue;
+    const glossary = readGlossary(text, entry.path, { contextId, contextNames, ownContext: entry.id });
+    diagnostics.push(...glossary.diagnostics);
+    if (entry.name !== null && glossary.title === null) {
+      diagnostics.push({
+        severity: "warning",
+        code: "title-mismatch",
+        message: `${entry.path} has no "# " heading. The map calls this context "${entry.name}", so it should begin "# ${entry.name}".`,
+        file: entry.path,
+        line: 1,
+      });
+    } else if (entry.name !== null && glossary.title !== entry.name) {
+      const titleLine = text.split(/\r?\n/).findIndex((l) => /^#\s/.test(l)) + 1;
+      diagnostics.push({
+        severity: "warning",
+        code: "title-mismatch",
+        message: `The heading is "# ${glossary.title}" but the map calls this context "${entry.name}". The map's name is the one used; make the two agree.`,
+        file: entry.path,
+        line: titleLine,
+      });
+    }
+    if (
+      glossary.summary &&
+      entry.summary &&
+      glossary.summary.replace(/\s+/g, " ") !== entry.summary.replace(/\s+/g, " ")
+    ) {
+      diagnostics.push({
+        severity: "warning",
+        code: "summary-mismatch",
+        message: `The map describes ${context.name} in other words than the paragraph that opens ${entry.path}. The glossary's paragraph is the one used; leave the map's line without a description.`,
+        file: MAP_FILE,
+        line: entry.source?.line,
+      });
+    }
+    if (glossary.summary) context.summary = glossary.summary;
+    context.groups = glossary.groups;
+    for (const term of glossary.terms) model.terms.push({ ...term, context: entry.id });
+    sectionsToCheck.push({ sections: glossary.sections, file: entry.path, context: entry.id });
+  }
+  // Terms are handed over in the order of their files' paths, whatever order the map lists the
+  // contexts in, so that a finding about a name two contexts share lands on the same one each time.
+  const pathOf = new Map(files.map(({ entry }) => [entry.id, entry.path]));
+  model.terms = model.terms
+    .map((term, i) => ({ term, i }))
+    .toSorted((a, b) => (pathOf.get(a.term.context) ?? "").localeCompare(pathOf.get(b.term.context) ?? "") || a.i - b.i)
+    .map(({ term }) => term);
+  for (const { sections, file, context } of sectionsToCheck) checkProse(sections, file, context, model, diagnostics);
+
+  return {
+    ...finish(model, diagnostics),
+    formatVersion,
+    files: [
+      ...(existsSync(mapPath) ? [MAP_FILE] : []),
+      ...files.filter((f) => f.text !== null).map((f) => f.entry.path),
+    ],
+  };
+}
+
+/**
+ * Read one GLOSSARY.md on its own, as a model of a single context with no map.
+ * This is how an existing glossary is tried out before anything is changed.
+ */
+export async function loadFile(path: string): Promise<LoadedFile> {
+  const file = basename(path);
+  const text = readFileSync(resolve(path), "utf8");
+  const title = /^#\s+(.*)$/m.exec(text)?.[1].trim() ?? basename(dirname(resolve(path)));
+  const id =
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "glossary";
+  const glossary = readGlossary(text, file, {
+    contextId: (name) => (key(name) === key(title) || key(name) === id ? id : null),
+    contextNames: [title],
+    ownContext: id,
+  });
+  const model: ReadModel = {
+    name: title,
+    summary: glossary.summary,
+    contexts: [{ id, name: title, role: null, summary: glossary.summary, groups: glossary.groups }],
+    externalSystems: [],
+    contextRelationships: [],
+    terms: glossary.terms.map((t) => ({ ...t, context: id })),
+  };
+  const diagnostics = [...glossary.diagnostics];
+  checkProse(glossary.sections, file, id, model, diagnostics);
+  return { ...finish(model, diagnostics), sections: glossary.sections, text };
+}

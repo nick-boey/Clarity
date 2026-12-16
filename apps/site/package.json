@@ -2,14 +2,15 @@
   "name": "@clarity/site",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "The Site: a local web application that shows a Clarity Domain Model and redraws as its files change.",
+  "type": "module",
   "exports": {
-    ".": "./src/server.mjs"
+    ".": "./src/server.ts"
   },
   "dependencies": {
     "@clarity/model": "*",
     "@clarity/viewing": "*",
-    "elkjs": "^0.12.2"
+    "elkjs": "^0.12.2",
+    "oxc-transform": "^0.163.0"
   }
 }

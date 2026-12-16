@@ -5,7 +5,14 @@ import { readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { check } from "@clarity/checking";
 import { findTerms, index, verbs } from "@clarity/model";
-import { contextMapMermaid, contextRelationshipSentence, relationSentence, termCard, termGraphMermaid } from "@clarity/viewing";
+import type { Context, Finding, Load, Model, Severity, Term } from "@clarity/model";
+import {
+  contextMapMermaid,
+  contextRelationshipSentence,
+  relationSentence,
+  termCard,
+  termGraphMermaid,
+} from "@clarity/viewing";
 
 const HELP = `Usage: clarity <command> [options]
 
@@ -25,8 +32,45 @@ const HELP = `Usage: clarity <command> [options]
   --model <dir>              Read the model from this directory, not the current one.
 `;
 
-function walk(dir) {
-  const out = [];
+/** What a format-specific command is given. */
+export interface CommandContext {
+  model: Model;
+  diagnostics: Finding[];
+  /** The words after the command that are neither options nor their values. */
+  args: string[];
+  /** The options that start with two hyphens, as they were typed. */
+  flags: Set<string>;
+  /** Everything after the command, as it was typed. */
+  argv: string[];
+  modelDir: string;
+  print: (text?: string) => void;
+}
+
+/** A command. The number it gives is the exit code; none is 0. */
+export type Command = (context: CommandContext) => Promise<number | void>;
+
+export interface CliOptions {
+  /** The name of the Authored Format, shown in output. */
+  format: string;
+  /** The Translator. */
+  load: Load;
+  /** Where the model's files live. */
+  modelDir: string;
+  argv?: string[];
+  /** Extra, format-specific commands. */
+  commands?: Record<string, Command>;
+}
+
+const print = (text = "") => process.stdout.write(`${text}\n`);
+const location = (d: Finding): string => (d.file ? `${d.file}${d.line ? `:${d.line}` : ""}` : "");
+
+function fail(message: string): number {
+  process.stderr.write(`${message}\n`);
+  return 2;
+}
+
+function walk(dir: string): string[] {
+  const out: string[] = [];
   for (const name of readdirSync(dir)) {
     if (name === "node_modules" || name.startsWith(".")) continue;
     const path = join(dir, name);
@@ -36,26 +80,25 @@ function walk(dir) {
   return out;
 }
 
-/**
- * @param {object} options
- * @param {string} options.format   The name of the Authored Format, shown in output.
- * @param {(dir: string) => Promise<{model: object, diagnostics: object[], files?: string[]}>} options.load   The Translator.
- * @param {string} options.modelDir   Where the model's files live.
- * @param {string[]} [options.argv]
- * @param {Record<string, (ctx: object) => Promise<number|void>>} [options.commands]   Extra, format-specific commands.
- */
-export async function runCli({ format, load, modelDir, argv = process.argv.slice(2), commands = {} }) {
+/** Run one command. It gives the exit code, or nothing when the command keeps running. */
+export async function runCli({
+  format,
+  load,
+  modelDir,
+  argv = process.argv.slice(2),
+  commands = {},
+}: CliOptions): Promise<number | undefined> {
   const [command, ...rest] = argv;
   const flags = new Set(rest.filter((a) => a.startsWith("--")));
-  const option = (name, short) => {
+  const option = (name: string, short?: string): string | undefined => {
     const i = rest.findIndex((a) => a === `--${name}` || (short && a === `-${short}`));
     return i >= 0 ? rest[i + 1] : undefined;
   };
   const optionValues = new Set([option("port"), option("context", "c"), option("model")].filter(Boolean));
-  if (option("model")) modelDir = resolve(option("model"));
+  const modelOption = option("model");
+  if (modelOption) modelDir = resolve(modelOption);
   const args = rest.filter((a) => !a.startsWith("-") && !optionValues.has(a));
   const json = flags.has("--json");
-  const print = (text = "") => process.stdout.write(`${text}\n`);
 
   if (!command || command === "help" || command === "--help") {
     print(`${HELP}\nFormat: ${format}\nModel:  ${relative(process.cwd(), modelDir) || "."}`);
@@ -63,12 +106,7 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
     return 0;
   }
 
-  let filesRead = null;
-  const loadChecked = async () => {
-    const read = await load(modelDir);
-    filesRead = read.files ?? null;
-    return check(read);
-  };
+  const loadChecked = async (): Promise<{ model: Model; diagnostics: Finding[] }> => check(await load(modelDir));
 
   if (command === "serve") {
     const { serve } = await import("@clarity/site");
@@ -76,21 +114,25 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
     return undefined; // keeps running
   }
 
-  const { model, diagnostics } = await loadChecked();
+  const read = await load(modelDir);
+  const filesRead = read.files ?? null;
+  const { model, diagnostics } = check(read);
   const { contextsById, termsById } = index(model);
-  const findContext = (query) => model.contexts.find((c) => c.id === query?.toLowerCase() || c.name.toLowerCase() === query?.toLowerCase());
+  const findContext = (query: string): Context | undefined =>
+    model.contexts.find((c) => c.id === query.toLowerCase() || c.name.toLowerCase() === query.toLowerCase());
   const errors = diagnostics.filter((d) => d.severity === "error");
-  const location = (d) => (d.file ? `${d.file}${d.line ? `:${d.line}` : ""}` : "");
 
-  if (commands[command]) return (await commands[command]({ model, diagnostics, args, flags, argv: rest, modelDir, print })) ?? 0;
+  const extra = Object.hasOwn(commands, command) ? commands[command] : undefined;
+  if (extra) return (await extra({ model, diagnostics, args, flags, argv: rest, modelDir, print })) ?? 0;
 
   switch (command) {
     case "lint": {
       if (json) {
         print(JSON.stringify(diagnostics, null, 2));
       } else {
-        for (const d of diagnostics) print(`${d.severity.padEnd(7)} ${d.code.padEnd(30)} ${d.message}${location(d) ? `  (${location(d)})` : ""}`);
-        const count = (s) => diagnostics.filter((d) => d.severity === s).length;
+        for (const d of diagnostics)
+          print(`${d.severity.padEnd(7)} ${d.code.padEnd(30)} ${d.message}${location(d) ? `  (${location(d)})` : ""}`);
+        const count = (s: Severity): number => diagnostics.filter((d) => d.severity === s).length;
         print(`\n${count("error")} errors, ${count("warning")} warnings, ${count("info")} notes  [${format}]`);
       }
       return errors.length ? 1 : 0;
@@ -147,18 +189,37 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
       return 0;
     }
     case "review": {
-      const section = (title, items) => {
+      const section = (title: string, items: string[]): void => {
         if (!items.length) return;
         print(`${title} (${items.length})`);
         for (const item of items) print(`  - ${item}`);
         print();
       };
-      const name = (t) => `${t.name} [${contextsById.get(t.context)?.name}]`;
-      section("Proposed, awaiting confirmation", model.terms.filter((t) => t.status === "proposed").map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`));
-      section("Deprecated", model.terms.filter((t) => t.status === "deprecated").map((t) => `${name(t)} -> ${t.replacedBy ?? "no replacement named"}`));
-      section("Errors", errors.map((d) => `${d.code}: ${d.message}`));
-      section("Warnings", diagnostics.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`));
-      section("Same name, different contexts", diagnostics.filter((d) => d.code === "shared-name").map((d) => d.message));
+      const name = (t: Term): string => `${t.name} [${contextsById.get(t.context)?.name}]`;
+      section(
+        "Proposed, awaiting confirmation",
+        model.terms
+          .filter((t) => t.status === "proposed")
+          .map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`),
+      );
+      section(
+        "Deprecated",
+        model.terms
+          .filter((t) => t.status === "deprecated")
+          .map((t) => `${name(t)} -> ${t.replacedBy ?? "no replacement named"}`),
+      );
+      section(
+        "Errors",
+        errors.map((d) => `${d.code}: ${d.message}`),
+      );
+      section(
+        "Warnings",
+        diagnostics.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`),
+      );
+      section(
+        "Same name, different contexts",
+        diagnostics.filter((d) => d.code === "shared-name").map((d) => d.message),
+      );
       return 0;
     }
     case "verbs": {
@@ -175,13 +236,21 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
         print(`${all.length} verbs tell ${total} relations; ${once} ${once === 1 ? "is" : "are"} used once.\n`);
       }
       const width = Math.max(0, ...list.map((v) => v.verb.length));
-      const name = (id, text) => termsById.get(id)?.name ?? `${text} (unresolved)`;
+      const name = (id: string | null, text?: string): string =>
+        (id === null ? undefined : termsById.get(id)?.name) ?? `${text} (unresolved)`;
       for (const v of list) {
-        const where = Object.entries(v.contexts).map(([id, n]) => `${contextsById.get(id)?.name ?? id} ${n}`).join(", ");
-        print(`${String(v.uses).padStart(4)}  ${v.verb.padEnd(width)}  ${where}${v.similar.length ? `   (like: ${v.similar.join(", ")})` : ""}`);
+        const where = Object.entries(v.contexts)
+          .map(([id, n]) => `${contextsById.get(id)?.name ?? id} ${n}`)
+          .join(", ");
+        print(
+          `${String(v.uses).padStart(4)}  ${v.verb.padEnd(width)}  ${where}${v.similar.length ? `   (like: ${v.similar.join(", ")})` : ""}`,
+        );
         // The rarely used verbs are the ones to question, so their relations are shown in full.
         if (v.uses <= 2 || args.length) {
-          for (const r of v.relations) print(`        ${name(r.from)} → ${name(r.target, r.targetText)}${r.source?.file ? `  (${r.source.file}${r.source.line ? `:${r.source.line}` : ""})` : ""}`);
+          for (const r of v.relations)
+            print(
+              `        ${name(r.from)} → ${name(r.target, r.targetText)}${r.source?.file ? `  (${r.source.file}${r.source.line ? `:${r.source.line}` : ""})` : ""}`,
+            );
         }
       }
       return 0;
@@ -212,14 +281,16 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
         files: rows.length,
         lines,
         bytes,
-        largestFile: rows.sort((a, b) => b.lines - a.lines)[0],
+        largestFile: rows.toSorted((a, b) => b.lines - a.lines)[0],
         contexts: model.contexts.length,
         terms: model.terms.length,
         relations: model.terms.reduce((n, t) => n + t.relations.length, 0),
         contextRelationships: model.contextRelationships.length,
       };
       if (json) print(JSON.stringify(stats, null, 2));
-      else for (const [k, v] of Object.entries(stats)) print(`${k.padEnd(22)} ${typeof v === "object" ? `${v.file} (${v.lines} lines)` : v}`);
+      else
+        for (const [k, v] of Object.entries(stats))
+          print(`${k.padEnd(22)} ${typeof v === "object" ? `${v.file} (${v.lines} lines)` : v}`);
       return 0;
     }
     case "export": {
@@ -229,17 +300,12 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
     default:
       return fail(`Unknown command "${command}".\n\n${HELP}`);
   }
-
-  function fail(message) {
-    process.stderr.write(`${message}\n`);
-    return 2;
-  }
 }
 
 /** For the bin file: run and exit with the command's code. */
-export async function main(options) {
+export async function main(options: CliOptions): Promise<void> {
   // Piping into `head` closes stdout early; that is not an error.
-  process.stdout.on("error", (error) => {
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code === "EPIPE") process.exit(0);
     throw error;
   });
@@ -247,7 +313,8 @@ export async function main(options) {
     const code = await runCli(options);
     if (code !== undefined) process.exitCode = code;
   } catch (error) {
-    process.stderr.write(`${error.stack ?? error}\n`);
+    const stack = error instanceof Error ? error.stack : undefined;
+    process.stderr.write(`${stack ?? String(error)}\n`);
     process.exitCode = 2;
   }
 }

@@ -3,7 +3,7 @@
 The Glossary Format is the first Authored Format: the way a domain model is written in files that people and agents edit by hand.
 It is Markdown that reads as a glossary on GitHub with no tooling, and that Clarity reads into the [Clarity Domain Model](model.md).
 
-The Translator for it is [`packages/authoring`](../packages/authoring/src/glossary-format.mjs).
+The Translator for it is [`packages/authoring`](../packages/authoring/src/glossary-format.ts).
 Clarity's own model is written in it: start at [`GLOSSARY-MAP.md`](../GLOSSARY-MAP.md).
 
 ## Files

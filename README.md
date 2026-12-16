@@ -62,4 +62,12 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |
 | [`archive/`](archive/README.md) | The five prototypes the format was chosen from, and the assessment that compared them. |
 
-The code is plain ES modules with no build step.
+The code is TypeScript, checked with the TypeScript 7 compiler, and has no build step: Node runs the `.ts` files as they are (Node 22.18 or later), and the site strips the types from what it sends to the browser.
+
+```
+npm run typecheck      # tsc, for the Node code and then the browser code
+npm run lint           # oxlint, with its type-aware rules
+npm run format         # oxfmt
+npm test
+npm run check          # all of the above, and Clarity's own model
+```

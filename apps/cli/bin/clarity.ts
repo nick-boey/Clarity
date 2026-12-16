@@ -2,6 +2,6 @@
 // The clarity command. It reads the model in the current directory (or --model <dir>) with the
 // Translator for the Glossary Format, which is the only Authored Format so far.
 import { FORMAT, load } from "@clarity/authoring";
-import { main } from "../src/cli.mjs";
+import { main } from "../src/cli.ts";
 
-main({ format: FORMAT, load, modelDir: process.cwd() });
+await main({ format: FORMAT, load, modelDir: process.cwd() });

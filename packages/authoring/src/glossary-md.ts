@@ -15,30 +15,75 @@
 // kept as an annotation, so a prototype can give further keys a meaning (relations, say) without
 // a second parser. Four keys are understood here: Avoid, Status, Kind and Replaced by.
 
+import type { Finding } from "@clarity/model";
+
 const TERM = /^\*\*(.+?)\*\*\s*:\s*(.*)$/;
 const ANNOTATION = /^_([^_]+)_\s*:\s*(.*)$/;
 const INLINE_AVOID = /\s+_Avoid_\s*:\s*(.*)$/;
 
-const list = (value) => value.split(",").map((v) => v.trim().replace(/^\*\*|\*\*$/g, "")).filter(Boolean);
+/** Where a line of a file was read from. Unlike a Source of the model, it always has its line. */
+export interface LineSource {
+  file: string;
+  line: number;
+}
 
-/**
- * @param {string} text   The file's contents.
- * @param {string} file   Its path, for diagnostics and sources.
- * @returns {{
- *   title: string|null, summary: string, groups: string[],
- *   terms: { name: string, group: string|null, definition: string, avoid: string[], status?: string, kind?: string,
- *            replacedBy?: string, annotations: {key: string, value: string, line: number}[], source: {file: string, line: number} }[],
- *   sections: { title: string, line: number, lines: {text: string, line: number}[] }[],
- *   diagnostics: object[]
- * }}
- */
-export function parseGlossary(text, file) {
-  const diagnostics = [];
-  const result = { title: null, summary: "", groups: [], terms: [], sections: [], diagnostics };
-  const summary = [];
-  let section = null; // the current `##` section; "Language" is the one that holds terms
-  let group = null;
-  let term = null;
+/** A `_Key_: value` line under a term, with a key this parser gives no meaning. */
+export interface Annotation {
+  key: string;
+  value: string;
+  line: number;
+}
+
+/** A term as the shared parser reads it. */
+export interface ParsedTerm {
+  name: string;
+  group: string | null;
+  definition: string;
+  avoid: string[];
+  status?: string;
+  kind?: string;
+  replacedBy?: string;
+  renamedFrom?: string[];
+  annotations: Annotation[];
+  source: LineSource;
+}
+
+/** One line of a section, as it was written. */
+export interface SectionLine {
+  text: string;
+  line: number;
+}
+
+/** A `##` section other than "Language", kept as its lines. */
+export interface Section {
+  title: string;
+  line: number;
+  lines: SectionLine[];
+}
+
+export interface ParsedGlossary {
+  title: string | null;
+  summary: string;
+  groups: string[];
+  terms: ParsedTerm[];
+  sections: Section[];
+  diagnostics: Finding[];
+}
+
+const list = (value: string): string[] =>
+  value
+    .split(",")
+    .map((v) => v.trim().replace(/^\*\*|\*\*$/g, ""))
+    .filter(Boolean);
+
+/** Takes the file's contents and its path, for diagnostics and sources. */
+export function parseGlossary(text: string, file: string): ParsedGlossary {
+  const diagnostics: Finding[] = [];
+  const result: ParsedGlossary = { title: null, summary: "", groups: [], terms: [], sections: [], diagnostics };
+  const summary: string[] = [];
+  let section: Section | null = null; // the current `##` section; "Language" is the one that holds terms
+  let group: string | null = null;
+  let term: ParsedTerm | null = null;
   let inFence = false;
 
   const lines = text.split(/\r?\n/);
@@ -98,7 +143,13 @@ export function parseGlossary(text, file) {
     const annotation = ANNOTATION.exec(trimmed);
     if (annotation) {
       if (!term) {
-        diagnostics.push({ severity: "error", code: "syntax", message: `"_${annotation[1]}_" belongs under a term, and there is none above it.`, file, line });
+        diagnostics.push({
+          severity: "error",
+          code: "syntax",
+          message: `"_${annotation[1]}_" belongs under a term, and there is none above it.`,
+          file,
+          line,
+        });
         return;
       }
       const key = annotation[1].trim();
@@ -128,9 +179,21 @@ export function parseGlossary(text, file) {
     if (term && term.annotations.length === 0) {
       term.definition = `${term.definition} ${trimmed}`.trim();
     } else if (term) {
-      diagnostics.push({ severity: "warning", code: "syntax", message: `Text after the annotations of "${term.name}" is not part of its definition; move it above them.`, file, line });
+      diagnostics.push({
+        severity: "warning",
+        code: "syntax",
+        message: `Text after the annotations of "${term.name}" is not part of its definition; move it above them.`,
+        file,
+        line,
+      });
     } else {
-      diagnostics.push({ severity: "warning", code: "syntax", message: "Text under ## Language that belongs to no term.", file, line });
+      diagnostics.push({
+        severity: "warning",
+        code: "syntax",
+        message: "Text under ## Language that belongs to no term.",
+        file,
+        line,
+      });
     }
   });
 
@@ -160,11 +223,54 @@ const SYSTEM_ITEM = /^[-*]\s+\*\*(.+?)\*\*\s+`([^`]+)`\s*(?:[—–-]+\s*(.*))?$
 const FORMAT_VERSION_LINE = /^(?:[-*+]\s+)?_Format version_\s*:\s*(.*)$/i;
 const RELATIONSHIP_ITEM = /^[-*]\s+\*\*(.+?)\s*(→|->|↔|<->)\s*(.+?)\*\*\s+\(([^)]+)\)\s*:?\s*(.*)$/;
 
-export function parseGlossaryMap(text, file) {
-  const diagnostics = [];
-  const result = { name: null, summary: "", contexts: [], externalSystems: [], contextRelationships: [], diagnostics };
-  const summary = [];
-  let section = null;
+/** A context as the map lists it, with the path of its glossary. */
+export interface MapContext {
+  name: string;
+  path: string;
+  id: string;
+  role: string | null;
+  summary: string;
+  source: LineSource;
+}
+
+export interface MapExternalSystem {
+  name: string;
+  id: string;
+  summary: string;
+  source: LineSource;
+}
+
+export interface MapContextRelationship {
+  upstream: string;
+  downstream: string;
+  pattern: string;
+  description: string;
+  source: LineSource;
+}
+
+export interface ParsedGlossaryMap {
+  name: string | null;
+  summary: string;
+  /** The edition of the format the map states, when it states one. */
+  formatVersion?: { value: string; line: number };
+  contexts: MapContext[];
+  externalSystems: MapExternalSystem[];
+  contextRelationships: MapContextRelationship[];
+  diagnostics: Finding[];
+}
+
+export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap {
+  const diagnostics: Finding[] = [];
+  const result: ParsedGlossaryMap = {
+    name: null,
+    summary: "",
+    contexts: [],
+    externalSystems: [],
+    contextRelationships: [],
+    diagnostics,
+  };
+  const summary: string[] = [];
+  let section: string | null = null;
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1;
     const trimmed = raw.trim();
@@ -182,20 +288,56 @@ export function parseGlossaryMap(text, file) {
       return;
     }
     if (!/^[-*]\s/.test(trimmed)) return; // prose between lists is allowed
-    const source = { file, line };
+    const source: LineSource = { file, line };
     if (section === "contexts") {
       const m = CONTEXT_ITEM.exec(trimmed);
-      if (!m) return void diagnostics.push({ severity: "error", code: "syntax", message: "A context is written: - [Name](path/GLOSSARY.md) `id` (role) — summary.", file, line });
+      if (!m) {
+        diagnostics.push({
+          severity: "error",
+          code: "syntax",
+          message: "A context is written: - [Name](path/GLOSSARY.md) `id` (role) — summary.",
+          file,
+          line,
+        });
+        return;
+      }
       result.contexts.push({ name: m[1], path: m[2], id: m[3], role: m[4] ?? null, summary: m[5] ?? "", source });
     } else if (section === "external systems") {
       const m = SYSTEM_ITEM.exec(trimmed);
-      if (!m) return void diagnostics.push({ severity: "error", code: "syntax", message: "An external system is written: - **Name** `id` — summary.", file, line });
+      if (!m) {
+        diagnostics.push({
+          severity: "error",
+          code: "syntax",
+          message: "An external system is written: - **Name** `id` — summary.",
+          file,
+          line,
+        });
+        return;
+      }
       result.externalSystems.push({ name: m[1], id: m[2], summary: m[3] ?? "", source });
     } else if (section === "relationships") {
       const m = RELATIONSHIP_ITEM.exec(trimmed);
-      if (!m) return void diagnostics.push({ severity: "error", code: "syntax", message: "A relationship is written: - **Upstream → Downstream** (pattern): what crosses the boundary.", file, line });
-      for (const downstream of m[3].split(",").map((d) => d.trim()).filter(Boolean)) {
-        result.contextRelationships.push({ upstream: m[1].trim(), downstream, pattern: m[4].trim(), description: m[5].trim(), source });
+      if (!m) {
+        diagnostics.push({
+          severity: "error",
+          code: "syntax",
+          message: "A relationship is written: - **Upstream → Downstream** (pattern): what crosses the boundary.",
+          file,
+          line,
+        });
+        return;
+      }
+      for (const downstream of m[3]
+        .split(",")
+        .map((d) => d.trim())
+        .filter(Boolean)) {
+        result.contextRelationships.push({
+          upstream: m[1].trim(),
+          downstream,
+          pattern: m[4].trim(),
+          description: m[5].trim(),
+          source,
+        });
       }
     }
   });

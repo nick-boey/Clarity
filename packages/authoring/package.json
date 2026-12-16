@@ -2,10 +2,10 @@
   "name": "@clarity/authoring",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "Authoring: the Translator for the Glossary Format.",
+  "type": "module",
   "exports": {
-    ".": "./src/glossary-format.mjs"
+    ".": "./src/glossary-format.ts"
   },
   "dependencies": {
     "@clarity/model": "*"

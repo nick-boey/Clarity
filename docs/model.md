@@ -10,7 +10,7 @@ A new way of writing a model therefore needs only a new Translator.
   or another)           + its findings      + the Rules
 ```
 
-The model is defined in [`packages/model`](../packages/model/src/model.mjs), the Rules in [`packages/checking`](../packages/checking/src/rules.mjs), and the Translator for [the Glossary Format](glossary-format.md) in [`packages/authoring`](../packages/authoring/src/glossary-format.mjs).
+The model is defined in [`packages/model`](../packages/model/src/model.ts), the Rules in [`packages/checking`](../packages/checking/src/rules.ts), and the Translator for [the Glossary Format](glossary-format.md) in [`packages/authoring`](../packages/authoring/src/glossary-format.ts).
 
 ## Shape
 
