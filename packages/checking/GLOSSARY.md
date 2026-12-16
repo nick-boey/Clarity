@@ -30,7 +30,7 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 
 ### Checks
 
-**Check**: An automated test of something outside the **Domain Model**, at first a codebase, against that model: that the code uses no **Avoided Word** and no **Deprecated** **Term**, say. Clarity has a **Port** for Checks and, for now, no Check built in.
+**Check**: An automated test of something outside the **Domain Model**, at first a codebase, against that model: that the code uses no **Avoided Word** and no **Deprecated** **Term**, say. Clarity has a **Port** for Checks and one Check built in.
 - _Avoid_: Scan, Conformance test, Gate
 - _produces_: any number of **Finding**
 - _works on_: any number of **Context Scope**

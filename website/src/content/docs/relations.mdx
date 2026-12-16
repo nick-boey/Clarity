@@ -1,0 +1,65 @@
+---
+title: Relations
+description: Connect terms in a glossary and read them back as sentences.
+tableOfContents: false
+---
+
+import Diagram from "../../components/Diagram.astro";
+
+A relation says how two terms are connected. In the cargo shipping example, an itinerary has one or more legs.
+
+<div class="pair">
+<section>
+
+## Writing a relation
+
+Put the relation directly below the definition of **Itinerary**. Write the verb in italics and the target term in bold.
+
+```markdown title="routing/GLOSSARY.md" wrap
+**Itinerary**: A plan for moving cargo.
+- _has_: one or more **Leg**
+
+**Leg**: One stretch of the journey on a single voyage.
+```
+
+</section>
+<section>
+
+## Reading it back
+
+Run this command from the Clarity repository. It prints each relation in the Routing glossary as a sentence.
+
+```sh title="Terminal" wrap
+npm run clarity -- sentences routing --model examples/cargo-shipping
+```
+
+The first result is “An Itinerary has one or more Legs.”
+
+<Diagram
+  source="flowchart LR
+  A[Itinerary] -->|has one or more| B[Leg]"
+/>
+
+</section>
+</div>
+
+## Quantities
+
+| Wording         | Meaning                     | Diagram |
+| --------------- | --------------------------- | ------- |
+| `exactly one`   | One is required.            | `1`     |
+| `at most one`   | There can be zero or one.   | `0..1`  |
+| `one or more`   | There must be at least one. | `1..*`  |
+| `any number of` | Zero is allowed.            | `0..*`  |
+
+Leave the quantity out if you don’t know the limit yet. Use the singular term name even when the quantity is plural.
+
+## Other contexts
+
+If a term belongs to another context, add the context name in parentheses. A Leg refers to a Voyage in Voyage Scheduling.
+
+```markdown
+- _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
+```
+
+[Open Routing in the cargo example](/Clarity/examples/cargo/#/context/routing) to see the other relations.

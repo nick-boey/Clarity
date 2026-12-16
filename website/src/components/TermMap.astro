@@ -1,0 +1,87 @@
+---
+import { readFileSync } from "node:fs";
+import { index } from "@clarity/model";
+import { termGraph } from "../../../apps/site/web/graphs";
+import { contourPoint } from "../ridge";
+
+const { model } = JSON.parse(readFileSync("public/examples/clarity/model.json", "utf8"));
+const graph = termGraph(model, index(model), { context: "model" });
+
+// Positions along the ridge, in degrees. The Site supplies the term names,
+// definitions, links, relation directions and quantities.
+const layout = [
+  ["context-map", -164, 174],
+  ["domain-model", -93, 186],
+  ["bounded-context", -17, 212],
+  ["term", 54, 99],
+  ["relation", 132, 138],
+] as const;
+const halfHeight = 26;
+const nodes = layout.map(([key, angle, width]) => {
+  const node = graph.nodes.find((n) => n.id === "model/" + key);
+  if (!node) throw new Error("Missing Clarity term: " + key);
+  return { ...node, ...contourPoint(angle), width, angle };
+});
+
+const edges = nodes.slice(1).map((right, i) => {
+  const left = nodes[i];
+  const edge = graph.edges.find(
+    (e) => (e.from === left.id && e.to === right.id) || (e.from === right.id && e.to === left.id),
+  );
+  if (!edge) throw new Error(`Missing relation between ${left.id} and ${right.id}`);
+  const [from, to] = edge.from === left.id ? [left, right] : [right, left];
+  // Clip the path just outside the nodes so the arrowhead remains visible.
+  const outside = (point: { x: number; y: number }, node: typeof from) =>
+    Math.abs(point.x - node.x) > node.width / 2 + 2 || Math.abs(point.y - node.y) > halfHeight + 2;
+  const points = Array.from({ length: 81 }, (_, k) =>
+    contourPoint(from.angle + ((to.angle - from.angle) * k) / 80),
+  ).filter((p) => outside(p, from) && outside(p, to));
+  const path = points.map((p) => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+  return { ...edge, path, middle: points[Math.floor(points.length / 2)] };
+});
+---
+
+<svg class="routes" viewBox="0 0 640 440" role="group" aria-label="Explore terms in Clarity’s domain model">
+  <defs>
+    <marker
+      id="direction"
+      markerWidth="12"
+      markerHeight="12"
+      refX="10"
+      refY="6"
+      orient="auto"
+      markerUnits="userSpaceOnUse"
+    >
+      <path d="M0 0L11 6L0 12L2 6Z" fill="var(--rust)" />
+    </marker>
+  </defs>
+  {edges.map(({ path, title, label, middle }) => (
+    <g class="edge" role="img" aria-label={title}>
+      <title>{title}</title>
+      <polyline points={path} marker-end="url(#direction)" />
+      <g transform={`translate(${middle.x} ${middle.y})`}>
+        <rect
+          x={`-${label.length * 0.3 + 0.25}em`}
+          width={`${label.length * 0.6 + 0.5}em`}
+          y="-.64em"
+          height="1.28em"
+          rx="5"
+          fill="var(--paper)"
+        />
+        <text dy=".35em">{label}</text>
+      </g>
+    </g>
+  ))}
+  {nodes.map(({ id, x, y, width, href, label, title }) => (
+    <a
+      href={import.meta.env.BASE_URL + "examples/clarity/" + href}
+      aria-label={label}
+      class:list={["node", { focus: id === "model/domain-model" }]}
+      transform={`translate(${x} ${y})`}
+    >
+      <title>{title}</title>
+      <rect x={-width / 2} y={-halfHeight} width={width} height={halfHeight * 2} rx="7" />
+      <text dy=".35em">{label}</text>
+    </a>
+  ))}
+</svg>
