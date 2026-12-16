@@ -116,7 +116,7 @@ jobs:
             echo "### What this pull request changes in the model"
             echo
             echo '```'
-            npm run --silent clarity -- compare --base "$BASE"
+            npm run --silent clarity -- comparison --base "$BASE"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
