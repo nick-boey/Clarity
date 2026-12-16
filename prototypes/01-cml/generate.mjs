@@ -32,7 +32,8 @@ const safe = (identifier) => (KEYWORDS.has(identifier) ? `^${identifier}` : iden
 const quote = (text) => `"${String(text).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 const camel = (name) => {
   const id = identifierOf(name);
-  return id[0].toLowerCase() + id.slice(1);
+  // "TrackingID" -> "trackingID", "UNLOCODE" -> "unlocode", "URLPath" -> "urlPath"
+  return id.replace(/^[A-Z]+(?![a-z])|^[A-Z]/, (start) => start.toLowerCase());
 };
 const plural = (word) => (/(s|x|ch|sh)$/.test(word) ? `${word}es` : /[^aeiou]y$/.test(word) ? word.replace(/y$/, "ies") : `${word}s`);
 

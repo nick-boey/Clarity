@@ -91,16 +91,18 @@ test("the Context Map: every spelling of a relationship that the grammar allows"
     B Customer-Supplier A
     A [OHS] Upstream-Downstream [CF] B
     // B conforms.
-    B [CF]<-[U] A
+    B [CF]<-[U] A   // a remark on this line is not the description of the next
+    A [P]<->[P] B
   }
   ${context("A")} ${context("B")}`;
   const { model, diagnostics } = build([parse(text, "domain.cml")]);
   assert.deepEqual(diagnostics.filter((d) => d.severity === "error" && d.code !== "cml-domain"), []);
   assert.deepEqual(
     model.contextRelationships.map((r) => `${r.upstream}>${r.downstream} ${r.pattern}`),
-    ["a>b customer-supplier", "a>b customer-supplier", "a>b open-host-service", "a>b shared-kernel", "a>b shared-kernel", "a>b shared-kernel", "a>b shared-kernel", "a>b partnership", "a>b partnership", "a>b customer-supplier", "a>b open-host-service", "a>b conformist"],
+    ["a>b customer-supplier", "a>b customer-supplier", "a>b open-host-service", "a>b shared-kernel", "a>b shared-kernel", "a>b shared-kernel", "a>b shared-kernel", "a>b partnership", "a>b partnership", "a>b customer-supplier", "a>b open-host-service", "a>b conformist", "a>b partnership"],
   );
-  assert.equal(model.contextRelationships.at(-1).description, "B conforms.");
+  assert.equal(model.contextRelationships.at(-2).description, "B conforms.");
+  assert.equal(model.contextRelationships.at(-1).description, "");
   assert.equal(diagnostics.filter((d) => d.code === "cml-pattern" && d.severity === "warning").length, 2, "CML can combine patterns; Clarity keeps one and says so");
 });
 

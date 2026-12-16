@@ -22,7 +22,7 @@ const CLASSES = join(TOOLS, "classes");
 const SOURCES = here("./tools/");
 
 export const installed = () => existsSync(LIB);
-const NOT_INSTALLED = `The Context Mapper tooling is not installed. Run: node tools/install.mjs  (needs Java 17+, downloads 22 MB into .tools/)`;
+const NOT_INSTALLED = `The Context Mapper tooling is not installed. Run: node tools/install.mjs  (needs Java 11+, downloads 22 MB into .tools/)`;
 
 /** Compile the two small Java harnesses against the CLI's jars when they are missing or stale. */
 export function compileHarness() {

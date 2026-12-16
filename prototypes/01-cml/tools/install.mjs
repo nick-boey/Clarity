@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fetches the Context Mapper CLI (the official parser, validators and generators) into .tools/,
 // which is git-ignored. Only `cml-validate` and `cml-generate` need it; loading the model does not.
-// Needs Java 17 or later and curl. The download is 22 MB from Maven Central, checked against its
+// Needs Java 11 or later and curl. The download is 22 MB from Maven Central, checked against its
 // published SHA-256.
 
 import { execFileSync } from "node:child_process";

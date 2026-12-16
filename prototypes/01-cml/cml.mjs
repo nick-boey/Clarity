@@ -64,6 +64,8 @@ export function tokenize(text, file) {
   let line = 1;
   let pending = [];
   const error = (message, at = line) => errors.push({ severity: "error", code: "cml-syntax", message, file, line: at });
+  /** A comment after code on the same line belongs to that line, not to what follows. */
+  const trailing = (commentLine) => tokens.length > 0 && (tokens[tokens.length - 1].endLine ?? tokens[tokens.length - 1].line) === commentLine;
   const push = (kind, value, startLine, extra = {}) => {
     tokens.push({ kind, value, line: startLine, comments: pending, ...extra });
     pending = [];
@@ -82,12 +84,12 @@ export function tokenize(text, file) {
       const body = text.slice(i + 2, end < 0 ? text.length : end);
       if (end < 0) error("This /* comment is never closed.", startLine);
       line += body.split("\n").length - 1;
-      pending.push({ block: true, line: startLine, endLine: line, text: body });
+      pending.push({ block: true, line: startLine, endLine: line, text: body, trailing: trailing(startLine) });
       i = end < 0 ? text.length : end + 2;
     } else if (text.startsWith("//", i)) {
       let end = text.indexOf("\n", i);
       if (end < 0) end = text.length;
-      pending.push({ block: false, line, endLine: line, text: text.slice(i + 2, end) });
+      pending.push({ block: false, line, endLine: line, text: text.slice(i + 2, end), trailing: trailing(line) });
       i = end;
     } else if (c === '"' || c === "'") {
       const startLine = line;
@@ -150,7 +152,7 @@ export function tokenize(text, file) {
 
 /** The text of the comment standing directly above a token: one block, or a run of // lines. */
 export function commentAbove(token) {
-  const comments = token.comments ?? [];
+  const comments = (token.comments ?? []).filter((c) => !c.trailing);
   if (!comments.length) return null;
   const last = comments[comments.length - 1];
   if (last.endLine < token.line - 1) return null; // a blank line separates them

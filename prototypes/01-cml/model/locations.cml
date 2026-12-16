@@ -10,7 +10,7 @@ BoundedContext Locations implements Locations {
 		 collected, known by its **UN/LOCODE**. Every context that names a Location means exactly
 		 the same thing by it."
 		Entity Location {
-			- UNLOCODE uNLOCODE required hint="has" -- "is identified by"
+			- UNLOCODE unlocode required hint="has" -- "is identified by"
 			- TimeZone timeZone required hint="has"
 		}
 
