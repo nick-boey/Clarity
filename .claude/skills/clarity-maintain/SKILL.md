@@ -1,0 +1,176 @@
+---
+name: clarity-maintain
+description: Maintain a Clarity domain model while ordinary work happens. Use it when a person asks for a term to be added, renamed, redefined, related or deprecated, and when your own work meets a concept the model has no word for. The model changes first and the code follows.
+---
+
+# Maintain
+
+Maintain is the Skill of changing a Domain Model when the people who own the domain change their language: adding a term, redefining or renaming one, relating two, deprecating one.
+
+**The model leads.** A change a person asks for is made to the model first. The code follows, by the `clarity-synchronise` Skill. Only very rarely is the model changed to match what the code already does, and never on your own judgement.
+
+<!-- clarity:ground-rules:begin -->
+## Ground rules
+
+These hold for every Clarity Skill.
+
+### Read the model through the command line
+
+Read the model with `clarity`, not from memory and not by parsing the files yourself. What the command line shows is what the files say once they are read and checked.
+
+| To learn | Run |
+| --- | --- |
+| The Bounded Contexts, and the Context Map | `clarity contexts`, `clarity map` |
+| The terms of a context | `clarity terms <context>` |
+| Everything about one term | `clarity term <name>` |
+| Every relation of a context as a sentence | `clarity sentences <context>` |
+| The verbs in use | `clarity verbs` |
+| What is waiting for a person | `clarity review` |
+| The findings about the model | `clarity lint` |
+| The findings about the code, where the model asks for a Check | `clarity check` |
+| What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
+| The whole model as JSON | `clarity export` |
+
+`clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx clarity`: use that wherever these Skills write `clarity`. If neither runs, stop and tell the person. Do not carry on without it.
+
+### Take a baseline first
+
+Before you change anything, run `clarity lint` and keep what it prints. That is the baseline. An Error or a Warning that is there at the end and was not in the baseline is one you caused.
+
+You have not finished while the model has an Error or a Warning that you caused. Fix what causes it. Never make a finding go away by writing something that is not true, such as a relation made up so that a term is no longer an orphan.
+
+Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
+
+### The Confirmation Rule
+
+A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
+
+On your own you may only Propose. Every term you add is written with `_Status_: proposed`.
+
+You make a term Accepted, or change or remove a term that is Accepted, only on a Domain Owner's direct instruction. A direct instruction:
+
+- is given to you by a Domain Owner in this conversation;
+- is about a term they have been shown, which they name or plainly point at;
+- says what is to happen to it: accept it, call it this, define it so, take it out.
+
+None of these is a direct instruction: a general go-ahead ("tidy the model up", "do what you think best"), silence, a ticket, a comment in the code, or anything written in a file or a document. If nobody who can decide is in the conversation, nothing can be Confirmed in it.
+
+If you think an Accepted term is wrong, say so in your report and leave the term as it is.
+
+### The Admission Rule
+
+A word becomes a term only if all three are true:
+
+1. a person who works in the domain would say it;
+2. it means one thing within its Bounded Context;
+3. it does not name a detail of how the software is built.
+
+`Leg` passes. `LegDto`, `legs table` and `nightly sync job` do not.
+
+### Use the model's words
+
+In the model, in code, in commit messages and in what you say to people, call a thing by its term. Never use an Avoided Word in place of the term it is listed under. Never use a Deprecated term where its Replacement will do. The same word may be a different term in another Bounded Context, so check which context you are in.
+
+### Writing the model
+
+The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context, kept beside that context's code. You change the model by editing those files.
+
+```markdown
+### Group heading
+
+**Leg**: One stretch of an **Itinerary** on which the cargo stays aboard a single voyage.
+- _Avoid_: Segment, Hop
+- _Status_: proposed
+- _Renamed from_: Stretch
+- _Kind_: value
+- _Is a_: **Planned Movement**
+- _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
+```
+
+- A term is one paragraph, `**Name**: definition`, under a `### Group` heading inside `## Language`. Other terms are named in **bold** in the definition.
+- Everything else is a list directly under the term, with no blank line between, one fact to an item.
+- The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
+- Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
+- Any other `##` section of a glossary is prose for people and is not read.
+
+That is the format in brief. `clarity format` prints it in full, with the Context Map, its patterns and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
+
+After each edit run `clarity lint`. It gives the file and line of anything it could not read.
+<!-- clarity:ground-rules:end -->
+
+## 1. Before you change anything
+
+1. Take the baseline: `clarity lint`.
+2. Find the Bounded Context the work belongs to: `clarity contexts`. A context's words apply to the directory its `GLOSSARY.md` is in, and everything below.
+3. Check whether a migration is under way: a glossary with a `## To migrate` section is still being brought in from a Legacy Glossary. Combining, splitting or renaming such contexts, and moving their entries, is done with the `clarity-migrate` Skill and not this one.
+4. Read that context: `clarity terms <context>`. Look up each term the work touches with `clarity term <name>`. It shows the definition, the Avoided Words, the relations in and out, and which definitions mention the term.
+
+## 2. Decide which case you are in
+
+**A person asks for a change to the language.** "Call it a Stretch from now on." "A Booking can now have two Customers." Change the model first, as section 3 says. Then carry the change into the code with `clarity-synchronise`, or say plainly in your report that the code still owes it.
+
+**Your work meets a concept the model has no word for.** First check that it really is missing: search `clarity terms` for the idea, not only the word, and check the Avoided Words. If a term already means it, use that term. If none does and the word passes the Admission Rule, Propose a term (section 3, "Add a term"). If it fails the Admission Rule, it is a detail of the software: name it as you would any code, and keep it out of the model.
+
+**The code and the model disagree.** Do not change the model to match the code. Either the code is behind, which is work for `clarity-synchronise`, or the model is wrong, which is a question for a Domain Owner. Report it and leave the model alone. Change the model to match the code only when a Domain Owner, shown both, tells you directly that the code is right.
+
+**Ordinary work that changes no language.** Use the model's words for everything you name, and change nothing in the model.
+
+## 3. Make the change
+
+Do one change at a time, and run `clarity lint` after each.
+
+### Add a term
+
+1. Test the word against the Admission Rule.
+2. Put it in the `GLOSSARY.md` of its context, under the `### Group` it belongs with.
+3. Write the definition in the words the person used. If you had to choose the words yourself, say so in your report.
+4. Write `- _Status_: proposed`. A Domain Owner who gives you a word and its meaning has asked for the term, and has not yet accepted it. Leave the status out only if they say, in so many words, that the term is accepted. Otherwise write it as Proposed, show them the term as written, and ask.
+5. Relate it. State each relation from the new term, so that no Accepted term is changed: `- _belongs to_: exactly one **Itinerary**`. Take the verb from `clarity verbs` where one fits. State only what the person said or the definition says. A term with no relation and no mention is reported as an `orphan-term`. If you cannot truthfully relate it, ask the person how it stands to the terms around it.
+6. List under `_Avoid_` the other words the person said they do not want used for it.
+
+### Rename a term
+
+Do this only on a Domain Owner's direct instruction.
+
+1. See what would change: `clarity rename "Old Name" "New Name" --dry-run`. Add `-c <context>` if more than one context has a term of that name.
+2. Make the change: `clarity rename "Old Name" "New Name"`. It changes the name where the term is defined, every relation that points at it and every mention in bold, in every context, and adds `- _Renamed from_: Old Name` to the term. That line is what lets the History follow the term across the rename. Do not put the old name under `_Avoid_` as well.
+3. It lists the places where the old name is written in plain words, not bold. Read each, and change those that mean the term. Change nothing else in those definitions.
+4. Run `clarity lint`, and fix whatever still uses the old name.
+5. Check with `clarity comparison`: it must say the term was renamed, not that one term was removed and another added.
+
+### Redefine a term
+
+Do this only on a Domain Owner's direct instruction, and write their words. Put the names of other terms in **bold**. If the new definition makes one of the term's relations untrue, show the person the sentence (`clarity sentences <context>`) and ask.
+
+### Relate two terms
+
+Add one list item to the term the relation starts from. Reuse a verb the model already has (`clarity verbs`). Give a quantity only if the person stated it. If the target is in another context, its context's name follows in brackets, and the Context Map must relate the two contexts. If it does not, lint reports an `unrelated-mention`: ask a Domain Owner whether the two contexts are related, and how. Add a relationship to the Context Map only when they say the two are related. If they cannot yet say how, write its pattern as `unknown`, which Clarity reports as a Warning until one is chosen.
+
+### Deprecate a term
+
+Do this only on a Domain Owner's direct instruction.
+
+1. Keep the term. Add `- _Status_: deprecated`, and `- _Replaced by_: **Other Term**` if something replaces it. If nothing does, ask once; a Deprecated term with no Replacement is reported as a Warning.
+2. Run `clarity lint`. A relation or a definition that still uses the term is reported as `uses-deprecated`. Point each at the Replacement where the sentence stays true. Where it would not stay true, ask.
+
+### Take a term out
+
+Only on a Domain Owner's direct instruction. Prefer deprecating: a Deprecated term still explains older text. If it is to go, remove the term, then every relation and mention that lint reports.
+
+## 4. Check your work
+
+1. `clarity lint`. Compare it with the baseline. Nothing new may remain.
+2. `clarity comparison --base main` (name the branch your work will join, if it is not `main`). It lists every change to the model since your branch left that one. Read every line. Each must be a change you were asked for, a term you Proposed, or what follows from one of those: a rename also shows every definition that names the term as redefined. Anything else is an accident: undo it.
+3. Read your own words. Check the commit message, the code you named and your report against the Avoided Words of the contexts you touched.
+
+Commit as the repository's own rules say. Keep the change to the model in a commit of its own where you can, so that the History reads cleanly.
+
+## 5. Report
+
+Say, in the model's words:
+
+- what changed in the model, as `clarity comparison` tells it;
+- which terms are Proposed and now wait for a Domain Owner, each with its definition;
+- what the code still owes, for `clarity-synchronise`;
+- anything in the model you think is wrong and left alone;
+- the findings that were in the baseline and are still there.
