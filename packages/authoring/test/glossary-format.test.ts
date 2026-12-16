@@ -299,3 +299,26 @@ test("one end of a relationship may be every other context, and is written out a
     assert.equal(error.line, 13);
   }
 });
+
+test("a pattern spelt another way is an error that names the accepted spelling", async () => {
+  const withPattern = async (pattern: string): Promise<string> => {
+    const { diagnostics } = await read({
+      "GLOSSARY-MAP.md": MAP.replace("(customer-supplier)", `(${pattern})`),
+      "routing/GLOSSARY.md": routing([]),
+      "voyages/GLOSSARY.md": VOYAGES,
+    });
+    const [finding] = diagnostics.filter((d) => d.code === "invalid-value");
+    assert.equal(finding.severity, "error");
+    assert.equal(finding.line, 12);
+    return finding.message;
+  };
+  assert.match(await withPattern("Customer–Supplier"), /write it "customer-supplier"/);
+  assert.match(await withPattern("shared kernel"), /write it "shared-kernel"/);
+  assert.match(await withPattern("Published Language"), /write it "published-language"/);
+  assert.match(await withPattern("ACL"), /write it "anticorruption-layer"/);
+  assert.match(await withPattern("conformst"), /write it "conformist"/);
+  // A word that is no pattern at all is told the nearest one, and that it is only the nearest.
+  assert.match(await withPattern("translation"), /not a pattern\. The nearest is "anticorruption-layer"/);
+  // Nothing near: the patterns are listed, as before.
+  assert.match(await withPattern("friendly"), /"friendly"; use one of customer-supplier, /);
+});
