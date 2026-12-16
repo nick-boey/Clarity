@@ -68,6 +68,15 @@ export async function historyPayload({
   }
   try {
     const { from, to, changes } = await compareRevisions({ dir: modelDir, translator });
+    // The Working Copy belongs to the commit checked out. Against the newest commit of another
+    // branch, everything the two branches differ by would be told as not yet committed.
+    if (from.commit && from.commit.hash !== history.tip) {
+      return {
+        history,
+        uncommitted: null,
+        uncommittedError: `What is not yet committed is not shown: the files here belong to the commit checked out, ${short(from.commit)}, and this History follows ${history.branch}, whose newest commit is ${history.tip.slice(0, 7)}.`,
+      };
+    }
     const unreadable = [from, to].find((side) => side.unreadable);
     if (!unreadable) return { history, uncommitted: changes };
     const where = unreadable.commit ? `the newest commit, ${short(unreadable.commit)},` : "the Working Copy";
