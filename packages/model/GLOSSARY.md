@@ -54,12 +54,12 @@ What a domain model is made of, and the one form of it that everything else in C
 **Status**: Where a **Term** stands: **Proposed**, **Accepted** or **Deprecated**. It records what the people who own the domain have agreed, and says nothing about whether any code follows it. It is the only such record kept on the Term itself; who changed it, and when, is read from the **History**.
 - _Avoid_: Lifecycle, Stage, Approval
 
-**Proposed**: Put forward, and not yet confirmed by the people who own the domain.
+**Proposed**: Put forward, and not yet confirmed by a **Domain Owner**.
 - _Avoid_: Draft, Candidate
 - _Kind_: state
 - _State of_: **Term**
 
-**Accepted**: Confirmed by the people who own the domain. A **Term** with no **Status** written is Accepted.
+**Accepted**: Confirmed by a **Domain Owner**. A **Term** with no **Status** written is Accepted.
 - _Avoid_: Approved, Confirmed
 - _Kind_: state
 - _State of_: **Term**
@@ -118,3 +118,9 @@ What a domain model is made of, and the one form of it that everything else in C
 **Adapter**: Something plugged into a **Port** to do one job: a **Translator**, a **View Adapter**, a **Check Adapter** or a **Store Adapter**. Some are built into Clarity, and anyone can add others.
 - _Avoid_: Plugin, Extension, Driver
 - _plugs into_: exactly one **Port**
+
+## Not modelled
+
+What was considered and deliberately left out. Each can be taken up later.
+
+- **Aggregate**: Evans's boundary around things that are changed together and reached only through one of them. Clarity has no word for it. A Relation with the Verb "has" says that one Term has another, and says nothing about which owns which. It will be taken up when a model needs to say that.

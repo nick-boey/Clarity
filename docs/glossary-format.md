@@ -44,6 +44,7 @@ One paragraph that says what this context is about.
 - Everything else said about a term is a list directly under it, with no blank line between, one fact to an item: `- _Key_: value`.
 
 A glossary with nothing but terms and definitions is a valid one.
+Any other `##` section is prose for people and is not read, so it is the place for what was considered and left out.
 
 ## Keys
 

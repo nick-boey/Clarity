@@ -8,6 +8,7 @@ How a domain model is written down in files, and how those files become the one 
 
 **Authored Format**: A way of writing a **Domain Model** in files that people and agents edit by hand. The files are the source of truth: nothing else in Clarity stores the model.
 - _Avoid_: Source format, Storage format, Syntax
+- _has_: one or more **Format Version**
 
 **Glossary Format**: The first **Authored Format**: one **Glossary** for each **Bounded Context** and one **Glossary Map**, written in Markdown, with everything said about a **Term** beyond its **Definition** as a list under it, one item to a fact.
 - _Avoid_: Extended glossary, Markdown format
@@ -23,6 +24,15 @@ How a domain model is written down in files, and how those files become the one 
 - _Avoid_: Index, Manifest
 - _lists_: one or more **Glossary**
 - _holds_: exactly one **Context Map** (Domain Modelling)
+
+**Format Version**: Which edition of an **Authored Format** a model's files are written in. Proposed: it is stated once for the whole model, in the **Glossary Map**, and not in each **Glossary**. Where it is not stated, as in commits made before it was, the **Translator** tries the editions it knows, newest first, and takes the first that reads the files without an **Error**. If none does, the **Revision** is **Unreadable**.
+- _Avoid_: Schema version, Spec version
+- _Status_: proposed
+
+**Repository**: The place where a **Domain Model**'s files are kept beside the code that speaks its language, and where their changes are recorded. For now a Domain Model is kept whole in one Repository. It is meant to be able to span several, each holding the **Glossary** files of the **Bounded Context**s whose code it holds, so nothing else in Clarity should be defined in a way that rules that out.
+- _Avoid_: Repo, Project, Workspace
+- _Status_: proposed
+- _holds_: any number of **Glossary**
 
 **Reserved Key**: One of the six keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Kind, Is a and State of. A list item with any other key is a **Relation**, and the key is its **Verb**.
 - _Avoid_: Keyword, Built-in key

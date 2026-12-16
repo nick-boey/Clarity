@@ -12,10 +12,10 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _has_: any number of **Revision**
 - _has_: any number of **Model Change**
 
-**Commit**: A recorded change to a repository, with an author, a time and a message. The word and its meaning are taken from Git as they are.
+**Commit**: A recorded change to a **Repository**, with an author, a time and a message. The word and its meaning are taken from Git as they are.
 - _Avoid_: Changeset, Check-in
 
-**Mainline**: The one line of **Commit**s that a **History** follows: from the newest Commit of a chosen branch back to the first, taking the first parent wherever branches were merged. What a merged branch changed therefore appears once, at the Commit that merged it.
+**Mainline**: The one line of **Commit**s that a **History** follows: from the newest Commit of a chosen branch back to the first, taking the first parent wherever branches were merged. What a merged branch changed therefore appears once, at the Commit that merged it. A **Domain Model** kept in more than one **Repository** would have a Mainline in each.
 - _Avoid_: Trunk, Log, Branch history
 - _has_: one or more **Commit**
 

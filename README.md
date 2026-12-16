@@ -43,6 +43,7 @@ Clarity describes itself in the Glossary Format.
 | History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
 | Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
 | Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | Showing a model back so that it can be questioned. |
+| Stewardship | [`packages/stewardship`](packages/stewardship/GLOSSARY.md) | Who decides what the words mean, and how people and agents change the model. |
 
 A term marked `proposed` is waiting for the owner's confirmation.
 
