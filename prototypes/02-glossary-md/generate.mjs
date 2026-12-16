@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes model/ from the canonical model: GLOSSARY-MAP.md and one GLOSSARY.md per context.
-// `render` is also how any Clarity model is put into this format.
+// `render` is also how any Clarity Domain Model is put into this format.
 //
 //   node generate.mjs            write ./model from prototypes/00-yaml
 //   node generate.mjs <dir>      write somewhere else

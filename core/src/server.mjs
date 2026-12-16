@@ -1,4 +1,4 @@
-// The local site: serves the Clarity model of one prototype and reloads it when a file changes.
+// The local site: serves the Clarity Domain Model of one prototype and reloads it when a file changes.
 // Node built-ins only. The front end in core/web/ imports model.mjs and render.mjs unchanged,
 // so the browser and the CLI read relations back with the same code.
 

@@ -233,7 +233,7 @@ Status is a declared tag (`#proposed` on Minimum Connection Time); replaced-by w
 
 ### LikeC4 as a generated view layer
 
-`generate.mjs` already is this: it writes every `.c4` file from the Clarity model in 126 ms, in 163 lines. Generated, LikeC4 keeps all it is good at (dev server, relationship browser, static site, exports) and none of its costs fall on authoring: no reserved words to remember, no second home, no 0.7 s in the load path, and the 205 MB becomes an optional dependency of people who want the pictures. A generator could also emit what the hybrid cannot, such as status tags and definitions as descriptions, because duplication in generated output does not matter.
+`generate.mjs` already is this: it writes every `.c4` file from the Clarity Domain Model in 126 ms, in 163 lines. Generated, LikeC4 keeps all it is good at (dev server, relationship browser, static site, exports) and none of its costs fall on authoring: no reserved words to remember, no second home, no 0.7 s in the load path, and the 205 MB becomes an optional dependency of people who want the pictures. A generator could also emit what the hybrid cannot, such as status tags and definitions as descriptions, because duplication in generated output does not matter.
 
 ### Verdict
 

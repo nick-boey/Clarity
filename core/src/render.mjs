@@ -24,7 +24,11 @@ export function relationSentence(model, term, relation, { qualify = true } = {})
   const subject = NOUN_KINDS.includes(term.kind) ? `${capital(article(term.name))} ${term.name}` : term.name;
   // A label that ends in its own determiner ("joins two", "is read from the last") already says
   // how many, so nothing is added between it and the name.
-  const determiner = /\b(a|an|the|its|each|every|one|two|three|several|all|some|any|no|last|first|next|new|same|another|other|of)$/i.exec(relation.label ?? "");
+  // A label ending in "of" ("is made of", "describes a kind of") takes no article, but still takes
+  // a quantity when one is given.
+  const determiner =
+    /\b(a|an|the|its|each|every|one|two|three|several|all|some|any|no|last|first|next|new|same|another|other)$/i.exec(relation.label ?? "") ??
+    (relation.cardinality ? null : /\b(of)$/i.exec(relation.label ?? ""));
   const many = determiner ? /^(two|three|several|all|some)$/i.test(determiner[1]) : PLURAL_CARDINALITIES.includes(relation.cardinality);
   const quantity = !determiner && relation.cardinality ? CARDINALITY_WORDS[relation.cardinality] : null;
   const object = (fallbackArticle = true) => {

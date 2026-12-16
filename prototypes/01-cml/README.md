@@ -7,7 +7,7 @@ What CML has no construct for is kept in its free-text `hint` slot and, for the 
 
 ## The format
 
-Written from the two Xtext grammars of Context Mapper 6.12 (`ContextMappingDSL.xtext` and the Sculptor-derived `TacticDDDLanguage.xtext`), which are the authority; this section is the subset a Clarity model uses.
+Written from the two Xtext grammars of Context Mapper 6.12 (`ContextMappingDSL.xtext` and the Sculptor-derived `TacticDDDLanguage.xtext`), which are the authority; this section is the subset a Clarity Domain Model uses.
 
 ```
 import "./domain.cml"
@@ -145,7 +145,7 @@ Loading the model needs Node only. `cml-validate` and `cml-generate` need Java 1
 `node clarity.mjs fidelity` reports **100.0%** (846 of 846 fields, no lint finding lost or invented), and `lint` reports the same 5 warnings and 8 notes as the baseline.
 That figure is reached only with conventions bolted on. What CML holds natively and what it does not:
 
-| Part of the Clarity model | In CML | Native? |
+| Part of the Clarity Domain Model | In CML | Native? |
 | --- | --- | --- |
 | Definition | The doc string before a domain object. | Yes. The bold mentions inside are opaque text to CML. |
 | Kinds `entity`, `value`, `event`, `action` | `Entity`, `ValueObject`, `DomainEvent`, `Command` | Yes (54 of 86 terms). |
@@ -219,7 +219,7 @@ The adapter reports, each with file and line (all demonstrated in `test.mjs`):
 | `cml-duplicate` | Two Aggregates, Bounded Contexts or Subdomains with one name (errors, as in Context Mapper); two references with one name in a term (warning). |
 | `cml-map` | A relationship with a context that `contains` does not list, a role that does not exist, `S` without `C`, a relationship of a context with itself, no Context Map. |
 | `cml-pattern` | A plain `[U]->[D]` relationship (error: no pattern), or several patterns on one relationship (warning: Clarity keeps the first). |
-| `cml-ignored` | Valid CML the Clarity model has no place for: attributes, operations, services, modules, enums, traits. |
+| `cml-ignored` | Valid CML the Clarity Domain Model has no place for: attributes, operations, services, modules, enums, traits. |
 
 Values (`kind`, `status`, relation type) and duplicate terms are left to the core's `invalid-value` and `duplicate-term`.
 

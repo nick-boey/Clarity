@@ -1,11 +1,11 @@
-# The Clarity model
+# The Clarity Domain Model
 
 Every prototype in this repository stores a domain model in a different format on disk.
-Each one is read by an adapter into the same in-memory shape, the **Clarity model**, and everything a person or an agent looks at (lint output, the CLI, the local site) is drawn from that shape.
+Each one is read by an adapter into the same in-memory shape, the **Clarity Domain Model**, and everything a person or an agent looks at (lint output, the CLI, the local site) is drawn from that shape.
 This keeps the comparison honest: the views are identical, so the only thing that differs between prototypes is what it is like to write, read, diff and lint the files themselves.
 
 ```
- files on disk            adapter              Clarity model          views
+ files on disk            adapter              Clarity Domain Model          views
  (CML, GLOSSARY.md,  ->   load(dir)      ->    (this document)   ->   lint · CLI · local site
   Mermaid, LikeC4…)       + format lint        + generic lint
 ```

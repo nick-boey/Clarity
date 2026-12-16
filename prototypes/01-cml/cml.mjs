@@ -1,4 +1,4 @@
-// A small reader for the part of the Context Mapper Language (CML) that a Clarity model uses.
+// A small reader for the part of the Context Mapper Language (CML) that a Clarity Domain Model uses.
 // It is written from the two Xtext grammars of Context Mapper 6.12 (ContextMappingDSL.xtext and
 // TacticDDDLanguage.xtext) and is deliberately a subset: imports, the Context Map, Domain and
 // Subdomain, Bounded Contexts, Aggregates, and the four domain objects that carry references.
@@ -384,10 +384,10 @@ export function parse(text, file) {
 
   // ---- Bounded Contexts, Aggregates and domain objects --------------------------------------
 
-  /** Something that is CML but has no place in the Clarity model. */
+  /** Something that is CML but has no place in the Clarity Domain Model. */
   const ignored = () => {
     const t = peek();
-    report("warning", "cml-ignored", `${show(t)} is not read: the Clarity model has no place for it.`, t.line);
+    report("warning", "cml-ignored", `${show(t)} is not read: the Clarity Domain Model has no place for it.`, t.line);
     if (SKIPPED_BLOCKS.has(t.value)) skipConstruct(t.line);
     else skipStatement();
   };
@@ -455,7 +455,7 @@ export function parse(text, file) {
       while (accept(".")) object.extends.name += `.${next().value}`;
     }
     while (is("with")) {
-      report("warning", "cml-ignored", '"with" (a Trait) is not read: the Clarity model has no place for it.', next().line);
+      report("warning", "cml-ignored", '"with" (a Trait) is not read: the Clarity Domain Model has no place for it.', next().line);
       accept("@");
       next();
     }

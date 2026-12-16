@@ -1,4 +1,4 @@
-// The baseline: the model written as YAML in (nearly) the shape of the Clarity model itself.
+// The baseline: the model written as YAML in (nearly) the shape of the Clarity Domain Model itself.
 // `domain.yaml` holds the Context Map; every other file holds the terms of one context.
 
 import { readFileSync, readdirSync } from "node:fs";

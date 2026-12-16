@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The Clarity model, its generic lint rules, the CLI and the local site shared by every prototype.",
+  "description": "The Clarity Domain Model, its generic lint rules, the CLI and the local site shared by every prototype.",
   "scripts": {
     "test": "node --test"
   },

@@ -140,7 +140,7 @@ export function crossCheck(mine, official) {
   return differences;
 }
 
-/** References that Context Mapper links to a different context than the Clarity model means. */
+/** References that Context Mapper links to a different context than the Clarity Domain Model means. */
 export function linkedElsewhere(model, official) {
   const out = [];
   const contextName = new Map(model.contexts.map((c) => [c.id, c.name.replace(/ /g, "")]));

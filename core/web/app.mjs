@@ -1,4 +1,4 @@
-// The local site. It draws only the Clarity model (docs/model.md) that /api/model hands over,
+// The local site. It draws only the Clarity Domain Model (docs/model.md) that /api/model hands over,
 // so it is the same for every on-disk format. Routes live in the hash; a change on disk arrives
 // as a server-sent event and the current view is redrawn in place.
 

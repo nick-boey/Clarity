@@ -1,4 +1,4 @@
-// The Clarity model: the one shape every on-disk format is read into (see docs/model.md).
+// The Clarity Domain Model: the one shape every on-disk format is read into (see docs/model.md).
 // `check` takes what an adapter hands over, normalises it and applies the generic lint rules.
 
 import { lint } from "./lint.mjs";

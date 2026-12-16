@@ -315,7 +315,7 @@ How much must be read to answer "what is X and what is it related to?".
 
 How easy it is to write validly without running anything.
 The term block for `Hazardous Cargo` was written by hand from the rules above and was valid first time, which is one author's experience and not a measurement.
-The slips most likely from an agent that knows the Clarity model are its own words for the keys (`_References_`), UML numbers (`1..*`), a plural on the target (`**Leg**s`, which is right in a definition and wrong in a relation), a forgotten `(Context)`, and a bare line instead of a list item.
+The slips most likely from an agent that knows the Clarity Domain Model are its own words for the keys (`_References_`), UML numbers (`1..*`), a plural on the target (`**Leg**s`, which is right in a definition and wrong in a relation), a forgotten `(Context)`, and a bare line instead of a list item.
 None of them is silent: each is reported with the text to write instead.
 The silent failures are the ones no format catches: the wrong verb, the wrong number, a relation not written at all.
 

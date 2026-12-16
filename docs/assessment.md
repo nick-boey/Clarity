@@ -8,7 +8,7 @@ Each format was prototyped against the same example and measured the same way.
 **Store the model as `GLOSSARY.md` files extended with relations ([prototype 02](../prototypes/02-glossary-md/README.md)). Treat every diagram, and every other format, as something generated from it.**
 
 1. **Source of truth: Markdown.** One `GLOSSARY.md` per Bounded Context plus a `GLOSSARY-MAP.md`, in the standard shape, with relations written as list items under each term. It was the smallest format, it lost nothing, it needs no dependencies, and a glossary in the existing standard format is already a valid file, so existing glossaries can be adopted as they are and given relations a term at a time.
-2. **One model behind every view.** Adapters read files into the [Clarity model](model.md); lint, the CLI and the local site work only on that. This is the part of the prototypes most worth keeping: it is what made five formats comparable, and it means the on-disk format can change later without touching a view.
+2. **One model behind every view.** Adapters read files into the [Clarity Domain Model](model.md); lint, the CLI and the local site work only on that. This is the part of the prototypes most worth keeping: it is what made five formats comparable, and it means the on-disk format can change later without touching a view.
 3. **Diagrams are generated, not stored.** Both diagram formats reached the same conclusion independently: a drawing language is a good renderer of a model and an awkward store for one. Where a picture on GitHub is wanted, commit a generated Mermaid block and have lint fail when it is stale (prototype 03 already does this for the Context Map). Offer LikeC4 as an optional generated view layer for teams that want its browser.
 4. **Not CML.** It models software design, not language, and a third of the example had to be carried in strings and comments that no Context Mapper tool reads.
 
@@ -19,7 +19,7 @@ The reasoning is below, followed by what this assessment cannot tell you and the
 All five prototypes store the same domain: cargo shipping, with 7 contexts, 86 terms, 109 relations (32 crossing a context boundary), 4 external systems and 17 Context Map relationships.
 The example has [deliberate flaws](../example/README.md#deliberate-flaws) so that the linter has real findings to report.
 
-Each prototype is an adapter from its files to the Clarity model, and was held to the same tests:
+Each prototype is an adapter from its files to the Clarity Domain Model, and was held to the same tests:
 
 - **Fidelity.** `clarity fidelity` compares the loaded model with the canonical one field by field (846 fields) and checks that lint reports the same findings.
 - **Three edits**, each made on a scratch copy and left half done to see what the tooling catches: rename a term, add a term with two relations, move a term to another context.
@@ -214,7 +214,7 @@ Against:
 
 The prototype also tried LikeC4 alone, with definitions in each element's description and no glossary. It validates and the drift rules vanish, but the glossary readable on GitHub is lost and avoid-words and groups become untyped metadata.
 
-Verdict: do not make it the source of truth. The prototype's generator already writes every `.c4` file from the Clarity model in about 130 ms, so LikeC4 can be offered as an optional generated view layer, keeping its browser and removing every authoring cost.
+Verdict: do not make it the source of truth. The prototype's generator already writes every `.c4` file from the Clarity Domain Model in about 130 ms, so LikeC4 can be offered as an optional generated view layer, keeping its browser and removing every authoring cost.
 
 ## What held true for every format
 
@@ -245,19 +245,19 @@ These findings matter more than the choice of format.
 - **No domain expert has used any of it.** Whether the sentence and review views actually help a person correct a model is the central claim, and it is untested.
 - **Editor support was not tried** for any format.
 
-## Open decisions
+## Decisions
 
-These need the owner's judgement and should be settled before a specification is written.
+The five questions this assessment raised have been answered by the owner. They are recorded here; the prototypes still implement what they were built with, and [Clarity's own domain model](../core/GLOSSARY-MAP.md) is written to the decisions.
 
-1. **Is `kind` worth its space?** It was the least valuable line in the Markdown format. Options: keep it optional, drop it, or infer it.
-2. **How many relation types?** Five were used. `has` and `references` were hard to tell apart once a domain verb was present, and two types never mapped cleanly onto a diagram notation. Three (`is a`, `state of`, and a general relation with a verb) may be enough.
-3. **Where does a person's verdict live?** The model has `status` but no record of who confirmed a term or when, and the site is read-only. A reader can see a claim and its source line but cannot mark it disputed. This is the natural next feature and it changes the model.
-4. **One glossary per context beside the code, or all under one directory?** The prototypes used one directory; the linter does not care.
-5. **Should the model check the code?** Avoid-words and deprecated terms are exactly the list a scan of identifiers would need. That turns the glossary from documentation into a gate.
+1. **`kind` is optional.** A term without one is a concept.
+2. **Three relation types, not five:** one term is a kind of another, is a state of another, or is associated with another in the way a verb says. `has`, `references` and `produces` become the third, told apart by their verb. This is close to the source: Evans prescribes no list of relation types, only associations made tractable by a direction, a multiplicity and a name, plus generalisation as UML draws it.
+3. **One status per term, and nothing else.** There is no separate record of who confirmed a term or when. That is read from the Git history of the files, as is the evolution of the model as a whole.
+4. **One glossary per Bounded Context, beside that context's code**, with a map that lists them, so that a codebase can be migrated one context at a time.
+5. **No automated checks of code for now, but a port for them.** Clarity is built as ports and adapters: a Translator for each Authored Format on the way in, View Adapters on the way out, and Check Adapters for checks against code, of which none is built yet.
 
 ## Suggested next steps
 
-1. Settle decisions 1 to 3, then write the format down as a specification from prototype 02's README and `docs/model.md`.
+1. Write the format down as a specification from prototype 02's README, `docs/model.md` and the decisions above, and bring the core and the Translator into line with them (three relation types; the general relation needs a key of its own).
 2. Fold prototype 02's parser changes into the shared glossary parser, and add the plain-prose mention rule.
 3. Add a generated, lint-checked Mermaid block per group as an opt-in, reusing prototype 03's freshness check.
 4. Write the skills against the CLI: *migrate* (point the linter at an existing glossary, work through orphans and undefined mentions with the owner, add relations), *maintain* (add or change a term and leave lint clean), and *review* (walk a person through `clarity review` and `clarity sentences` for one context).

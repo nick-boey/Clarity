@@ -1,5 +1,5 @@
 // The command line every prototype shares. A prototype's `clarity.mjs` passes its adapter's
-// `load` and the directory its model lives in; the commands here work on the Clarity model only.
+// `load` and the directory its model lives in; the commands here work on the Clarity Domain Model only.
 
 import { readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";

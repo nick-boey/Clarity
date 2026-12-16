@@ -1,4 +1,4 @@
-// CML -> Clarity model. See README.md for the mapping and for what CML has no construct for.
+// CML -> Clarity Domain Model. See README.md for the mapping and for what CML has no construct for.
 //
 //   domain.cml   imports, the Domain with one Subdomain per context (its role), the ContextMap
 //                and one `BoundedContext … { type = SYSTEM }` per external system
@@ -296,7 +296,7 @@ export function build(files) {
       if (rel.left === rel.right) report("error", "cml-map", `${text}: a relationship needs two different contexts.`, map.file, rel.line);
       if (unknown) continue;
       if (!patterns.length) report("error", "cml-pattern", `${text}: a plain upstream/downstream relationship names no pattern. Clarity wants one of [S]->[C], [U,OHS]->[D], [U,PL]->[D], [U]->[D,CF], [U]->[D,ACL], [SK]<->[SK], [P]<->[P].`, map.file, rel.line);
-      if (patterns.length > 1) report("warning", "cml-pattern", `${text} names ${patterns.join(" and ")}. CML can combine patterns but the Clarity model holds one per relationship; ${patterns[0]} is kept.`, map.file, rel.line);
+      if (patterns.length > 1) report("warning", "cml-pattern", `${text} names ${patterns.join(" and ")}. CML can combine patterns but the Clarity Domain Model holds one per relationship; ${patterns[0]} is kept.`, map.file, rel.line);
       contextRelationships.push({
         upstream: declared.get(upstream).id,
         downstream: declared.get(downstream).id,

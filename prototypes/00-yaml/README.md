@@ -1,6 +1,6 @@
 # 00 — YAML (the baseline)
 
-The model is written as YAML in almost exactly the shape of the [Clarity model](../../docs/model.md).
+The model is written as YAML in almost exactly the shape of the [Clarity Domain Model](../../docs/model.md).
 `model/domain.yaml` holds the domain's name, the contexts, the external systems and the Context Map; each other file holds the terms of one context.
 This is the canonical copy of the example domain, and the baseline the other formats are measured against: it is what you get if you store the data structure itself and design nothing.
 
