@@ -5,7 +5,7 @@ description: Install Clarity in a repository, start a model, check it and hand i
 
 Clarity keeps the words your team uses beside the code, in Markdown. People and coding agents read the same definitions, and Clarity checks them. This page takes about five minutes.
 
-Clarity borrows from the domain modelling glossaries in Matt Pocock’s skills. You can find his work at [AI Hero](https://www.aihero.dev/).
+Clarity borrows from the domain modelling glossaries in Matt Pocock’s skills. You can read about them at [AI Hero](https://www.aihero.dev/skills-domain-modeling).
 
 To look before you install, open the [Clarity Domain Map](/Clarity/examples/clarity/). It’s the model Clarity keeps of itself.
 
@@ -62,7 +62,7 @@ Skills are written procedures that a coding agent follows when it works on the m
 npx clarity skills install
 ```
 
-Then ask your agent to set Clarity up. In Claude Code, type `/clarity-setup`. In any other agent, say “Set Clarity up in this repository.” [Install](/Clarity/install/#set-up-your-agent) has the steps for each agent.
+Then ask your agent to set Clarity up. In Claude Code or Cursor, type `/clarity-setup`. In Codex, type `$clarity-setup`. In any agent, you can say “Set Clarity up in this repository.” [Install](/Clarity/install/#set-up-your-agent) has the steps for each agent.
 
 Commit the new files so that your team and their agents get the same model.
 

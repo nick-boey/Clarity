@@ -71,7 +71,9 @@ The notes of a release open with whether the Glossary Format changed since the r
 
 ## Clarity in another repository's CI
 
-A repository that keeps its model in the Glossary Format can check it on every pull request. This is a workflow to copy, not a published Action: it is four steps, and there is nothing more to keep up to date.
+A repository that keeps its model in the Glossary Format can check it on every pull request. This is a workflow to copy, not a published Action: it is a few steps, and there is nothing more to keep up to date.
+
+It expects Clarity in the repository's `package.json`, as `npm install --save-dev clarity-ddd` leaves it.
 
 ```yaml
 # .github/workflows/model.yml
@@ -93,17 +95,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24 # 22.18 or later
-
-      # Clarity is not on npm yet. Until it is, fetch it beside the model.
-      - uses: actions/checkout@v7
-        with:
-          repository: nick-boey/Clarity
-          path: .clarity
       - run: npm ci
-        working-directory: .clarity
 
       - name: Check the model
-        run: node .clarity/apps/cli/bin/clarity.ts lint --github
+        run: npx clarity lint --github
 
       - name: Say what the pull request changes in the model
         if: ${{ !cancelled() }}
@@ -114,7 +109,7 @@ jobs:
             echo "### What this pull request changes in the model"
             echo
             echo '```'
-            node .clarity/apps/cli/bin/clarity.ts comparison --base "$BASE"
+            npx clarity comparison --base "$BASE"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 ```
@@ -126,4 +121,17 @@ Where the model is not at the top of the repository, add `--model <dir>` to both
 
 GitHub shows no more than ten annotations of each kind from one step. The log of the step always has every Finding.
 
-Once Clarity is on npm, the two steps that fetch it become one that installs it, and each command becomes `clarity`.
+### Until the first release
+
+Clarity is not on npm yet. Until it is, fetch it beside the model. Put these two steps in place of `npm ci`:
+
+```yaml
+      - uses: actions/checkout@v7
+        with:
+          repository: nick-boey/Clarity
+          path: .clarity
+      - run: npm ci
+        working-directory: .clarity
+```
+
+Then write each command as `node .clarity/apps/cli/bin/clarity.ts` in place of `npx clarity`.

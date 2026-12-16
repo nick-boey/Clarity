@@ -60,19 +60,19 @@ This copies five Skills into `.agents/skills/` and `.claude/skills/` and writes 
 | Agent | Where it finds the Skills | What to say |
 | --- | --- | --- |
 | Claude Code | `.claude/skills/` | `/clarity-setup` |
-| Claude Desktop | `.claude/skills/`, once you open the repository in the Code tab | `/clarity-setup` |
+| Claude Desktop | `.claude/skills/`, once you open the repository in the Code tab | Type `/` in the prompt box and choose `clarity-setup` |
 | Codex | `.agents/skills/` | `$clarity-setup` |
-| Cursor | `.agents/skills/` | `/clarity-setup` |
-| GitHub Copilot | `.agents/skills/` or `.claude/skills/` | “Set Clarity up in this repository.” |
-| Gemini CLI | `.agents/skills/` | “Set Clarity up in this repository.” |
+| Cursor | `.agents/skills/` | Type `/` in the Agent chat and choose `clarity-setup` |
+| GitHub Copilot | `.agents/skills/` or `.claude/skills/` | In VS Code, type `/` in the chat and choose `clarity-setup`. Elsewhere, “Set Clarity up in this repository.” |
+| Gemini CLI | `.agents/skills/` | “Set Clarity up in this repository.” Gemini picks the Skill from what you ask. |
 | Another agent | `.agents/skills/` in most cases | “Set Clarity up in this repository.” |
 
-Plain words work in every agent. The short forms save typing where an agent has them.
+Plain words work in every agent. The short forms save typing where an agent has them. If a Skill doesn’t show up, start a new session so the agent reads the directory again.
 
 If your agent reads Skills from a different directory, name it. You can give `--dir` more than once.
 
 ```sh
-npx clarity skills install --dir .cursor/skills
+npx clarity skills install --dir .github/skills
 ```
 
 When your agent sets Clarity up, it:
@@ -94,7 +94,7 @@ npx clarity lint
 
 ## Check pull requests
 
-Once Clarity is in `package.json`, a workflow needs only `npm ci` and `npx clarity lint --github`. [Adopting Clarity](/Clarity/adopting/#check-pull-requests) has a workflow to copy.
+Once Clarity is in `package.json`, a workflow needs only `npm ci` and `npx clarity lint --github`. [Adopting Clarity](/Clarity/adopting/#check-pull-requests) has a workflow to copy. Until the first release is on npm, use the [workflow that fetches Clarity from source](https://github.com/nick-boey/Clarity/blob/main/docs/ci.md#until-the-first-release).
 
 ## Update
 
