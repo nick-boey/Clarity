@@ -286,3 +286,106 @@ test("outside a repository there is no history, and it says so", async () => {
   const dir = mkdtempSync(join(tmpdir(), "clarity-nowhere-"));
   await assert.rejects(openHistory({ dir, translator }), /not inside a Git repository/);
 });
+
+test("a model whose directory moved is followed to where it was, and its terms carry across", async () => {
+  const repo = repository();
+  const first = repo.commit("Start the model", {
+    "core/GLOSSARY-MAP.md": MAP,
+    "core/routing/GLOSSARY.md": glossary("Routing", [ITINERARY, STRETCH]),
+    "core/voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE]),
+    // Another model, which the History must not mistake for this one.
+    "examples/GLOSSARY-MAP.md": MAP.replace("# Shipping", "# Example"),
+    "examples/routing/GLOSSARY.md": glossary("Routing", ["**Path**: A way."]),
+    "examples/voyages/GLOSSARY.md": glossary("Voyages", ["**Sailing**: A trip."]),
+    "examples/notes/GLOSSARY.md": glossary("Notes", ["**Note**: A remark."]),
+  });
+  repo.commit("Add a ship", { "core/voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE, "**Ship**: A vessel."]) });
+  repo.commit("Change the example", { "examples/routing/GLOSSARY.md": glossary("Routing", ["**Path**: A road."]) });
+  repo.git("mv", "core/GLOSSARY-MAP.md", "GLOSSARY-MAP.md");
+  repo.git("mv", "core/routing", "routing");
+  repo.git("mv", "core/voyages", "voyages");
+  repo.commit("Move the model to the top");
+  const store = memoryStore();
+  const moved = await open(repo, store);
+  assert.deepEqual(
+    moved.revisions.map((r) => [r.commit.subject, r.unreadable ?? false, r.dir, r.moved]),
+    [
+      ["Start the model", false, "core/", undefined],
+      ["Add a ship", false, "core/", undefined],
+      // The commit that changed the example is not one of this model's.
+      ["Move the model to the top", false, undefined, { from: "core/", to: "" }],
+    ],
+  );
+  assert.deepEqual(kinds(moved.revisions[2]), []);
+  assert.deepEqual(told(lineage(moved, "Voyage")), ["Start the model: term-added"]);
+
+  // And on to a directory below, with a change made in the same commit.
+  mkdirSync(join(repo.root, "model"));
+  repo.git("mv", "GLOSSARY-MAP.md", "model/GLOSSARY-MAP.md");
+  repo.git("mv", "routing", "model/routing");
+  repo.git("mv", "voyages", "model/voyages");
+  repo.commit("Move the model down, and add a port", {
+    "model/routing/GLOSSARY.md": glossary("Routing", [ITINERARY, STRETCH, "**Port**: A harbour."]),
+  });
+  const below = { ...repo, dir: join(repo.root, "model") };
+  const history = await open(below);
+  assert.deepEqual(
+    history.revisions.map((r) => [r.unreadable ?? false, r.dir, r.moved]),
+    [
+      [false, "core/", undefined],
+      [false, "core/", undefined],
+      [false, "", { from: "core/", to: "" }],
+      [false, undefined, { from: "", to: "model/" }],
+    ],
+  );
+  assert.deepEqual(kinds(history.revisions[3]), ["term-added"]);
+  assert.deepEqual(told(lineage(history, "Itinerary")), [
+    "Start the model: term-added",
+    "Start the model: relation-added",
+  ]);
+
+  // Catch Up across a move gives what a Rebuild gives.
+  repo.git("mv", "model", "domain");
+  repo.commit("Call the directory domain");
+  const renamed = { ...repo, dir: join(repo.root, "domain") };
+  const kept = memoryStore();
+  await openHistory({ dir: renamed.dir, translator, store: kept });
+  repo.git("mv", "domain", "language");
+  repo.commit("Call the directory language");
+  repo.git("mv", "language", "domain");
+  repo.commit("Call it domain after all", {
+    "domain/voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE]),
+  });
+  const caughtUp = await open(renamed, kept);
+  assert.equal(caughtUp.rebuilt, false);
+  assert.equal(caughtUp.read, 2);
+  assert.deepEqual(caughtUp.revisions, (await open(renamed)).revisions);
+  assert.deepEqual(caughtUp.revisions.at(-2)?.moved, { from: "domain/", to: "language/" });
+
+  // A Revision Comparison finds the earlier model where it was.
+  const across = await compareRevisions({ dir: renamed.dir, translator, from: first });
+  assert.equal(across.from.unreadable, false);
+  assert.deepEqual(
+    across.changes.map((c) => c.kind),
+    ["term-added"],
+  );
+});
+
+test("a model in a directory that held none before began there, and is not taken for another", async () => {
+  const repo = repository("example");
+  repo.commit("Start a model at the top", {
+    "../GLOSSARY-MAP.md": MAP,
+    "../routing/GLOSSARY.md": glossary("Routing", [ITINERARY, STRETCH]),
+    "../voyages/GLOSSARY.md": glossary("Voyages", [VOYAGE]),
+  });
+  repo.commit("Start an example", {
+    "GLOSSARY-MAP.md": MAP.replace("# Shipping", "# Example"),
+    "routing/GLOSSARY.md": glossary("Routing", ["**Path**: A way."]),
+    "voyages/GLOSSARY.md": glossary("Voyages", ["**Sailing**: A trip."]),
+  });
+  const history = await open(repo);
+  assert.deepEqual(
+    history.revisions.map((r) => [r.commit.subject, r.dir, r.moved]),
+    [["Start an example", undefined, undefined]],
+  );
+});

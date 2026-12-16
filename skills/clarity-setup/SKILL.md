@@ -26,8 +26,9 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | Every relation of a context as a sentence | `clarity sentences <context>` |
 | The verbs in use | `clarity verbs` |
 | What is waiting for a person | `clarity review` |
-| The findings | `clarity lint` |
-| What has changed | `clarity compare`, `clarity history --changes`, `clarity timeline <name>` |
+| The findings about the model | `clarity lint` |
+| The findings about the code, where the model asks for a Check | `clarity check` |
+| What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
 
 `clarity help` lists every command. If `clarity` is not found, stop and tell the person. Do not carry on without it.

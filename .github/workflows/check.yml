@@ -1,0 +1,163 @@
+# Every pull request, and every push to main, is checked here. docs/ci.md says what each job is for.
+# The release workflow calls this one, so a release passes the same checks.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Weekly on main, Monday 03:23 UTC: a new Node or a new runner can break what no commit touched.
+  schedule:
+    - cron: "23 3 * * 1"
+  # By hand, on any branch.
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the run before it. Runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check (${{ matrix.name }} Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The lowest version Clarity supports (package.json, "engines").
+          - name: lowest
+            node: "22.18.0"
+          # The current one, which .nvmrc names. Every other job uses it too.
+          - name: current
+            node: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Typecheck, oxlint, the oxfmt check, the tests, and the Rules on Clarity's own model.
+      - run: npm run check
+      # The example model has Warnings and Notes on purpose. An Error fails the run.
+      - run: npm run lint:example
+
+  site:
+    name: Site in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Find the version of Playwright
+        id: playwright
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Keep the browser between runs
+        id: browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Download the browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: npx playwright install --only-shell chromium
+      - name: Install what the browser needs from the system
+        run: npx playwright install-deps chromium
+      - run: npm run test:site
+      - name: Keep the pictures of the pages that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Clarity checking its own model the way docs/ci.md tells another repository to.
+  model:
+    name: Model
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The comparison needs the base branch and the commit the two parted at.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Check the model, with each Finding shown on its line
+        run: npm run --silent clarity -- lint --github
+      - name: Say what the pull request changes in the model
+        # Also when the step before found an Error: the reviewer still needs to know what changed.
+        if: github.event_name == 'pull_request' && !cancelled()
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          {
+            echo "### What this pull request changes in the model"
+            echo
+            echo '```'
+            npm run --silent clarity -- comparison --base "$BASE"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The workflows themselves, checked by actionlint: their syntax, their expressions, and the shell in
+  # their steps (with shellcheck, which the runner has).
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      # Of actionlint_<version>_linux_amd64.tar.gz, from the checksums file of that release.
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download actionlint
+        run: |
+          file="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$file" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$file"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$file" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/$file" --directory "$RUNNER_TEMP" actionlint
+      - name: Check the workflows
+        run: '"$RUNNER_TEMP/actionlint" -color'
+
+  # The one check to require on main. It passes only when every job above has passed, so the list
+  # of required checks stays the same when a job is added or a version of Node changes.
+  passed:
+    name: Checks passed
+    if: always()
+    needs: [check, site, model, workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail unless every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "check, site, model, workflows: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then exit 1; fi
+          done

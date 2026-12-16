@@ -30,8 +30,9 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | Every relation of a context as a sentence | `clarity sentences <context>` |
 | The verbs in use | `clarity verbs` |
 | What is waiting for a person | `clarity review` |
-| The findings | `clarity lint` |
-| What has changed | `clarity compare`, `clarity history --changes`, `clarity timeline <name>` |
+| The findings about the model | `clarity lint` |
+| The findings about the code, where the model asks for a Check | `clarity check` |
+| What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
 
 `clarity help` lists every command. If `clarity` is not found, stop and tell the person. Do not carry on without it.
@@ -233,8 +234,7 @@ Run `clarity lint`.
 
 - **Errors:** none may remain.
 - **Warnings you caused by a slip:** fix them. An `undefined-mention` means a word is bold that is not a term yet: take the bold off.
-- **`orphan-term`:** a term with no relation and no mention. First look again: does its definition, or another, truly say nothing about how it stands to the rest? If it names something that is not migrated yet, say so in your report: a later step will clear it. If nothing does, leave it unrelated. Clarity is gaining a way to set such Warnings aside while a migration is under way, so that they wait for a Domain Owner and do not block the work: look in `clarity help` for it, and use it if it is there. If it is not, list the orphan terms in your report. Do not silence them in any other way.
-
+- **`orphan-term`:** a term with no relation and no mention. First look again: does its definition, or another, truly say nothing about how it stands to the rest? If it names something that is not migrated yet, say so in your report: a later step will clear it. If nothing does, leave it unrelated. While a context states no relation at all, Clarity reports its orphan terms once for the context, with how many there are. Once the context has its first relation, each remaining orphan is reported on its own. List the orphan terms in your report. Do not silence them in any other way.
 - **`unknown-pattern`:** a relationship you added to the Context Map. It is meant to stand until a Domain Owner chooses the pattern. List each in your report.
 
 The step is finished when lint shows no Error, and no Warning that you caused other than the unknown patterns and the orphan terms you have reported.

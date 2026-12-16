@@ -26,8 +26,9 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | Every relation of a context as a sentence | `clarity sentences <context>` |
 | The verbs in use | `clarity verbs` |
 | What is waiting for a person | `clarity review` |
-| The findings | `clarity lint` |
-| What has changed | `clarity compare`, `clarity history --changes`, `clarity timeline <name>` |
+| The findings about the model | `clarity lint` |
+| The findings about the code, where the model asks for a Check | `clarity check` |
+| What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
 
 `clarity help` lists every command. If `clarity` is not found, stop and tell the person. Do not carry on without it.
@@ -101,7 +102,7 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 
 1. Ask which Bounded Context to review, if it was not said. One context to a sitting.
 2. Ask who is deciding. Write down the names of the Domain Owners present: the record of the sitting names them.
-3. Take the baseline: `clarity lint`. Check that nothing in the model is changed and not yet committed: `clarity compare`. If something is, ask the person whether to commit it first, so that the Review's changes stand apart.
+3. Take the baseline: `clarity lint`. Check that nothing in the model is changed and not yet committed: `clarity comparison`. If something is, ask the person whether to commit it first, so that the Review's changes stand apart.
 4. Find the last Review of this context. Each Review ends by marking the commit with a tag named `reviewed/<context id>/<date>`. List them with `git tag --list "reviewed/<context id>/*" --sort=-creatordate`; the first is the last Review. If there is none, ask the Domain Owner for a commit or a date to start from. If they have none, this is the first Review and everything is new.
 
 ## 2. Draw up the agenda
@@ -110,7 +111,7 @@ Gather the items for this context only, in this order. Each item appears once, u
 
 1. **Errors and Warnings.** From `clarity lint`, those whose file is this context's glossary, and those about a relationship of this context in the Context Map, such as a pattern that is still unknown.
 2. **Proposed terms.** From `clarity review`, those of this context.
-3. **What has changed since the last Review.** From `clarity compare <tag>` (or the commit the owner named): terms added, renamed, redefined or moved, relations added, removed or reworded.
+3. **What has changed since the last Review.** From `clarity comparison <tag>` (or the commit the owner named): terms added, renamed, redefined or moved, relations added, removed or reworded.
 4. **Deprecated terms, and names shared with another context.** From `clarity review`.
 5. **The sentences.** From `clarity sentences <context>`: the relations nobody has changed, to be read through if time allows.
 
@@ -142,7 +143,7 @@ Change the glossary straight after each answer, then run `clarity lint`.
 | --- | --- |
 | Accept it | Remove the `- _Status_: proposed` line. |
 | Reword it | Write their words. Read the new definition back. Remove the status line only if they then accept it. |
-| Call it something else | Change the name, add `- _Renamed from_: Old Name`, and change every relation and mention that lint then reports. |
+| Call it something else | `clarity rename "Old Name" "New Name"`. It changes the name everywhere the model uses it and notes the old one. Then check the plain-word uses it lists. |
 | Take it out | Remove the term, then every relation and mention that lint reports. |
 | It is no longer used | Add `- _Status_: deprecated`, and `- _Replaced by_: **Term**` if they name one. |
 | How two contexts work together | Write the pattern they name in the Context Map, in place of `unknown`. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, and `separate-ways` for two contexts that are deliberately not connected. If they do not know the names, describe each in a line and write the one they choose. |
@@ -159,7 +160,7 @@ When an open question is settled later, take its line out of `## Open questions`
 Stop when the agenda agreed for this sitting is done, or when the owner has had enough.
 
 1. `clarity lint`. Nothing new against the baseline may remain. A Warning the owner chose to leave is recorded under `## Open questions`.
-2. `clarity compare` lists what the sitting changed. Read it to the owner as the outcome: accepted, reworded, renamed, taken out, deprecated, and left open. Correct anything they say is not what they decided.
+2. `clarity comparison` lists what the sitting changed. Read it to the owner as the outcome: accepted, reworded, renamed, taken out, deprecated, and left open. Correct anything they say is not what they decided.
 3. Commit the glossary, with a message that names the context and the Domain Owners: "Review Routing with Ana Lima". The History then shows when each term was accepted, and the message shows who decided.
 4. Mark the commit: `git tag -a "reviewed/<context id>/<date>" -m "Reviewed with <names>"`, with the date as `YYYY-MM-DD`. Push the tag when you push the commit, if pushing is yours to do.
 

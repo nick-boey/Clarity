@@ -4,7 +4,7 @@
 
 import { join } from "node:path";
 import { normalise } from "@clarity/model";
-import type { Model, Translated, Translator } from "@clarity/model";
+import type { Model, ModelFiles, Translated, Translator } from "@clarity/model";
 import { EMPTY_MODEL, compare } from "./changes.ts";
 import type { Lineage, ModelChange, Pair, StoredRevision } from "./changes.ts";
 import {
@@ -13,12 +13,13 @@ import {
   currentBranch,
   filesAt,
   isOnMainline,
-  mainlineCommits,
+  mainlineChanges,
   partingCommit,
+  renamedBetween,
   repositoryAt,
 } from "./git.ts";
 import type { Commit } from "./changes.ts";
-import type { GitRepository } from "./git.ts";
+import type { CommitChanges, GitRepository } from "./git.ts";
 import { fileStore } from "./store.ts";
 import type { HistoryStore, StoreHeader } from "./store.ts";
 
@@ -29,7 +30,7 @@ export { fileStore, memoryStore } from "./store.ts";
 export type { HistoryStore, StoreHeader, Stored } from "./store.ts";
 
 /** Goes up whenever a change to Clarity would make it read the same commits differently. */
-export const READER = 1;
+export const READER = 2;
 
 /** Raised when the past cannot be read at all: there is no repository, or no such commit. */
 export class HistoryError extends Error {}
@@ -180,10 +181,71 @@ function reading(translated: Translated, empty: boolean): Reading {
   return { model: normalise(translated.model).model };
 }
 
+/** The model's files at one Commit, and the directory they lay in: "" at the top of the repository, otherwise ending in "/". */
+interface Placed {
+  commit: string;
+  dir: string;
+  files: ModelFiles;
+}
+
+/** The repository, with the model taken to lie in another directory of it. */
+const lyingIn = (repository: GitRepository, dir: string): GitRepository =>
+  dir === repository.prefix ? repository : { ...repository, prefix: dir };
+
+/**
+ * The model's files at a Commit, given where the model lies at a later one. The model is looked
+ * for in the same directory first. When the Translator finds no model there and finds one or more
+ * elsewhere, the model is taken to have moved from the one that shares most files with the later
+ * model: files that Git says were renamed into it, or that hold the same text. One that shares
+ * none is another model, and the model is taken to have begun later.
+ */
+async function placedBefore(
+  repository: GitRepository,
+  translator: Translator,
+  commit: string,
+  later: Placed,
+): Promise<Placed> {
+  const { holdsModel, modelRoots } = translator;
+  const here = await filesAt(lyingIn(repository, later.dir), commit, holdsModel);
+  const same: Placed = { commit, dir: later.dir, files: here };
+  if (!modelRoots || modelRoots(here.paths()).includes("")) return same;
+  const everywhere = await filesAt(lyingIn(repository, ""), commit, holdsModel);
+  const roots = modelRoots(everywhere.paths())
+    .filter((root) => root !== later.dir)
+    .toSorted();
+  if (!roots.length) return same;
+
+  const renamed = await renamedBetween(repository, commit, later.commit);
+  // A directory with a model of its own inside another model's directory holds its own files.
+  const own = (paths: string[], root: string, others: string[]): string[] =>
+    paths.filter(
+      (path) =>
+        path.startsWith(root) &&
+        !others.some((inner) => inner.length > root.length && inner.startsWith(root) && path.startsWith(inner)),
+    );
+  const laterFiles = own(later.files.paths(), "", modelRoots(later.files.paths()));
+  let best: { root: string; shared: number } | null = null;
+  for (const root of roots) {
+    const paths = new Set(own(everywhere.paths(), root, roots));
+    const texts = new Set([...paths].map((path) => everywhere.read(path)));
+    const shared = laterFiles.filter((path) => {
+      const from = renamed.get(`${later.dir}${path}`);
+      return (from !== undefined && paths.has(from)) || texts.has(later.files.read(path));
+    }).length;
+    if (shared > (best?.shared ?? 0)) best = { root, shared };
+  }
+  if (!best) return same;
+  return { commit, dir: best.root, files: await filesAt(lyingIn(repository, best.root), commit, holdsModel) };
+}
+
+/** The Revision in some files: the model as the Translator reads them, unless it is Unreadable. */
+async function revisionIn(files: ModelFiles, translator: Translator): Promise<Reading> {
+  return reading(await translator.read(files), files.paths().length === 0);
+}
+
 /** The Revision at one Commit: the model as the Translator reads that Commit's files, unless it is Unreadable. */
 async function revision(repository: GitRepository, commit: string, translator: Translator): Promise<Reading> {
-  const files = await filesAt(repository, commit, translator.holdsModel);
-  return reading(await translator.read(files), files.paths().length === 0);
+  return revisionIn(await filesAt(repository, commit, translator.holdsModel), translator);
 }
 
 /** The Lineages of a History, each with its changes in order. */
@@ -239,7 +301,25 @@ export async function openHistory(options: HistoryOptions): Promise<History> {
     options.store ??
     fileStore(join(repository.gitDir, "clarity", `history-${slug(repository.prefix)}-${slug(branch)}.jsonl`));
 
+  // Where the model lay at each commit is worked out from the newest back, since only the place it
+  // is in now is known. A Translator that cannot say where a model is reads the one place only.
+  const dirOf = (r: StoredRevision): string => r.dir ?? repository.prefix;
+  const now: Placed = {
+    commit: tip,
+    dir: repository.prefix,
+    files: await filesAt(repository, tip, translator.holdsModel),
+  };
+  const before = async (commit: string, later: Placed): Promise<Placed> =>
+    commit === later.commit ? later : placedBefore(repository, translator, commit, later);
+  const placing = async (since?: string | null): Promise<{ listed: CommitChanges[]; placed: Placed[] }> => {
+    const listed = await mainlineChanges(repository, tip, since, translator.modelRoots ? "" : repository.prefix);
+    const placed: Placed[] = [];
+    for (const { commit } of listed.toReversed()) placed.push(await before(commit.hash, placed.at(-1) ?? now));
+    return { listed, placed: placed.toReversed() };
+  };
+
   let kept = options.rebuild ? null : await store.read();
+  let commits: Awaited<ReturnType<typeof placing>> | null = null;
   if (kept) {
     const built = kept.header;
     const same =
@@ -250,6 +330,13 @@ export async function openHistory(options: HistoryOptions): Promise<History> {
     const onMainline = !kept.checkpoint || (await isOnMainline(repository, kept.checkpoint, tip));
     if (!same || !onMainline) kept = null;
   }
+  if (kept) {
+    // What is kept must have been read from where the model is now found to have lain then.
+    commits = await placing(kept.checkpoint);
+    const newest = kept.revisions.at(-1);
+    if (newest && (await before(newest.commit.hash, commits.placed[0] ?? now)).dir !== dirOf(newest)) kept = null;
+  }
+  if (!kept) commits = null;
   const rebuilt = !kept;
   if (!kept) await store.clear();
 
@@ -257,18 +344,30 @@ export async function openHistory(options: HistoryOptions): Promise<History> {
   const state = replay(revisions);
   const lastReadable = revisions.findLast((r) => !r.unreadable);
   let model: Model =
-    (lastReadable ? (await revision(repository, lastReadable.commit.hash, translator)).model : null) ?? EMPTY_MODEL;
+    (lastReadable
+      ? (await revision(lyingIn(repository, dirOf(lastReadable)), lastReadable.commit.hash, translator)).model
+      : null) ?? EMPTY_MODEL;
+  const { listed, placed } = commits ?? (await placing());
 
   const fresh: StoredRevision[] = [];
-  for (const commit of await mainlineCommits(repository, tip, translator.holdsModel, kept?.checkpoint)) {
-    const next = await revision(repository, commit.hash, translator);
+  const last = revisions.at(-1);
+  let dirBefore = last ? dirOf(last) : null;
+  for (const [i, { commit, changed }] of listed.entries()) {
+    const { dir, files } = placed[i];
+    if (!changed.some((path) => path.startsWith(dir) && translator.holdsModel(path.slice(dir.length)))) continue;
+    const where = {
+      ...(dir === repository.prefix ? {} : { dir }),
+      ...(dirBefore === null || dirBefore === dir ? {} : { moved: { from: dirBefore, to: dir } }),
+    };
+    dirBefore = dir;
+    const next = await revisionIn(files, translator);
     if (!next.model) {
-      fresh.push({ commit, unreadable: true, reason: next.reason, changes: [] });
+      fresh.push({ commit, unreadable: true, reason: next.reason, ...where, changes: [] });
       continue;
     }
     const { changes, pairs } = compare(model, next.model);
     stamp(state, changes, pairs);
-    fresh.push({ commit, changes });
+    fresh.push({ commit, ...where, changes });
     model = next.model;
   }
   if (fresh.length || rebuilt || kept?.checkpoint !== tip) await store.append(header, fresh, tip);
@@ -345,9 +444,23 @@ export async function compareRevisions(options: ComparisonOptions): Promise<Revi
   const from = await named(fromName);
   const to = options.to ? await named(options.to) : null;
 
-  const before = await revision(repository, from.hash, translator);
-  const after = to
-    ? await revision(repository, to.hash, translator)
+  // Either Commit may hold the model in another directory than it is in now.
+  const head = await commitHash(repository, "HEAD");
+  const now: Placed | null = head
+    ? { commit: head, dir: repository.prefix, files: await filesAt(repository, head, translator.holdsModel) }
+    : null;
+  const placed = async (commit: Commit, later: Placed | null): Promise<Placed> =>
+    later && later.commit !== commit.hash
+      ? placedBefore(repository, translator, commit.hash, later)
+      : (later ?? {
+          commit: commit.hash,
+          dir: repository.prefix,
+          files: await filesAt(repository, commit.hash, translator.holdsModel),
+        });
+  const toPlaced = to ? await placed(to, now) : null;
+  const before = await revisionIn((await placed(from, toPlaced ?? now)).files, translator);
+  const after = toPlaced
+    ? await revisionIn(toPlaced.files, translator)
     : reading(await translator.load(options.dir), false);
   return {
     from: { commit: from, unreadable: !before.model, ...(before.reason ? { reason: before.reason } : {}) },

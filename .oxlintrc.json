@@ -11,10 +11,18 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["archive/**", "packages/stewardship/evals/fixtures/**"],
+  "ignorePatterns": [
+    "archive/**",
+    "packages/stewardship/evals/fixtures/**",
+    "website/dist/**",
+    "website/.astro/**",
+    "website/public/examples/**",
+    "website/node_modules/**",
+    "website/package-lock.json"
+  ],
   "overrides": [
     {
-      "files": ["**/*.test.ts"],
+      "files": ["**/*.test.ts", "**/*.browser.ts"],
       "rules": {
         "typescript/no-floating-promises": "off"
       }

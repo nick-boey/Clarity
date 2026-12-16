@@ -1,5 +1,7 @@
 # Clarity
 
+[Documentation](https://nick-boey.github.io/Clarity/) · [Getting started](https://nick-boey.github.io/Clarity/getting-started/) · [Clarity Domain Map](https://nick-boey.github.io/Clarity/examples/clarity/) · [Cargo shipping](https://nick-boey.github.io/Clarity/examples/cargo/)
+
 Tooling for Domain-Driven Design when much of the code is written by agents.
 
 A domain model that lives in a repository is only useful if the people who own the domain can read it, question it and correct it.
@@ -8,8 +10,8 @@ Clarity's aim is a standard, simple way to store a domain model beside the code,
 
 **Status: early.**
 The way a model is written is chosen and specified: [the Glossary Format](docs/glossary-format.md).
-Reading it, checking it and showing it work, and the [Skills](docs/skills.md) that tell an agent how to work with a model are written.
-Checks against code are described in Clarity's own model and are not built yet.
+Reading it, checking it and showing it work.
+A first [Check](docs/checks.md) of code against the model works, and the [Skills](docs/skills.md) that tell an agent how to work with a model are written.
 
 ![The local site showing one term](docs/screenshots/term.png)
 
@@ -21,13 +23,15 @@ Node 22 or later.
 npm install
 
 npm run clarity -- lint                 # check Clarity's own model
+npm run clarity -- check                # the Checks a model asks for, run against its code
 npm run clarity -- review               # what needs a person
 npm run clarity -- sentences history    # every relation of one context as a sentence
 npm run clarity -- verbs                # the verbs in use, to be merged over time
 npm run clarity -- term Revision        # everything about one term
 npm run clarity -- history              # every commit that changed the model, and what it changed
 npm run clarity -- timeline Revision    # how one term has changed, commit by commit
-npm run clarity -- compare              # what has changed and is not yet committed
+npm run clarity -- comparison           # what has changed and is not yet committed
+npm run clarity -- rename Leg Passage --dry-run --model examples/cargo-shipping   # what a rename would change
 npm run serve                           # the local site, at http://localhost:4600
 npm run clarity -- skills               # the Skills an agent follows, and how to install them
 npm run clarity -- format               # how the files are written, as an agent is told it
@@ -60,9 +64,13 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one form every format is read into, and the Rules applied to it. |
 | [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
 | [`docs/skills.md`](docs/skills.md) | The Skills: what they are, how they are installed in a repository, and how they are checked. |
+| [`docs/ci.md`](docs/ci.md) | How every change is checked, how a release is cut, and Clarity in another repository's CI. |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and when the Glossary Format changed. |
+| [`docs/checks.md`](docs/checks.md) | Checks: tests of code against the model, and the Port for adding one. |
+| [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
-| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
-| [`packages/checking`](packages/checking) | The Rules. |
+| [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format: its Parser, and a Writer that renames a term. |
+| [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the first Check. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
 | [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |
@@ -80,4 +88,11 @@ npm run lint           # oxlint, with its type-aware rules
 npm run format         # oxfmt
 npm test
 npm run check          # all of the above, and Clarity's own model
+npm run test:site      # the Site, in a real browser
 ```
+
+## Checks and releases
+
+Every pull request and every push to `main` runs `npm run check` on Node 22.18 and on the current Node, checks the example model, and opens every page of the Site in a browser.
+A release is cut from `main` by a workflow that a person starts: it runs the same checks, publishes to npm and creates the GitHub release.
+[`docs/ci.md`](docs/ci.md) says how both work, and gives a workflow that another repository can copy to check its own model on every pull request.

@@ -26,8 +26,9 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | Every relation of a context as a sentence | `clarity sentences <context>` |
 | The verbs in use | `clarity verbs` |
 | What is waiting for a person | `clarity review` |
-| The findings | `clarity lint` |
-| What has changed | `clarity compare`, `clarity history --changes`, `clarity timeline <name>` |
+| The findings about the model | `clarity lint` |
+| The findings about the code, where the model asks for a Check | `clarity check` |
+| What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
 
 `clarity help` lists every command. If `clarity` is not found, stop and tell the person. Do not carry on without it.
@@ -131,10 +132,11 @@ Do one change at a time, and run `clarity lint` after each.
 
 Do this only on a Domain Owner's direct instruction.
 
-1. Change the name where the term is defined. Keep the same paragraph: do not delete the term and write a new one.
-2. Add the old name to the term: `- _Renamed from_: Old Name`. If it already has former names, add to the list. This is what lets the History follow the term across the rename. Do not put the old name under `_Avoid_` as well.
-3. Run `clarity lint`. It reports every relation and every mention that still uses the old name, in every context, with file and line. Change each to the new name. Change nothing else in those definitions.
-4. Check with `clarity timeline "<New Name>"` once it is committed, or `clarity compare` before: it must say the term was renamed, not that one term was removed and another added.
+1. See what would change: `clarity rename "Old Name" "New Name" --dry-run`. Add `-c <context>` if more than one context has a term of that name.
+2. Make the change: `clarity rename "Old Name" "New Name"`. It changes the name where the term is defined, every relation that points at it and every mention in bold, in every context, and adds `- _Renamed from_: Old Name` to the term. That line is what lets the History follow the term across the rename. Do not put the old name under `_Avoid_` as well.
+3. It lists the places where the old name is written in plain words, not bold. Read each, and change those that mean the term. Change nothing else in those definitions.
+4. Run `clarity lint`, and fix whatever still uses the old name.
+5. Check with `clarity comparison`: it must say the term was renamed, not that one term was removed and another added.
 
 ### Redefine a term
 
@@ -158,7 +160,7 @@ Only on a Domain Owner's direct instruction. Prefer deprecating: a Deprecated te
 ## 4. Check your work
 
 1. `clarity lint`. Compare it with the baseline. Nothing new may remain.
-2. `clarity compare --base main` (name the branch your work will join, if it is not `main`). It lists every change to the model since your branch left that one. Read every line. Each must be a change you were asked for, a term you Proposed, or what follows from one of those: a rename also shows every definition that names the term as redefined. Anything else is an accident: undo it.
+2. `clarity comparison --base main` (name the branch your work will join, if it is not `main`). It lists every change to the model since your branch left that one. Read every line. Each must be a change you were asked for, a term you Proposed, or what follows from one of those: a rename also shows every definition that names the term as redefined. Anything else is an accident: undo it.
 3. Read your own words. Check the commit message, the code you named and your report against the Avoided Words of the contexts you touched.
 
 Commit as the repository's own rules say. Keep the change to the model in a commit of its own where you can, so that the History reads cleanly.
@@ -167,7 +169,7 @@ Commit as the repository's own rules say. Keep the change to the model in a comm
 
 Say, in the model's words:
 
-- what changed in the model, as `clarity compare` tells it;
+- what changed in the model, as `clarity comparison` tells it;
 - which terms are Proposed and now wait for a Domain Owner, each with its definition;
 - what the code still owes, for `clarity-synchronise`;
 - anything in the model you think is wrong and left alone;

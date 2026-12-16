@@ -89,7 +89,7 @@ Where the migration stands is written in the repository: each glossary keeps the
 The text is [`standing-instructions.md`](../packages/stewardship/standing-instructions.md): under thirty lines that say where the model is, how to read it, to use its words, the two rules, and which Skill to reach for.
 
 **A Review is marked with a Git tag**, `reviewed/<context id>/<date>`, on the commit that records it.
-"Since the last Review" is then `clarity compare <tag>`.
+"Since the last Review" is then `clarity comparison <tag>`.
 The History is read from Git and from nothing else, and Clarity keeps no record of who owns what, so the mark is kept in Git too and the model's files say nothing about it.
 
 ## Checking that a Skill still works

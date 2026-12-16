@@ -5,7 +5,7 @@ import { HistoryError, compareRevisions, openHistory } from "@clarity/history";
 import type { Commit, Lineage, StoredRevision } from "@clarity/history";
 import type { Model, Translator } from "@clarity/model";
 import type { HistoryPayload } from "@clarity/site";
-import { changeCounts, changeSentence } from "@clarity/viewing";
+import { changeCounts, changeSentence, moveSentence } from "@clarity/viewing";
 
 export interface HistoryCommandContext {
   translator: Translator;
@@ -68,6 +68,15 @@ export async function historyPayload({
   }
   try {
     const { from, to, changes } = await compareRevisions({ dir: modelDir, translator });
+    // The Working Copy belongs to the commit checked out. Against the newest commit of another
+    // branch, everything the two branches differ by would be told as not yet committed.
+    if (from.commit && from.commit.hash !== history.tip) {
+      return {
+        history,
+        uncommitted: null,
+        uncommittedError: `What is not yet committed is not shown: the files here belong to the commit checked out, ${short(from.commit)}, and this History follows ${history.branch}, whose newest commit is ${history.tip.slice(0, 7)}.`,
+      };
+    }
     const unreadable = [from, to].find((side) => side.unreadable);
     if (!unreadable) return { history, uncommitted: changes };
     const where = unreadable.commit ? `the newest commit, ${short(unreadable.commit)},` : "the Working Copy";
@@ -114,6 +123,7 @@ export async function historyCommand({ translator, modelDir, model, flags, optio
     `${day(r.commit)}  ${short(r.commit)}  ${r.commit.author}  ${r.commit.subject}`;
   for (const r of shown) {
     print(line(r));
+    if (r.moved) print(`    ${moveSentence(r.moved)}`);
     if (r.unreadable) print(`    unreadable${r.reason ? `: ${r.reason}` : ""}`);
     else if (flags.has("--changes"))
       for (const change of r.changes) print(`    ${changeSentence(change, contextName)}`);
@@ -184,8 +194,8 @@ export async function timelineCommand({
   return 0;
 }
 
-/** clarity compare [from] [to]: every Model Change between two Revisions, or up to the Working Copy. */
-export async function compareCommand({
+/** clarity comparison [from] [to]: the Revision Comparison, every Model Change between two Revisions, or up to the Working Copy. */
+export async function comparisonCommand({
   translator,
   modelDir,
   model,

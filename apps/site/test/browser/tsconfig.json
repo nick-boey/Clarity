@@ -1,0 +1,8 @@
+{
+  // The browser tests run in Node and hand functions to the page, so they are checked against both.
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2023", "dom"]
+  },
+  "include": ["."]
+}

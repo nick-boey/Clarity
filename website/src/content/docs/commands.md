@@ -1,0 +1,178 @@
+---
+title: Commands
+description: Arguments, flags and sample output for each Clarity command.
+---
+
+Use the [shell function](/Clarity/getting-started/#install-from-source) or replace `clarity` with `npm run --silent clarity --` inside the Clarity checkout. The examples below show excerpts from that checkout. Run `clarity help` for the command list.
+
+```text
+Usage: clarity <command> [options]
+```
+
+Put flags after the command. All commands accept `--model <dir>` to read a different directory. For the shipping example, run `clarity lint --model examples/cargo-shipping`.
+
+## lint
+
+`clarity lint` lists [findings](/Clarity/findings/) with file and line numbers. Exit status 1 means there were errors. Warnings and notes alone return 0. Use `--json` for an array of findings or `--github` for workflow annotations. JSON takes precedence.
+
+```text
+0 errors, 0 warnings, 0 notes  [Glossary Format]
+```
+
+## check
+
+`clarity check` runs the Checks the model asks for against the code. A model asks for one in the front matter of its map, as in `checks: avoided-words`; with none asked for, nothing runs. Each finding has the file and line of the name it is about. Exit status 1 means there were errors. Use `--json` for an array of findings. See [Checks](/Clarity/spec/checks/).
+
+```text
+The model asks for no Check, so none was run.
+```
+
+## contexts
+
+`clarity contexts` lists context names, IDs, roles and term counts, followed by external systems.
+
+```text
+Domain Modelling  (model, core, 26 terms)
+```
+
+## map
+
+`clarity map` prints one sentence per relationship between contexts or external systems.
+
+```text wrap
+- Authoring conforms to Domain Modelling (conformist): The Clarity Domain Model, which every Translator must produce exactly as Domain Modelling defines it, and the Port a Translator plugs into.
+```
+
+## terms
+
+`clarity terms [context]` lists terms in their glossary groups. Omit the context to include them all. The first lines of `clarity terms history` are:
+
+```text
+# History
+
+## Reading the past
+```
+
+## term
+
+`clarity term Revision -c history` shows the definition, relations and mentions. Use `-c` or `--context` to distinguish names shared by multiple contexts. Use `--json` for matching term records.
+
+```text
+Revision  [History / Reading the past]  (concept)
+```
+
+## sentences
+
+`clarity sentences [context]` reads each relation back in words. Try `clarity sentences history`.
+
+```text
+# History
+- A History follows exactly one Mainline.
+```
+
+## review
+
+`clarity review` gathers proposals, deprecated terms, errors, warnings and names shared across contexts.
+
+```text
+Deprecated (1)
+  - Relation Type [Domain Modelling] -> model/verb
+```
+
+## verbs
+
+`clarity verbs` counts uses of each verb. Add a verb to see all its uses, for example `clarity verbs "comes from"`. Add `--json` for an array of verbs.
+
+```text
+16 verbs tell 83 relations; 5 are used once.
+```
+
+## mermaid
+
+`clarity mermaid` and `clarity mermaid map` print the context map. Pass a context instead, as in `clarity mermaid routing --model examples/cargo-shipping`, for its terms.
+
+```text
+flowchart LR
+  model["Domain Modelling"]:::core
+```
+
+## stats
+
+`clarity stats` counts files, lines, bytes, contexts, terms and relationships. Add `--json` for a single object.
+
+```text
+contexts               6
+terms                  93
+relations              116
+contextRelationships   17
+```
+
+## export
+
+`clarity export > model.json` writes the [domain model](/Clarity/spec/model/) as JSON. The first field names the domain.
+
+```text
+{
+  "name": "Clarity",
+```
+
+To publish a browsable copy with history, install the [documentation dependencies](https://github.com/nick-boey/Clarity/tree/main/website), then run `node website/scripts/export.mjs . dist/example` in the checkout. Serve that directory over HTTP. The files include glossary sources and Git authors, so check the contents before sharing them.
+
+## history
+
+`clarity history --limit 1` shows the latest revision. Omit `--limit <n>` for the full list. Use `--changes` for individual changes, `--branch <name>` to follow another branch, or `--rebuild` to reread the commits. `--json` emits the full history, including lineages, regardless of the display limit.
+
+```text
+    93 terms added, 116 relations added, 26 changes to the context map
+```
+
+## timeline
+
+`clarity timeline Revision` follows a term through its former names. Use `-c history` or `--context history` to narrow the results, `--branch <name>` to follow a branch and `--json` for lineage records.
+
+```text
+Revision  [History]  3 changes in 1 commit
+```
+
+## comparison
+
+`clarity comparison` shows what changed between HEAD and the working copy. Give one commit to change the starting point or two to compare commits directly, as in `clarity comparison HEAD~1 HEAD`. Use `clarity comparison --base origin/main` to start where your branch diverged, and optionally add the ending commit. `--json` includes both revisions and the changes.
+
+```text
+Nothing in the model changed.
+```
+
+## rename
+
+`clarity rename Leg Passage` gives a term a new name everywhere the model uses it: its definition, the relations that point at it and each mention in bold. It adds a `_Renamed from_` line, so the term's history carries on. Use `-c` or `--context` when several contexts share the name, and `--dry-run` to see what would change without changing anything. Plain-word uses are listed for you to check by hand.
+
+```text
+Renamed "Leg" to "Passage" in Routing: 12 lines in 2 files.
+```
+
+## serve
+
+`clarity serve` starts a local site and reloads it when the files change. Use `--port 4601` to change the port and `--branch <name>` to choose the branch for History. The default port is 4600. The `PORT` environment variable sets the fallback port and `HOST` sets the listening address. Keep the default loopback address for local use.
+
+```text
+Clarity  http://localhost:4600/
+```
+
+Press Ctrl+C to stop the server.
+
+## skills
+
+`clarity skills` lists the Skills that come with Clarity, and `clarity skills show maintain` prints one in full. `clarity skills install` copies them into `.agents/skills/` and `.claude/skills/` of the repository in the current directory, and brings them up to date when run again. Use `--repository <dir>` to install into another repository and `--dir <dir>` to choose the directory they go in. `clarity skills instructions` prints the standing instructions, which an agent puts in the repository's own file when it sets Clarity up.
+
+```text
+added     .agents/skills/clarity-maintain/SKILL.md
+```
+
+## format
+
+`clarity format` prints the Glossary Format in full: how a glossary and a map are written, the patterns of the Context Map, and what the Translator reports. It is what an agent reads before it writes a model.
+
+```text
+# The Glossary Format
+```
+

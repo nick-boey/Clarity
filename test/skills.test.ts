@@ -14,7 +14,7 @@ const texts = [
 ];
 
 test("every command a Skill names is one the command line has", () => {
-  assert.ok(commands.has("lint") && commands.has("compare"));
+  assert.ok(commands.has("lint") && commands.has("comparison"));
   let named = 0;
   for (const [name, text] of texts) {
     for (const [, code] of text.matchAll(/`(clarity [^`]+)`/g)) {

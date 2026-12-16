@@ -9,7 +9,7 @@ Synchronise is the Skill of bringing the code into line with the Domain Model. Y
 
 **Synchronise changes the code and never the model.** If the code shows that the model is wrong, you stop on that point and report it. That is a Domain Owner's question.
 
-Clarity has no automated check of code against the model yet. You search the code yourself.
+`clarity check` runs the Checks a model asks for. The first of them finds Avoided Words and Deprecated terms in the names the code uses. It is a start and not the whole job: it runs only where the map's front matter turns it on, and it does not read comments, text shown to people or documents, former names, or relations. Use it where it is on, and search the code yourself for the rest.
 
 <!-- clarity:ground-rules:begin -->
 ## Ground rules
@@ -28,8 +28,9 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | Every relation of a context as a sentence | `clarity sentences <context>` |
 | The verbs in use | `clarity verbs` |
 | What is waiting for a person | `clarity review` |
-| The findings | `clarity lint` |
-| What has changed | `clarity compare`, `clarity history --changes`, `clarity timeline <name>` |
+| The findings about the model | `clarity lint` |
+| The findings about the code, where the model asks for a Check | `clarity check` |
+| What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
 
 `clarity help` lists every command. If `clarity` is not found, stop and tell the person. Do not carry on without it.
@@ -109,8 +110,8 @@ Take the baseline: `clarity lint`. Note the state of the code too: run the repos
 
 Find the point at which the code was last in line with the model, and read what the model has changed since.
 
-- The person names a commit, a tag or a date: `clarity compare <commit>`.
-- The model was changed on this branch and the code has not followed yet: `clarity compare --base main`.
+- The person names a commit, a tag or a date: `clarity comparison <commit>`.
+- The model was changed on this branch and the code has not followed yet: `clarity comparison --base main`.
 - Nobody knows: read `clarity history --changes` back as far as it helps, then check the whole scope against the model as it stands now (section 3 does that anyway).
 
 For a term that was renamed, `clarity timeline "<name>"` shows every name it has had.
@@ -124,6 +125,8 @@ Build the list from `clarity export`, for the context you are working on. Each t
 | `avoid` | each Avoided Word | the term |
 | `status: deprecated` with `replacedBy` | the Deprecated term's name | the Replacement |
 | `renamedFrom` | each former name | the term's name now |
+
+If the model asks for a Check, run `clarity check` first and take its findings for this scope as the start of your list. If it asks for none, do not turn one on yourself: the map is part of the model, and Synchronise does not change it. Say in your report that a Check could be turned on.
 
 Write the list down as a table before you search, one row to a word: the word, the term it should be, the number of matches, and what you did about them. Fill it in as you go. It goes in your report. A word with no number against it has not been checked.
 
@@ -177,8 +180,8 @@ Write the finding as a question a Domain Owner can answer: the term, what the mo
 ## 7. Check your work
 
 1. Search the scope once more for every word on your list. Nothing may be left except the matches you listed as left on purpose.
-2. The build and the tests pass, as they did before you started.
-3. `clarity compare` shows no change to the model that is not committed, and no commit of yours touches a `GLOSSARY.md` or the `GLOSSARY-MAP.md`. `clarity lint` matches the baseline.
+2. The build and the tests pass, as they did before you started. Where the model asks for a Check, `clarity check` reports nothing in the scope that you have not listed as left on purpose.
+3. `clarity comparison` shows no change to the model that is not committed, and no commit of yours touches a `GLOSSARY.md` or the `GLOSSARY-MAP.md`. `clarity lint` matches the baseline.
 
 ## 8. Report
 

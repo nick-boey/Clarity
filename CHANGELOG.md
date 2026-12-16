@@ -1,0 +1,21 @@
+# Changelog
+
+What changed in each release of Clarity, newest first.
+
+Every entry states the versions of [the Glossary Format](docs/glossary-format.md) that release reads, on a line of its own: `Glossary Format: 1`.
+A repository that keeps its model in the format needs to know when that changes, so the release workflow refuses a release whose entry does not say, and the notes of each release open with whether it changed.
+
+How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
+
+## Unreleased
+
+Glossary Format: 1
+
+- Nothing has been released yet. This entry gathers what the first release will hold.
+- The Glossary Format, version 1: a model written in `GLOSSARY.md` files and a `GLOSSARY-MAP.md`.
+- The `clarity` command, which checks a model, reads it back and tells its History.
+- The Site, with the History of the model read from Git.
+- `clarity lint --github` prints each Finding as an annotation on a pull request.
+- The Skills an agent follows: Migrate, Maintain, Synchronise, Review and Set up. `clarity skills install` puts them in a repository.
+- A Context Relationship may have the pattern `unknown`, reported as a Warning until one is chosen.
+- `clarity format` prints the Glossary Format in full.

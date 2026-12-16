@@ -5,7 +5,13 @@
     "archive/**",
     "packages/stewardship/evals/fixtures/**",
     "**/*.md",
+    "**/*.mdx",
     "package-lock.json",
-    "docs/screenshots/**"
+    "docs/screenshots/**",
+    "website/dist/**",
+    "website/.astro/**",
+    "website/public/examples/**",
+    "website/node_modules/**",
+    "website/package-lock.json"
   ]
 }

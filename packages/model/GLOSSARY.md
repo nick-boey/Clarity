@@ -103,7 +103,7 @@ What a domain model is made of, and the one form of it that everything else in C
 - _has_: any number of **External System**
 - _has_: any number of **Context Relationship**
 
-**Context Relationship**: A statement that one **Bounded Context** depends on another, or on an **External System**, with a **Pattern** and a note of what crosses the boundary. The end that is depended on is called upstream.
+**Context Relationship**: A statement that one **Bounded Context** depends on another, or on an **External System**, with a **Pattern** and a note of what crosses the boundary. The end that is depended on is called upstream. A Bounded Context that every other depends on has one Context Relationship with each of them.
 - _Avoid_: Dependency, Coupling
 - _has_: exactly one **Pattern**
 - _has_: one or more **Bounded Context**

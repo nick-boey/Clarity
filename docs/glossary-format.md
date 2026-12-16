@@ -108,10 +108,12 @@ One paragraph that says what the domain is.
 ```
 
 - `glossary-format` says which edition of this format the model's files are written in. It is written in the front matter: the lines between two lines of `---` at the very top of the map, above its title. It is stated there once, for the whole model, and never in a glossary. This document describes version 1. Where it is missing, the files are read as the newest version that reads them without an error.
-- Only plain `key: value` lines of the front matter are read, and only that one key. Any other line there is left for other tools. A glossary may have front matter too; it is skipped.
+- Only plain `key: value` lines of the front matter are read. Any line there that Clarity gives no meaning is left for other tools. A glossary may have front matter too; it is skipped.
+- `checks` in the front matter names the [Checks](checks.md) to run against the code, separated by commas: `checks: avoided-words`. A key that begins with the name of a Check and a hyphen is an option of that Check: `avoided-words-skip: Path`. Without `checks`, no Check is run.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
-- A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways` and `unknown`.
+- A relationship names its upstream end, then its downstream end, then a pattern in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways` and `unknown`. Each is spelt one way, in lower case with hyphens. Any other spelling is an Error that names the one to write: "Customer–Supplier" is told `customer-supplier`, "shared kernel" `shared-kernel`, "ACL" `anticorruption-layer`. A word that is no pattern, such as "translation", is told the nearest one.
+- One end of a relationship may be the words `every other context`, in any case: `- **Money ↔ every other context** (shared-kernel): Amounts and currencies.` It is read as one relationship for each context the map lists, other than the one named at the other end. External systems are not counted. Only one end may be written so, and the other end must be a context. No other words are read for it: `all contexts` is an Error that names the words to write.
 - `separate-ways`, written with `↔`, records a decision that two contexts are not connected. It relates nothing: a term of one that points at a term of the other is still reported. Two contexts with no relationship at all have not been decided either way.
 - `unknown`, written with `↔`, says that two contexts are connected and nobody has yet decided how. It relates them like any other pattern, and is reported as a warning until a pattern is chosen.
 - Something left out is a path in backticks, relative to the map, and a note of why after a dash. Glossaries at or below that path are not read and not reported as unlisted. The section is optional.
@@ -141,6 +143,31 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `unqualified-target`, `redundant-qualifier` | warning | A target in another context is not followed by that context's name, or a target in this context is. |
 | `replacement-without-deprecation` | warning | A term names a replacement but is not deprecated. |
 | `prose-relationship` | warning | A sentence in a `## Relationships` section of a glossary joins two terms that no relation line joins. The message suggests the line. |
+
+## Renaming a term
+
+```sh
+clarity rename Leg Passage                 # the term called Leg, wherever it is
+clarity rename Leg Passage -c routing      # the Leg of one context, when two contexts have one
+clarity rename "Route plan" Itinerary --dry-run
+```
+
+The Translator's Writer rewrites every line of the model that names the term:
+
+- the term's own line, `**Leg**: …`;
+- every relation that points at it, in its own glossary and in others, with a context in brackets kept as it is;
+- `_Is a_`, `_State of_` and `_Replaced by_` lines that name it;
+- every mention of it in bold in a definition, with a plural or possessive ending kept as it was written: `**Leg**s`, `**Legs**` and `**Leg**'s` become `**Passage**s`, `**Passages**` and `**Passage**'s`;
+- a `_Renamed from_` item under the term, after `_Avoid_`, `_Status_` and `_Replaced by_`, so that [History](history.md) reads one term renamed and not one removed and another added. A term that already has the item has the old name added to it.
+
+A mention is rewritten only where the model reads it as this term, so a term of the same name in another context is left alone.
+Nothing else in a file changes: every other line, the line endings and any front matter come back byte for byte.
+
+Words that are not in bold are never rewritten, because the same word may be ordinary English there: the map's notes of what crosses a boundary, summaries, prose sections, other terms' `_Avoid_` lists, and plain uses inside definitions. The command lists each such line so that a person can finish by hand.
+
+The rename is refused, and nothing is changed, when the old name is not a term, when it is a term in more than one context and `-c` does not say which, when the new name is already a term in that context, and when the new name is an Avoided Word or a former name of another term in that context. Where the new name was one of the term's own Avoided Words, it is taken off that list.
+
+After writing, the command reads the model again and prints any Error or Warning that was not reported before.
 
 ## Changes from the prototype
 
