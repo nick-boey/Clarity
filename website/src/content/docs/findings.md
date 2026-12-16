@@ -1,0 +1,168 @@
+---
+title: Findings
+description: Look up a lint code, see what caused it and fix the glossary or map.
+---
+
+Run `clarity lint` and follow the link beside a finding. Start with errors in the map. A missing glossary can cause several errors in files that refer to it.
+
+Errors make `lint` exit with status 1. Warnings flag decisions to check with the domain owner. Notes call attention to proposals and shared names that may be intentional. Use `clarity lint --json` to get the severity, file and line for each finding.
+
+## Files and map
+
+### map-missing
+
+Clarity found no `GLOSSARY-MAP.md` in the model root. If you ran it inside `routing/`, move up to the directory with the map or pass `--model ..`. For a new model, [write the map](/Clarity/getting-started/#start-a-repository).
+
+### glossary-missing
+
+A map link points to a missing file, for example `route/GLOSSARY.md` after a move to `routing/`. Correct the path in the map or restore the file.
+
+### glossary-unlisted
+
+Clarity found a file such as `billing/GLOSSARY.md` outside the map. List it under `## Contexts`. If it’s a test fixture, list its directory under `## Left out` instead.
+
+### duplicate-context
+
+Two map entries use the same ID, for example `routing`. Give each context its own ID. Without a map, two directories named `routing` can cause the same conflict. Create a map with distinct IDs.
+
+### unknown-format-version
+
+The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring version 1.
+
+### format-version-misplaced
+
+The version appears below the map title or inside a glossary. Put `glossary-format: 1` between two lines of `---` at the very top of the map and remove the other declaration.
+
+### unknown-map-section
+
+A heading such as `## Context` has a list Clarity cannot place. Use `## Contexts`, `## External systems`, `## Relationships` or `## Left out`.
+
+### title-mismatch
+
+The map names a context Routing but its glossary starts with `# Routes` or has no title. Make the heading and the map label match. Clarity uses the map label.
+
+### summary-mismatch
+
+The map says “Planning voyages” while the glossary says “Planning routes”. Agree on one summary. Keep it in the glossary and remove the optional summary from the map.
+
+### unknown-context
+
+The map, a relation or a former name points to an unknown context. Change `**Voyage** (Schedules)` to `**Voyage** (Voyage Scheduling)` if that’s its name in the map. Add a missing context or external system before referring to it.
+
+### contradictory-relationship
+
+The same pair of contexts has both `separate-ways` and a connecting pattern such as `partnership`. Check whether they exchange anything and remove the relationship that contradicts the answer.
+
+## Terms and annotations
+
+### syntax
+
+A line doesn’t fit its section. For example, `- Routing` under Contexts lacks a path and ID. Replace it with a complete [context entry](/Clarity/format/#choose-a-boundary). If the message flags prose after annotations, move it into the definition.
+
+### no-language-section
+
+The glossary contains `## Terms` instead of `## Language`. Use the required heading above the term groups so Clarity can read them.
+
+### ungrouped-term
+
+A term sits directly under `## Language`. Add a third-level heading such as `### Itineraries` before it.
+
+### duplicate-term
+
+Two entries define **Leg** in Routing, possibly with different capitalisation. Combine them or choose distinct names if they describe different things.
+
+### missing-definition
+
+An entry such as `**Leg**:` has no explanation. Add a definition after the colon, for example “One stretch of a journey on a single voyage.”
+
+### invalid-value
+
+A value falls outside the allowed set. For example, change `- _Status_: draft` to `- _Status_: proposed`. Check [the allowed keys and patterns](/Clarity/spec/glossary-format/) for other values.
+
+### annotation-layout
+
+A line such as `_Avoid_: Hop` is plain text. Make it a list item by writing `- _Avoid_: Hop` immediately below the definition.
+
+### unknown-annotation
+
+A key resembles a reserved key but is misspelt. Change `- _Staus_: proposed` to `- _Status_: proposed`. Use a bold target if the key is a verb.
+
+### duplicate-annotation
+
+A term has two status, kind or replacement lines, or repeats the same relation. If it has both proposed and accepted status, ask the owner which applies and keep one line.
+
+### avoid-collides
+
+Leg lists Hop under `_Avoid_`, but Hop is also a term in Routing. Remove Hop from the avoid list if it has a distinct meaning. Otherwise merge the definitions and update references.
+
+### orphan-term
+
+No relation connects a term and no other definition mentions it. If Leg stands alone, add `- _has_: one or more **Leg**` to Itinerary when that is true. Check whether an unused term still belongs in the glossary.
+
+### proposed-term
+
+A term has `- _Status_: proposed`. Ask the owner to confirm, revise or remove it. Leave it proposed while the decision is open.
+
+### shared-name
+
+Two contexts define the same name, such as Customer in Booking and Billing. Compare the definitions. Keep both if the difference is deliberate and qualify references that cross the boundary.
+
+## References and relations
+
+### target-not-bold
+
+A relation names its target as plain text. Change `- _has_: one or more Leg` to `- _has_: one or more **Leg**`.
+
+### malformed-relation
+
+A line contains extra prose or multiple targets, such as `- _has_: **Leg** and **Stop**`. Give each target its own line. Put the verb in the key and only a quantity before the target.
+
+### dangling-relation
+
+A relation or replacement points to a term that doesn’t exist. If the glossary defines Leg, change `**Legs**` to `**Leg**`. Check for a recent rename before adding a definition.
+
+### ambiguous-target
+
+Multiple contexts define a target such as Customer, and the current context cannot resolve it. Specify which one you mean, for example `**Customer** (Billing)`.
+
+### undefined-mention
+
+A definition mentions `**TEU**` but no glossary defines it. Define the term or remove the bold markup if it is ordinary text.
+
+### unqualified-target
+
+Only one other context defines the target, but the line omits its name. In Routing, write `**Voyage** (Voyage Scheduling)` so readers can see the boundary.
+
+### redundant-qualifier
+
+A relation in Routing says `**Leg** (Routing)` although Leg is local. Remove the parentheses and context name.
+
+### unrelated-mention
+
+Billing refers to a Handling term with no relationship between the contexts, or the map says they go separate ways. Document what actually crosses the boundary or remove the incorrect reference.
+
+### is-a-cycle
+
+Leg is a kind of Stage and Stage is a kind of Leg. Remove the incorrect direction. If the words are synonyms, choose one term and list the other under `_Avoid_`.
+
+### prose-relationship
+
+A glossary’s Relationships section says “An Itinerary has one or more Legs.” Put `- _has_: one or more **Leg**` under Itinerary. If the sentence already repeats a relation, delete the duplicate prose and use `clarity sentences`.
+
+## Renaming and retirement
+
+### renamed-from-current
+
+Leg says it was renamed from Stretch, but Stretch still exists in the old context. Remove the old definition for a true rename. If both names must remain, deprecate Stretch and name Leg as its replacement instead.
+
+### replacement-without-deprecation
+
+A current term says `- _Replaced by_: **Port Call**`. If the term is retired, add `- _Status_: deprecated`. Otherwise remove the replacement.
+
+### deprecated-without-replacement
+
+Stop is deprecated but readers have no alternative. When Port Call takes its place, add `- _Replaced by_: **Port Call**`. If nothing replaces Stop, review the warning with the owner.
+
+### uses-deprecated
+
+A current definition or relation still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.

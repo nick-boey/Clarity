@@ -1,0 +1,124 @@
+---
+import Arrow from "./Arrow.astro";
+import { Icon } from "@astrojs/starlight/components";
+const base = import.meta.env.BASE_URL;
+const map = base + "examples/clarity/";
+const contexts = [
+  ["Domain Modelling", "model", 315, 230],
+  ["Authoring", "authoring", 115, 140],
+  ["Checking", "checking", 343, 72],
+  ["History", "history", 106, 338],
+  ["Viewing", "viewing", 465, 365],
+  ["Stewardship", "stewardship", 535, 161],
+] as const;
+---
+
+<div class="landscape">
+  <canvas aria-hidden="true"></canvas>
+  <div class="sheet">
+    <div class="splash">
+      <div class="intro plateau">
+        <div class="tag">
+          Open source <span>/</span> Node.js 22.18+
+        </div>
+        <h1 id="_top">
+          Check your
+          <br />
+          domain model<span>.</span>
+        </h1>
+        <p>
+          Clarity reads Markdown glossaries in your repository. It flags missing terms, checks relationships and shows
+          how definitions change across commits.
+        </p>
+        <div class="actions">
+          <a href={base + "getting-started/"}>
+            Read the docs <Icon name="right-arrow" size="19px" />
+          </a>
+          <a href="https://github.com/nick-boey/Clarity">
+            <Icon name="github" size="18px" />
+            View source
+          </a>
+        </div>
+      </div>
+      <svg class="routes" viewBox="0 0 640 440" role="group" aria-label="Explore Clarity's contexts">
+        <path d="M115 140 Q210 159 315 230 Q452 255 535 161 M106 338 Q216 300 315 230 Q394 168 343 72 Q465 72 535 161 Q556 273 465 365 Q382 320 315 230 M115 140 Q68 232 106 338 Q240 437 465 365 M343 72 Q201 54 115 140" />
+        {contexts.map(([name, id, x, y]) => (
+          <a href={map + "#/context/" + id} transform={`translate(${x} ${y})`} aria-label={name}>
+            <circle r={id === "model" ? 15 : 8} />
+            <circle r={id === "model" ? 8 : 3.5} />
+            <text y={y > 200 ? 40 : -21} text-anchor="middle">
+              {name}
+            </text>
+          </a>
+        ))}
+      </svg>
+    </div>
+    <div class="bottom" id="examples">
+      <div class="terminal plateau">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5l7 7-7 7m9 0h8" />
+          </svg>
+          Clarity repository
+          <button aria-label="Copy lint command">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="9" width="12" height="12" rx="2" />
+              <path d="M15 6V5a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2h1" />
+            </svg>
+          </button>
+        </div>
+        <div>
+          <b aria-hidden="true">$</b> <span>npm run clarity -- lint</span>
+        </div>
+        <div>
+          <b>0 errors, 0 warnings, 0 notes</b> &nbsp;[Glossary Format]
+        </div>
+      </div>
+      <section class="models plateau" aria-labelledby="examples-title">
+        <h2 class="tag" id="examples-title">
+          Example models
+        </h2>
+        <a href={map}>
+          Clarity Domain Map{" "}
+          <span>
+            <Arrow />
+          </span>
+        </a>
+        <a href={base + "examples/cargo/"}>
+          Cargo shipping{" "}
+          <span>
+            <Arrow />
+          </span>
+        </a>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+  import { drawTerrain } from "../terrain";
+  const screen = document.querySelector<HTMLElement>(".landscape")!;
+  const button = screen.querySelector("button")!;
+  button.addEventListener("click", async () => {
+    const icon = button.innerHTML;
+    try {
+      await navigator.clipboard.writeText("npm run clarity -- lint");
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select command to copy";
+    }
+    button.disabled = true;
+    setTimeout(() => {
+      button.innerHTML = icon;
+      button.disabled = false;
+    }, 1800);
+  });
+  let pending = 0;
+  const redraw = () => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => drawTerrain(screen));
+  };
+  const observer = new ResizeObserver(redraw);
+  observer.observe(screen);
+  for (const element of screen.querySelectorAll(".plateau, .routes")) observer.observe(element);
+  document.fonts.ready.then(redraw);
+</script>

@@ -1,5 +1,7 @@
 # Clarity
 
+[Documentation](https://nick-boey.github.io/Clarity/) · [Getting started](https://nick-boey.github.io/Clarity/getting-started/) · [Clarity Domain Map](https://nick-boey.github.io/Clarity/examples/clarity/) · [Cargo shipping](https://nick-boey.github.io/Clarity/examples/cargo/)
+
 Tooling for Domain-Driven Design when much of the code is written by agents.
 
 A domain model that lives in a repository is only useful if the people who own the domain can read it, question it and correct it.
