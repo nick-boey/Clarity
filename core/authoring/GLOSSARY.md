@@ -26,7 +26,6 @@ How a domain model is written down in files, and how those files become the one 
 
 **Reserved Key**: One of the six keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Kind, Is a and State of. A list item with any other key is a **Relation**, and the key is its **Verb**.
 - _Avoid_: Keyword, Built-in key
-- _Status_: proposed
 
 ### Translation
 

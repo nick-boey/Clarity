@@ -42,5 +42,4 @@ Showing a domain model back to a person or an agent in a way that lets them ques
 
 **Verb List**: Every **Verb** a **Domain Model** uses, with the **Relation**s that use each and the Verbs that look alike, so that a team can settle on fewer of them over time.
 - _Avoid_: Verb index, Predicate list
-- _Status_: proposed
 - _lists_: any number of **Verb** (Domain Modelling)

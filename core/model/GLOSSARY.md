@@ -112,36 +112,9 @@ What a domain model is made of, and the one form of it that everything else in C
 
 ### Extending Clarity
 
-**Port**: A place where Clarity is built to be extended: one for reading a way of writing a model, one for showing a model, and one for checking something against a model. What passes through a Port is the **Clarity Domain Model**, or **Finding**s about it.
+**Port**: A place where Clarity is built to be extended: one for reading a way of writing a model, one for showing a model, one for checking something against a model, and one for keeping a model's history. What passes through a Port is the **Clarity Domain Model**, **Finding**s about it, or the changes made to it.
 - _Avoid_: Plugin point, Hook, Extension point
 
-**Adapter**: Something plugged into a **Port** to do one job: a **Translator**, a **View Adapter** or a **Check Adapter**. Some are built into Clarity, and anyone can add others.
+**Adapter**: Something plugged into a **Port** to do one job: a **Translator**, a **View Adapter**, a **Check Adapter** or a **Store Adapter**. Some are built into Clarity, and anyone can add others.
 - _Avoid_: Plugin, Extension, Driver
 - _plugs into_: exactly one **Port**
-
-### History
-
-**History**: How a **Domain Model** has changed over time: its **Revision**s and the **Model Change**s between them. It is read from the commits in which the model's files changed, and those commits are the only source of truth for it.
-- _Avoid_: Changelog, Audit trail
-- _has_: any number of **Revision**
-- _has_: any number of **Model Change**
-
-**Revision**: The **Clarity Domain Model** as it stood at one commit.
-- _Avoid_: Version, Snapshot
-- _Is a_: **Clarity Domain Model**
-
-**Model Change**: One difference between a **Revision** and the one before it: a **Term** added, renamed, redefined, moved to another **Bounded Context** or given a new **Status**, or a **Relation** added or removed.
-- _Avoid_: Diff, Commit, Delta
-- _Kind_: event
-- _follows_: exactly one **Revision**
-
-**History Store**: A kept copy of the **Model Change**s of a **History**, in order, so that questions about the past can be answered without reading every commit again: how often a **Term** has changed, say, or when a **Relation** first appeared. It holds nothing that cannot be rebuilt from the commits, and can be thrown away at any time. Proposed: keeping one is a fourth **Port**.
-- _Avoid_: Event store, History cache, Database
-- _Status_: proposed
-- _holds_: any number of **Model Change**
-
-**Store Adapter**: The **Adapter** that keeps a **History Store** in one particular place, such as a file beside the repository or a database.
-- _Avoid_: Repository, Persistence layer, Backend
-- _Status_: proposed
-- _Is a_: **Adapter**
-- _keeps_: exactly one **History Store**

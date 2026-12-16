@@ -15,8 +15,8 @@ Start with the [assessment](docs/assessment.md), which recommends `GLOSSARY.md` 
 
 ## Clarity's own domain model
 
-Clarity describes itself in the format it recommends: [`core/GLOSSARY-MAP.md`](core/GLOSSARY-MAP.md) and a `GLOSSARY.md` for each of its four Bounded Contexts ([Domain Modelling](core/model/GLOSSARY.md), [Authoring](core/authoring/GLOSSARY.md), [Checking](core/checking/GLOSSARY.md), [Viewing](core/viewing/GLOSSARY.md)).
-Terms marked `proposed` are waiting for the owner's confirmation.
+Clarity describes itself in the format it recommends: [`core/GLOSSARY-MAP.md`](core/GLOSSARY-MAP.md) and a `GLOSSARY.md` for each of its five Bounded Contexts ([Domain Modelling](core/model/GLOSSARY.md), [Authoring](core/authoring/GLOSSARY.md), [History](core/history/GLOSSARY.md), [Checking](core/checking/GLOSSARY.md), [Viewing](core/viewing/GLOSSARY.md)).
+A term marked `proposed` is waiting for the owner's confirmation.
 
 ```sh
 node core/clarity.mjs lint      # or review, sentences, verbs, term <name>, serve
