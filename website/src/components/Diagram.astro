@@ -1,0 +1,22 @@
+---
+const { source } = Astro.props;
+---
+
+<pre class="mermaid">{source}</pre>
+<script>
+  import mermaid from "mermaid";
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "strict",
+    theme: "base",
+    themeVariables: {
+      edgeLabelBackground: "#fcf8ed",
+      primaryColor: "#fff8eb",
+      primaryTextColor: "#302b23",
+      primaryBorderColor: "#a84b2b",
+      lineColor: "#465443",
+      fontFamily: "Inter Variable, sans-serif",
+    },
+  });
+  await mermaid.run({ querySelector: ".mermaid" });
+</script>

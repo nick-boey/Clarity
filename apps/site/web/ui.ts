@@ -3,7 +3,7 @@
 
 import type { ContextRelationship, Finding, Relation, Source, Term } from "@clarity/model";
 import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarity/viewing";
-import type { ErrorPayload, SourcePayload } from "../payload.ts";
+import { fetchSource } from "./data.ts";
 import type { App } from "./app.ts";
 import { h, frag } from "./dom.ts";
 import { contextHref, termHref } from "./graphs.ts";
@@ -69,7 +69,7 @@ export const RULES: Record<string, string> = {
     "A term refers to a term of another context, but the Context Map shows no relationship between the two contexts.",
   "avoid-collides": "A word listed as one to avoid is itself a term in the same context.",
   "orphan-term":
-    "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing.",
+    "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relation yet is listed once, for all such terms.",
   "is-a-cycle": "“Is a kind of” relations form a loop.",
   "shared-name":
     "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",
@@ -266,10 +266,8 @@ export function sourceLines(app: App, { file, line, from, to, context }: SourceW
   if (to != null) query.set("to", String(to));
   if (context != null) query.set("context", String(context));
   void app.wait(
-    fetch(`/api/source?${query}`)
-      .then(async (response) => {
-        const body: SourcePayload | ErrorPayload = await response.json();
-        if (!response.ok || "error" in body) throw new Error("error" in body ? body.error : response.statusText);
+    fetchSource(query)
+      .then((body) => {
         const rows = body.lines;
         while (rows.length > 1 && rows.at(-1)?.text.trim() === "" && rows.at(-1)?.n !== line) rows.pop();
         pre.replaceChildren(

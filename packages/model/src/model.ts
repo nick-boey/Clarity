@@ -25,6 +25,80 @@ export const SYMMETRIC_PATTERNS: readonly string[] = ["shared-kernel", "partners
 /** The pattern that records a decision not to connect two contexts. It relates nothing. */
 export const SEPARATE_WAYS = "separate-ways";
 
+// What people write when they mean one of the patterns, once case and punctuation are set aside.
+const PATTERN_SPELLINGS: Record<string, string> = {
+  acl: "anticorruption-layer",
+  "anti-corruption-layer": "anticorruption-layer",
+  "anti-corruption": "anticorruption-layer",
+  anticorruption: "anticorruption-layer",
+  ohs: "open-host-service",
+  "open-host": "open-host-service",
+  pl: "published-language",
+  "customer-and-supplier": "customer-supplier",
+  "supplier-customer": "customer-supplier",
+  "separate-way": "separate-ways",
+};
+// Words that name no pattern, and the pattern nearest to what each usually means.
+const PATTERN_NEAR: Record<string, string> = {
+  translation: "anticorruption-layer",
+  translator: "anticorruption-layer",
+  translating: "anticorruption-layer",
+  adapter: "anticorruption-layer",
+  mapping: "anticorruption-layer",
+  api: "open-host-service",
+  "public-api": "open-host-service",
+  "shared-model": "shared-kernel",
+  "shared-code": "shared-kernel",
+  independent: "separate-ways",
+  none: "separate-ways",
+};
+
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let previous = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const current = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return row[b.length];
+}
+
+/** The pattern a word that is not one of PATTERNS probably stands for. */
+export interface PatternMeant {
+  /** One of PATTERNS. */
+  pattern: string;
+  /** "spelling": the same pattern written another way. "meaning": another word, and the nearest pattern to it. */
+  how: "spelling" | "meaning";
+}
+
+/**
+ * The pattern probably meant by a word that is not one of PATTERNS: "Customer–Supplier", "shared
+ * kernel" and "ACL" are spellings of a pattern; "translation" is no pattern, and the nearest is an
+ * anticorruption layer. Null when nothing is near.
+ */
+export function patternMeant(written: string): PatternMeant | null {
+  const plain = slug(written);
+  if (!plain) return null;
+  const spelt = PATTERNS.includes(plain)
+    ? plain
+    : Object.hasOwn(PATTERN_SPELLINGS, plain)
+      ? PATTERN_SPELLINGS[plain]
+      : null;
+  if (spelt) return { pattern: spelt, how: "spelling" };
+  if (Object.hasOwn(PATTERN_NEAR, plain)) return { pattern: PATTERN_NEAR[plain], how: "meaning" };
+  // A slip of the hand: a letter or two out, with or without the hyphen.
+  let best: { pattern: string; d: number } | null = null;
+  for (const pattern of PATTERNS) {
+    const d = editDistance(plain.replaceAll("-", ""), pattern.replaceAll("-", ""));
+    if (d <= 2 && (!best || d < best.d)) best = { pattern, d };
+  }
+  return best ? { pattern: best.pattern, how: "spelling" } : null;
+}
+
 /** Where one part of a model was read from. */
 export interface Source {
   file: string;
@@ -183,6 +257,22 @@ export interface RawModel {
   terms?: RawTerm[];
 }
 
+/** The code that the language of one context applies to: a directory, and everything below it. */
+export interface ContextScope {
+  /** The id of the context. */
+  context: string;
+  /** The directory, relative to the model's directory, with "/" between its parts. "" is the model's directory itself. */
+  dir: string;
+}
+
+/** A Check that the model's files ask to be run, by name, with whatever they say about how. */
+export interface CheckAsked {
+  check: string;
+  /** What the files say about how to run it, as they wrote it. The Check gives each option its meaning. */
+  options: Record<string, string>;
+  source?: Source;
+}
+
 /** What a Translator's `load` returns. */
 export interface Translated {
   model: RawModel;
@@ -190,6 +280,12 @@ export interface Translated {
   /** The files that were read, relative to the model's directory. */
   files?: string[];
   formatVersion?: string;
+  /** The Context Scope of each context, for a Check to know which code to hold to which words. */
+  scopes?: ContextScope[];
+  /** The Checks the model's files ask for. None are run unless asked for. */
+  checks?: CheckAsked[];
+  /** Paths below the model's directory that are no part of it, and that no Check should read. */
+  leftOut?: string[];
 }
 
 /** Reads the files of one Authored Format below `dir`. */

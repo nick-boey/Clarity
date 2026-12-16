@@ -108,7 +108,11 @@ Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` ru
 
 `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`.
 For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`) the order of `upstream` and `downstream` carries no meaning.
+A relationship always has two ends, each one context or external system. A context that is related to every other in the same way has one relationship with each of them; an Authored Format may give a short way to write that (the Glossary Format has `every other context`), and the Translator writes it out.
 `separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
+Each pattern is spelt one way.
+For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
+`patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
 
 ## What a Translator hands over
 
@@ -132,6 +136,10 @@ interface Translated {
   model: RawModel;
   diagnostics: Finding[];
   files?: string[];
+  /** For Checks: the directory each context's language applies to, the Checks asked for, and paths to leave alone. */
+  scopes?: { context: string; dir: string }[];
+  checks?: { check: string; options: Record<string, string>; source?: Source }[];
+  leftOut?: string[];
 }
 ```
 
@@ -169,6 +177,7 @@ Writing a whole model out, which would move a model from one format to another, 
 A finding is `{ severity: "error" | "warning" | "info", code, message, file?, line?, term? }`.
 The Translator reports what only it can know, such as a line it cannot read.
 `check()` in `packages/checking` then normalises the model and applies the Rules below.
+A [Check](checks.md) is not a Rule: it tests code against the model, runs only when the model's files ask for it, and has a command of its own.
 
 ## The Rules
 
@@ -187,7 +196,14 @@ The Translator reports what only it can know, such as a line it cannot read.
 | `avoid-collides` | warning | A word listed under `avoid` is itself a term in the same context. |
 | `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
 | `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
-| `orphan-term` | warning | A term takes part in no relation and no definition mentions it. |
+| `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
 | `proposed-term` | info | A term is still `proposed`. |
+
+### A model that has no relations yet
+
+A glossary brought in from elsewhere usually has terms and definitions and no relations, so almost every term in it is an orphan.
+`orphan-term` therefore reports a context that states no relation once, with the number of its terms that nothing mentions, and the Findings that matter more are not buried.
+As soon as one term of the context states a relation, each remaining orphan of that context is reported on its own.
+Nothing is switched off and nothing has to be switched back on.
