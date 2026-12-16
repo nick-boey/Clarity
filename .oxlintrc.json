@@ -11,7 +11,7 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["archive/**"],
+  "ignorePatterns": ["archive/**", "packages/stewardship/trials/library/**", "packages/stewardship/trials/shipping/**"],
   "overrides": [
     {
       "files": ["**/*.test.ts"],

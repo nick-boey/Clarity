@@ -3,7 +3,7 @@
 This repository keeps its domain model beside its code, with Clarity. The model leads: the code follows it.
 
 - **Where it is.** `GLOSSARY-MAP.md` lists the Bounded Contexts. Each context has a `GLOSSARY.md` beside its code, and its words apply to that directory and everything below it.
-- **How to read it.** Use the command line, not your memory of the files: `clarity terms <context>` lists a context's terms, `clarity term <name>` tells everything about one, and `clarity lint` gives the findings.
+- **How to read it.** Through the command line, not by opening the files or from memory: `clarity terms <context>` lists a context's terms, `clarity term <name>` tells everything about one, and `clarity lint` gives the findings.
 - **Before you name anything** (a type, a function, a field, a file, a heading), look the word up with `clarity term <name>`. Use the model's word for the thing.
 - **Never use an Avoided Word** in place of its term, in code, comments, commit messages or conversation. Do not use a Deprecated term where its Replacement will do.
 - **The Admission Rule.** A word becomes a term only if a person who works in the domain would say it, it means one thing within its Bounded Context, and it does not name a detail of how the software is built.

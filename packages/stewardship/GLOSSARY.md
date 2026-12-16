@@ -39,6 +39,11 @@ Who decides what the words of a domain model mean, and how people and agents cha
 **Skill**: A written procedure that an **Agent** follows to do one job on a **Domain Model**. A Skill reads the model through the command line, and has not finished while the model has an **Error** or a **Warning** that it caused. Clarity comes with four: **Migrate**, **Maintain**, **Synchronise** and **Review**.
 - _Avoid_: Prompt, Playbook, Workflow
 
+**Standing Instructions**: The few rules a **Repository** gives every **Agent** at the start of every session, before it follows any **Skill**: where the **Domain Model** is and how to read it, to use its words, who may **Confirm**, and which Skill to reach for.
+- _Avoid_: System prompt, Agent rules
+- _Status_: proposed
+- _points at_: one or more **Skill**
+
 **Legacy Glossary**: A glossary written before Clarity was used, in whatever form it took, whose words have not been confirmed by anyone who now owns the domain.
 - _Avoid_: Old glossary, Existing glossary
 

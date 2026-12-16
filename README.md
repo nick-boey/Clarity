@@ -8,8 +8,8 @@ Clarity's aim is a standard, simple way to store a domain model beside the code,
 
 **Status: early.**
 The way a model is written is chosen and specified: [the Glossary Format](docs/glossary-format.md).
-Reading it, checking it and showing it work.
-Checks against code and the skills for agents are described in Clarity's own model and are not built yet.
+Reading it, checking it and showing it work, and the four [Skills](docs/skills.md) that tell an agent how to work with a model are written.
+Checks against code are described in Clarity's own model and are not built yet.
 
 ![The local site showing one term](docs/screenshots/term.png)
 
@@ -29,6 +29,7 @@ npm run clarity -- history              # every commit that changed the model, a
 npm run clarity -- timeline Revision    # how one term has changed, commit by commit
 npm run clarity -- compare              # what has changed and is not yet committed
 npm run serve                           # the local site, at http://localhost:4600
+npm run clarity -- skills               # the Skills an agent follows, and how to install them
 ```
 
 Add `--model examples/cargo-shipping` to read the example model instead: `npm run clarity -- lint --model examples/cargo-shipping`.
@@ -57,11 +58,13 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. |
 | [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one form every format is read into, and the Rules applied to it. |
 | [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
+| [`docs/skills.md`](docs/skills.md) | The Skills: what they are, how they are installed in a repository, and how they are checked. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
 | [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
 | [`packages/checking`](packages/checking) | The Rules. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
+| [`packages/stewardship`](packages/stewardship) | The Skills (Migrate, Maintain, Synchronise and Review), the standing instructions for agents, and the trials that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
 | [`apps/site`](apps/site) | The local site. |
 | [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |

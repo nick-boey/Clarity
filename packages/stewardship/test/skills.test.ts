@@ -79,8 +79,7 @@ test("installing leaves what a file of instructions already says as it was", () 
   install({ repository });
   const after = read(repository, "CLAUDE.md");
   assert.ok(after.startsWith(`${before}\n${BLOCK_BEGIN}\n`));
-  // Only the file that was there is written to.
-  assert.throws(() => read(repository, "AGENTS.md"));
+  assert.ok(read(repository, "AGENTS.md").startsWith(BLOCK_BEGIN));
 
   // What a person writes around the block afterwards is kept when the block is brought up to date.
   const edited = `${after.replace("Use tabs.", "Use spaces.").replace("## The domain model", "## An older heading")}\n## After\n`;
@@ -88,6 +87,15 @@ test("installing leaves what a file of instructions already says as it was", () 
   const again = install({ repository });
   assert.equal(again.find((w) => w.file === "CLAUDE.md")?.outcome, "updated");
   assert.equal(read(repository, "CLAUDE.md"), `${after.replace("Use tabs.", "Use spaces.")}\n## After\n`);
+});
+
+test("a CLAUDE.md that reads AGENTS.md in is left alone", () => {
+  const repository = scratch();
+  writeFileSync(join(repository, "CLAUDE.md"), "@AGENTS.md\n");
+  const written = install({ repository });
+  assert.ok(!written.some((w) => w.file === "CLAUDE.md"));
+  assert.equal(read(repository, "CLAUDE.md"), "@AGENTS.md\n");
+  assert.ok(read(repository, "AGENTS.md").includes(BLOCK_BEGIN));
 });
 
 test("installing twice changes nothing, and installing after an edit puts the Skill back", () => {

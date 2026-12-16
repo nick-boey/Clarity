@@ -100,7 +100,7 @@ A Legacy Glossary seldom states a relation, so this is most of the work. Go thro
    - "A Reference Copy is a Copy that may not leave the branch" gives `- _Is a_: **Copy**`.
    - "Overdue: said of a Loan that …" gives `- _State of_: **Loan**`.
 3. **State it from the term whose definition says it.**
-4. **Use few verbs.** Start from the ones the definitions use most: `has`, `belongs to`, `is for`. After each context run `clarity verbs`, and merge the verbs that say the same thing.
+4. **Use few verbs.** Start from the ones the definitions use most: `has`, `belongs to`, `is for`. After each context run `clarity verbs`. It shows each verb that is used only once or twice: for each, use a verb the model already has if one says the same thing, and keep the new one only if none does.
 5. **Give a quantity** only when the words give one: "one", "each", "one or more", "any number".
 6. **Do not invent.** Never write a relation because a term would otherwise be reported as an orphan. If you believe a relation holds and nothing written says so, put it in the stage report as a question.
 7. **Across a boundary.** When the target is in another context, its context's name follows in brackets, and the Context Map must relate the two contexts. Add the relationship to `## Relationships` in the map, saying what crosses the boundary. Choose the pattern that fits; where you cannot tell, write `customer-supplier` with the context that defines the term upstream, and list it in the stage report for a Domain Owner to check. If the target's context is not migrated yet, leave the relation out, note it, and add it in that context's stage.

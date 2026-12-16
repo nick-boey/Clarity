@@ -23,7 +23,7 @@ export const BLOCK_END = "<!-- clarity:end -->";
 /** Where Skills are installed when no directory is named: the shared place, and Claude Code's. */
 export const SKILL_DIRECTORIES = [".agents/skills", ".claude/skills"];
 
-/** The files an Agent reads at the start of every session, in the order they are looked for. */
+/** The files an Agent reads at the start of every session: the shared one first, then Claude Code's. */
 export const INSTRUCTION_FILES = ["AGENTS.md", "CLAUDE.md"];
 
 export interface Skill {
@@ -126,10 +126,12 @@ export function install({ repository, directories, instructions }: InstallOption
     for (const skill of skills()) write(join(directory, skill.name, "SKILL.md"), () => skill.text);
   }
 
-  // Every file of instructions the Repository already has; AGENTS.md when it has none.
-  const present = INSTRUCTION_FILES.filter((file) => existsSync(join(repository, file)));
-  const files = instructions?.length ? instructions : present.length ? present : [INSTRUCTION_FILES[0]];
-  for (const file of files) write(file, withStandingInstructions);
+  // AGENTS.md always, and any other file of instructions the Repository already has, unless
+  // that file reads AGENTS.md in and so has the block already.
+  const [shared, ...others] = INSTRUCTION_FILES;
+  const readsShared = (file: string): boolean => new RegExp(`^@${shared}\\s*$`, "m").test(read(join(repository, file)));
+  const present = others.filter((file) => existsSync(join(repository, file)) && !readsShared(file));
+  for (const file of instructions?.length ? instructions : [shared, ...present]) write(file, withStandingInstructions);
 
   return written;
 }

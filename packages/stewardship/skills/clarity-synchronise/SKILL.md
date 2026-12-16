@@ -29,7 +29,7 @@ Find the point at which the code was last in line with the model, and read what 
 
 For a term that was renamed, `clarity timeline "<name>"` shows every name it has had.
 
-## 3. List the words to look for
+## 3. List the words, and search for every one
 
 Build the list from `clarity export`, for the context you are working on. Each term gives:
 
@@ -39,17 +39,21 @@ Build the list from `clarity export`, for the context you are working on. Each t
 | `status: deprecated` with `replacedBy` | the Deprecated term's name | the Replacement |
 | `renamedFrom` | each former name | the term's name now |
 
-Search the scope for each word in every form code writes it in. For `Planned Route`: `PlannedRoute`, `plannedRoute`, `planned_route`, `planned-route`, `PLANNED_ROUTE`, `plannedroute`, and the plurals. Search names of files and directories, comments, tests, messages shown to people, and documents inside the scope, as well as the code.
+Write the list down as a table before you search, one row to a word: the word, the term it should be, the number of matches, and what you did about them. Fill it in as you go. It goes in your report. A word with no number against it has not been checked.
+
+Search the scope for each word on its own, without regard to case, so that it is found inside longer names: `trip` finds `tripDuration`, and `assign` finds `assignItinerary`. For a word of several parts, search every form code writes it in. For `Planned Route`: `PlannedRoute`, `plannedRoute`, `planned_route`, `planned-route`, `PLANNED_ROUTE`, `plannedroute`, and the plurals. Search names of files and directories, comments, tests, messages shown to people, and documents inside the scope, as well as the code.
 
 Judge each match by its meaning, not its spelling:
 
+- It is a use of the Avoided Word when the word stands for the term, or for something of the term. If Trip is avoided for Itinerary, `tripDuration` is the duration of an Itinerary, and becomes `itineraryDuration`.
 - An Avoided Word is avoided **in place of its term**. `path` meaning a place on disk is not `Path` meaning an Itinerary. Leave it.
 - The same word can be a different term in another Bounded Context. Only this context's words apply inside this scope.
 - A name that comes from outside (a library, a file format, a protocol, another team's interface) is not yours to change. Leave it and say so.
+- If you cannot tell, do not guess. List the match as a question.
 
-Then read the relations: `clarity sentences <context>`. For each sentence, look at how the code holds the same two things. Note where the code contradicts the sentence: a quantity ("exactly one" in the model, a list in the code), a direction, an "is a kind of" that the code does not have, a relation the code has and the model does not.
+Then check the relations. Write a second table from `clarity sentences <context>`, one row to a sentence: the sentence, where the code holds the same two things, and whether the code agrees. Look at each quantity ("exactly one" in the model, a list in the code), each direction, and each "is a kind of". A sentence with nothing written against it has not been checked. Note also any relation the code has and the model does not.
 
-Last, look for domain words the code uses that the model has no term for. List them. Do not add them to the model: that is `clarity-maintain`.
+Last, look for domain words the code uses that the model has no term for and no Avoided Word for. List them. Do not add them to the model: that is `clarity-maintain`.
 
 ## 4. Write the plan
 
@@ -93,6 +97,7 @@ Write the finding as a question a Domain Owner can answer: the term, what the mo
 ## 8. Report
 
 - What was changed, step by step, in the model's words.
+- The table of words, with the number of matches for each, and the table of sentences.
 - What was left on purpose, and why.
 - The steps marked as changing what others depend on, if they were not done.
 - Every question for a Domain Owner from section 6.
