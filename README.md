@@ -9,7 +9,9 @@ Clarity's aim is a standard, simple way to store a domain model beside the code,
 **Status: prototypes.**
 This repository currently compares five ways of storing the same model on disk.
 Nothing here is a specification yet.
-Start with the [assessment](docs/assessment.md).
+Start with the [assessment](docs/assessment.md), which recommends `GLOSSARY.md` files extended with relations as the store, and generated views for everything else.
+
+![The local site showing one term](docs/screenshots/term.png)
 
 ## What is here
 
@@ -43,6 +45,9 @@ node clarity.mjs sentences routing  # every relation as a sentence to confirm or
 node clarity.mjs review             # what needs a person
 node clarity.mjs serve              # the local site, at http://localhost:4600
 ```
+
+`04-glossary-likec4` needs its own `npm install` first, because it reads its files through LikeC4.
+The others need nothing more; `01-cml` and `03-glossary-mermaid` have optional extra commands that check the model against Context Mapper and Mermaid themselves, described in their READMEs.
 
 Every prototype has the same commands, because each is an adapter in front of the same core:
 

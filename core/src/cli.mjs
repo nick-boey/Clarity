@@ -2,7 +2,7 @@
 // `load` and the directory its model lives in; the commands here work on the Clarity model only.
 
 import { readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { check, findTerms, index } from "./model.mjs";
 import { contextMapMermaid, contextRelationshipSentence, relationSentence, termCard, termGraphMermaid } from "./render.mjs";
 
@@ -20,6 +20,8 @@ const HELP = `Usage: clarity <command> [options]
   export                     The whole model as JSON (docs/model.md).
   fidelity [--json]          Compare with the canonical example (prototypes/00-yaml).
   serve [--port 4600]        The local site, reloading when a model file changes.
+
+  --model <dir>              Read the model from another directory (a scratch copy, say).
 `;
 
 function walk(dir) {
@@ -48,7 +50,8 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
     const i = rest.findIndex((a) => a === `--${name}` || (short && a === `-${short}`));
     return i >= 0 ? rest[i + 1] : undefined;
   };
-  const optionValues = new Set([option("port"), option("context", "c")].filter(Boolean));
+  const optionValues = new Set([option("port"), option("context", "c"), option("model")].filter(Boolean));
+  if (option("model")) modelDir = resolve(option("model"));
   const args = rest.filter((a) => !a.startsWith("-") && !optionValues.has(a));
   const json = flags.has("--json");
   const print = (text = "") => process.stdout.write(`${text}\n`);
@@ -73,7 +76,7 @@ export async function runCli({ format, load, modelDir, argv = process.argv.slice
   const errors = diagnostics.filter((d) => d.severity === "error");
   const location = (d) => (d.file ? `${d.file}${d.line ? `:${d.line}` : ""}` : "");
 
-  if (commands[command]) return (await commands[command]({ model, diagnostics, args, flags, modelDir, print })) ?? 0;
+  if (commands[command]) return (await commands[command]({ model, diagnostics, args, flags, argv: rest, modelDir, print })) ?? 0;
 
   switch (command) {
     case "lint": {
