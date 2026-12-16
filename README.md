@@ -59,6 +59,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
 | [`docs/ci.md`](docs/ci.md) | How every change is checked, how a release is cut, and Clarity in another repository's CI. |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and when the Glossary Format changed. |
+| [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
 | [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format. |
 | [`packages/checking`](packages/checking) | The Rules. |
