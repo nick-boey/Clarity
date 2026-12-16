@@ -169,6 +169,8 @@ export function commentAbove(token) {
   return text ? { text, line: parts[0].line } : null;
 }
 
+const MAX_SYNTAX_ERRORS = 3;
+
 class SyntaxProblem extends Error {
   constructor(message, line) {
     super(message);
@@ -402,7 +404,7 @@ export function parse(text, file) {
       accept("@");
       ref.type = name("the name of a domain object").value;
     }
-    if (!isId() || peek().line !== start.line) fail(`A reference needs a name after its type: "- ${ref.type} ${ref.type[0].toLowerCase()}${ref.type.slice(1)}".`, start);
+    if (!isId() || peek().line !== start.line || ((REFERENCE_FLAGS.has(peek().value) || REFERENCE_SETTINGS.has(peek().value)) && !peek().escaped)) fail(`A reference needs a name after its type: "- ${ref.type} ${ref.type[0].toLowerCase()}${ref.type.slice(1)}".`, start);
     ref.name = name("a name for the reference").value;
     for (;;) {
       if (is("not") || is("!")) {
@@ -541,6 +543,13 @@ export function parse(text, file) {
       // resynchronise on the next top-level keyword
       while (peek().kind !== "eof" && !(["import", "ContextMap", "Domain", "BoundedContext"].includes(peek().value) && peek().kind === "id")) next();
     }
+  }
+  // One slip (a quote or a brace left open) derails everything after it. Show the first few only.
+  const syntax = diagnostics.filter((d) => d.code === "cml-syntax").sort((a, b) => a.line - b.line);
+  if (syntax.length > MAX_SYNTAX_ERRORS) {
+    const dropped = new Set(syntax.slice(MAX_SYNTAX_ERRORS));
+    out.diagnostics = diagnostics.filter((d) => !dropped.has(d));
+    out.diagnostics.push({ severity: "error", code: "cml-syntax", message: `${dropped.size} more syntax errors in this file are not shown; they usually follow from the first.`, file, line: syntax[MAX_SYNTAX_ERRORS - 1].line });
   }
   return out;
 }

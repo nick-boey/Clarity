@@ -3,7 +3,7 @@
 // This file holds the Domain (one Subdomain per Bounded Context, giving its role), the Context Map
 // and the external systems. Each Bounded Context is in the file named after its id.
 // A string before a domain object is its definition; **bold** marks another term.
-// hint = "…" carries what CML has no construct for: kind, status, replacedBy, avoid, name.
+// hint = "..." carries what CML has no construct for: kind, status, replacedBy, avoid, name.
 // The // lines above a relationship say what crosses that boundary.
 
 import "./booking.cml"

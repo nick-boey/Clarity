@@ -30,6 +30,10 @@ specification {
   tag generic
 
   // Terms: one element kind for each sort of word ----------------------------------------------
+  // LikeC4's shapes are pictures of infrastructure, so kinds are told apart by colour.
+
+  color teal #0F766E
+  color rose #BE185D
 
   element entity {
     notation 'Entity: a thing with identity that persists and changes'
@@ -49,11 +53,11 @@ specification {
   }
   element state {
     notation 'State: a condition a thing can be in'
-    style { color slate }
+    style { color teal }
   }
   element role {
     notation 'Role: a part a person or system plays'
-    style { color gray }
+    style { color rose }
   }
   element policy {
     notation 'Policy: a rule that decides'

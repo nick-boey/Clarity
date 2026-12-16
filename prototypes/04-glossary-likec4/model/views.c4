@@ -1,9 +1,11 @@
-// One view per context: its terms, the relations between them, and the terms of other contexts
-// they are related to. LikeC4 opens a context's view when the context is clicked on the map.
+// Two views per context. `<context>` is the one LikeC4 opens when the context is clicked on the
+// Context Map: its terms, and the terms of other contexts they are related to. `<context>-terms`
+// shows the terms of the context alone, which is easier to read when a context has many neighbours.
+// The views hold no facts of their own: every one follows from the model and could be generated.
 
 views {
   view booking of booking {
-    title 'Booking: terms and relations'
+    title 'Booking and its neighbours'
     include *
     include booking.* <-> routing.*
     include booking.* <-> handling.*
@@ -13,8 +15,13 @@ views {
     global predicate term-relations
   }
 
+  view booking-terms {
+    title 'Booking: terms'
+    include booking.*
+  }
+
   view routing of routing {
-    title 'Routing: terms and relations'
+    title 'Routing and its neighbours'
     include *
     include routing.* <-> booking.*
     include routing.* <-> voyages.*
@@ -23,8 +30,13 @@ views {
     global predicate term-relations
   }
 
+  view routing-terms {
+    title 'Routing: terms'
+    include routing.*
+  }
+
   view voyages of voyages {
-    title 'Voyage Scheduling: terms and relations'
+    title 'Voyage Scheduling and its neighbours'
     include *
     include voyages.* <-> routing.*
     include voyages.* <-> handling.*
@@ -32,8 +44,13 @@ views {
     global predicate term-relations
   }
 
+  view voyages-terms {
+    title 'Voyage Scheduling: terms'
+    include voyages.*
+  }
+
   view handling of handling {
-    title 'Handling: terms and relations'
+    title 'Handling and its neighbours'
     include *
     include handling.* <-> booking.*
     include handling.* <-> voyages.*
@@ -43,8 +60,13 @@ views {
     global predicate term-relations
   }
 
+  view handling-terms {
+    title 'Handling: terms'
+    include handling.*
+  }
+
   view tracking of tracking {
-    title 'Tracking: terms and relations'
+    title 'Tracking and its neighbours'
     include *
     include tracking.* <-> booking.*
     include tracking.* <-> routing.*
@@ -53,16 +75,26 @@ views {
     global predicate term-relations
   }
 
+  view tracking-terms {
+    title 'Tracking: terms'
+    include tracking.*
+  }
+
   view billing of billing {
-    title 'Billing: terms and relations'
+    title 'Billing and its neighbours'
     include *
     include billing.* <-> booking.*
     include billing.* <-> handling.*
     global predicate term-relations
   }
 
+  view billing-terms {
+    title 'Billing: terms'
+    include billing.*
+  }
+
   view locations of locations {
-    title 'Locations: terms and relations'
+    title 'Locations and its neighbours'
     include *
     include locations.* <-> booking.*
     include locations.* <-> routing.*
@@ -70,5 +102,10 @@ views {
     include locations.* <-> handling.*
     include locations.* <-> tracking.*
     global predicate term-relations
+  }
+
+  view locations-terms {
+    title 'Locations: terms'
+    include locations.*
   }
 }

@@ -8,7 +8,7 @@
 //   context-map.c4         contexts, external systems, the relationships between them, the index view
 //   <context>/GLOSSARY.md  the words: name, summary, groups, definitions, avoid, status, replaced by
 //   <context>/<context>.c4 the structure: one element per term (its kind) and the relations it declares
-//   views.c4               one view per context
+//   views.c4               two views per context
 
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -126,8 +126,10 @@ for (const context of model.contexts) {
 
 {
   const lines = [
-    "// One view per context: its terms, the relations between them, and the terms of other contexts",
-    "// they are related to. LikeC4 opens a context's view when the context is clicked on the map.",
+    "// Two views per context. `<context>` is the one LikeC4 opens when the context is clicked on the",
+    "// Context Map: its terms, and the terms of other contexts they are related to. `<context>-terms`",
+    "// shows the terms of the context alone, which is easier to read when a context has many neighbours.",
+    "// The views hold no facts of their own: every one follows from the model and could be generated.",
     "",
     "views {",
   ];
@@ -140,10 +142,15 @@ for (const context of model.contexts) {
     );
     lines.push(
       `  view ${context.id} of ${context.id} {`,
-      `    title ${str(`${context.name}: terms and relations`)}`,
+      `    title ${str(`${context.name} and its neighbours`)}`,
       "    include *",
       ...neighbours.map((n) => `    include ${context.id}.* <-> ${n.id}.*`),
       "    global predicate term-relations",
+      "  }",
+      "",
+      `  view ${context.id}-terms {`,
+      `    title ${str(`${context.name}: terms`)}`,
+      `    include ${context.id}.*`,
       "  }",
       "",
     );

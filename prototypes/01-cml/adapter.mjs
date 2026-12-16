@@ -18,6 +18,7 @@ const ROLE_OF_SUBDOMAIN = { CORE_DOMAIN: "core", SUPPORTING_DOMAIN: "supporting"
 const KINDS_WITHOUT_CONSTRUCT = ["state", "role", "policy", "concept"];
 const CONSTRUCT_OF_KIND = { entity: "Entity", value: "ValueObject", event: "DomainEvent", action: "Command" };
 const TERM_HINT_KEYS = ["kind", "status", "avoid", "replacedBy", "name"];
+const article = (word) => `${/^[AEIOU]/.test(word) ? "an" : "a"} ${word}`;
 const prose = (text) => (text == null ? undefined : text.replace(/\s+/g, " ").trim());
 
 /** Parse every .cml file in a directory. */
@@ -198,7 +199,7 @@ export function build(files) {
           const target = resolve(object.extends.name, context, null, object.extends.line, what);
           if (target) {
             if (object.extends.linked && METACLASS[target.object.construct] !== METACLASS[object.construct]) {
-              report("error", "cml-extends", `${what}: "@" only links within one construct, and ${target.object.name} is a ${target.object.construct} while ${object.name} is a ${object.construct}. Write "extends ${object.extends.name}" without the @.`, file, object.extends.line);
+              report("error", "cml-extends", `${what}: "@" only links within one construct, and ${target.object.name} is ${article(target.object.construct)} while ${object.name} is ${article(object.construct)}. Write "extends ${object.extends.name}" without the @.`, file, object.extends.line);
             }
             relations.push({ type: "is-a", target: targetOf(target), source: { file, line: object.extends.line } });
           }
