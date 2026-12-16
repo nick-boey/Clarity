@@ -32,9 +32,67 @@ function plateau(element: Element, origin: DOMRect) {
   };
 }
 
-// The homepage map follows the graph. Elsewhere the relief stays fixed to
-// the viewport, even when an article is hundreds of screens long.
+// Long articles use strips of a single continuous surface. Only keep pixels
+// near the viewport, and let the browser scroll them with the page.
+function mountArticleTerrain(page: Element, article: Element) {
+  const layer = document.createElement("div");
+  layer.className = "article-terrain terrain";
+  layer.setAttribute("aria-hidden", "true");
+  page.prepend(layer);
+  // A multiple of the sampling step keeps the grid aligned across strips.
+  const stripHeight = 768;
+  const visible = new Set<HTMLCanvasElement>();
+  const paint = (canvas: HTMLCanvasElement) => {
+    const box = canvas.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const { left, right } = article.getBoundingClientRect();
+    drawTerrain(canvas, box, undefined, [(x) => Math.max(left - x, x - right)], canvas.offsetTop);
+  };
+  const nearby = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const canvas = entry.target;
+        if (!(canvas instanceof HTMLCanvasElement)) continue;
+        if (entry.isIntersecting) {
+          visible.add(canvas);
+          paint(canvas);
+        } else if (visible.delete(canvas)) {
+          canvas.width = 0;
+        }
+      }
+    },
+    { rootMargin: "512px 0px" },
+  );
+  const update = () => {
+    const count = Math.ceil(layer.clientHeight / stripHeight);
+    while (layer.childElementCount > count) {
+      const canvas = layer.lastElementChild;
+      if (!(canvas instanceof HTMLCanvasElement)) break;
+      nearby.unobserve(canvas);
+      visible.delete(canvas);
+      canvas.remove();
+    }
+    while (layer.childElementCount < count) {
+      const canvas = document.createElement("canvas");
+      canvas.style.height = stripHeight + "px";
+      layer.append(canvas);
+      nearby.observe(canvas);
+    }
+    visible.forEach(paint);
+  };
+  const resize = new ResizeObserver(update);
+  resize.observe(layer);
+  resize.observe(article);
+  new MutationObserver(() => visible.forEach(paint)).observe(document.documentElement, {
+    attributeFilter: ["data-theme"],
+  });
+}
+
 export function mountTerrain(landscape: HTMLElement | null, article: Element | null) {
+  const page = article?.closest(".page");
+  if (!landscape && page && article) return mountArticleTerrain(page, article);
+
+  // The homepage follows its graph. The exported model browser has its own fixed backdrop.
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "terrain";
@@ -66,6 +124,7 @@ function drawTerrain(
   box: DOMRect,
   map: DOMRect | undefined,
   flats: ReturnType<typeof plateau>[],
+  offset = 0,
 ) {
   const dark = document.documentElement.dataset.theme === "dark";
   const mobile = box.width <= 880;
@@ -80,7 +139,7 @@ function drawTerrain(
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < columns; col++) {
       const x = col * step,
-        y = row * step;
+        y = row * step + offset;
       const roughness =
         noise(x / 148, y / 148) * 13 +
         noise(x / 64, y / 64) * 5 +
