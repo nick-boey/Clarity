@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -242,6 +242,10 @@ test("by default the store is a file among Git's own, and a damaged one is rebui
   const second = await openHistory({ dir: repo.dir, translator });
   assert.equal(second.read, 0);
   assert.deepEqual(second.revisions, first.revisions);
+  // Two programs that caught up at once leave a Revision written twice. It is read once.
+  const lines = readFileSync(path, "utf8").split("\n").filter(Boolean);
+  writeFileSync(path, `${[...lines, lines[1], lines[2]].join("\n")}\n`);
+  assert.deepEqual((await openHistory({ dir: repo.dir, translator })).revisions, first.revisions);
   writeFileSync(path, "not what was written\n");
   const third = await openHistory({ dir: repo.dir, translator });
   assert.equal(third.rebuilt, true);

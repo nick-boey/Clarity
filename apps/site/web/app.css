@@ -509,7 +509,8 @@ section section {
   white-space: nowrap;
   cursor: default;
 }
-.badge.status.proposed {
+.badge.status.proposed,
+.badge.uncommitted {
   color: var(--warning);
   background: var(--warning-soft);
   border-color: transparent;
@@ -1249,7 +1250,8 @@ table.contexts {
 .entry + .entry {
   border-top: 1px solid var(--line);
 }
-.entry.proposed {
+.entry.proposed,
+.entry.uncommitted {
   box-shadow: inset 3px 0 0 var(--warning);
 }
 .entry.deprecated {
@@ -1277,7 +1279,8 @@ table.contexts {
   font-size: 16.5px;
   margin-right: 2px;
 }
-.entry-context {
+.entry-context,
+.entry-changes {
   font-size: 13px;
   color: var(--ink-3);
 }
@@ -1332,14 +1335,16 @@ table.contexts {
 .term-grid.stacked .term-picture .diagram {
   position: static;
 }
-.mentioners {
+.mentioners,
+.was-now {
   margin: 0;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 16px;
   font-size: 14.5px;
 }
-.mentioners dt {
+.mentioners dt,
+.was-now dt {
   font-size: 13.5px;
   color: var(--ink-3);
 }
@@ -1347,7 +1352,8 @@ table.contexts {
   font-weight: 500;
   color: inherit;
 }
-.mentioners dd {
+.mentioners dd,
+.was-now dd {
   margin: 0;
 }
 .mentioners .term-link {
@@ -1498,6 +1504,88 @@ ul.plain {
 }
 ul.plain li + li {
   margin-top: 4px;
+}
+
+/* ---------------------------------------------------------------- history */
+
+.when {
+  flex: none;
+  min-width: 88px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.change {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.commit {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: inherit;
+}
+a.commit {
+  border-bottom: 1px dotted var(--line-2);
+}
+a.commit:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  text-decoration: none;
+}
+.fold > summary {
+  width: fit-content;
+  font-size: 13.5px;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.fold > summary:hover,
+.fold[open] > summary {
+  color: var(--ink-2);
+}
+.change > .fold {
+  margin-top: 2px;
+}
+.was-now {
+  margin: 6px 0 4px;
+  align-items: baseline;
+  color: var(--ink-2);
+  max-width: 88ch;
+}
+.was-now .definition {
+  margin: 0;
+}
+ol.jump {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.revision h3 {
+  margin: 0;
+  font-size: 15.5px;
+}
+.revision-meta {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.revision .rule-help {
+  margin-top: 3px;
+  font-size: 13.5px;
+}
+.revision > .fold {
+  margin-top: 6px;
+}
+.revision.unreadable h3 {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.revision.unreadable .rule-help {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.more {
+  margin: 12px 2px 0;
+  font-size: 14px;
 }
 
 /* ---------------------------------------------------------------- narrower windows */

@@ -1,10 +1,11 @@
 // The commands that tell of the past: the History of the model, the Timeline of one Term, and a
 // Revision Comparison. They print what @clarity/history works out.
 
-import { CHANGE_KINDS, HistoryError, compareRevisions, openHistory } from "@clarity/history";
-import type { Commit, Lineage, ModelChange, StoredRevision } from "@clarity/history";
+import { HistoryError, compareRevisions, openHistory } from "@clarity/history";
+import type { Commit, Lineage, StoredRevision } from "@clarity/history";
 import type { Model, Translator } from "@clarity/model";
-import { changeSentence } from "@clarity/viewing";
+import type { HistoryPayload } from "@clarity/site";
+import { changeCounts, changeSentence } from "@clarity/viewing";
 
 export interface HistoryCommandContext {
   translator: Translator;
@@ -19,31 +20,6 @@ export interface HistoryCommandContext {
   print: (text?: string) => void;
 }
 
-const LABELS: Record<ModelChange["kind"], [string, string]> = {
-  "term-added": ["term added", "terms added"],
-  "term-removed": ["term removed", "terms removed"],
-  "term-renamed": ["term renamed", "terms renamed"],
-  "term-moved": ["term moved", "terms moved"],
-  "term-redefined": ["term redefined", "terms redefined"],
-  "status-changed": ["status changed", "statuses changed"],
-  "term-amended": ["term amended", "terms amended"],
-  "relation-added": ["relation added", "relations added"],
-  "relation-removed": ["relation removed", "relations removed"],
-  "relation-reworded": ["relation reworded", "relations reworded"],
-  "quantity-changed": ["quantity changed", "quantities changed"],
-  "context-map-changed": ["change to the context map", "changes to the context map"],
-};
-
-/** "3 terms added, 1 term redefined", in the order the kinds are listed. */
-function counted(changes: ModelChange[]): string {
-  const parts: string[] = [];
-  for (const kind of CHANGE_KINDS) {
-    const n = changes.filter((c) => c.kind === kind).length;
-    if (n) parts.push(`${n} ${LABELS[kind][n === 1 ? 0 : 1]}`);
-  }
-  return parts.join(", ") || "nothing in the model changed";
-}
-
 const day = (commit: Commit): string => commit.time.slice(0, 10);
 const short = (commit: Commit): string => commit.hash.slice(0, 7);
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -56,6 +32,53 @@ export async function telling(run: () => Promise<number>): Promise<number> {
     if (!(error instanceof HistoryError)) throw error;
     process.stderr.write(`${error.message}\n`);
     return 2;
+  }
+}
+
+/**
+ * What the Site shows of the past: the History of the model, and what the Working Copy changes
+ * that is not yet committed. It never throws for want of a repository or a commit: it says why
+ * there is nothing to show.
+ */
+export async function historyPayload({
+  translator,
+  modelDir,
+  branch,
+}: {
+  translator: Translator;
+  modelDir: string;
+  /** The branch whose Mainline to follow. The one checked out, when none is given. */
+  branch?: string;
+}): Promise<HistoryPayload> {
+  let history: HistoryPayload["history"];
+  try {
+    const opened = await openHistory({ dir: modelDir, translator, branch });
+    history = {
+      branch: opened.branch,
+      tip: opened.tip,
+      shallow: opened.shallow,
+      revisions: opened.revisions,
+      lineages: [...opened.lineages.values()],
+      lineageOf: Object.fromEntries(opened.lineageOf),
+      joined: Object.fromEntries(opened.joined),
+    };
+  } catch (error) {
+    if (!(error instanceof HistoryError)) throw error;
+    return { history: null, uncommitted: null, error: error.message };
+  }
+  try {
+    const { from, to, changes } = await compareRevisions({ dir: modelDir, translator });
+    const unreadable = [from, to].find((side) => side.unreadable);
+    if (!unreadable) return { history, uncommitted: changes };
+    const where = unreadable.commit ? `the newest commit, ${short(unreadable.commit)},` : "the Working Copy";
+    return {
+      history,
+      uncommitted: null,
+      uncommittedError: `What is not yet committed cannot be told: the model in ${where} could not be read in full.${unreadable.reason ? ` ${unreadable.reason}` : ""}`,
+    };
+  } catch (error) {
+    if (!(error instanceof HistoryError)) throw error;
+    return { history, uncommitted: null, uncommittedError: error.message };
   }
 }
 
@@ -94,7 +117,7 @@ export async function historyCommand({ translator, modelDir, model, flags, optio
     if (r.unreadable) print(`    unreadable${r.reason ? `: ${r.reason}` : ""}`);
     else if (flags.has("--changes"))
       for (const change of r.changes) print(`    ${changeSentence(change, contextName)}`);
-    else print(`    ${counted(r.changes)}`);
+    else print(`    ${changeCounts(r.changes)}`);
   }
   print();
   print(
@@ -197,6 +220,6 @@ export async function compareCommand({
   }
   for (const change of comparison.changes) print(`  ${changeSentence(change, contextName)}`);
   if (comparison.changes.length) print();
-  print(`${counted(comparison.changes)}.`.replace(/^./, (c) => c.toUpperCase()));
+  print(`${changeCounts(comparison.changes)}.`.replace(/^./, (c) => c.toUpperCase()));
   return 0;
 }

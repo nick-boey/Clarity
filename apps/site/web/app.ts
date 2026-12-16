@@ -1,18 +1,22 @@
 // The local site. It draws only the Clarity Domain Model (docs/model.md) that /api/model hands over,
 // so it is the same for every on-disk format. Routes live in the hash; a change on disk arrives
-// as a server-sent event and the current view is redrawn in place.
+// as a server-sent event and the current view is redrawn in place. The History comes from
+// /api/history after the model, and the views that show it are redrawn when it arrives.
 
 import { index, verbs } from "@clarity/model";
 import type { Finding, Index, Model, Source, Term } from "@clarity/model";
-import type { HelloEvent, ModelPayload } from "../payload.ts";
+import type { ErrorPayload, HelloEvent, HistoryPayload, ModelPayload } from "../payload.ts";
 import { diagram } from "./diagram.ts";
 import type { DiagramOptions } from "./diagram.ts";
 import { append, h } from "./dom.ts";
 import type { Child } from "./dom.ts";
 import { contextHref, termHref } from "./graphs.ts";
 import type { Graph } from "./graphs.ts";
+import { readPast } from "./past.ts";
+import type { Past } from "./past.ts";
 import { anchorId, finding, plural, RULES } from "./ui.ts";
 import { contextView } from "./views/context.ts";
+import { historyView } from "./views/history.ts";
 import { overview } from "./views/overview.ts";
 import { reviewView } from "./views/review.ts";
 import { searchModel, searchView } from "./views/search.ts";
@@ -86,10 +90,14 @@ export interface App {
   sharedNames: Map<string, Term[]>;
   /** By file. */
   sourceLines: Map<string, LocatedLine[]>;
+  /** The History, as /api/history last answered. Null until it arrives, which is after the model. */
+  past: Past | null;
   /** The address being shown. Until the first one is drawn it is the empty address. */
   route: Route;
   /** The source references the reader has unfolded, so a redraw keeps them open. */
   openSources: Set<string>;
+  /** The folds the reader has opened in a Timeline or on the History page, so a redraw keeps them open. */
+  unfolded: Set<string>;
   pending: Promise<unknown>[];
   connected: boolean;
   wait<T>(promise: Promise<T>): Promise<T>;
@@ -130,8 +138,10 @@ const app: StartingApp = {
   contextStats: new Map(),
   sharedNames: new Map(),
   sourceLines: new Map(),
+  past: null,
   route: { path: "/", parts: [], query: new URLSearchParams(), hash: "#/" },
   openSources: new Set(),
+  unfolded: new Set(),
   pending: [],
   connected: true,
 
@@ -338,6 +348,7 @@ function viewFor(loaded: App, route: Route): Drawn {
   }
   if (kind === "review") return { view: reviewView(loaded), title: "Review" };
   if (kind === "verbs") return { view: verbsView(loaded), title: "Verbs" };
+  if (kind === "history") return { view: historyView(loaded), title: "History" };
   if (kind === "search") return { view: searchView(loaded), title: "Search" };
   return { view: notFound(loaded, "Nothing here", "This address does not match any view."), title: "Not found" };
 }
@@ -395,6 +406,8 @@ function alarms(): HTMLElement[] {
 }
 
 let renderToken = 0;
+/** Where a drawing that has not finished yet is to end up. A redraw that overtakes it ends up there too. */
+let owed: Scroll | null = null;
 
 /**
  * Draw the current route. `scroll` says where the page should end up: "top" for a fresh page,
@@ -402,11 +415,14 @@ let renderToken = 0;
  */
 async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<void> {
   const token = ++renderToken;
+  if (scroll === "keep" && owed !== null) scroll = owed;
+  owed = scroll;
   const route = parseRoute();
   app.route = route;
   app.pending = [];
 
   if (!isLoaded(app)) {
+    owed = null;
     main.replaceChildren(...alarms(), h("p", { class: "loading" }, app.data?.error ? "" : "Loading the model…"));
     chrome();
     return;
@@ -430,6 +446,7 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   const waiting = [...app.pending];
   await Promise.race([Promise.allSettled(waiting), new Promise((done) => setTimeout(done, 2500))]);
   if (token !== renderToken) return;
+  owed = null;
 
   const y = window.scrollY;
   main.replaceChildren(...alarms(), result.view ?? "");
@@ -481,6 +498,8 @@ document.addEventListener("click", (event) => {
 });
 
 window.addEventListener("hashchange", () => {
+  // A commit changes the History without changing a file, so nothing announces it. Ask on the way in.
+  if (parseRoute().parts[0] === "history") void refreshHistory();
   const mode = pendingScroll;
   pendingScroll = null;
   if (mode === "top") return render({ scroll: "top" });
@@ -557,6 +576,16 @@ function chrome(): void {
     item("#/verbs", "Verbs", {
       active: kind === "verbs",
       extra: h("span", { class: "side-meta" }, h("span", { class: "side-count" }, verbs(model).length)),
+    }),
+    item("#/history", "History", {
+      active: kind === "history",
+      extra: app.past?.history
+        ? h(
+            "span",
+            { class: "side-meta", title: plural(app.past.history.revisions.length, "Revision") },
+            h("span", { class: "side-count" }, app.past.history.revisions.length),
+          )
+        : null,
     }),
     h("p", { class: "side-heading" }, "Bounded Contexts"),
     model.contexts.map((c) => {
@@ -693,8 +722,41 @@ async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
   app.connected = true;
   if (hot && app.data && data.version === app.data.version) return reloadNote();
   adopt(data);
+  // The Working Copy changed, so what is not yet committed may have too.
+  void refreshHistory();
   await render({ scroll: hot ? "keep" : (positions.get(location.hash || "#/") ?? "top") });
   if (hot) reloadNote({ flash: true });
+}
+
+/** What /api/history last answered with, as it was sent, to tell whether anything has changed. */
+let historyText: string | null = null;
+let historyAsked = 0;
+
+/**
+ * Fetch the History in the background and redraw what shows it. Nothing waits for this: a page is
+ * drawn without the History and filled in when it arrives. When it cannot be fetched, the History
+ * page says so and every other page stays as it was.
+ */
+async function refreshHistory(): Promise<void> {
+  const asked = ++historyAsked;
+  let text: string;
+  let payload: HistoryPayload;
+  try {
+    const response = await fetch("/api/history");
+    text = await response.text();
+    const body: HistoryPayload | ErrorPayload = JSON.parse(text);
+    payload = "history" in body ? body : { history: null, uncommitted: null, error: body.error };
+  } catch {
+    if (app.past) return; // keep what was read last
+    text = "";
+    payload = { history: null, uncommitted: null, error: "The History could not be fetched from the server." };
+  }
+  if (asked !== historyAsked) return; // a later asking is on its way
+  if (app.past && text === historyText) return;
+  historyText = text;
+  app.past = readPast(payload);
+  if (isLoaded(app) && ["context", "term", "history"].includes(app.route.parts[0])) await render({ scroll: "keep" });
+  else chrome();
 }
 
 /** The version of the model the server holds, as its "hello" event says. */

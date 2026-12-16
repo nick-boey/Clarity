@@ -79,9 +79,13 @@ export function fileStore(path: string): HistoryStore {
         const [first, ...rest] = lines.map((line): unknown => JSON.parse(line));
         if (!isObject(first) || !isHeader(first.header)) return null;
         const stored: Stored = { header: first.header, revisions: [], checkpoint: null };
+        // Two programs catching up at once can each add the same Revision. It is kept once.
+        const seen = new Set<string>();
         for (const entry of rest) {
-          if (isRevision(entry)) stored.revisions.push(entry);
-          else if (isObject(entry) && typeof entry.checkpoint === "string") stored.checkpoint = entry.checkpoint;
+          if (isRevision(entry)) {
+            if (!seen.has(entry.commit.hash)) stored.revisions.push(entry);
+            seen.add(entry.commit.hash);
+          } else if (isObject(entry) && typeof entry.checkpoint === "string") stored.checkpoint = entry.checkpoint;
           else return null;
         }
         return stored;

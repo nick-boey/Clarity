@@ -79,6 +79,14 @@ clarity compare --base main        # where this branch left main, against the ne
 
 `compare` shows where the model ended up and not each step on the way: a term added and then removed in between does not appear.
 
+## In the site
+
+`clarity serve` shows the same things. The History page lists every Revision with its changes, what is changed and not yet committed, and the terms that have changed most. Each term's page has its Timeline, and each context's page says how often each of its terms has changed.
+
+![The History page](screenshots/clarity-history.png)
+
+![A term's Timeline](screenshots/clarity-timeline.png)
+
 ## From code
 
 ```ts

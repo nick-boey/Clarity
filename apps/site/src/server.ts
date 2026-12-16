@@ -13,7 +13,9 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Finding, Model } from "@clarity/model";
 import { transformSync } from "oxc-transform";
-import type { ErrorPayload, ModelPayload, ReloadEvent, SourcePayload } from "../payload.ts";
+import type { ErrorPayload, HistoryPayload, ModelPayload, ReloadEvent, SourcePayload } from "../payload.ts";
+
+export type { HistoryPayload } from "../payload.ts";
 
 const WEB_DIR = fileURLToPath(new URL("../web/", import.meta.url));
 
@@ -166,6 +168,8 @@ export interface ServeOptions {
   modelDir: string;
   /** Loads, normalises and lints. May throw. */
   loadModel: () => Promise<{ model: Model; diagnostics: Finding[] }>;
+  /** Reads the History of the model and what the Working Copy changes. Without it the Site has no History to show. */
+  loadHistory?: () => Promise<HistoryPayload>;
   port?: number;
   /** Defaults to the loopback address: the site is for the person at this machine. */
   host?: string;
@@ -181,6 +185,7 @@ export async function serve({
   format,
   modelDir,
   loadModel,
+  loadHistory,
   port = 4600,
   host = process.env.HOST ?? "127.0.0.1",
 }: ServeOptions): Promise<Site> {
@@ -255,7 +260,7 @@ export async function serve({
   const send = (
     res: ServerResponse,
     status: number,
-    body: string | Buffer | ModelPayload | SourcePayload | ErrorPayload,
+    body: string | Buffer | ModelPayload | HistoryPayload | SourcePayload | ErrorPayload,
     type = "application/json; charset=utf-8",
   ): void => {
     const payload = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -316,6 +321,17 @@ export async function serve({
     return { status: 200, body: { file, line, from, to, total: all.length, lines } };
   };
 
+  /**
+   * The History, read when it is asked for. One reading follows another and none run side by side:
+   * a reading adds the commits it finds to the History Store, and two at once would add them twice.
+   */
+  let lastReading: Promise<unknown> = Promise.resolve();
+  const history = (read: () => Promise<HistoryPayload>): Promise<HistoryPayload> => {
+    const reading = lastReading.then(read);
+    lastReading = reading.catch(() => {});
+    return reading;
+  };
+
   const server = createServer((req, res) => {
     let url: URL;
     try {
@@ -330,6 +346,14 @@ export async function serve({
     if (path === "/api/source") {
       const { status, body } = source(url.searchParams);
       return send(res, status, body);
+    }
+    if (path === "/api/history") {
+      if (!loadHistory) return send(res, 404, { error: "This site was started without a History to show." });
+      history(loadHistory).then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
     }
     if (path === "/api/events") {
       res.writeHead(200, {

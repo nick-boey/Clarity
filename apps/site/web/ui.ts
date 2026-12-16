@@ -7,6 +7,7 @@ import type { ErrorPayload, SourcePayload } from "../payload.ts";
 import type { App } from "./app.ts";
 import { h, frag } from "./dom.ts";
 import { contextHref, termHref } from "./graphs.ts";
+import { changeCount } from "./past.ts";
 
 export interface TermLinkOptions {
   /** The words to show, when they are not the term's name. */
@@ -148,7 +149,7 @@ export function termLink(
  * A definition as prose. Every **bold** word is a mention: linked to the term the model resolved it to,
  * or visibly marked when it resolved to nothing.
  */
-export function prose(app: App, term: Term): DocumentFragment {
+export function prose(app: App, term: Pick<Term, "definition" | "mentions" | "context">): DocumentFragment {
   const mentions = new Map(term.mentions.map((m) => [key(m.text), m]));
   const out = frag();
   const pattern =
@@ -429,8 +430,16 @@ export function segmented(
   );
 }
 
-/** One term as it reads in a glossary: name, kind and status, definition, words to avoid, relations, findings. */
-export function termEntry(app: App, term: Term, { showContext = false }: { showContext?: boolean } = {}): HTMLElement {
+/**
+ * One term as it reads in a glossary: name, kind and status, definition, words to avoid, relations, findings.
+ * `showChanges` adds how many Model Changes the History holds for it, once the History has arrived.
+ */
+export function termEntry(
+  app: App,
+  term: Term,
+  { showContext = false, showChanges = false }: { showContext?: boolean; showChanges?: boolean } = {},
+): HTMLElement {
+  const changes = showChanges && app.past ? changeCount(app.past, term.id) : 0;
   return h(
     "article",
     { class: ["entry", term.status !== "accepted" ? term.status : null], id: anchorId(term.id) },
@@ -447,6 +456,17 @@ export function termEntry(app: App, term: Term, { showContext = false }: { showC
             "in ",
             contextLink(app, term.context),
             term.group ? ` · ${term.group}` : null,
+          )
+        : null,
+      changes
+        ? h(
+            "a",
+            {
+              class: "entry-changes",
+              href: `${termHref(term.id)}?at=timeline`,
+              title: `The History holds ${plural(changes, "Model Change")} for ${term.name}. Open its Timeline.`,
+            },
+            plural(changes, "change"),
           )
         : null,
       h("span", { class: "entry-source" }, sourceRef(app, term.source, { context: 8 })),

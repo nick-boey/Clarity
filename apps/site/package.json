@@ -8,6 +8,7 @@
     ".": "./src/server.ts"
   },
   "dependencies": {
+    "@clarity/history": "*",
     "@clarity/model": "*",
     "@clarity/viewing": "*",
     "elkjs": "^0.12.2",

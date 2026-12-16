@@ -1,6 +1,7 @@
 // What the Site's server answers with and the front end reads. Both import these types from here,
 // so the two cannot drift apart. Types only: nothing in this file runs.
 
+import type { Lineage, ModelChange, StoredRevision } from "@clarity/history/changes";
 import type { Finding, Model } from "@clarity/model";
 
 /** Why the last load of the model failed. */
@@ -24,6 +25,30 @@ export interface ModelPayload {
   model: Model | null;
   diagnostics: Finding[];
   error: LoadError | null;
+}
+
+/** What /api/history answers with: the History of the model, and what the Working Copy changes. */
+export interface HistoryPayload {
+  /** Null when the past could not be read at all; `error` then says why. */
+  history: {
+    /** The branch whose Mainline is followed. */
+    branch: string;
+    /** The hash of the newest Commit of that branch. */
+    tip: string;
+    /** True when only the newest commits were fetched, so the History starts later than it began. */
+    shallow: boolean;
+    /** Oldest first. */
+    revisions: StoredRevision[];
+    lineages: Lineage[];
+    /** The id of the Lineage of each term the newest Commit holds, by the term's id. */
+    lineageOf: Record<string, string>;
+    /** Each Lineage that was joined to another, by its id, and the id of the Lineage it is part of now. */
+    joined: Record<string, string>;
+  } | null;
+  /** What is changed in the Working Copy and not yet committed. Null when it could not be worked out; `uncommittedError` then says why. */
+  uncommitted: ModelChange[] | null;
+  uncommittedError?: string;
+  error?: string;
 }
 
 /** One line of a model file and its number, counted from 1. */

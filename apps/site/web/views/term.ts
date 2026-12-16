@@ -2,13 +2,16 @@
 
 import type { Relation, Source, Term } from "@clarity/model";
 import type { App } from "../app.ts";
+import { changeLine, commitLink, when } from "../changes.ts";
 import { append, h, frag } from "../dom.ts";
 import { contextHref, termGraph } from "../graphs.ts";
+import { lineageOfTerm, uncommittedOf } from "../past.ts";
 import {
   avoidLine,
   contextLink,
   finding,
   kindBadge,
+  plural,
   prose,
   replacement,
   sentence,
@@ -130,6 +133,7 @@ export function termView(app: App, id: string): HTMLDivElement | null {
     ]),
 
     namesakes.length ? polysemy(app, term, namesakes) : null,
+    timeline(app, term),
     sourcePanel(app, term),
   );
 }
@@ -226,6 +230,78 @@ function polysemy(app: App, term: Term, namesakes: Term[]): HTMLElement {
       card(term, true),
       namesakes.map((t) => card(t, false)),
     ),
+  );
+}
+
+/**
+ * The Timeline of the term: the Model Changes of its Lineage, newest first, under whatever name it
+ * went by, with what the Working Copy changes and is not yet committed at the top.
+ * Until the History arrives the section says it is being read; a model with no History has no Timeline.
+ */
+function timeline(app: App, term: Term): HTMLElement | null {
+  const { past } = app;
+  const heading = (n?: number): HTMLHeadingElement =>
+    h("h2", { id: "timeline" }, "Timeline ", n === undefined ? null : h("span", { class: "tally" }, n));
+  if (!past) return h("section", {}, heading(), h("p", { class: "loading" }, "Reading the History…"));
+  if (!past.history) return null;
+
+  const lineage = lineageOfTerm(past, term.id);
+  const committed = lineage?.changes.toReversed() ?? [];
+  const uncommitted = uncommittedOf(past, term.id).toReversed();
+  const commits = new Set(committed.map((c) => c.commit.hash)).size;
+  const others = lineage?.names.filter((name) => name !== term.name) ?? [];
+  const waiting = uncommitted.length ? `${uncommitted.length} not yet committed` : null;
+
+  return h(
+    "section",
+    {},
+    heading(committed.length + uncommitted.length),
+    h(
+      "p",
+      { class: "hint" },
+      committed.length
+        ? `${plural(committed.length, "change")} in ${plural(commits, "commit")}${waiting ? `, and ${waiting}` : ""}.`
+        : waiting
+          ? `No commit on ${past.history.branch} holds this term yet. ${plural(uncommitted.length, "change")} not yet committed.`
+          : `No commit on ${past.history.branch} holds this term yet.`,
+      others.length ? ` Also went by: ${others.join(", ")}.` : null,
+    ),
+    committed.length || uncommitted.length
+      ? h(
+          "ol",
+          { class: "claims timeline" },
+          uncommitted.map((change, i) =>
+            h(
+              "li",
+              {},
+              h(
+                "div",
+                { class: "claim-line" },
+                h("span", { class: "when" }, "Working Copy"),
+                changeLine(app, change, { committed: false, self: term.id, key: `uncommitted|${i}` }),
+                h("span", { class: "claim-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
+              ),
+            ),
+          ),
+          committed.map(({ commit, change }, i) =>
+            h(
+              "li",
+              {},
+              h(
+                "div",
+                { class: "claim-line" },
+                when(commit),
+                changeLine(app, change, {
+                  committed: true,
+                  self: term.id,
+                  key: `${commit.hash}|${committed.length - i}`,
+                }),
+                h("span", { class: "claim-meta" }, commit.author, commitLink(commit)),
+              ),
+            ),
+          ),
+        )
+      : null,
   );
 }
 

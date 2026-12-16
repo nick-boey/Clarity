@@ -13,7 +13,7 @@ import {
   termCard,
   termGraphMermaid,
 } from "@clarity/viewing";
-import { compareCommand, historyCommand, telling, timelineCommand } from "./history.ts";
+import { compareCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
 
 const HELP = `Usage: clarity <command> [options]
 
@@ -34,7 +34,7 @@ const HELP = `Usage: clarity <command> [options]
   serve [--port 4600]        The local site, reloading when a model file changes.
 
   --model <dir>              Read the model from this directory, not the current one.
-  --branch <name>            history, timeline: follow this branch, not the one checked out.
+  --branch <name>            history, timeline, serve: follow this branch, not the one checked out.
   --rebuild                  history: forget what was kept and read every commit again.
   --limit <n>                history: show only the newest n commits.
   --base <branch>            compare: start from where the commit left this branch.
@@ -120,7 +120,13 @@ export async function runCli({
 
   if (command === "serve") {
     const { serve } = await import("@clarity/site");
-    await serve({ format, modelDir, loadModel: loadChecked, port: Number(option("port") ?? process.env.PORT ?? 4600) });
+    await serve({
+      format,
+      modelDir,
+      loadModel: loadChecked,
+      loadHistory: () => historyPayload({ translator, modelDir, branch: option("branch") }),
+      port: Number(option("port") ?? process.env.PORT ?? 4600),
+    });
     return undefined; // keeps running
   }
 

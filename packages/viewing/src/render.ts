@@ -348,3 +348,32 @@ export function changeSentence(change: ModelChange, contextName: (id: string) =>
       return "";
   }
 }
+
+const CHANGE_LABELS: Record<ModelChange["kind"], [one: string, many: string]> = {
+  "term-added": ["term added", "terms added"],
+  "term-removed": ["term removed", "terms removed"],
+  "term-renamed": ["term renamed", "terms renamed"],
+  "term-moved": ["term moved", "terms moved"],
+  "term-redefined": ["term redefined", "terms redefined"],
+  "status-changed": ["status changed", "statuses changed"],
+  "term-amended": ["term amended", "terms amended"],
+  "relation-added": ["relation added", "relations added"],
+  "relation-removed": ["relation removed", "relations removed"],
+  "relation-reworded": ["relation reworded", "relations reworded"],
+  "quantity-changed": ["quantity changed", "quantities changed"],
+  "context-map-changed": ["change to the context map", "changes to the context map"],
+};
+
+/**
+ * How many Model Changes there are of each kind: "3 terms added, 1 term redefined". The kinds come
+ * in the order they are listed above, which is the order of CHANGE_KINDS. That list is not imported
+ * here because a browser reads this file and is given the types of @clarity/history only.
+ */
+export function changeCounts(changes: ModelChange[]): string {
+  const parts: string[] = [];
+  for (const [kind, [one, many]] of Object.entries(CHANGE_LABELS)) {
+    const n = changes.filter((c) => c.kind === kind).length;
+    if (n) parts.push(`${n} ${n === 1 ? one : many}`);
+  }
+  return parts.join(", ") || "nothing in the model changed";
+}

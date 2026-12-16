@@ -138,7 +138,7 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
     h(
       "div",
       { class: "entries" },
-      terms.map((t) => termEntry(app, t)),
+      terms.map((t) => termEntry(app, t, { showChanges: true })),
     ),
   );
 }
