@@ -15,6 +15,19 @@ npx clarity skills install
 - Node.js 22.18 or later.
 - Git, for [History](/Clarity/history/). Checking and browsing a model work without it.
 
+## Try it without installing
+
+`npx` fetches Clarity and runs it, with nothing added to the repository:
+
+```sh
+npx clarity-ddd init
+npx clarity-ddd lint
+```
+
+Each run uses the latest release. Write `npx clarity-ddd`, not `npx clarity`: without Clarity installed, `npx clarity` fetches an unrelated package called `clarity`.
+
+To keep Clarity, add it to the repository, below. Your agent and your CI need that, because the Skills and the pull request workflow run it as `npx clarity`.
+
 ## Add it to a repository
 
 ```sh
@@ -27,12 +40,6 @@ This records Clarity in `package.json`, so everyone on the team and every CI run
 Your repository doesn’t have to be a JavaScript project. If it has no `package.json`, npm writes one, and you can commit it with `package-lock.json`.
 
 ## Other ways to run it
-
-To try it once without installing anything:
-
-```sh
-npx clarity-ddd lint
-```
 
 To have `clarity` on your path in every repository:
 
