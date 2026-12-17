@@ -109,6 +109,35 @@ for (const [name, dir] of [
       }));
 
     if (dir === EXAMPLE) {
+      test("the first paint keeps the reading navigation hidden until a reading page opens", () =>
+        withPage({}, async (watched) => {
+          const { page } = watched;
+          let release!: () => void;
+          const ready = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route("**/api/model", async (route) => {
+            await ready;
+            await route.continue();
+          });
+          const header = page.locator(".top");
+          const side = page.locator("#side");
+          try {
+            await page.goto(site.url, { waitUntil: "domcontentloaded" });
+            await page.getByRole("status").filter({ hasText: "Loading the model" }).waitFor();
+            assert.ok(await header.isHidden());
+            assert.ok(await side.isHidden());
+          } finally {
+            release();
+          }
+          await page.locator(".context-border").first().waitFor();
+          assert.ok(await header.isHidden());
+          assert.ok(await side.isHidden());
+          await watched.show("#/verbs", ".view.verbs");
+          assert.ok(await header.isVisible());
+          assert.ok(await side.isVisible());
+        }));
+
       const reviewHash = "#/explore?term=tracking/misdirection-alert&nav=terms";
       test("the terrain follows fixed plots and route arrows open connected terms", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {

@@ -62,6 +62,16 @@ export async function exportSite(directory, destination, start = "") {
         : "<head>",
     )
     .replace(/<script type="importmap">[\s\S]*?<\/script>/, "")
+    // Apply the docs preference before the first paint, even if the example bundle is slow.
+    .replace(
+      "<title>",
+      `<script>
+      try {
+        const theme = localStorage.getItem("starlight-theme");
+        if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script><title>`,
+    )
     .replace(
       '"/app.css" />',
       '"./app.css" /><link rel="stylesheet" href="./example.css" /><script type="module" src="./example.js"></script>',

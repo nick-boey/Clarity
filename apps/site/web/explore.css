@@ -1,3 +1,20 @@
+/* Keep the reading pages' layout measurable while the first view is drawn off screen. */
+body:has(#startup) :is(.top, .side) {
+  visibility: hidden;
+}
+#startup,
+.view.explore {
+  --lowland: light-dark(#dce6d9, #101918);
+  background: var(--lowland);
+  position: fixed;
+  inset: 0;
+}
+#startup {
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+
 /* Full-window model explorer. Keep the underlying shell available on other routes. */
 body:has(.explore) {
   overflow: hidden;
@@ -18,13 +35,9 @@ main:has(.explore) {
   --inset: 20px;
   --context-colour: light-dark(#285781, #a2d2ff);
   --group-colour: light-dark(#895310, #f3c47e);
-  --lowland: light-dark(#dce6d9, #101918);
   --plateau: light-dark(#fcf8ed, #1e302b);
-  background: var(--lowland);
   --forest: light-dark(#245542, #b0d7bc);
   --sage: light-dark(#e3eee4, #314a3d);
-  position: fixed;
-  inset: 0;
   max-width: none;
   overflow: hidden;
 }

@@ -741,6 +741,11 @@ async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
     data = await response.json();
   } catch {
     app.connected = false;
+    if (!app.data) {
+      main.replaceChildren(
+        h("p", { class: "alarm", role: "alert" }, "The model could not be loaded. Reload to try again."),
+      );
+    }
     reloadNote();
     return;
   }
