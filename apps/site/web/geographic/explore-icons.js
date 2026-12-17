@@ -16,11 +16,10 @@ const icons = {
   next: "M9 5l7 7-7 7",
   down: "M5 9l7 7 7-7",
   close: "M5 5l14 14M5 19L19 5",
+  reset: "M4 11a8 8 0 1 1 2 6 M4 5v6h6",
   fit: "M3 9V3h6 M15 3h6v6 M3 15v6h6 M15 21h6v-6 M8 8h8v8H8z",
   plus: "M5 12h14 M12 5v14",
   minus: "M5 12h14",
-  expand: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M4 15v5h5 M4 4l6 6m4 4 6 6 M20 4l-6 6m-4 4-6 6",
-  collapse: "M4 4l6 6 M4 10h6V4 M20 4l-6 6 M14 4v6h6 M4 20l6-6 M4 14h6v6 M20 20l-6-6 M14 20v-6h6",
   edges: "M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M22 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M8 6h2q2 0 2 2v8q0 2 2 2h2",
   labels: "M3 3h9l10 10-9 9L3 12z M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
   changes:

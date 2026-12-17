@@ -1,7 +1,5 @@
-// Fixed backdrop from the documentation’s example maps (website/src/terrain.ts).
-// The reading column stays flat. In Explore each context has its own plateau.
-// A repeatable relief map. Sample elevation on a coarse grid, then interpolate it
-// at display resolution so the narrow contour lines stay smooth on dense screens.
+import { s } from "../dom.ts";
+
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 function random(x, y) {
@@ -15,38 +13,60 @@ function noise(x, y) {
   const t = smooth(x - i);
   return mix(mix(random(i, j), random(i + 1, j), t), mix(random(i, j + 1), random(i + 1, j + 1), t), smooth(y - j));
 }
-// Follow a fixed plot even when its contents collapse into a single label.
-// Sample in world coordinates so the outline doesn't change shape when the camera moves.
-export function mapBorder(box) {
-  const { x, y, width, height } = box;
-  const points = [];
-  function side(left, top, dx, dy) {
-    const length = Math.hypot(dx, dy);
-    const count = Math.ceil(length / 48);
-    for (let i = 0; i < count; i++) {
-      const px = left + (dx * i) / count,
-        py = top + (dy * i) / count;
-      const variation = noise(px / 119, py / 119) * 29 + noise(px / 46, py / 46) * 13;
-      const margin = 22 + variation;
-      points.push({
-        x: px + (margin * dy) / length,
-        y: py - (margin * dx) / length,
-      });
-    }
+
+// Sample the rounded plot once. Every level uses the same outward normals.
+// Vary the spacing along each normal without changing the order of the rings.
+// The last ring stops inside half the narrowest gap between adjacent plots.
+export function plateau({ x: left, y: top, width, height }) {
+  const group = s("g");
+  const radius = Math.min(28, width / 2, height / 2);
+  const samples = [];
+  function sample(px, py, angle) {
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const a = px + dx * radius,
+      b = py + dy * radius;
+    const edge = 22 + noise(a / 100, b / 100) * 19 + noise(a / 36, b / 36) * 8 + noise(a / 12, b / 12) * 3;
+    const relief = noise(a / 72, b / 72) * 0.96 + noise(a / 26, b / 26) * 0.45 + noise(a / 10, b / 10) * 0.22;
+    samples.push({ x: a, y: b, dx, dy, edge, relief });
   }
-  side(x, y, width, 0);
-  side(x + width, y, 0, height);
-  side(x + width, y + height, -width, 0);
-  side(x, y + height, 0, -height);
-  const midpoint = (i) => {
-    const a = points[i],
-      b = points[(i + 1) % points.length];
-    return [(a.x + b.x) / 2, (a.y + b.y) / 2].join(",");
-  };
-  return (
-    "M" + midpoint(points.length - 1) + points.map((p, i) => "Q" + p.x + "," + p.y + " " + midpoint(i)).join("") + "Z"
-  );
+  const corners = [
+    [left + radius, top + radius],
+    [left + width - radius, top + radius],
+    [left + width - radius, top + height - radius],
+    [left + radius, top + height - radius],
+  ];
+  for (const [i, [cx, cy]] of corners.entries()) {
+    const angle = ((i - 1) * Math.PI) / 2;
+    const [nx, ny] = corners[(i + 1) % 4];
+    for (let j = 0; j < 14; j++) sample(cx, cy, angle + ((j / 14 - 1) * Math.PI) / 2);
+    const count = Math.ceil(Math.hypot(nx - cx, ny - cy) / 10);
+    for (let j = 0; j < count; j++) sample(mix(cx, nx, j / count), mix(cy, ny, j / count), angle);
+  }
+  let outline;
+  // A quadratic spline through the midpoints rounds the bends at every scale.
+  for (let step = 12; step >= 0; step--) {
+    const t = step / 12;
+    const points = samples.map(({ x, y, dx, dy, edge, relief }) => {
+      const distance = mix(edge, 126, t + relief * t * (1 - t));
+      return [x + dx * distance, y + dy * distance];
+    });
+    const point = (x, y) => x.toFixed(1) + "," + y.toFixed(1);
+    const mid = (i) => {
+      const [x, y] = points[i],
+        [u, v] = points[(i + 1) % points.length];
+      return point((x + u) / 2, (y + v) / 2);
+    };
+    const d = "M" + mid(points.length - 1) + points.map(([x, y], i) => "Q" + point(x, y) + " " + mid(i)).join("") + "Z";
+    if (step === 0) outline = d;
+    const path = s("path", { d, class: step === 0 ? "plateau-edge" : step % 4 === 0 ? "major" : null });
+    path.style.setProperty("--height", (100 * (1 - smooth(t))).toFixed(1) + "%");
+    group.append(path);
+  }
+  return { group, outline };
 }
+
+// The reading pages outside the map use a flat column with textured margins.
 export function mountTerrain(main) {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
@@ -54,15 +74,14 @@ export function mountTerrain(main) {
   document.body.prepend(canvas);
   const scheme = matchMedia("(prefers-color-scheme: dark)");
   let pending = 0;
-  let idle = 0;
+
   const redraw = () => {
-    clearTimeout(idle);
     cancelAnimationFrame(pending);
     pending = requestAnimationFrame(() => {
       const theme = document.documentElement.dataset.theme;
       const dark = theme ? theme === "dark" : scheme.matches;
       const world = main.querySelector(".explore-map .model-world");
-      if (world) return drawPlateaus(world, dark);
+      if (world) return;
       const box = canvas.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const { left, right } = (main.querySelector(".view") ?? main).getBoundingClientRect();
@@ -72,83 +91,9 @@ export function mountTerrain(main) {
       });
     });
   };
-  // The canvas travels with the map. Resample after a gesture ends, never on every pointer move.
-  main.addEventListener("mapchange", (event) => {
-    if (event instanceof CustomEvent && event.detail.layout) return redraw();
-    clearTimeout(idle);
-    idle = window.setTimeout(redraw, 120);
-  });
   new ResizeObserver(redraw).observe(canvas);
   scheme.addEventListener("change", redraw);
   new MutationObserver(redraw).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-}
-function drawPlateaus(world, dark) {
-  const frame = world.getBoundingClientRect();
-  if (!frame.width) return;
-  const zoom = frame.width / world.offsetWidth;
-  const margin = 220;
-  const size = {
-    width: innerWidth + 2 * margin,
-    height: innerHeight + 2 * margin,
-  };
-  const x = (frame.left + margin) / zoom,
-    y = (frame.top + margin) / zoom;
-  const boxes = [];
-  for (const box of world.querySelectorAll(".model-context:not([hidden])")) {
-    // Use the layout destination, independent of an in-progress expansion animation.
-    const left = parseFloat(box.style.left),
-      top = parseFloat(box.style.top);
-    const right = left + parseFloat(box.style.width),
-      bottom = top + parseFloat(box.style.height);
-    if (
-      right + x < -300 ||
-      bottom + y < -300 ||
-      left + x > size.width / zoom + 300 ||
-      top + y > size.height / zoom + 300
-    )
-      continue;
-    boxes.push({
-      left,
-      top,
-      right,
-      bottom,
-    });
-  }
-  const canvas = world.querySelector(".map-terrain") ?? document.createElement("canvas");
-  if (!canvas.isConnected) {
-    canvas.className = "map-terrain";
-    canvas.setAttribute("aria-hidden", "true");
-    world.prepend(canvas);
-  }
-  Object.assign(canvas.style, {
-    left: -x + "px",
-    top: -y + "px",
-    width: size.width / zoom + "px",
-    height: size.height / zoom + "px",
-  });
-  drawTerrain(canvas, size, dark, {
-    x,
-    y,
-    zoom,
-    boxes,
-  });
-}
-// Rounded distance to the nearest visible boundary. Combining distances before drawing
-// the contour lines lets nearby slopes merge without lines crossing one another.
-function distanceTo(boxes, x, y) {
-  let nearest = 300 * 300;
-  for (const b of boxes) {
-    const dx = Math.max(0, b.left + 12 - x, x - b.right + 12);
-    const dy = Math.max(0, b.top + 12 - y, y - b.bottom + 12);
-    nearest = Math.min(nearest, dx * dx + dy * dy);
-    if (nearest <= 144) break;
-  }
-  return Math.max(0, Math.sqrt(nearest) - 14);
-}
-function elevation(area, x, y, roughness) {
-  const distance = distanceTo(area.boxes, x, y);
-  const slope = 1 - Math.exp(-distance / (70 / Math.max(0.38, Math.min(1, area.zoom))));
-  return 2.45 + slope * (8.7 + roughness * 0.7 * Math.min(1, area.zoom));
 }
 function drawTerrain(canvas, box, dark, area) {
   const mobile = box.width <= 880;
@@ -162,18 +107,14 @@ function drawTerrain(canvas, box, dark, area) {
   const field = new Float32Array(columns * rows);
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < columns; col++) {
-      const x = "boxes" in area ? (col * step) / area.zoom - area.x : col * step,
-        y = "boxes" in area ? (row * step) / area.zoom - area.y : row * step;
+      const x = col * step,
+        y = row * step;
       const roughness =
         noise(x / 148, y / 148) * 13 +
         noise(x / 64, y / 64) * 5 +
         noise(x / 29, y / 29) * 2.8 +
         noise(x / 13, y / 13) * 1.1 +
         noise(x / 5, y / 5) * 0.65;
-      if ("boxes" in area) {
-        field[row * columns + col] = elevation(area, x, y, roughness);
-        continue;
-      }
       const distance = Math.max(area.left - x, x - area.right);
       const slope = smooth(Math.min(1, Math.max(0, (distance + roughness * 3) / transition)));
       // A few faint, irregular steps remain under the typography.

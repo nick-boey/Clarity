@@ -83,9 +83,16 @@ export function exploreView(app) {
         ? "review"
         : "term";
   let focused = query.get("focus") !== "0" && (pane === "review" || query.get("focus") === "1");
-  let automatic = true;
+  const mode = h(
+    "select",
+    { "aria-label": "Level of detail", title: "Level of detail" },
+    h("option", { value: "auto" }, "Auto"),
+    h("option", { value: "domain" }, "Domain"),
+    h("option", { value: "groups" }, "Group"),
+    h("option", { value: "terms" }, "Terms"),
+  );
+  const automatic = () => mode.value === "auto";
   let manualScale;
-  let protectAfterFit = false;
   let area;
   const currentTerm = () => (area ? undefined : selected);
   const trail = selected
@@ -136,12 +143,22 @@ export function exploreView(app) {
       class: "atlas-tool percent",
       title: "Reset to 100%",
       "aria-label": "Reset zoom to 100%",
-      onclick: () => camera.reset(),
+      onclick: () => camera.zoomTo(1),
     },
     "100%",
   );
+  // Equal distances on the slider give equal proportional changes in scale.
+  const slider = h("input", { type: "range", min: -464, max: 200, step: 1, value: 0, "aria-label": "Map zoom" });
+  const zoomControl = h("div", { class: "zoom-control" }, slider, percent);
+  slider.addEventListener("input", () => camera.zoomTo(2 ** (slider.valueAsNumber / 100)));
+  function setZoom(scale, targetScale) {
+    const label = Math.round(scale * 100) + "%";
+    percent.textContent = label;
+    slider.setAttribute("aria-valuetext", label);
+    slider.value = String(Math.round(100 * Math.log2(targetScale)));
+  }
   const storageKey = "clarity:explore:" + model.name + ":" + location.hash;
-  const camera = mapCamera(root, map, percent, semantic, (pos) => {
+  const camera = mapCamera(root, map, setZoom, semantic, (pos) => {
     try {
       sessionStorage.setItem(
         storageKey,
@@ -160,7 +177,7 @@ export function exploreView(app) {
           category,
           active: active ?? "",
           sideWidth: inspector.style.getPropertyValue("--manual-width"),
-          auto: automatic ? "1" : "0",
+          mode: mode.value,
           focus: focused ? "1" : "0",
           changes: workspace.changes ? "1" : "0",
           open: [...open].join(","),
@@ -208,12 +225,7 @@ export function exploreView(app) {
       ),
     place(world) {
       decorate();
-      const scale = camera.place(world);
-      if (protectAfterFit) {
-        manualScale = scale;
-        protectAfterFit = false;
-      }
-      return scale;
+      return camera.place(world);
     },
     toggle(id, name) {
       if (name) {
@@ -233,15 +245,29 @@ export function exploreView(app) {
       for (const c of model.contexts) for (const name of c.groups) workspace.collapsed.add(groupKey(c.id, name));
   }
   const renderMap = exploreMap(app, map, workspace);
+  const steps = ["domain", "groups", "terms", "detail"];
+  function applyLevel() {
+    const scale = camera.scale();
+    const level = automatic() ? steps[[0.35, 0.7, 1.55].filter((t) => scale >= t).length] : mode.value;
+    manualScale = undefined;
+    workspace.level = level;
+    open.clear();
+    if (level !== "domain") {
+      for (const c of model.contexts) if (level !== "groups" || c.groups.length) open.add(c.id);
+    }
+    setGroupsCollapsed(level === "groups");
+    redraw("keep");
+  }
+  mode.addEventListener("change", applyLevel);
+  const resetLevel = tool("reset", "Reset folds", applyLevel);
   function semantic(scale, previous) {
-    if (!automatic) return;
+    if (!automatic()) return;
     const inward = scale > previous;
     // A manual fold survives one toolbar step in either direction, regardless
     // of how many wheel or pinch events make up the same change in scale.
     const manual = manualScale !== undefined;
     if (manualScale !== undefined && scale > manualScale / 1.32 && scale < manualScale * 1.32) return;
     // Separate entry and exit thresholds prevent flickering near a boundary.
-    const steps = ["domain", "groups", "terms", "detail"];
     const thresholds = inward ? [0.38, 0.76, 1.68] : [0.32, 0.64, 1.42];
     const next = thresholds.filter((t) => scale >= t).length;
     const current = steps.indexOf(workspace.level);
@@ -254,7 +280,7 @@ export function exploreView(app) {
       // terms in an already expanded one.
       if (level !== "domain" && current < 2) {
         for (const c of model.contexts) {
-          if (hidden.has(c.id)) continue;
+          if (hidden.has(c.id) || (level === "groups" && !c.groups.length)) continue;
           if (level === "groups" && !open.has(c.id))
             for (const name of c.groups) workspace.collapsed.add(groupKey(c.id, name));
           open.add(c.id);
@@ -262,7 +288,10 @@ export function exploreView(app) {
         if (level !== "groups") setGroupsCollapsed(false);
       }
     } else if (level === "domain") open.clear();
-    else if (level === "groups") setGroupsCollapsed(true);
+    else if (level === "groups") {
+      for (const c of model.contexts) if (!c.groups.length) open.delete(c.id);
+      setGroupsCollapsed(true);
+    }
     workspace.level = level;
     redraw("keep");
   }
@@ -369,9 +398,11 @@ export function exploreView(app) {
     );
     const fitModel = tool("fit", "Fit entire model", () => {
       hidden.clear();
-      open.clear();
+      if (automatic()) {
+        open.clear();
+        workspace.level = "domain";
+      }
       group = undefined;
-      workspace.level = "domain";
       redraw("all");
     });
     const scroll = tree.scrollTop;
@@ -405,7 +436,7 @@ export function exploreView(app) {
       const eye = tool(shown ? "eye" : "hidden", (shown ? "Hide " : "Show ") + c.name + " on map", () => {
         if (shown) {
           hidden.add(c.id);
-          open.delete(c.id);
+          if (automatic()) open.delete(c.id);
         } else hidden.delete(c.id);
         if (active === c.id) {
           active = undefined;
@@ -501,14 +532,16 @@ export function exploreView(app) {
   }
   function frame(context, sub) {
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
-    workspace.level = "terms";
     hidden.delete(context);
-    open.add(context);
+    if (automatic()) {
+      workspace.level = "terms";
+      open.add(context);
+    }
     levels.openContext(ix.contextsById.get(context));
     if (sub) {
       levels.showGroup(context, sub);
-      workspace.collapsed.delete(groupKey(context, sub));
-    } else if (automatic && mobile.compact() && area?.context === context) {
+      if (automatic()) workspace.collapsed.delete(groupKey(context, sub));
+    } else if (automatic() && mobile.compact() && area?.context === context) {
       // A whole context on a phone seldom leaves room to read individual terms.
       const names = ix.contextsById.get(context).groups;
       if (names.length) workspace.level = "groups";
@@ -525,11 +558,6 @@ export function exploreView(app) {
   }
   search.addEventListener("input", drawNav);
   search.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      search.value = "";
-      drawNav();
-      search.blur();
-    }
     if (search.value.trim() && e.key === "Enter") tree.querySelector("button")?.click();
     if (e.key === "ArrowDown") tree.querySelector("button")?.focus();
   });
@@ -539,7 +567,7 @@ export function exploreView(app) {
     role: "status",
     hidden: true,
   });
-  const scaleName = h("span", { class: "scale-name" });
+
   const detailText = h("div", {
     class: "island zoom-definition",
     hidden: true,
@@ -560,12 +588,6 @@ export function exploreView(app) {
       focused && !group && active === selected?.context && !!map.querySelector(".node.focus"),
     );
     root.dataset.level = workspace.level;
-    scaleName.textContent = {
-      domain: "Domain",
-      groups: "Groups",
-      terms: "Terms",
-      detail: "Detail",
-    }[workspace.level];
     for (const box of map.querySelectorAll(".model-context")) {
       const id = box.dataset.context;
       const match = pane === "review" && affected.has(id);
@@ -624,11 +646,8 @@ export function exploreView(app) {
         ),
       );
   }
-  function redraw(destination, protect = false) {
-    if (destination !== "keep") {
-      manualScale = undefined;
-      protectAfterFit = protect;
-    }
+  function redraw(destination) {
+    if (destination !== "keep") manualScale = undefined;
     camera.aim(destination);
     noLayers.hidden = hidden.size !== model.contexts.length;
     drawNav();
@@ -650,23 +669,25 @@ export function exploreView(app) {
         category,
       });
     }
-    workspace.level = "terms";
+    if (automatic()) workspace.level = "terms";
     if (selected?.context !== term.context) {
-      if (selected && open.size === 1 && reviewing) open.delete(selected.context);
+      if (automatic() && selected && open.size === 1 && reviewing) open.delete(selected.context);
       if (!levels.showTerms) expandedNav.clear();
     }
     area = undefined;
-    if (term.group) workspace.collapsed.delete(groupKey(term.context, term.group));
+    if (automatic() && term.group) workspace.collapsed.delete(groupKey(term.context, term.group));
     active = term.context;
     group = undefined;
     selected = term;
     levels.openContext(ix.contextsById.get(active));
     hidden.delete(active);
-    open.add(active);
+    if (automatic()) open.add(active);
     pane = reviewing ? "review" : "term";
     info.hidden = false;
     drawInfo();
-    redraw("selection");
+    redraw(
+      open.has(active) && !workspace.collapsed.has(groupKey(active, term.group)) ? "selection" : { context: active },
+    );
     levels.reveal();
   }
   function drawReview() {
@@ -1006,10 +1027,6 @@ export function exploreView(app) {
       if (at) info.querySelector("#" + CSS.escape(at))?.scrollIntoView({ block: "nearest" });
     }
   });
-  root.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && root.classList.contains("maximized"))
-      info.querySelector('[title="Restore panel"]')?.click();
-  });
   root.addEventListener("pastready", () => {
     lists = reviewLists(app);
     if (!lists.has(category)) category = [...lists.keys()][0];
@@ -1102,13 +1119,6 @@ export function exploreView(app) {
     "Focus",
   );
   pressed(focusMode, focused);
-  const zoomSetting = h("input", {
-    type: "checkbox",
-    checked: true,
-    onchange: () => {
-      automatic = zoomSetting.checked;
-    },
-  });
   const miniSetting = h("input", {
     type: "checkbox",
     checked: true,
@@ -1133,8 +1143,6 @@ export function exploreView(app) {
       class: "island atlas-settings",
       hidden: true,
     },
-    h("label", {}, zoomSetting, "Automatic zoom levels"),
-    h("p", {}, "Zoom in to reveal more detail. Small zoom changes preserve manual folds."),
     h("label", {}, miniSetting, "Show minimap when zoomed in"),
     h("label", {}, borderSetting, "Show context borders"),
     h("label", {}, bundleSetting, "Bundled Relations"),
@@ -1148,7 +1156,7 @@ export function exploreView(app) {
       hidden: true,
     },
     h("strong", {}, "Moving around"),
-    h("p", {}, "Drag or scroll to pan. Pinch or hold Ctrl while scrolling to zoom. Double-click to zoom in."),
+    h("p", {}, "Drag to pan. Scroll, pinch or use the slider to zoom. Select the percentage to return to 100%."),
     h(
       "p",
       {},
@@ -1159,13 +1167,22 @@ export function exploreView(app) {
       {},
       "Blue outlines mark contexts. Ochre dashes divide groups. Select an arrow on a path to see connected terms beyond the screen. Turn off Bundled Relations in Map preferences to follow individual relations.",
     ),
+    h(
+      "p",
+      {},
+      "Auto adjusts folds as you zoom. Domain, Group and Terms hold a level. Reset folds reapplies the chosen level without moving the map.",
+    ),
     h("p", {}, "Select the square beside a context to show only that context. Drag on the minimap to travel."),
     h(
       "p",
       {},
       "Changes compares the working copy with Git. Dotted outlines mark proposals. A blue dot in the list marks a context with items to check.",
     ),
-    h("p", {}, "Hover over a timeline point to see what changed. Click to keep it open. Escape closes it."),
+    h(
+      "p",
+      {},
+      "Hover over a timeline point to see what changed. Click to keep it open. Escape clears the selection and closes the panel.",
+    ),
     h("p", {}, "Use / to find a term. With the map focused, use the arrow keys, +, − or 0 to fit."),
   );
   root.append(help);
@@ -1178,25 +1195,11 @@ export function exploreView(app) {
       help.hidden = settings.hidden = true;
   });
   controls.append(
-    tool("minus", "Zoom out", () => camera.zoom(1 / 1.25)),
-    percent,
-    tool("plus", "Zoom in", () => camera.zoom(1.25)),
+    zoomControl,
     fit,
-    scaleName,
     h("i"),
-    tool("expand", "Expand all visible contexts", () => {
-      workspace.level = "terms";
-      for (const c of model.contexts) if (!hidden.has(c.id)) open.add(c.id);
-      setGroupsCollapsed(false);
-      group = area?.group;
-      redraw("all", true);
-    }),
-    tool("collapse", "Collapse all contexts", () => {
-      workspace.level = "domain";
-      open.clear();
-      group = undefined;
-      redraw("all", true);
-    }),
+    h("label", { class: "label-picker level-picker" }, mode, icon("down")),
+    resetLevel,
     h("i"),
     edges,
     h("label", { class: "label-picker" }, icon("labels"), "Labels", labels, icon("down")),
@@ -1214,8 +1217,22 @@ export function exploreView(app) {
       help.hidden = !help.hidden;
     }),
   );
-  root.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") settings.hidden = help.hidden = true;
+  root.addEventListener("deselect", () => {
+    mobile.close();
+    settings.hidden = help.hidden = true;
+    root.classList.remove("maximized", "show-time");
+    nav.inert = map.inert = bar.inert = false;
+    root.dispatchEvent(new Event("dismisspreview"));
+    root.querySelector('[title="Term timeline"]')?.setAttribute("aria-expanded", "false");
+    selected = area = active = group = undefined;
+    trail.length = 0;
+    cursor = -1;
+    pane = "term";
+    info.hidden = true;
+    search.value = "";
+    drawInfo();
+    redraw("keep");
+    map.focus({ preventScroll: true });
   });
   const mobile = mobileMap(
     root,
@@ -1226,7 +1243,7 @@ export function exploreView(app) {
       else if (selected) choose(selected, pane === "review", false);
       else camera.fit("all");
     },
-    camera.zoom,
+    zoomControl,
     () => {
       rename(collapseNav, "Collapse navigation");
       if (workspace.level === "domain") redraw("all");
@@ -1265,8 +1282,8 @@ export function exploreView(app) {
     if (!linked && !fromLink && savedTerm) {
       cursor = 0;
       selected = savedTerm;
-      const mode = saved.get("panel");
-      if (mode === "term" || mode === "review" || mode === "history") pane = mode;
+      const savedPane = saved.get("panel");
+      if (savedPane === "term" || savedPane === "review" || savedPane === "history") pane = savedPane;
       const key = saved.get("category");
       if (key && lists.has(key)) category = key;
       review = lists.get(category)?.find((i) => i.term === selected) ?? lists.get(category)?.[0];
@@ -1305,7 +1322,8 @@ export function exploreView(app) {
       active = saved.get("active") || selected?.context;
       expandedNav.clear();
       if (active) expandedNav.add(active);
-      zoomSetting.checked = automatic = saved.get("auto") !== "0";
+      const savedMode = saved.get("mode");
+      if (["domain", "groups", "terms"].includes(savedMode)) mode.value = savedMode;
       if (!query.has("focus")) {
         focused = saved.get("focus") === "1";
         pressed(focusMode, focused);

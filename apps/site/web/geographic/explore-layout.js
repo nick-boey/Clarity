@@ -4,7 +4,8 @@ import { moveRegion } from "./explore-motion.ts";
 import { installPointers } from "./explore-pointers.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
-import { mapBorder } from "./terrain.js";
+import { icon } from "./explore-icons.js";
+import { plateau } from "./terrain.js";
 import { draw, roundedPath, layout, sized, textWidth } from "../diagram.ts";
 import { termGraph } from "../graphs.ts";
 const center = (b) => ({
@@ -103,7 +104,7 @@ function heading(state, p, expanded, group) {
         "aria-expanded": String(expanded),
         onclick: () => state.toggle(p.id, group?.name),
       },
-      expanded ? "−" : "+",
+      icon(expanded ? "minus" : "plus"),
     ),
     h(
       "button",
@@ -281,10 +282,17 @@ export function exploreMap(app, panel, state) {
     width: "100%",
     height: "100%",
   });
-  shell.append(borders, drawing);
+  const terrain = s("svg", { class: "map-terrain", width: "100%", height: "100%", "aria-hidden": "true" });
+  shell.append(terrain, borders, drawing);
   panel.append(h("div", { class: "model-viewport" }, h("div", { class: "model-frame" }, shell)), description);
   const pointers = installPointers(app, panel, shell);
-  const ready = geography(app);
+  const ready = geography(app).then((geographyData) => {
+    for (const plot of geographyData.plots) {
+      plot.plateau = plateau(plot);
+      terrain.append(plot.plateau.group);
+    }
+    return geographyData;
+  });
   let version = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const boxes = new Map();
@@ -374,8 +382,9 @@ export function exploreMap(app, panel, state) {
         plotWidth: String(p.width),
         plotHeight: String(p.height),
       });
+      p.plateau.group.style.display = box.hidden ? "none" : "";
       if (box.hidden) continue;
-      const outline = mapBorder(p);
+      const { outline } = p.plateau;
       const cells = expanded ? divisions(p, borders, outline, index) : undefined;
       borders.append(
         s("path", {

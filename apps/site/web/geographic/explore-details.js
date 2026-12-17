@@ -9,7 +9,7 @@ export function areaDetails(app, area, visit) {
   const head = h(
     "section",
     { class: "area-details" },
-    h("h1", {}, subject),
+    h("h1", { class: area.group ? "group-title" : "context-title" }, subject),
     h(
       "p",
       { class: "area-meta" },

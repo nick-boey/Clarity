@@ -1,7 +1,7 @@
 // Compact map controls reuse the desktop navigation, inspector and timeline.
 import { h } from "../dom.ts";
 import { icon, tool } from "./explore-icons.js";
-export function mobileMap(root, timeline, refit, locate, zoom, onLayout, reveal) {
+export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, reveal) {
   const map = root.querySelector(".explore-map");
   const nav = root.querySelector(".explore-nav");
   const info = root.querySelector(".info-panel");
@@ -27,13 +27,7 @@ export function mobileMap(root, timeline, refit, locate, zoom, onLayout, reveal)
   clock.setAttribute("aria-controls", "map-time");
   const options = tool("settings", "Map options", () => open("options"));
   const header = h("div", { class: "phone-head island" }, browse, search, clock, options);
-  const zoomTools = h(
-    "div",
-    { class: "phone-zoom island" },
-    tool("minus", "Zoom map out", () => zoom(1 / 1.25)),
-    tool("plus", "Zoom map in", () => zoom(1.25)),
-    tool("target", "Centre selection", locate),
-  );
+  const zoomTools = h("div", { class: "phone-zoom island" }, tool("target", "Centre selection", locate));
   const shade = h("div", {
     class: "phone-shade",
     "aria-hidden": "true",
@@ -85,12 +79,7 @@ export function mobileMap(root, timeline, refit, locate, zoom, onLayout, reveal)
       close();
   });
   controls.addEventListener("click", (e) => {
-    if (
-      e.target instanceof Element &&
-      e.target.closest(
-        "[title='Fit visible contexts'],[title='Collapse all contexts'],[title='Expand all visible contexts']",
-      )
-    )
+    if (e.target instanceof Element && e.target.closest("[title='Fit visible contexts'],[title='Reset folds']"))
       close();
   });
   // Swiping the handle and using the panel buttons go through the same state changes.
@@ -146,6 +135,7 @@ export function mobileMap(root, timeline, refit, locate, zoom, onLayout, reveal)
     close();
     root.classList.toggle("compact", small);
     if (small) {
+      zoomTools.prepend(zoomControl);
       nav.classList.remove("folded");
       settings.hidden = true;
       controls.append(settings);
@@ -155,6 +145,7 @@ export function mobileMap(root, timeline, refit, locate, zoom, onLayout, reveal)
       }
     } else {
       settings.hidden = true;
+      controls.querySelector(".map-actions").prepend(zoomControl);
       root.append(settings);
     }
     if (root.isConnected) onLayout();

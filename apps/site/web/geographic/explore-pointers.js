@@ -117,17 +117,7 @@ export function installPointers(app, panel, world) {
   root.addEventListener("focusin", (e) => {
     if (active && !active.contains(e.target) && !menu.contains(e.target)) dismiss();
   });
-  root.addEventListener(
-    "keydown",
-    (e) => {
-      if (active && e.key === "Escape") {
-        e.stopPropagation();
-        active.focus({ preventScroll: true });
-        dismiss();
-      }
-    },
-    true,
-  );
+  root.addEventListener("deselect", dismiss);
   menu.addEventListener("click", dismiss);
   root.addEventListener("mapchange", dismiss);
   let routes = [];

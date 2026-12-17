@@ -81,11 +81,12 @@ for (const [name, dir] of [
         await watched.show("#/explore?context=" + context.id, ".info-body h1");
         assert.equal(await page.locator(".info-body h1").first().textContent(), context.name);
         await page.getByTitle("Collapse " + context.name + " context", { exact: true }).click();
-        await page.getByTitle("Zoom map in", { exact: true }).click();
+        await page.getByRole("slider", { name: "Map zoom" }).press("ArrowRight");
         assert.ok(await page.getByTitle("Expand " + context.name + " context", { exact: true }).isVisible());
         await page.getByTitle("Hide panel", { exact: true }).click();
         await page.getByTitle("Map options", { exact: true }).click();
-        await page.getByTitle("Collapse all contexts", { exact: true }).click();
+        await page.getByLabel("Level of detail").selectOption("domain");
+        await page.getByTitle("Fit visible contexts", { exact: true }).click();
         await page.waitForFunction(
           (n) => document.querySelectorAll(".context-heading.central").length === n,
           site.model.contexts.length,
@@ -112,7 +113,7 @@ for (const [name, dir] of [
       test("the terrain follows fixed plots and route arrows open connected terms", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
-          await watched.show(reviewHash, ".model-world canvas.map-terrain");
+          await watched.show(reviewHash, ".model-world svg.map-terrain");
           await page.locator(".node.focus").waitFor();
           assert.ok((await page.locator(".highway").count()) > 0);
           assert.notEqual(
@@ -129,12 +130,125 @@ for (const [name, dir] of [
           await arrow.click();
           const destination = page.locator('.exit-menu [data-term="booking/cargo"]');
           assert.ok(await destination.isVisible());
-          await page.keyboard.press("Escape");
-          assert.ok(await destination.isHidden());
-          await arrow.click();
+
           await destination.click();
           await page.locator('.node.focus[data-node="booking/cargo"]').waitFor();
           assert.equal(await page.locator(".info-body h1").textContent(), "Cargo");
+        }));
+      test("the plateau contour, boundaries and labels stay aligned through zoom and manual folds", () =>
+        withPage(
+          { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "dark" },
+          async (watched) => {
+            const { page } = watched;
+            await watched.show(reviewHash, ".node.focus");
+            const view = page.locator(".model-world");
+            const original = await view.locator(".map-terrain").elementHandle();
+            const plateau = await view.locator(".map-terrain").innerHTML();
+            const checkContours = async () => {
+              assert.ok(await original.evaluate((el) => el.isConnected));
+              assert.ok((await view.locator(".map-terrain").innerHTML()) === plateau, "Contours stay fixed");
+              const same = await view.evaluate((world) => {
+                const contours = Array.from(world.querySelectorAll(".plateau-edge"), (el) => el.getAttribute("d"));
+                return Array.from(world.querySelectorAll(".context-border")).every((el) =>
+                  contours.includes(el.getAttribute("d")),
+                );
+              });
+              assert.ok(same);
+            };
+            await checkContours();
+            for (const [label, line] of [
+              [".context-name", ".context-border"],
+              [".group-name", ".division"],
+            ]) {
+              assert.equal(
+                await view
+                  .locator(label)
+                  .first()
+                  .evaluate((e) => getComputedStyle(e).color),
+                await view
+                  .locator(line)
+                  .first()
+                  .evaluate((e) => getComputedStyle(e).stroke),
+              );
+            }
+            const mode = page.getByLabel("Level of detail");
+            await mode.selectOption("groups");
+            await view.locator(".group-heading.central").first().waitFor();
+            assert.equal(await view.locator(".node").count(), 0);
+            await page.getByRole("slider", { name: "Map zoom" }).press("End");
+            await page.getByRole("button", { name: "Reset zoom to 100%" }).filter({ hasText: "400%" }).waitFor();
+            assert.equal(await view.locator(".node").count(), 0);
+            await checkContours();
+            await mode.selectOption("domain");
+            await page.waitForFunction(
+              (n) => document.querySelectorAll(".context-heading.central").length === n,
+              site.model.contexts.length,
+            );
+            await page.getByTitle("Expand Tracking context").dispatchEvent("click");
+            await view.locator(".model-context.expanded").waitFor();
+            const position = await view.evaluate((el) => el.style.transform);
+            await page.getByTitle("Reset folds").click();
+            await view.locator(".model-context.expanded").waitFor({ state: "detached" });
+            assert.equal(await view.evaluate((el) => el.style.transform), position);
+            await mode.selectOption("terms");
+            await view.locator(".node.focus").waitFor();
+            await page.getByRole("slider", { name: "Map zoom" }).press("Home");
+            await page.locator(".percent").filter({ hasText: "4%" }).waitFor();
+            assert.ok((await view.locator(".node").count()) > 0);
+            await checkContours();
+            await mode.selectOption("auto");
+            await view.locator(".node").first().waitFor({ state: "detached" });
+            await page.getByRole("button", { name: "Reset zoom to 100%" }).click();
+            await view.locator(".node.focus").waitFor();
+            await checkContours();
+          },
+        ));
+      test("wheel zoom interpolates around the pointer and Escape clears the selection in place", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".node.focus");
+          const view = page.locator(".model-world");
+          const samples = await view.evaluate(async (world) => {
+            function sample() {
+              const box = world.getBoundingClientRect();
+              const scale = box.width / world.clientWidth;
+              return { scale, x: (670 - box.x) / scale, y: (400 - box.y) / scale };
+            }
+            const frames = [sample()];
+            for (let i = 0; i < 4; i++)
+              world.dispatchEvent(new WheelEvent("wheel", { bubbles: true, clientX: 670, clientY: 400, deltaY: -25 }));
+            do {
+              await new Promise(requestAnimationFrame);
+              frames.push(sample());
+            } while (world.style.willChange && frames.length < 60);
+            return frames;
+          });
+          const first = samples[0],
+            last = samples.at(-1)!;
+          assert.ok(last.scale > first.scale * 1.04 && last.scale < first.scale * 1.12);
+          assert.ok(samples.some((s) => s.scale > first.scale && s.scale < last.scale));
+          for (const s of samples) {
+            assert.ok(Math.abs(s.x - first.x) < 0.1 && Math.abs(s.y - first.y) < 0.1);
+          }
+          const position = await view.evaluate((el) => el.style.transform);
+          await page.getByTitle("Expand panel to full screen", { exact: true }).click();
+          await page.keyboard.press("Escape");
+          await page.locator(".info-panel").waitFor({ state: "hidden" });
+          await view.locator(".node.focus").waitFor({ state: "detached" });
+          assert.equal(await view.evaluate((el) => el.style.transform), position);
+          assert.equal(
+            await page
+              .locator(
+                ".active-plot,.context-border.selected,.group-border.selected,.tree-row.selected,.nav-term[aria-current]",
+              )
+              .count(),
+            0,
+          );
+          await page.getByTitle("View Expectations details").click();
+          await page.locator(".area-details").waitFor();
+          await page.keyboard.press("Escape");
+          await page.locator(".info-panel").waitFor({ state: "hidden" });
+          assert.equal(await view.locator(".terrace.selected").count(), 0);
         }));
       test("terms and their paths converge on the group or context centre and spread back out", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {

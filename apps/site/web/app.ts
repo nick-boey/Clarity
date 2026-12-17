@@ -716,6 +716,7 @@ searchBox.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") main.querySelector(".explore")?.dispatchEvent(new Event("deselect"));
   if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target;
   if (

@@ -16,6 +16,11 @@ main:has(.explore) {
 }
 .view.explore {
   --inset: 20px;
+  --context-colour: light-dark(#285781, #a2d2ff);
+  --group-colour: light-dark(#895310, #f3c47e);
+  --lowland: light-dark(#dce6d9, #101918);
+  --plateau: light-dark(#fcf8ed, #2b4038);
+  background: var(--lowland);
   --forest: light-dark(#245542, #b0d7bc);
   --sage: light-dark(#e3eee4, #314a3d);
   position: fixed;
@@ -56,11 +61,24 @@ main:has(.explore) {
 }
 .map-terrain {
   position: absolute;
+  inset: 0;
+  overflow: visible;
   pointer-events: none;
-  mask-image:
-    linear-gradient(to bottom, transparent, black 75px, black calc(100% - 75px), transparent),
-    linear-gradient(to right, transparent, black 75px, black calc(100% - 75px), transparent);
-  mask-composite: intersect;
+  stroke: light-dark(#38533f25, #c3dac622);
+  stroke-width: 0.9;
+}
+.map-terrain path {
+  fill: color-mix(in srgb, var(--plateau) var(--height), var(--lowland));
+}
+.map-terrain .major {
+  stroke: light-dark(#38533f44, #c3dac63a);
+  stroke-width: 1.15;
+}
+.map-terrain path:first-child {
+  stroke: none;
+}
+.map-terrain .plateau-edge {
+  stroke: light-dark(#38533f20, #c3dac624);
 }
 .explore-map .graph:not(.has-hot):has(.focus) .edge:not(.direct, .near) {
   opacity: 0.79;
@@ -448,7 +466,7 @@ main:has(.explore) {
 }
 .explore .locate-selected {
   font-size: 13px;
-  color: var(--forest);
+  color: var(--context-colour);
   margin-bottom: 12px;
 }
 .info-body .view {
@@ -515,7 +533,20 @@ main:has(.explore) {
   background: var(--line);
   margin: 0 5px;
 }
-.map-tools .percent {
+.zoom-control {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+}
+.explore .zoom-control input {
+  accent-color: var(--forest);
+  cursor: pointer;
+  margin: 0;
+  width: clamp(85px, 8vw, 132px);
+  height: 32px;
+}
+.explore .zoom-control .percent {
   min-width: 47px;
   font-variant-numeric: tabular-nums;
 }
@@ -593,7 +624,7 @@ main:has(.explore) {
   pointer-events: none;
   overflow: visible;
   fill: none;
-  stroke: light-dark(#406893, #9cc9ff);
+  stroke: var(--context-colour);
   stroke-linecap: round;
   stroke-width: calc(1.4 * var(--path-unit));
   stroke-dasharray: calc(9 * var(--path-unit)) calc(5 * var(--path-unit)) var(--path-unit) calc(5 * var(--path-unit));
@@ -606,11 +637,11 @@ main:has(.explore) {
 }
 .context-border.selected {
   opacity: 0.96;
-  stroke: light-dark(#254f85, #bbdcff);
+  stroke: var(--context-colour);
   stroke-width: calc(1.75 * var(--path-unit));
 }
 .division {
-  stroke: light-dark(#a46a19, #eabe75);
+  stroke: var(--group-colour);
   stroke-width: calc(1.25 * var(--path-unit));
   stroke-dasharray: calc(4 * var(--path-unit)) calc(4 * var(--path-unit));
   opacity: 0.85;
@@ -642,11 +673,21 @@ main:has(.explore) {
   gap: 6px;
   pointer-events: auto;
   z-index: 1;
-  color: var(--forest);
+  color: var(--context-colour);
   font-size: 16px;
   font-weight: 650;
   line-height: 1.15;
   width: max-content;
+}
+.explore .context-title,
+.explore .tree-row .tree-name {
+  color: var(--context-colour);
+}
+.explore .group-title,
+.explore .area-details button.area-row,
+.explore .subgroups .group-name,
+.explore-map .map-heading.group-heading {
+  color: var(--group-colour);
 }
 .explore-map .context-heading:not(.central) {
   bottom: calc(100% + 44px);
@@ -685,8 +726,14 @@ main:has(.explore) {
   border: 1px solid var(--line-2);
   border-radius: 8px;
   background: var(--panel);
-  font: 500 20px/1 var(--font);
-  color: var(--forest);
+  font-size: 20px;
+  color: inherit;
+}
+.explore-map .map-fold .atlas-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  stroke-width: 2;
 }
 .explore-map .map-heading .map-fold::before {
   display: none;
@@ -698,7 +745,7 @@ main:has(.explore) {
   background: none;
 }
 .explore-map .map-heading .map-fold:hover {
-  border-color: var(--forest);
+  border-color: currentColor;
   background: var(--sage);
 }
 .explore-map .map-heading.central .map-fold {
@@ -950,10 +997,12 @@ main:has(.explore) {
 .explore:not(.maximized) .info-panel {
   width: var(--manual-width, var(--panel-width));
 }
-.explore .scale-name {
-  color: var(--ink-3);
-  font-size: 12px;
-  padding: 0 5px;
+.explore .label-picker.level-picker select {
+  min-width: 88px;
+  padding-left: 8px;
+}
+.level-picker {
+  padding-left: 0;
 }
 .explore .atlas-settings {
   position: absolute;
@@ -1038,9 +1087,7 @@ main:has(.explore) {
   .explore .map-tools i {
     margin: 0 3px;
   }
-  .explore .scale-name {
-    display: none;
-  }
+
   .explore .tree-row .tree-name {
     font-size: 12.5px;
   }
@@ -1238,6 +1285,19 @@ main:has(.explore) {
   width: max-content;
   gap: 0;
   z-index: 1;
+}
+/* Leave a gutter for the minimap on small laptops. */
+@media (min-width: 1041px) and (max-width: 1200px) {
+  .explore:not(.compact):has(.mini:not([hidden])) .map-tools {
+    left: auto;
+    right: var(--inset);
+    transform: none;
+  }
+}
+@media (min-width: 1351px) and (max-width: 1400px) {
+  .explore .mini {
+    width: 150px;
+  }
 }
 .map-actions {
   display: flex;
@@ -1617,10 +1677,10 @@ main:has(.explore) {
   padding: 0;
   height: 28px;
 }
-.group-toggle .atlas-icon {
+.group-row .group-toggle .atlas-icon {
   width: 14px;
 }
-.group-toggle[aria-expanded="true"] svg {
+.group-row .group-toggle[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
 .explore .group-row .group-name {
@@ -1746,6 +1806,9 @@ main:has(.explore) {
   color: var(--ink);
   padding-left: 6px;
 }
+.compact:has(.active-plot) .phone-head .atlas-tool:first-child span {
+  color: var(--context-colour);
+}
 .compact .phone-head .atlas-tool:first-child span {
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1779,6 +1842,9 @@ main:has(.explore) {
   bottom: calc(var(--map-bottom) + 10px);
   right: calc(var(--map-right) + 10px);
   padding: 1px;
+}
+.compact .phone-zoom .zoom-control input {
+  width: 94px;
 }
 .compact .phone-zoom button:last-child {
   color: var(--forest);
@@ -2081,7 +2147,7 @@ main:has(.explore) {
 .compact .nav-term {
   padding: 11px 10px;
 }
-.compact .group-toggle svg {
+.compact .group-row .group-toggle svg {
   width: 16px;
 }
 .compact .nav-terms {
@@ -2117,19 +2183,11 @@ main:has(.explore) {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-.compact
-  .map-actions
-  :is(
-    i,
-    .scale-name,
-    [title="Timeline"],
-    [title="Map preferences"],
-    [title="Map controls"],
-    [title="Zoom in"],
-    [title="Zoom out"],
-    .percent
-  ) {
+.compact .map-actions :is(i, [title="Timeline"], [title="Map preferences"], [title="Map controls"]) {
   display: none;
+}
+.compact .map-actions [title="Changes"] {
+  grid-column: 1/-1;
 }
 .compact .map-actions .atlas-tool {
   font-size: 14px;
@@ -2142,15 +2200,18 @@ main:has(.explore) {
 .compact .map-actions [title="Fit visible contexts"]::after {
   content: "Fit map";
 }
-.compact .map-actions [title="Expand all visible contexts"]::after {
-  content: "Expand all";
+.compact .map-actions [title="Reset folds"]::after {
+  content: "Reset folds";
 }
-.compact .map-actions [title="Collapse all contexts"]::after {
-  content: "Collapse all";
+.compact .map-actions .level-picker::before {
+  content: "Level of detail";
+}
+.compact .map-actions .label-picker.level-picker {
+  grid-row: 1;
 }
 .compact .map-actions .label-picker {
   grid-column: 1/-1;
-  grid-row: 4;
+  grid-row: 5;
   font-size: 15px;
   justify-content: space-between;
   height: 44px;
