@@ -299,7 +299,7 @@ export function sourceLines(app: App, { file, line, from, to, context }: SourceW
 export function sourceRef(
   app: App,
   source: Source | null | undefined,
-  { context = 3 }: { context?: number } = {},
+  { context = 3, label: buttonLabel }: { context?: number; label?: string } = {},
 ): HTMLSpanElement | null {
   if (!source?.file) return null;
   const label = `${source.file}${source.line ? `:${source.line}` : ""}`;
@@ -309,7 +309,7 @@ export function sourceRef(
   const button = h(
     "button",
     { type: "button", class: "source-button", title: "Show these lines as they are on disk", "aria-expanded": "false" },
-    label,
+    buttonLabel ?? label,
   );
   const show = (open: boolean): void => {
     button.setAttribute("aria-expanded", String(open));
@@ -317,6 +317,7 @@ export function sourceRef(
     if (open) {
       app.openSources.add(id);
       panel.replaceChildren(
+        ...(buttonLabel ? [h("code", {}, label)] : []),
         sourceLines(app, { file: source.file, line: source.line, context: source.line ? context : 20 }),
       );
     } else {

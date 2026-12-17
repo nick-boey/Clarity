@@ -18,6 +18,9 @@ import type { Past } from "./past.ts";
 import { anchorId, finding, plural, RULES } from "./ui.ts";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
+import { exploreView } from "./geographic/explore.js";
+import { installTermPreview } from "./geographic/term-preview.js";
+import { mountTerrain } from "./geographic/terrain.js";
 import { overview } from "./views/overview.ts";
 import { reviewView } from "./views/review.ts";
 import { searchModel, searchView } from "./views/search.ts";
@@ -308,13 +311,14 @@ function notFound(loaded: App, title: string, text: string): HTMLDivElement {
     h("p", { class: "eyebrow" }, h("a", { href: "#/" }, loaded.model.name)),
     h("h1", {}, title),
     h("p", { class: "lede" }, text),
-    h("p", {}, h("a", { href: "#/" }, "Back to the Context Map")),
+    h("p", {}, h("a", { href: "#/" }, "Back to the Model Map")),
   );
 }
 
 function viewFor(loaded: App, route: Route): Drawn {
   const [kind, ...rest] = route.parts;
-  if (!kind) return { view: overview(loaded), title: "Context Map" };
+  if (!kind || kind === "explore") return { view: exploreView(loaded), title: "Geographic Map View" };
+  if (kind === "overview") return { view: overview(loaded), title: "Context Map" };
   if (kind === "context") {
     const context = loaded.ix.contextsById.get(rest[0]);
     return context
@@ -419,6 +423,17 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   if (scroll === "keep" && owed !== null) scroll = owed;
   owed = scroll;
   const route = parseRoute();
+  // A live edit can arrive after the reader has followed the original proposal to another term.
+  const selection = main.querySelector<HTMLElement>(".explore")?.dataset.selection;
+  if (scroll === "keep" && selection && app.route.hash === route.hash) {
+    const current = new URLSearchParams(selection);
+    if (current.get("term") !== route.query.get("term")) {
+      route.query.delete("why");
+      route.query.delete("decision");
+    }
+    for (const key of ["context", "group", "term", "panel", "category"]) route.query.delete(key);
+    for (const [key, value] of current) route.query.set(key, value);
+  }
   app.route = route;
   app.pending = [];
 
@@ -429,6 +444,7 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
     return;
   }
 
+  const pastAtStart = app.past;
   let result: Drawn;
   try {
     result = viewFor(app, route);
@@ -450,7 +466,10 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   owed = null;
 
   const y = window.scrollY;
+  dismissPreview();
   main.replaceChildren(...alarms(), result.view ?? "");
+  // The map waits for layout off the page. History can arrive before it is mounted.
+  if (app.past !== pastAtStart) main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
   document.title = `${result.title} · ${app.model.name} · Clarity`;
   chrome();
 
@@ -560,7 +579,8 @@ function chrome(): void {
 
   side.replaceChildren();
   append(side, [
-    item("#/", "Context Map", { active: !kind }),
+    item("#/", "Geographic Map View"),
+    item("#/overview", "Context Map", { active: kind === "overview" }),
     item("#/review", "Review", {
       active: kind === "review",
       extra: queue
@@ -642,8 +662,8 @@ function chrome(): void {
 }
 
 function reloadNote({ flash = false }: { flash?: boolean } = {}): void {
-  const note = byId("reload", HTMLElement);
   if (published) return;
+  const note = byId("reload", HTMLElement);
   const { data } = app;
   if (!data) return;
   note.className = "reload";
@@ -696,6 +716,7 @@ searchBox.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") main.querySelector(".explore")?.dispatchEvent(new Event("deselect"));
   if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target;
   if (
@@ -704,8 +725,10 @@ document.addEventListener("keydown", (event) => {
   )
     return;
   event.preventDefault();
-  searchBox.focus();
-  searchBox.select();
+  const input = main.querySelector<HTMLInputElement>(".explore-search") ?? searchBox;
+  input.closest(".explore")?.dispatchEvent(new Event("findterm"));
+  input.focus();
+  input.select();
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -757,6 +780,7 @@ async function refreshHistory(): Promise<void> {
   if (app.past && text === historyText) return;
   historyText = text;
   app.past = readPast(payload);
+  main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
   if (isLoaded(app) && ["context", "term", "history"].includes(app.route.parts[0])) await render({ scroll: "keep" });
   else chrome();
 }
@@ -784,5 +808,7 @@ function listen(): void {
 }
 
 history.scrollRestoration = "manual";
+const dismissPreview = installTermPreview(main, () => (isLoaded(app) ? app : null));
 await refresh();
+mountTerrain(main);
 if (!published) listen();

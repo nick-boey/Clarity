@@ -10,7 +10,7 @@ import { historyPayload } from "../../apps/cli/src/history.ts";
 const web = resolve(import.meta.dirname, "../../apps/site/web");
 const elk = createRequire(join(web, "app.ts")).resolve("elkjs/lib/elk.bundled.js");
 
-export async function exportSite(directory, destination) {
+export async function exportSite(directory, destination, start = "") {
   const modelDir = await realpath(directory);
   const read = await translator.load(modelDir);
   const { model, diagnostics } = check(read);
@@ -39,7 +39,7 @@ export async function exportSite(directory, destination) {
   });
   await write("history.json", history);
   await write("sources.json", Object.fromEntries(sources));
-  await copyFile(join(web, "app.css"), join(destination, "app.css"));
+  for (const css of ["app.css", "explore.css"]) await copyFile(join(web, css), join(destination, css));
   await copyFile(elk, join(destination, "elk.js"));
   await build({
     entryPoints: [
@@ -56,21 +56,27 @@ export async function exportSite(directory, destination) {
   });
   const html = (await readFile(join(web, "index.html"), "utf8"))
     .replace("<html ", "<html data-static ")
+    .replace("<head>", () =>
+      start
+        ? `<head><script>if (!location.hash) location.replace(${JSON.stringify(start).replaceAll("<", "\\u003c")})</script>`
+        : "<head>",
+    )
     .replace(/<script type="importmap">[\s\S]*?<\/script>/, "")
     .replace(
       '"/app.css" />',
       '"./app.css" /><link rel="stylesheet" href="./example.css" /><script type="module" src="./example.js"></script>',
     )
+    .replace('"/explore.css"', '"./explore.css"')
     .replace('"/vendor/elk.js"', '"./elk.js"')
     .replace('"/app.ts"', '"./app.js"')
     .replace(
       '<span class="reload" id="reload" aria-live="polite"></span>',
-      `<select id="example-theme" aria-label="Colour scheme" autocomplete="off">
+      `<div class="example-controls"><select id="example-theme" aria-label="Colour scheme" autocomplete="off">
         <option value="dark">Dark</option>
         <option value="light">Light</option>
         <option value="" selected>Auto</option>
       </select>
-      <a id="reload" href="../../">Docs</a>`,
+      <a id="reload" href="../../">Docs</a></div>`,
     );
   await writeFile(join(destination, "index.html"), html);
 }

@@ -3,7 +3,7 @@ title: History
 description: Follow a term through renames, compare two commits and understand gaps in the record.
 ---
 
-Open [Clarity’s history](/Clarity/examples/clarity/#/history) or run `clarity history --changes` in your own repository. Each entry shows a commit that changed the model files. A commit that only touched code adds no entry.
+Open [Clarity’s history](/Clarity/examples/clarity/#/explore?panel=history) or run `clarity history --changes` in your own repository. Each entry shows a commit that changed the model files. A commit that only touched code adds no entry.
 
 ## What a revision contains
 

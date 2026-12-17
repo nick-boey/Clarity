@@ -45,7 +45,7 @@ function replaceOnce(text: string, from: RegExp, to: string): string {
 }
 
 mkdirSync(at("dist/web"), { recursive: true });
-copyFileSync(at("apps/site/web/app.css"), at("dist/web/app.css"));
+for (const css of ["app.css", "explore.css"]) copyFileSync(at("apps/site/web/" + css), at("dist/web/" + css));
 let page = readFileSync(at("apps/site/web/index.html"), "utf8");
 page = replaceOnce(page, /[ \t]*<script type="importmap">.*?<\/script>\n/s, "");
 page = replaceOnce(page, /src="\/app\.ts"/, 'src="/app.js"');

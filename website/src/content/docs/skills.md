@@ -29,7 +29,7 @@ Where your agent has short commands, each Skill has one, such as `/clarity-revie
 
 A domain owner is a person who decides what a word means in a particular context. An agent can propose a term on its own. It needs a direct instruction from an owner to change an accepted definition or confirm a proposal.
 
-So a term your agent adds arrives marked `proposed`, and stays that way until an owner confirms it. Run `clarity review` to see what’s waiting for you. These roles are defined in Clarity’s own [Stewardship glossary](/Clarity/examples/clarity/#/context/stewardship).
+So a term your agent adds arrives marked `proposed`, and stays that way until an owner confirms it. Run `clarity review` to see what’s waiting for you. These roles are defined in Clarity’s own [Stewardship glossary](/Clarity/examples/clarity/#/explore?context=stewardship).
 
 What follows is each Skill in brief.
 

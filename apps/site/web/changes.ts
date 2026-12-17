@@ -36,10 +36,24 @@ export function commitLink(commit: Commit): HTMLAnchorElement {
  * Something the reader unfolds. A redraw keeps it open: the page is drawn again each time a file
  * changes, and what was unfolded should not fold itself.
  */
-export function fold(app: App, id: string, summary: Child, body: Child, cls?: string): HTMLDetailsElement {
+export function fold(
+  app: App,
+  id: string,
+  summary: Child,
+  body: Child | (() => Child),
+  cls?: string,
+  open = false,
+): HTMLDetailsElement {
   const key = `${app.route.path}|${id}`;
-  const details = h("details", { class: ["fold", cls], open: app.unfolded.has(key) }, h("summary", {}, summary), body);
+  const details = h(
+    "details",
+    { class: ["fold", cls], open: open || app.unfolded.has(key) },
+    h("summary", {}, summary),
+  );
+  const fill = () => append(details, [typeof body === "function" ? body() : body]);
+  if (details.open || typeof body !== "function") fill();
   details.addEventListener("toggle", () => {
+    if (details.open && details.childNodes.length === 1) fill();
     if (details.open) app.unfolded.add(key);
     else app.unfolded.delete(key);
   });

@@ -23,6 +23,11 @@
   ],
   "overrides": [
     {
+      "files": ["apps/site/web/geographic/**/*.js"],
+      "env": { "browser": true },
+      "rules": { "no-undef": "error" }
+    },
+    {
       "files": ["**/*.test.ts", "**/*.browser.ts"],
       "rules": {
         "typescript/no-floating-promises": "off"

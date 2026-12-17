@@ -52,7 +52,7 @@ The two notes say the example terms are proposed. Each [finding](/Clarity/findin
 npx clarity serve
 ```
 
-Open `http://localhost:4600/`. Edit a definition and save the file. The page reloads. Stop the server with Ctrl+C.
+Open `http://localhost:4600/` to [explore the model](/Clarity/geographic-map-view/). Edit a definition and save the file. The page reloads. Stop the server with Ctrl+C.
 
 ## 5. Hand it to your agent
 

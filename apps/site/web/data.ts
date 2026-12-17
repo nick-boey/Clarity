@@ -4,8 +4,13 @@ import type { SourcePayload } from "../payload.ts";
 
 export const published = document.documentElement.hasAttribute("data-static");
 
+function snapshot(name: string): Promise<Response> {
+  const data = document.getElementById("snapshot-" + name);
+  return data ? Promise.resolve(new Response(data.textContent)) : fetch(`./${name}.json`);
+}
+
 export function fetchPayload(name: "history" | "model"): Promise<Response> {
-  return fetch(published ? `./${name}.json` : `/api/${name}`);
+  return published ? snapshot(name) : fetch(`/api/${name}`);
 }
 
 let sources: Promise<Record<string, string[]>> | undefined;
@@ -17,7 +22,7 @@ export async function fetchSource(query: URLSearchParams): Promise<SourcePayload
     if ("error" in payload) throw new Error(payload.error);
     return payload;
   }
-  sources ??= fetch("./sources.json").then((response) => response.json());
+  sources ??= snapshot("sources").then((response) => response.json());
   const file = query.get("file") ?? "";
   const all = (await sources)[file];
   if (!Array.isArray(all)) throw new Error("Source unavailable");

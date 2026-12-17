@@ -97,14 +97,14 @@ let elk: Layouter | null = null;
 let pen: CanvasRenderingContext2D | null = null;
 const geometries = new Map<string, Geometry>();
 
-function textWidth(text: string, font: string): number {
+export function textWidth(text: string, font: string): number {
   pen ??= document.createElement("canvas").getContext("2d");
   if (!pen) throw new Error("the browser gave no canvas to measure text with");
   pen.font = `${font} ${getComputedStyle(document.body).fontFamily}`;
   return pen.measureText(text).width;
 }
 
-function sized(graph: Graph): SizedGraph {
+export function sized(graph: Graph): SizedGraph {
   return {
     nodes: graph.nodes.map((n) => ({
       ...n,
@@ -197,7 +197,7 @@ async function geometry(graph: SizedGraph, direction: Direction): Promise<Geomet
   return found;
 }
 
-async function layout(graph: SizedGraph, direction: Direction): Promise<LaidGraph> {
+export async function layout(graph: SizedGraph, direction: Direction): Promise<LaidGraph> {
   const found = await geometry(graph, direction);
   return {
     width: found.width,
@@ -208,7 +208,7 @@ async function layout(graph: SizedGraph, direction: Direction): Promise<LaidGrap
 }
 
 /** A path through right-angled points with the corners rounded off. */
-function roundedPath(points: Point[], radius = 7): string {
+export function roundedPath(points: Point[], radius = 7): string {
   if (points.length < 2) return "";
   let d = `M${points[0].x},${points[0].y}`;
   for (let i = 1; i < points.length - 1; i++) {
@@ -239,13 +239,13 @@ function arrowHead(points: Point[]): SVGPolygonElement {
   return s("polygon", { class: "arrow", points: `${at(0, 0)} ${at(-length, -half)} ${at(-length, half)}` });
 }
 
-function draw(laid: LaidGraph): SVGSVGElement {
+export function draw(laid: LaidGraph): SVGSVGElement {
   const svg = s("svg", {
     class: "graph",
     viewBox: `0 0 ${laid.width} ${laid.height}`,
     width: laid.width,
     height: laid.height,
-    role: "img",
+    role: "group",
   });
   const edgeLayer = s("g", { class: "edges" });
   const labelLayer = s("g", { class: "edge-labels" });
@@ -256,7 +256,7 @@ function draw(laid: LaidGraph): SVGSVGElement {
     if (e.points.length < 2) continue;
     const group = s(
       "g",
-      { class: ["edge", ...(e.classes ?? [])] },
+      { class: ["edge", ...(e.classes ?? [])], dataset: { from: e.from, to: e.to } },
       s("path", { d: roundedPath(e.points) }),
       e.arrow ? arrowHead(e.points) : null,
       e.title ? s("title", {}, e.title) : null,
@@ -267,7 +267,7 @@ function draw(laid: LaidGraph): SVGSVGElement {
       const { x, y, width, height } = e.labelAt;
       const label = s(
         "g",
-        { class: ["edge-label", ...(e.classes ?? [])] },
+        { class: ["edge-label", ...(e.classes ?? [])], dataset: { from: e.from, to: e.to } },
         s("rect", { x, y, width, height, rx: 4 }),
         s(
           "text",
@@ -277,6 +277,8 @@ function draw(laid: LaidGraph): SVGSVGElement {
         e.title ? s("title", {}, e.title) : null,
       );
       labelLayer.append(label);
+      group.addEventListener("pointerenter", () => label.classList.add("hot"));
+      group.addEventListener("pointerleave", () => label.classList.remove("hot"));
       lit.push(label);
     }
     for (const end of [e.from, e.to]) {
@@ -290,7 +292,7 @@ function draw(laid: LaidGraph): SVGSVGElement {
   for (const n of laid.nodes) {
     const body = s(
       "g",
-      { class: ["node", ...(n.classes ?? [])], transform: `translate(${n.x},${n.y})` },
+      { class: ["node", ...(n.classes ?? [])], dataset: { node: n.id }, transform: `translate(${n.x},${n.y})` },
       s("rect", { width: n.width, height: n.height, rx: n.classes?.includes("external") ? n.height / 2 : 7 }),
       s(
         "text",
@@ -301,7 +303,7 @@ function draw(laid: LaidGraph): SVGSVGElement {
           "text-anchor": "middle",
           "dominant-baseline": "central",
         },
-        n.label,
+        n.label + (n.sub ? " " : ""),
       ),
       n.sub
         ? s(
@@ -312,7 +314,9 @@ function draw(laid: LaidGraph): SVGSVGElement {
         : null,
       n.title ? s("title", {}, n.title) : null,
     );
-    const element = n.href ? s("a", { href: n.href, "aria-label": n.label }, body) : body;
+    const element = n.href
+      ? s("a", { href: n.href, "aria-label": [n.label, n.sub].filter(Boolean).join(" ") }, body)
+      : body;
     nodeElements.set(n.id, body);
     nodeLayer.append(element);
   }
