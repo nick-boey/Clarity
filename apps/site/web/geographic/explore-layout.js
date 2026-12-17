@@ -1,6 +1,6 @@
 // Each group is laid out once. A context owns a fixed plot, including when it is closed.
 // Changing the selection, visibility, zoom or labels never reorders the plots.
-import { animated, flowEdge, moveRegion } from "./explore-motion.ts";
+import { animated, flowEdge, isMoving, moveRegion } from "./explore-motion.ts";
 import { installPointers } from "./explore-pointers.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
@@ -36,7 +36,7 @@ function head(points) {
 }
 // Small chevrons along the straight stretches of a path, pointing the way its Relations run,
 // so the direction can be read where neither end is in sight.
-function waymarks(points, way, label) {
+function waymarks(points, way, label, placed) {
   const [gap, size, margin] = [230, 4.2, 34];
   let d = "";
   for (let i = 1; i < points.length; i++) {
@@ -56,6 +56,9 @@ function waymarks(points, way, label) {
         y < label.y + label.height + 6
       )
         continue;
+      // Paths that run together would stack their chevrons, so the first to claim a spot keeps it.
+      if (placed.some((p) => Math.abs(p.x - x) < 20 && Math.abs(p.y - y) < 20)) continue;
+      placed.push({ x, y });
       const wing = (side) => `${x - ux * size - uy * size * side},${y - uy * size + ux * size * side}`;
       d += `M${wing(1)} L${x},${y} L${wing(-1)}`;
     }
@@ -644,6 +647,18 @@ export function exploreMap(app, panel, state) {
     const drawn = routes.filter((e) => e.points.length > 1);
     const captions = Array.from(svg.querySelectorAll(".edge-label"));
     const nodes = new Map(Array.from(svg.querySelectorAll(".node"), (el) => [el.dataset.node, el]));
+    const placed = [];
+    const rank = (route) => Math.min(...route.ends.map((end) => end.priority));
+    const marks = new Map(
+      drawn
+        .toSorted((a, b) => rank(a) - rank(b))
+        .map((route) => {
+          const forward = route.ends.some((end) => !end.back),
+            backward = route.ends.some((end) => end.back);
+          const way = forward === backward ? 0 : forward ? 1 : -1;
+          return [route, { forward, backward, way, d: way ? waymarks(route.points, way, route.labelAt, placed) : "" }];
+        }),
+    );
     for (const [index, route] of drawn.entries()) {
       const edge = edgeElements[index];
       const caption = route.labelAt ? captions.shift() : undefined;
@@ -651,14 +666,12 @@ export function exploreMap(app, panel, state) {
       edge.relations = stated;
       // A Relation runs from the Term that states it to the Term it points at. Paths that
       // carry Relations one way only say which way; a path shared both ways has a head at each end.
-      const forward = route.ends.some((end) => !end.back),
-        backward = route.ends.some((end) => end.back);
+      const { forward, backward, way, d } = marks.get(route);
       edge.querySelector(".arrow")?.remove();
       if (forward) edge.append(s("polygon", { class: "arrow", points: head(route.points) }));
       if (backward) edge.append(s("polygon", { class: "arrow", points: head(route.points.toReversed()) }));
-      edge.way = forward === backward ? 0 : forward ? 1 : -1;
-      const marks = edge.way ? waymarks(route.points, edge.way, route.labelAt) : "";
-      if (marks) edge.append(s("path", { class: "edge-way", d: marks }));
+      edge.way = way;
+      if (d) edge.append(s("path", { class: "edge-way", d }));
       if (!stated.length) continue;
       const reach = edge.querySelector("path:not(.path-casing, .edge-way)").cloneNode(false);
       reach.classList.add("edge-reach");
@@ -669,12 +682,28 @@ export function exploreMap(app, panel, state) {
         for (const el of lit) el.classList.toggle("hot", on);
         flowEdge(edge, on || edge.classList.contains("chosen"), edge.way);
       };
+      // Lighting a Relation dims the rest of the map, which is costly to draw. A pointer that
+      // only crosses a path on its way elsewhere, or a map moving under a still pointer, lights nothing.
+      let resting;
+      const rest = (event) => {
+        clearTimeout(resting);
+        if (event.buttons) return;
+        resting = setTimeout(function settle() {
+          if (isMoving()) resting = setTimeout(settle, 160);
+          else if (edge.isConnected) light(true);
+        }, 70);
+      };
+      const leave = () => {
+        clearTimeout(resting);
+        if (edge.classList.contains("hot")) light(false);
+      };
       const select = () => state.relate(stated);
       for (const el of [edge, caption]) {
         if (!el) continue;
         el.classList.add("selectable");
-        el.addEventListener("pointerenter", () => light(true));
-        el.addEventListener("pointerleave", () => light(false));
+        el.addEventListener("pointerenter", rest);
+        el.addEventListener("pointerleave", leave);
+        el.addEventListener("pointerdown", leave);
         el.addEventListener("click", select);
       }
       edge.setAttribute("tabindex", "0");

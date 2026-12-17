@@ -1,5 +1,5 @@
 import { h, s } from "../dom.ts";
-import { animated } from "./explore-motion.ts";
+import { animated, setMoving } from "./explore-motion.ts";
 export function mapCamera(root, panel, setZoom, onZoom, save) {
   let world;
   let scale = 1,
@@ -34,9 +34,11 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     world.style.willChange = "transform";
     drawnScale = scale;
     room = area();
+    setMoving(true);
   }
   function release() {
     room = undefined;
+    setMoving(false);
     cancelAnimationFrame(redrawing);
     if (world) world.style.willChange = "";
   }

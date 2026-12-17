@@ -40,7 +40,6 @@ export function termView(app, id) {
   return h(
     "div",
     { class: "view term" },
-    h("h1", { class: term.status === "deprecated" ? "deprecated" : null }, term.name),
     comparison ?? definition,
     comparison && term.status === "proposed" ? null : statusNotice(app, term),
     avoidLine(term),
@@ -166,7 +165,6 @@ export function relationDetails(app, relations) {
   return h(
     "section",
     { class: "area-details relation-details" },
-    h("p", { class: "area-meta" }, relations.length > 1 ? relations.length + " Relations share this path" : "Relation"),
     relations.map(({ term, relation }) => {
       const origin = app.past ? relationOrigin(app.past, term, relation) : undefined;
       const target = relation.target ? app.ix.termsById.get(relation.target) : null;

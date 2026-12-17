@@ -8,7 +8,7 @@ import { exploreMap, groupKey } from "./explore-layout.js";
 import { changeKind, changesByTerm, impact } from "./explore-changes.js";
 import { changeLine } from "../changes.ts";
 import { termHref } from "../graphs.ts";
-import { prose, sourceRef, replacement } from "../ui.ts";
+import { plural, prose, sourceRef, replacement } from "../ui.ts";
 import { proposalBody, relationDetails, termView } from "./reading.js";
 import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
@@ -718,7 +718,7 @@ export function exploreView(app) {
           related.some((r) => r.term.id === end.relation.term && r.term.relations[end.relation.index] === r.relation),
         );
       edge.classList.toggle("chosen", chosen);
-      flowEdge(edge, chosen || edge.classList.contains("hot"), edge.way ?? 0);
+      flowEdge(edge, chosen || edge.classList.contains("hot"), edge.way ?? 0, edge.classList.contains("hot"));
       edge.setAttribute("aria-pressed", String(chosen));
     }
     for (const border of map.querySelectorAll(".group-border")) {
@@ -936,35 +936,97 @@ export function exploreView(app) {
       settle();
     });
     inspector.dataset.pane = pane;
-    const parentId = area?.context ?? selected?.context;
-    const locateContext = () =>
+    const link = tool("link", "Copy link to selection", () => void copySelection());
+    link.disabled = !selected && !area;
+    // Whatever is selected, the panel opens the same way: what kind of thing it is and where it
+    // sits, then its name, then its figures, with the link to it always in the same corner.
+    const place = (context, within) =>
       h(
         "button",
-        {
-          class: "locate-selected",
-          onclick: () => visit(parentId),
-        },
-        icon("target"),
-        contextName(parentId),
+        { class: ["locate-selected", within ? "in-group" : "in-context"], onclick: () => visit(context, within) },
+        within ? null : icon("target"),
+        within ?? contextName(context),
       );
-    const phoneLocate = pane === "term" && (area ? area.group : selected) ? locateContext() : null;
-    phoneLocate?.classList.add("phone-only", "phone-locate");
+    const heading = (kind, parents, title, facts, titleClass) =>
+      h(
+        "header",
+        { class: "selection-heading" },
+        h(
+          "div",
+          { class: "selection-top" },
+          h(
+            "p",
+            { class: "selection-kind" },
+            h("span", {}, kind),
+            parents.map((parent, index) => [h("i", { "aria-hidden": "true" }, index ? "›" : "·"), parent]),
+          ),
+          link,
+        ),
+        h("h1", { class: titleClass }, title),
+        facts.filter(Boolean).length ? h("p", { class: "selection-facts" }, facts.filter(Boolean).join(" · ")) : null,
+      );
     let content;
     if (pane === "review") content = drawReview();
     else if (pane === "history") content = historyView(app);
-    else if (related) content = relationDetails(app, related);
-    else if (area) content = frag(area.group ? locateContext() : null, areaDetails(app, area, visit));
-    else
-      content = selected
-        ? frag(locateContext(), termView(app, selected.id), impact(app, selected, selected === linked))
-        : h("p", {}, "Select a term on the map.");
+    else if (related) {
+      const [{ term, relation }] = related;
+      const target = app.ix.termsById.get(relation.target);
+      const contexts = [
+        ...new Set(related.flatMap((r) => [r.term.context, app.ix.termsById.get(r.relation.target)?.context])),
+      ];
+      content = frag(
+        heading(
+          "Relation",
+          contexts.filter(Boolean).map((id) => place(id)),
+          related.length > 1
+            ? related.length + " Relations"
+            : term.name + " → " + (target?.name ?? relation.targetText),
+          [related.length > 1 && "share this path"],
+        ),
+        relationDetails(app, related),
+      );
+    } else if (area) {
+      const context = app.ix.contextsById.get(area.context);
+      const members = app.model.terms.filter(
+        (t) => t.context === context.id && (!area.group || t.group === area.group),
+      );
+      content = frag(
+        area.group
+          ? heading("Group", [place(context.id)], area.group, [plural(members.length, "term")], "group-title")
+          : heading(
+              "Bounded context",
+              [],
+              context.name,
+              [
+                context.role,
+                plural(members.length, "term"),
+                context.groups.length && plural(context.groups.length, "group"),
+              ],
+              "context-title",
+            ),
+        areaDetails(app, area, visit),
+      );
+    } else if (selected) {
+      const relations =
+        selected.relations.length + (app.ix.incoming.get(selected.id) ?? []).filter((i) => i.from !== selected).length;
+      content = frag(
+        heading(
+          "Term",
+          [place(selected.context), selected.group && place(selected.context, selected.group)].filter(Boolean),
+          selected.name,
+          [selected.kind, selected.status !== "accepted" && selected.status, plural(relations, "relation")],
+          selected.status === "deprecated" ? "deprecated" : null,
+        ),
+        termView(app, selected.id),
+        impact(app, selected, selected === linked),
+      );
+    } else content = h("p", {}, "Select a term on the map.");
+    const headed = pane === "term" && Boolean(related || area || selected);
     const other = (step) => trail[cursor + step]?.area || trail[cursor + step]?.related;
     rename(back, area || related || other(-1) ? "Previous selection" : "Previous term");
     rename(forward, area || related || other(1) ? "Next selection" : "Next term");
     back.disabled = !trail[nextIndex(-1)];
     forward.disabled = !trail[nextIndex(1)];
-    const link = tool("link", "Copy link to selection", () => void copySelection());
-    link.disabled = !selected && !area;
     const list = lists.get(category) ?? [];
     const queue =
       pane === "review" && review
@@ -981,14 +1043,7 @@ export function exploreView(app) {
     const body = h(
       "div",
       { class: "info-body" },
-      h(
-        "div",
-        { class: "inspect-actions" },
-        queue,
-        phoneLocate,
-        h("span", {}, related ? "Relation" : area ? "" : (selected?.name ?? "")),
-        link,
-      ),
+      headed ? null : h("div", { class: "inspect-actions" }, queue, h("span", {}, selected?.name ?? ""), link),
       content,
     );
     if (pane === "review") {
@@ -1094,7 +1149,7 @@ export function exploreView(app) {
         readonly: true,
         "aria-label": "Copy this link",
       });
-      info.querySelector(".inspect-actions")?.after(field);
+      info.querySelector(".inspect-actions, .selection-heading")?.after(field);
       field.select();
     }
   }

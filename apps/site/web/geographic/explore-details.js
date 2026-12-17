@@ -5,19 +5,7 @@ export function areaDetails(app, area, visit) {
   const { model, ix } = app;
   const context = ix.contextsById.get(area.context);
   const members = model.terms.filter((t) => t.context === context.id && (!area.group || t.group === area.group));
-  const subject = area.group ?? context.name;
-  const head = h(
-    "section",
-    { class: "area-details" },
-    h("h1", { class: area.group ? "group-title" : "context-title" }, subject),
-    h(
-      "p",
-      { class: "area-meta" },
-      [area.group ? "Group" : "Bounded context", !area.group && context.role, plural(members.length, "term")]
-        .filter(Boolean)
-        .join(" · "),
-    ),
-  );
+  const head = h("section", { class: "area-details" });
   if (!area.group && context.summary)
     head.append(h("p", { class: "area-summary" }, linkTermNames(app, context.summary, [context.id])));
   if (!area.group && context.groups.length) {

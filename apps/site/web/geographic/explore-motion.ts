@@ -55,19 +55,34 @@ export function traceEdge(edge: SVGGElement, entering: boolean, delay = 0, durat
   return effects;
 }
 
-const flows = new WeakMap<Element, Animation>();
+const flows = new Map<Element, Animation>();
+let moving = false;
+/** Whether the camera is moving. Nothing else is animated or lit while it is. */
+export const isMoving = (): boolean => moving;
+/**
+ * Tell the map that the camera has started or stopped moving. Redrawing a path on every
+ * frame costs far more while the whole map is moving, so Relations stand still until it stops.
+ */
+export function setMoving(on: boolean): void {
+  moving = on;
+  for (const flow of flows.values()) {
+    if (on) flow.pause();
+    else flow.play();
+  }
+}
 /**
  * Show a Relation moving along its path, from the Term that states it towards the Term it
- * points at, while a person points at it or has selected it. A path shared by Relations
- * that run both ways (`way` 0) stays still.
+ * points at. It keeps moving while a person points at it (`lasting`), and moves for a few
+ * seconds when it is selected. A path shared by Relations that run both ways (`way` 0) stays still.
  */
-export function flowEdge(edge: SVGGElement, on: boolean, way: number): void {
+export function flowEdge(edge: SVGGElement, on: boolean, way: number, lasting = true): void {
   const flowing = edge.querySelector(".edge-flow");
-  if (!on || !way || !animated()) {
+  const stop = (): void => {
     flows.get(edge)?.cancel();
-    flowing?.remove();
-    return;
-  }
+    flows.delete(edge);
+    edge.querySelector(".edge-flow")?.remove();
+  };
+  if (!on || !way || !animated()) return stop();
   if (flowing) return;
   const line = edge.querySelector<SVGPathElement>("path:not(.path-casing, .edge-reach, .edge-way)");
   const flow = line?.cloneNode(false);
@@ -75,13 +90,13 @@ export function flowEdge(edge: SVGGElement, on: boolean, way: number): void {
   flow.classList.add("edge-flow");
   line.after(flow);
   const period = 18; // the dash and gap the stylesheet gives .edge-flow
-  flows.set(
-    edge,
-    flow.animate([{ strokeDashoffset: way > 0 ? period : 0 }, { strokeDashoffset: way > 0 ? 0 : period }], {
-      duration: 620,
-      iterations: Infinity,
-    }),
+  const effect = flow.animate(
+    [{ strokeDashoffset: way > 0 ? period : 0 }, { strokeDashoffset: way > 0 ? 0 : period }],
+    { duration: 620, iterations: lasting ? Infinity : 6 },
   );
+  flows.set(edge, effect);
+  if (moving) effect.pause();
+  effect.onfinish = stop;
 }
 
 export function moveRegion(shell: HTMLElement, centres: Map<string, Point>, entering: boolean) {

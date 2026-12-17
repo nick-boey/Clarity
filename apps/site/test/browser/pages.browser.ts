@@ -395,6 +395,32 @@ for (const [name, dir] of [
           await page.locator(".info-panel").waitFor({ state: "hidden" });
           assert.equal(await view.locator(".terrace.selected").count(), 0);
         }));
+      test("the panel opens the same way for a bounded context, a group, a term and a Relation", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          const heading = page.locator(".info-body > .selection-heading");
+          const parts = async (): Promise<string[]> => {
+            assert.equal(await page.locator(".info-body h1").count(), 1, "the name is given twice");
+            return heading.locator(":scope > *").evaluateAll((els) => els.map((el) => el.tagName));
+          };
+          const kind = heading.locator(".selection-kind > span");
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          assert.equal(await kind.textContent(), "Term");
+          const term = await parts();
+          await page.locator(".edge-label.selectable.direct").first().click();
+          await page.locator(".relation-details").waitFor();
+          assert.equal(await kind.textContent(), "Relation");
+          assert.deepEqual((await parts()).slice(0, 2), term.slice(0, 2));
+          await heading.locator(".locate-selected.in-context").first().click();
+          await page.locator(".info-body h1.context-title").waitFor();
+          assert.equal(await kind.textContent(), "Bounded context");
+          assert.deepEqual((await parts()).slice(0, 2), term.slice(0, 2));
+          await page.locator(".info-body button.area-row").first().click();
+          await page.locator(".info-body h1.group-title").waitFor();
+          assert.equal(await kind.textContent(), "Group");
+          assert.deepEqual((await parts()).slice(0, 2), term.slice(0, 2));
+          assert.equal(await heading.locator('.selection-top [data-tip="Copy link to selection"]').count(), 1);
+        }));
       test("a Relation shows which way it runs, and moves that way while it is pointed at", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
           const { page } = watched;
