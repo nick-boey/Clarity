@@ -27,10 +27,11 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 - _has_: at most one **Selection**
 - _has_: exactly one **Level of Detail**
 
-**Selection**: The term, group or bounded context a person is inspecting. Choosing a term brings its definition and **Neighbourhood** into reach, along with its **Timeline** when history is available.
+**Selection**: The term, **Relation**, group or bounded context a person is inspecting. Choosing a term brings its definition and **Neighbourhood** into reach, along with its **Timeline** when history is available. Choosing a Relation brings its **Sentence** into reach.
 - _Status_: proposed
 - _shows_: at most one **Neighbourhood** (Viewing)
 - _shows_: at most one **Timeline** (Viewing)
+- _shows_: at most one **Sentence** (Viewing)
 
 **Page View**: A **View** that presents the model as linked pages. Switching between the **Geographic Map View** and the Page View keeps the same **Selection**. A Group opens at its heading on the page for its Bounded Context.
 - _Status_: proposed

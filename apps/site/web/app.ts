@@ -320,7 +320,7 @@ function notFound(loaded: App, title: string, text: string): HTMLDivElement {
 
 function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
   const [kind, ...rest] = route.parts;
-  if (!kind || kind === "explore") return { view: exploreView(loaded, fromPage), title: "Geographic Map View" };
+  if (!kind || kind === "explore") return { view: exploreView(loaded, fromPage), title: "" };
   if (kind === "overview") return { view: overview(loaded), title: "Context Map" };
   if (kind === "context") {
     const context = loaded.ix.contextsById.get(rest[0]);
@@ -475,7 +475,8 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   main.replaceChildren(...alarms(), result.view ?? "");
   // The map waits for layout off the page. History can arrive before it is mounted.
   if (app.past !== pastAtStart) main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
-  document.title = `${result.title} · ${app.model.name} · Clarity`;
+  // The map is the model itself, so its page is named for the model alone.
+  document.title = [result.title, app.model.name, "Clarity"].filter(Boolean).join(" · ");
   chrome();
 
   const at = route.query.get("at");

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright";
-import type { Browser, BrowserContextOptions } from "playwright";
+import type { Browser, BrowserContextOptions, Locator, Page } from "playwright";
 import { EXAMPLE, ROOT, contextHash, openPage, scrollsSideways, startSite, termHash } from "./harness.ts";
 import type { RunningSite, Watched } from "./harness.ts";
 
@@ -35,6 +35,17 @@ async function eachKindOfPage(site: RunningSite, watched: Watched, each: (hash: 
   }
 }
 
+/** A control of the map, by the name it shows when pointed at. */
+const tipped = (scope: Page | Locator, name: string, _options?: { exact: boolean }): Locator =>
+  scope.locator(`[data-tip="${name}"]`);
+
+/** Choose an option of one of the map's pickers, as a person does: open its list, then take the option. */
+async function pick(page: Page, label: string, value: string): Promise<void> {
+  const picker = page.locator(`.picker[data-picker="${label}"]`);
+  await picker.locator(".picker-button").click();
+  await picker.locator(`[role="option"][data-value="${value}"]`).click();
+}
+
 for (const [name, dir] of [
   ["Clarity's own model", ROOT],
   ["the example model", EXAMPLE],
@@ -60,7 +71,7 @@ for (const [name, dir] of [
       withPage({}, async (watched) => {
         const { page } = watched;
         await watched.show("", ".explore .context-heading.central");
-        assert.equal(await page.title(), `Geographic Map View · ${site.model.name} · Clarity`);
+        assert.equal(await page.title(), `${site.model.name} · Clarity`);
         assert.equal(await page.locator(".context-heading.central").count(), site.model.contexts.length);
         assert.equal(await page.locator(".info-panel").isVisible(), false);
         const term = site.model.terms[0];
@@ -68,9 +79,9 @@ for (const [name, dir] of [
         await page.locator(".search-hits button").first().click();
         await page.locator(".explore-map .node.focus").waitFor();
         assert.equal(await page.locator(".info-body h1").first().textContent(), term.name);
-        await page.locator('[title="Review"]').click();
+        await page.locator('[data-tip="Review"]').click();
         assert.ok(await page.locator(".review-queue").isVisible());
-        await page.locator('[title="Details"]').click();
+        await page.locator('[data-tip="Details"]').click();
         assert.ok(await page.locator(".info-body .definition").isVisible());
       }));
 
@@ -80,13 +91,13 @@ for (const [name, dir] of [
         const context = site.model.contexts[0];
         await watched.show("#/explore?context=" + context.id, ".info-body h1");
         assert.equal(await page.locator(".info-body h1").first().textContent(), context.name);
-        await page.getByTitle("Collapse " + context.name + " context", { exact: true }).click();
+        await tipped(page, "Collapse " + context.name + " context", { exact: true }).click();
         await page.getByRole("slider", { name: "Map zoom" }).press("ArrowRight");
-        assert.ok(await page.getByTitle("Expand " + context.name + " context", { exact: true }).isVisible());
-        await page.getByTitle("Hide panel", { exact: true }).click();
-        await page.getByTitle("Map options", { exact: true }).click();
-        await page.getByLabel("Level of detail").selectOption("domain");
-        await page.getByTitle("Fit visible contexts", { exact: true }).click();
+        assert.ok(await tipped(page, "Expand " + context.name + " context", { exact: true }).isVisible());
+        await tipped(page, "Hide panel", { exact: true }).click();
+        await tipped(page, "Map options", { exact: true }).click();
+        await pick(page, "Level of detail", "domain");
+        await tipped(page, "Fit visible contexts", { exact: true }).click();
         await page.waitForFunction(
           (n) => document.querySelectorAll(".context-heading.central").length === n,
           site.model.contexts.length,
@@ -170,7 +181,7 @@ for (const [name, dir] of [
           const box = await heading.boundingBox();
           assert.ok(box && box.y >= 52 && box.y < 150);
           await toMap.click();
-          await page.locator(".area-details .group-title").waitFor();
+          await page.locator(".selection-heading .group-title").waitFor();
           assert.equal(await page.locator(".selection-heading h1").textContent(), "Transport Status");
 
           await page.locator(".info-body .locate-selected:visible").first().click();
@@ -178,7 +189,7 @@ for (const [name, dir] of [
           await page.locator("#main > .context").waitFor();
           assert.equal(new URL(page.url()).hash, "#/context/tracking");
           await toMap.click();
-          await page.locator(".area-details .context-title").waitFor();
+          await page.locator(".selection-heading .context-title").waitFor();
           assert.equal(await page.locator(".selection-heading h1").textContent(), "Tracking");
 
           await page.keyboard.press("Escape");
@@ -203,7 +214,7 @@ for (const [name, dir] of [
             assert.equal(await scrollsSideways(page), false);
             await page.getByRole("link", { name: "Geographic Map View", exact: true }).tap();
             await page.locator('.node.focus[data-node="tracking/misdirection-alert"]').waitFor();
-            await page.getByTitle("Browse model", { exact: true }).tap();
+            await tipped(page, "Browse model").tap();
             await page.getByRole("link", { name: "Page View", exact: true }).tap();
             await page.locator("#main > .term").waitFor();
             assert.equal(new URL(page.url()).hash, "#/term/tracking/misdirection-alert");
@@ -272,7 +283,7 @@ for (const [name, dir] of [
                   .evaluate((e) => getComputedStyle(e).stroke),
               );
             }
-            const mode = page.getByLabel("Level of detail");
+            const mode = { selectOption: (value: string) => pick(page, "Level of detail", value) };
             await mode.selectOption("groups");
             await view.locator(".group-heading.central").first().waitFor();
             assert.equal(await view.locator(".node").count(), 0);
@@ -285,10 +296,10 @@ for (const [name, dir] of [
               (n) => document.querySelectorAll(".context-heading.central").length === n,
               site.model.contexts.length,
             );
-            await page.getByTitle("Expand Tracking context").dispatchEvent("click");
+            await tipped(page, "Expand Tracking context").dispatchEvent("click");
             await view.locator(".model-context.expanded").waitFor();
             const position = await view.evaluate((el) => el.style.transform);
-            await page.getByTitle("Reset folds").click();
+            await tipped(page, "Reset folds").click();
             await view.locator(".model-context.expanded").waitFor({ state: "detached" });
             assert.equal(await view.evaluate((el) => el.style.transform), position);
             await mode.selectOption("terms");
@@ -298,7 +309,13 @@ for (const [name, dir] of [
             assert.ok((await view.locator(".node").count()) > 0);
             await checkContours();
             await mode.selectOption("auto");
-            await view.locator(".node").first().waitFor({ state: "detached" });
+            // Zoomed all the way out, only the group of the selected term stays unfolded.
+            const alert = site.model.terms.find((t) => t.id === "tracking/misdirection-alert")!;
+            await page.waitForFunction(
+              (kept) => document.querySelectorAll(".model-world .node").length === kept,
+              site.model.terms.filter((t) => t.context === alert.context && t.group === alert.group).length,
+            );
+            assert.ok(await view.locator(".node.focus").isVisible());
             await page.getByRole("button", { name: "Reset zoom to 100%" }).click();
             await view.locator(".node.focus").waitFor();
             await checkContours();
@@ -313,7 +330,7 @@ for (const [name, dir] of [
           const booking = page.locator('.context-border[data-border="booking"]');
           const relief = await terrain.evaluate((svg) => {
             const outlines = svg.querySelectorAll<SVGPathElement>(".plateau-edge");
-            const slopes = Array.from(svg.querySelectorAll<SVGPathElement>("path:not(.plateau-edge)"));
+            const slopes = Array.from(svg.querySelectorAll<SVGPathElement>("path:not(.plateau-edge, .contour)"));
             const a = outlines[0].getBBox(),
               b = outlines[1].getBBox();
             const gap = new DOMPoint((a.x + a.width + b.x) / 2, a.y + a.height / 2);
@@ -328,27 +345,33 @@ for (const [name, dir] of [
           const world = page.locator(".model-world");
           const originalCamera = await world.evaluate((el) => el.style.transform);
           const shape = await booking.getAttribute("d");
-          await page.getByTitle("Hide Booking on map").click();
+          await tipped(page, "Hide Booking on map").click();
           await page.locator('.model-context[data-context="booking"][inert]').waitFor({ state: "attached" });
           assert.equal(await booking.getAttribute("d"), shape);
           assert.equal(await world.evaluate((el) => el.style.transform), originalCamera);
-          assert.ok(await page.getByTitle("Show Booking on map").isVisible());
+          assert.ok(await tipped(page, "Show Booking on map").isVisible());
           await page.locator('.path-exit[aria-label*=" in Booking"]').first().waitFor({ state: "detached" });
-          await page.getByTitle("Map preferences", { exact: true }).click();
-          const style = page.getByLabel("Hidden contexts");
-          assert.equal(await style.inputValue(), "ghosts");
+          await tipped(page, "Map preferences", { exact: true }).click();
+          const style = { selectOption: (value: string) => pick(page, "Hidden contexts", value) };
+          assert.equal(
+            await page.locator('.picker[data-picker="Hidden contexts"]').getAttribute("data-value"),
+            "ghosts",
+          );
           await style.selectOption("remove");
           await booking.waitFor({ state: "detached" });
           assert.ok(
             await terrain.evaluate(
-              (svg, point) => Array.from(svg.querySelectorAll("path")).every((path) => !path.isPointInFill(point)),
+              (svg, point) =>
+                Array.from(svg.querySelectorAll<SVGPathElement>("path:not(.contour)")).every(
+                  (path) => !path.isPointInFill(point),
+                ),
               relief.centre,
             ),
           );
           await style.selectOption("ghosts");
           await booking.waitFor({ state: "attached" });
           assert.equal(await booking.getAttribute("d"), shape);
-          await page.getByTitle("Show Booking on map").click();
+          await tipped(page, "Show Booking on map").click();
           await page.locator('.model-context[data-context="booking"][inert]').waitFor({ state: "detached" });
           assert.ok((await terrain.innerHTML()) === original, "Restoring the context restores the same contours");
         }));
@@ -357,7 +380,8 @@ for (const [name, dir] of [
           const { page } = watched;
           await watched.show(reviewHash, ".node.focus");
           const result = await page.locator(".model-world").evaluate((world) => {
-            const contours = Array.from(world.querySelectorAll<SVGPathElement>(".map-terrain path"));
+            // Each slope is one closed shape. Its outline is drawn apart from it, in short lines.
+            const contours = Array.from(world.querySelectorAll<SVGPathElement>(".map-terrain path:not(.contour)"));
             const higher = contours.filter((path) => path.classList.contains("upland"));
             const division = world.querySelector<SVGPathElement>('[data-fold="tracking"] .division')!;
             // The horizontal boundary between Delivery and the two groups below it.
@@ -402,7 +426,7 @@ for (const [name, dir] of [
               return [rect.left + rect.width / 2, rect.top + rect.height / 2];
             });
           const position = await centre();
-          await page.getByTitle("Hide Tracking on map").click();
+          await tipped(page, "Hide Tracking on map").click();
           await page.locator(".info-panel").waitFor({ state: "hidden" });
           await routes.first().waitFor({ state: "detached" });
           assert.ok(await box.evaluate((el) => el.hasAttribute("inert")));
@@ -412,16 +436,16 @@ for (const [name, dir] of [
           assert.ok(await term.evaluate((el) => !el.closest("a") && getComputedStyle(el).pointerEvents === "none"));
           assert.ok(await page.locator('[data-layer="tracking"] .tree-name').isDisabled());
           assert.equal(await page.locator(".node.focus,.active-plot,.context-border.selected").count(), 0);
-          await page.getByTitle("Map preferences", { exact: true }).click();
+          await tipped(page, "Map preferences", { exact: true }).click();
           await page.getByLabel("Bundled Relations").uncheck();
-          await page.getByLabel("Level of detail").selectOption("groups");
+          await pick(page, "Level of detail", "groups");
           await term.waitFor({ state: "detached" });
           assert.deepEqual(await shapes(), original);
           assert.equal(await routes.count(), 0);
-          await page.getByLabel("Level of detail").selectOption("domain");
+          await pick(page, "Level of detail", "domain");
           await box.locator(".context-heading.central").waitFor();
           assert.equal(await routes.count(), 0);
-          await page.getByTitle("Show Tracking on map").click();
+          await tipped(page, "Show Tracking on map").click();
           await routes.first().waitFor({ state: "attached" });
           assert.ok(await box.evaluate((el) => !el.hasAttribute("inert")));
         }));
@@ -453,7 +477,7 @@ for (const [name, dir] of [
             assert.ok(Math.abs(s.x - first.x) < 0.1 && Math.abs(s.y - first.y) < 0.1);
           }
           const position = await view.evaluate((el) => el.style.transform);
-          await page.getByTitle("Expand panel to full screen", { exact: true }).click();
+          await tipped(page, "Expand panel to full screen", { exact: true }).click();
           await page.keyboard.press("Escape");
           await page.locator(".info-panel").waitFor({ state: "hidden" });
           await view.locator(".node.focus").waitFor({ state: "detached" });
@@ -466,11 +490,110 @@ for (const [name, dir] of [
               .count(),
             0,
           );
-          await page.getByTitle("View Expectations details").click();
+          await tipped(page, "View Expectations details").click();
           await page.locator(".area-details").waitFor();
           await page.keyboard.press("Escape");
           await page.locator(".info-panel").waitFor({ state: "hidden" });
           assert.equal(await view.locator(".terrace.selected").count(), 0);
+        }));
+      test("the panel opens the same way for a bounded context, a group, a term and a Relation", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          const heading = page.locator(".info-body > .selection-heading");
+          const parts = async (): Promise<string[]> => {
+            assert.equal(await page.locator(".info-body h1").count(), 1, "the name is given twice");
+            return heading.locator(":scope > *").evaluateAll((els) => els.map((el) => el.tagName));
+          };
+          const kind = heading.locator(".selection-kind > span");
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          assert.equal(await kind.textContent(), "Term");
+          const term = await parts();
+          await page.locator(".edge-label.selectable.direct").first().click();
+          await page.locator(".relation-details").waitFor();
+          assert.equal(await kind.textContent(), "Relation");
+          assert.deepEqual((await parts()).slice(0, 2), term.slice(0, 2));
+          await heading.locator(".locate-selected.in-context").first().click();
+          await page.locator(".info-body h1.context-title").waitFor();
+          assert.equal(await kind.textContent(), "Bounded context");
+          assert.deepEqual((await parts()).slice(0, 2), term.slice(0, 2));
+          await page.locator(".info-body button.area-row").first().click();
+          await page.locator(".info-body h1.group-title").waitFor();
+          assert.equal(await kind.textContent(), "Group");
+          assert.deepEqual((await parts()).slice(0, 2), term.slice(0, 2));
+          assert.equal(await heading.locator('.selection-top [data-tip="Copy link to selection"]').count(), 1);
+        }));
+      test("a Relation shows which way it runs, and moves that way while it is pointed at", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          // The head of each Relation that is not shared touches the Term it points at.
+          const heads = await page.locator(".edge.selectable:not(.bundle)").evaluateAll((edges) =>
+            edges.map((edge) => {
+              const head = edge.querySelector(".arrow")?.getBoundingClientRect();
+              const to = document
+                .querySelector(`.node[data-node="${CSS.escape(edge.dataset.to!)}"]`)
+                ?.getBoundingClientRect();
+              if (!head || !to) return false;
+              const gap = (a: number, b: number, c: number, d: number): number => Math.max(a - d, c - b, 0);
+              return gap(head.left, head.right, to.left, to.right) + gap(head.top, head.bottom, to.top, to.bottom) < 3;
+            }),
+          );
+          assert.ok(heads.length > 0 && heads.every(Boolean), JSON.stringify(heads));
+          assert.ok((await page.locator(".edge .edge-way").count()) > 0, "no path says which way it runs");
+          const edge = page.locator(".edge.selectable.direct:not(.bundle)").first();
+          assert.equal(await page.locator(".edge-flow").count(), 0);
+          await edge.locator(".edge-reach").hover({ force: true });
+          const flow = edge.locator(".edge-flow");
+          await flow.waitFor({ state: "attached" });
+          const offset = (): Promise<number> =>
+            flow.evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset));
+          const first = await offset();
+          await page.waitForTimeout(120);
+          assert.notEqual(await offset(), first, "the Relation does not move along its path");
+          await page.mouse.move(2, 2);
+          await flow.waitFor({ state: "detached" });
+        }));
+      test("a Relation is selected from its path or its label, and showing a panel keeps the camera", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          const world = page.locator(".model-world");
+          const camera = () => world.evaluate((el) => el.style.transform);
+          const position = await camera();
+          // The line that is pointed at is far wider than the line that is drawn.
+          const widths = await page
+            .locator(".edge.selectable.direct")
+            .first()
+            .evaluate((edge) => {
+              if (!(edge instanceof SVGGElement)) throw new Error("The Relation is not drawn");
+              const scale = edge.getBoundingClientRect().width / edge.getBBox().width;
+              const width = (path: string) =>
+                parseFloat(getComputedStyle(edge.querySelector(path)!).strokeWidth) * scale;
+              return { drawn: width("path:not(.path-casing, .edge-reach)"), reach: width(".edge-reach") };
+            });
+          assert.ok(widths.reach >= 12 && widths.reach > widths.drawn * 3, JSON.stringify(widths));
+          await page.locator(".edge-label.selectable.direct").first().click();
+          await page.locator(".relation-details .relation-sentence").waitFor();
+          assert.equal(await page.locator(".edge.chosen").count(), 1);
+          assert.match(await page.locator(".relation-details").innerText(), /Misdirection Alert/);
+          assert.equal(await camera(), position, "Selecting a Relation leaves the map where it is");
+          // Back and forward are with the rest of the navigation.
+          await tipped(page.locator(".explore-nav"), "Previous selection").click();
+          await page.locator(".relation-details").waitFor({ state: "detached" });
+          assert.equal(await page.locator(".info-body h1").first().textContent(), "Misdirection Alert");
+          const settled = await camera();
+          await tipped(page, "Hide panel", { exact: true }).click();
+          await tipped(page, "Collapse navigation", { exact: true }).click();
+          await tipped(page.locator(".panel-rail"), "Details").click();
+          assert.equal(await camera(), settled, "Showing and hiding panels keeps the camera");
+          // Only the Relations of the Selection, then none of them.
+          await pick(page, "Edges", "selected");
+          assert.ok(
+            (await page.locator(".edge.direct").first().isVisible()) &&
+              !(await page.locator(".highway").first().isVisible()),
+          );
+          await pick(page, "Edges", "none");
+          assert.equal(await page.locator(".edge:visible").count(), 0);
         }));
       test("terms and their paths converge on the group or context centre and spread back out", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
@@ -488,7 +611,7 @@ for (const [name, dir] of [
                 async (input) => {
                   const plot = document.querySelector(input.region)!.getBoundingClientRect();
                   document
-                    .querySelector<HTMLButtonElement>('.map-fold[title="' + input.action + " " + input.label + '"]')!
+                    .querySelector<HTMLButtonElement>('.map-fold[data-tip="' + input.action + " " + input.label + '"]')!
                     .click();
                   for (let frame = 0; frame < 100; frame++) {
                     await new Promise(requestAnimationFrame);
@@ -509,7 +632,8 @@ for (const [name, dir] of [
                           r.x + r.width / 2 - plot.x - plot.width / 2,
                           r.y + r.height / 2 - plot.y - plot.height / 2,
                         ),
-                        length: path.getTotalLength(),
+                        // A path is drawn out from one end, and taken back the same way.
+                        length: path.getTotalLength() - parseFloat(getComputedStyle(path).strokeDashoffset),
                       };
                     };
                     const start = sample(0);
@@ -524,9 +648,7 @@ for (const [name, dir] of [
               const [open, closed] = result;
               assert.ok(closed.distance < 2 && open.distance > 10, JSON.stringify(result));
               assert.ok(closed.length < 2 && open.length > 10, JSON.stringify(result));
-              await page
-                .getByTitle((action === "Collapse" ? "Expand " : "Collapse ") + label, { exact: true })
-                .waitFor();
+              await tipped(page, (action === "Collapse" ? "Expand " : "Collapse ") + label, { exact: true }).waitFor();
               assert.equal(await border.getAttribute("d"), outline);
             }
           }

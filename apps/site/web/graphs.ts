@@ -29,6 +29,8 @@ export interface GraphEdge {
   arrow: boolean;
   classes?: (string | null)[];
   title?: string;
+  /** The Relation the line draws: the id of the Term that states it, and its place among that Term's Relations. */
+  relation?: { term: string; index: number };
 }
 
 export interface Graph {
@@ -158,7 +160,7 @@ export function termGraph(
   const edges: GraphEdge[] = [];
   let missing = 0;
   for (const t of terms) {
-    for (const r of t.relations) {
+    for (const [index, r] of t.relations.entries()) {
       const target = r.target ? ix.termsById.get(r.target) : undefined;
       if (around && t.id !== around && target?.id !== around) continue;
       let to: string;
@@ -186,6 +188,7 @@ export function termGraph(
         arrow: true,
         classes: [r.type === "is-a" ? "dashed" : null, target ? null : "broken"],
         title: relationSentence(model, t, r),
+        relation: { term: t.id, index },
       });
     }
   }

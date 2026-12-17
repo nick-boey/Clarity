@@ -8,7 +8,7 @@ When an agent proposes a new term, start by asking where it belongs and which ex
 ## Try a review
 
 1. Open [Geographic Map View in Clarity’s model](/Clarity/examples/clarity/#/explore?term=exploration/geographic-map-view&panel=review). The proposed definition appears beside the term on the map. In a local project, run `clarity serve` and open **Review** at the top right.
-2. Read **Directly related**. Follow **Model Map** to see what the view shows. Hover over a term for a quick definition, or select it to examine its own connections. Use the back arrow in the panel to return.
+2. Read **Directly related**. Follow **Model Map** to see what the view shows. Hover over a term for a quick definition, or select it to examine its own connections. Use the back arrow beside the search box to return.
 3. Select the **Exploration** heading. Under **Connections**, open **Viewing** to see what it supplies. A path on the map represents a relation between terms. A context can also have a declared dependency without a path. The **Context Map** under **Map preferences** lists these dependencies and external systems.
 4. Choose a term and open **Timeline** in the bottom toolbar. Hover over a point for the change and date. Switch from **Term lifetime** to **Model history** to compare it with the rest of the model.
 
@@ -31,6 +31,7 @@ The [Clarity model](/Clarity/examples/clarity/) opens with every context folded.
 - Change the navigation depth to list groups or terms. Use the eye beside a context to grey it out and hide its relations. Its contents stay in place and cannot be selected. Use the eye again to restore it, or **Show all** to restore every context.
 - Under **Map preferences**, set **Hidden contexts** to **Ghosts** (the default) or **Remove** to clear them from the map completely.
 - **Bundled Relations** share a path between the same two bounded contexts. Each relation retains its own direction and endpoints.
-- Select a circular arrow at the edge of the map to see the connected terms beyond the screen. In **Map preferences** you can turn off **Bundled Relations**. The toolbar lets you show all relation labels or highlight changes.
+- Every relation runs from the term that states it to the term it points at. An arrowhead marks the term pointed at, and chevrons along the path point the same way. Point at a relation or select it and dashes move along its path in that direction. A path shared by relations that run both ways has an arrowhead at each end.
+- Select a circular arrow at the edge of the map to see the connected terms beyond the screen. In **Map preferences** you can turn off **Bundled Relations**. The toolbar lets you show all relations, only those of the selection or none, show all relation labels, or highlight changes. Select a relation's path or label to read it as a sentence in the panel, with where it is stated.
 
 [Inspect Exploration](/Clarity/examples/clarity/#/explore?context=exploration) for the terms that describe this interface.

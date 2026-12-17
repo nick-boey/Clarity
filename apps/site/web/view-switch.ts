@@ -45,13 +45,3 @@ export function viewSwitch(current: "map" | "page") {
   }
   return { control, link };
 }
-
-export function selectionHeading(name: string, style: string | null, href: string) {
-  const label = "Open " + name + " in Page View";
-  return h(
-    "div",
-    { class: "selection-heading" },
-    h("h1", { class: style }, name),
-    h("a", { class: "atlas-tool open-page", href, title: label, "aria-label": label }, icon("page")),
-  );
-}

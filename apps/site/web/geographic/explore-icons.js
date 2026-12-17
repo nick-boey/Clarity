@@ -32,6 +32,8 @@ const icons = {
   maximize: "M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6",
   restore: "M4 10h6V4 M14 4v6h6 M20 14h-6v6 M10 20v-6H4",
   target: "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 1v6 M12 17v6 M1 12h6 M17 12h6",
+  levels: "M3 6h18 M6 12h12 M9 18h6",
+  check: "M5 12l5 5 9-10",
   help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2q-2 1-2 3 M12 17h.01",
 };
 export function icon(name) {
@@ -58,7 +60,7 @@ export function tool(name, label, click, text) {
     {
       type: "button",
       class: "atlas-tool",
-      title: label,
+      "data-tip": label,
       "aria-label": label,
       onclick: click,
     },

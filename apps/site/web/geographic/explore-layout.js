@@ -1,6 +1,6 @@
 // Each group is laid out once. A context owns a fixed plot, including when it is closed.
 // Changing the selection, visibility, zoom or labels never reorders the plots.
-import { moveRegion } from "./explore-motion.ts";
+import { animated, flowEdge, isMoving, moveRegion } from "./explore-motion.ts";
 import { installPointers } from "./explore-pointers.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
@@ -25,6 +25,46 @@ const shift = (p, d) => ({
   y: p.y + d.y,
 });
 const pair = (a, b) => JSON.stringify([a, b]);
+// The arrowhead at the end of a path, as the points of a triangle.
+function head(points) {
+  const tip = points.at(-1);
+  const from = points.findLast((p) => Math.hypot(tip.x - p.x, tip.y - p.y) > 0.5) ?? tip;
+  const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
+  const at = (dx, dy) =>
+    `${tip.x + dx * Math.cos(angle) - dy * Math.sin(angle)},${tip.y + dx * Math.sin(angle) + dy * Math.cos(angle)}`;
+  return `${at(0, 0)} ${at(-12, -5.4)} ${at(-9.5, 0)} ${at(-12, 5.4)}`;
+}
+// Small chevrons along the straight stretches of a path, pointing the way its Relations run,
+// so the direction can be read where neither end is in sight.
+function waymarks(points, way, label, placed) {
+  const [gap, size, margin] = [230, 4.2, 34];
+  let d = "";
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = way > 0 ? [points[i - 1], points[i]] : [points[i], points[i - 1]];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < 2 * margin + 12) continue;
+    const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length];
+    const count = Math.max(1, Math.round((length - 2 * margin) / gap));
+    for (let n = 0; n < count; n++) {
+      const along = margin + ((length - 2 * margin) * (n + 0.5)) / count + size / 2;
+      const [x, y] = [a.x + ux * along, a.y + uy * along];
+      if (
+        label &&
+        x > label.x - 6 &&
+        x < label.x + label.width + 6 &&
+        y > label.y - 6 &&
+        y < label.y + label.height + 6
+      )
+        continue;
+      // Paths that run together would stack their chevrons, so the first to claim a spot keeps it.
+      if (placed.some((p) => Math.abs(p.x - x) < 20 && Math.abs(p.y - y) < 20)) continue;
+      placed.push({ x, y });
+      const wing = (side) => `${x - ux * size - uy * size * side},${y - uy * size + ux * size * side}`;
+      d += `M${wing(1)} L${x},${y} L${wing(-1)}`;
+    }
+  }
+  return d;
+}
 export const groupKey = pair;
 // The terrain and the dashed borders use exactly the same fixed divisions.
 // Extend lines at the perimeter past the irregular rim before clipping the dashes.
@@ -99,7 +139,7 @@ function heading(state, p, expanded, group) {
       "button",
       {
         class: [kind + "-toggle", "map-fold"],
-        title: label,
+        "data-tip": label,
         "aria-label": label,
         "aria-expanded": String(expanded),
         onclick: () => state.toggle(p.id, group?.name),
@@ -110,7 +150,7 @@ function heading(state, p, expanded, group) {
       "button",
       {
         class: kind + "-name",
-        title: "View " + name + " details",
+        "data-tip": "View " + name + " details",
         onclick: () => state.inspect(p.id, group?.name),
       },
       name,
@@ -291,7 +331,6 @@ export function exploreMap(app, panel, state) {
   const ready = geography(app);
   let terrainPlots = [];
   let version = 0;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const boxes = new Map();
   const centres = new Map();
   let visible = new Set();
@@ -312,7 +351,7 @@ export function exploreMap(app, panel, state) {
       for (const g of plot.groups) if (!g.name || !state.collapsed.has(groupKey(plot.id, g.name))) next.add(g.id);
     }
     const changes =
-      !reduced.matches && shell.isConnected && boxes.size && !terrainChanged
+      animated() && shell.isConnected && boxes.size && !terrainChanged
         ? foldChanges(plots, visible, next, centres)
         : new Map();
     for (const effect of leaving) effect.cancel();
@@ -536,6 +575,9 @@ export function exploreMap(app, panel, state) {
         to: reversed ? e.from : e.to,
         priority: direct ? 0 : link ? 1 : 2,
         title: e.title,
+        relation: e.relation,
+        // Whether this Relation points the other way from the path it shares.
+        back: Boolean(reversed),
       };
       if (existing) {
         existing.ends.push(ends);
@@ -600,6 +642,81 @@ export function exploreMap(app, panel, state) {
     }
     const layer = svg.querySelector(".edges");
     const edgeElements = Array.from(layer.querySelectorAll(".edge"));
+    // A line a pixel or two wide is hard to point at. Each Relation is pointed at and
+    // selected through an unseen, wider line along the same path, and through its label.
+    const drawn = routes.filter((e) => e.points.length > 1);
+    const captions = Array.from(svg.querySelectorAll(".edge-label"));
+    const nodes = new Map(Array.from(svg.querySelectorAll(".node"), (el) => [el.dataset.node, el]));
+    const placed = [];
+    const rank = (route) => Math.min(...route.ends.map((end) => end.priority));
+    const marks = new Map(
+      drawn
+        .toSorted((a, b) => rank(a) - rank(b))
+        .map((route) => {
+          const forward = route.ends.some((end) => !end.back),
+            backward = route.ends.some((end) => end.back);
+          const way = forward === backward ? 0 : forward ? 1 : -1;
+          return [route, { forward, backward, way, d: way ? waymarks(route.points, way, route.labelAt, placed) : "" }];
+        }),
+    );
+    for (const [index, route] of drawn.entries()) {
+      const edge = edgeElements[index];
+      const caption = route.labelAt ? captions.shift() : undefined;
+      const stated = route.ends.filter((end) => end.relation);
+      edge.relations = stated;
+      // A Relation runs from the Term that states it to the Term it points at. Paths that
+      // carry Relations one way only say which way; a path shared both ways has a head at each end.
+      const { forward, backward, way, d } = marks.get(route);
+      edge.querySelector(".arrow")?.remove();
+      if (forward) edge.append(s("polygon", { class: "arrow", points: head(route.points) }));
+      if (backward) edge.append(s("polygon", { class: "arrow", points: head(route.points.toReversed()) }));
+      edge.way = way;
+      if (d) edge.append(s("path", { class: "edge-way", d }));
+      if (!stated.length) continue;
+      const reach = edge.querySelector("path:not(.path-casing, .edge-way)").cloneNode(false);
+      reach.classList.add("edge-reach");
+      edge.append(reach);
+      const lit = [edge, caption, nodes.get(route.from), nodes.get(route.to)].filter(Boolean);
+      const light = (on) => {
+        svg.classList.toggle("has-hot", on);
+        for (const el of lit) el.classList.toggle("hot", on);
+        flowEdge(edge, on || edge.classList.contains("chosen"), edge.way);
+      };
+      // Lighting a Relation dims the rest of the map, which is costly to draw. A pointer that
+      // only crosses a path on its way elsewhere, or a map moving under a still pointer, lights nothing.
+      let resting;
+      const rest = (event) => {
+        clearTimeout(resting);
+        if (event.buttons) return;
+        resting = setTimeout(function settle() {
+          if (isMoving()) resting = setTimeout(settle, 160);
+          else if (edge.isConnected) light(true);
+        }, 70);
+      };
+      const leave = () => {
+        clearTimeout(resting);
+        if (edge.classList.contains("hot")) light(false);
+      };
+      const select = () => state.relate(stated);
+      for (const el of [edge, caption]) {
+        if (!el) continue;
+        el.classList.add("selectable");
+        el.addEventListener("pointerenter", rest);
+        el.addEventListener("pointerleave", leave);
+        el.addEventListener("pointerdown", leave);
+        el.addEventListener("click", select);
+      }
+      edge.setAttribute("tabindex", "0");
+      edge.setAttribute("role", "button");
+      edge.setAttribute("aria-label", "Relation: " + route.title.replaceAll("\n", " "));
+      edge.addEventListener("focus", () => light(true));
+      edge.addEventListener("blur", () => light(false));
+      edge.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        select();
+      });
+    }
     if (network) {
       const trunk = s("g", {
         class: "highways",
@@ -642,7 +759,7 @@ export function exploreMap(app, panel, state) {
     pointers(svg, routes, bounds, focus, edgeElements);
     panel.dataset.level = level;
     state.place(shell);
-    if (changes.size && !reduced.matches) moveRegion(shell, changes, true);
+    if (changes.size && animated()) moveRegion(shell, changes, true);
   }
   return (term) => {
     const task = paint(term);
