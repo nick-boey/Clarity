@@ -588,7 +588,7 @@ export function exploreMap(app, panel, state) {
     const routes = [...bundles.values()];
     scene.edges = routes;
     const svg = draw(scene);
-    svg.setAttribute("aria-label", "Relationships between terms");
+    svg.setAttribute("aria-label", "Relations between terms");
     svg.setAttribute("aria-describedby", description.id);
     description.textContent = scene.edges.map((e) => e.title).join(" ");
     for (const path of svg.querySelectorAll(".edge path")) {

@@ -1140,7 +1140,7 @@ export function exploreView(app, fromPage) {
   pressed(edges, true);
   const labels = h(
     "select",
-    { "aria-label": "Relationship labels" },
+    { "aria-label": "Relation labels" },
     h("option", { value: "focus" }, "Selected"),
     h("option", { value: "hover" }, "On hover"),
     h("option", { value: "all" }, "All"),

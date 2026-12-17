@@ -86,7 +86,7 @@ Clarity checks the singular name and adds the plural when it reads the sentence 
 
 ## Browse the model
 
-Run `npx clarity serve` and open `http://localhost:4600/`. Search for **Itinerary** in the navigation and select it. Open **Relationship details** to read the sentence. Edit either definition and save the file. The page reloads.
+Run `npx clarity serve` and open `http://localhost:4600/`. Search for **Itinerary** in the navigation and select it. Open **Relation details** to read the sentence. Edit either definition and save the file. The page reloads.
 
 ![The Routing glossary in the local site with an arrow from Itinerary to Leg](../../first-model.png)
 
