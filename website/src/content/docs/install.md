@@ -10,10 +10,6 @@ npm install --save-dev clarity-ddd
 npx clarity skills install
 ```
 
-:::note
-The first release isn’t on npm yet. Until it is, [make the package from source](#install-from-source).
-:::
-
 ## What you need
 
 - Node.js 22.18 or later.
@@ -94,7 +90,7 @@ npx clarity lint
 
 ## Check pull requests
 
-Once Clarity is in `package.json`, a workflow needs only `npm ci` and `npx clarity lint --github`. [Adopting Clarity](/Clarity/adopting/#check-pull-requests) has a workflow to copy. Until the first release is on npm, use the [workflow that fetches Clarity from source](https://github.com/nick-boey/Clarity/blob/main/docs/ci.md#until-the-first-release).
+Once Clarity is in `package.json`, a workflow needs only `npm ci` and `npx clarity lint --github`. [Adopting Clarity](/Clarity/adopting/#check-pull-requests) has a workflow to copy.
 
 ## Update
 

@@ -34,7 +34,6 @@ npx clarity --help          # every command
 
 The package is `clarity-ddd` and the command is `clarity`.
 To run it once without installing it: `npx clarity-ddd lint`.
-Until the first release is published, make the package from a checkout with `npm pack` and install the file it writes.
 
 `clarity init` writes a `GLOSSARY-MAP.md` and a first `GLOSSARY.md` with two example terms, both `proposed`.
 Give it a directory to put the glossary beside the code of a context: `npx clarity init src/booking`.
