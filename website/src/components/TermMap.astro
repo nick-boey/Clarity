@@ -72,9 +72,9 @@ const edges = nodes.slice(1).map((right, i) => {
       </g>
     </g>
   ))}
-  {nodes.map(({ id, x, y, width, href, label, title }) => (
+  {nodes.map(({ id, x, y, width, label, title }) => (
     <a
-      href={import.meta.env.BASE_URL + "examples/clarity/" + href}
+      href={import.meta.env.BASE_URL + "examples/clarity/#/explore?term=" + encodeURIComponent(id)}
       aria-label={label}
       class:list={["node", { focus: id === "model/domain-model" }]}
       transform={`translate(${x} ${y})`}

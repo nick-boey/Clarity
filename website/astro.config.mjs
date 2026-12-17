@@ -21,7 +21,7 @@ export default defineConfig({
       customCss: ["./src/styles/global.css", "./src/styles/home.css"],
       sidebar: [
         { label: "Start here", items: ["quick-start", "install", "first-model"] },
-        { label: "Guides", items: ["skills", "adopting", "history"] },
+        { label: "Guides", items: ["standard-view", "skills", "adopting", "history"] },
         { label: "Glossary format", items: ["format", "relations", "spec/glossary-format"] },
         { label: "Reference", items: ["commands", "findings", "spec/model", "spec/history", "spec/checks"] },
         {

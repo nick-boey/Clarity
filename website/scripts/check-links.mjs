@@ -43,6 +43,16 @@ function valid(url) {
   if (path.startsWith("examples/") && fragment.startsWith("/")) {
     if (["/", "/history", "/review", "/verbs"].includes(fragment)) return true;
     const model = JSON.parse(readFileSync(join(root, path, "model.json"), "utf8")).model;
+    if (fragment.startsWith("/explore?")) {
+      const query = new URLSearchParams(url.hash.split("?")[1]);
+      const context = model.contexts.find((c) => c.id === query.get("context"));
+      return (
+        (!query.has("term") || model.terms.some((t) => t.id === query.get("term"))) &&
+        (!query.has("context") || !!context) &&
+        (!query.get("group") || context?.groups.includes(query.get("group"))) &&
+        (!query.has("panel") || ["review", "term", "history"].includes(query.get("panel")))
+      );
+    }
     return (
       model.contexts.some((c) => fragment === "/context/" + c.id) ||
       model.terms.some((t) => fragment === "/term/" + t.id)
