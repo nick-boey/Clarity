@@ -33,7 +33,7 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - **Authoring → History** (customer-supplier): The Translator, which reads the files of each commit into a Revision.
 - **History → Viewing** (customer-supplier): Lineages and their Model Changes, which a View shows as a Timeline, and Revision Comparisons.
 - **Domain Modelling → Exploration** (published-language): Bounded Contexts, Groups, Terms and Relations give the Model Map its regions and paths.
-- **Viewing → Exploration** (customer-supplier): The Standard View presents the Review Queue, the Neighbourhood of a selected Term and its Timeline.
+- **Viewing → Exploration** (customer-supplier): The Geographic Map View presents the Review Queue, the Neighbourhood of a selected Term and its Timeline.
 - **Checking → Exploration** (customer-supplier): Findings identify the terms and contexts that need attention.
 - **History → Exploration** (customer-supplier): Model Changes supply the highlights and dated events for a selection.
 - **Domain Modelling → Stewardship** (customer-supplier): Terms and their Status, which a Domain Owner Confirms and an Agent may only Propose.

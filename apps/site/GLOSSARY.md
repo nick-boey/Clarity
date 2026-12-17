@@ -6,21 +6,24 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 
 ### Reading the model
 
-**Standard View**: Clarity’s map-first interface for people. The **Model Map** stays in place while a person reads a definition, works through the **Review Queue** or checks how a term has changed.
+**Geographic Map View**: A **View** that draws the **Model Map** as a landscape. Contour lines form plateaus around bounded contexts. **Bounded Context Boundaries** and **Group Boundaries** stay fixed as the reader folds regions or follows a proposal from the **Review Queue**.
 - _Status_: proposed
+- _Renamed from_: Standard View
 - _Is a_: **View** (Viewing)
 - _shows_: exactly one **Model Map**
+- _shows the_: **Bounded Context Boundaries**
+- _shows the_: **Group Boundaries**
+- _can show_: **Bundled Relations**
 - _shows_: exactly one **Review Queue** (Viewing)
 - _shows_: any number of **Finding** (Checking)
 - _shows_: any number of **Model Change** (History)
 
-**Model Map**: A spatial view of the model where each **Bounded Context** has a place, each **Group** divides that space and paths show **Relation**s between terms. Following a path takes the reader to the other term.
+**Model Map**: A spatial representation of terms, the **Group**s and **Bounded Context**s they belong to, and the **Relation**s between them. Following a path takes the reader to the other term.
 - _Status_: proposed
 - _shows_: any number of **Bounded Context** (Domain Modelling)
 - _shows_: any number of **Group** (Domain Modelling)
 - _shows_: any number of **Term** (Domain Modelling)
 - _shows_: any number of **Relation** (Domain Modelling)
-- _shows_: any number of **Bundled Route**
 - _has_: at most one **Selection**
 - _has_: exactly one **Level of Detail**
 
@@ -28,6 +31,14 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 - _Status_: proposed
 - _shows_: at most one **Neighbourhood** (Viewing)
 - _shows_: at most one **Timeline** (Viewing)
+
+### Reading the landscape
+
+**Bounded Context Boundaries**: The fixed outer outlines of the **Bounded Context**s on a **Geographic Map View**. Each outline encloses the space where that context’s terms have their meaning. It stays in place when the context folds.
+- _Status_: proposed
+
+**Group Boundaries**: The fixed internal divisions between **Group**s in one **Bounded Context**. They separate related sets of terms that share the same context. Where a group reaches the edge of its context, it shares that outer boundary.
+- _Status_: proposed
 
 ### Managing detail
 
@@ -38,12 +49,14 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 **Fold**: A choice to show a group or bounded context by its name in the space its terms occupy. Its connections meet at the centre until it opens again.
 - _Status_: proposed
 
-**Bundled Route**: A shared stretch of path for **Relation**s crossing between the same pair of bounded contexts. Each relation keeps its own endpoints and direction.
+**Bundled Relations**: A display state in which **Relation**s between the same pair of bounded contexts share a path between the two boundaries. Each **Relation** keeps its own source term, target term and direction.
 - _Status_: proposed
-- _shows_: one or more **Relation** (Domain Modelling)
+- _Renamed from_: Bundled Route
+- _Kind_: state
+- _group_: one or more **Relation** (Domain Modelling)
 
 ## Design decision
 
-Use the Standard View for the local Site and published examples. Start with the whole model or follow a link straight to a proposal. Keep the definition and the map together so a reader can check the meaning of a change before deciding on it.
+The local Site and published examples currently open in the Geographic Map View. Other map views and tree views can present the same model. No one view has priority in the language of the model. Start with the whole model or follow a link straight to a proposal. Keep the definition and the map together so a reader can check the meaning of a change before deciding on it.
 
 The Model Map traces actual term relations. The Context Map records declared dependencies, integration patterns and external systems. Inspect a bounded context to read those declarations even when no term relation crosses its boundary.
