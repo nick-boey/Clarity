@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright";
-import type { Browser, BrowserContextOptions } from "playwright";
+import type { Browser, BrowserContextOptions, Page } from "playwright";
 import { EXAMPLE, ROOT, contextHash, openPage, scrollsSideways, startSite, termHash } from "./harness.ts";
 import type { RunningSite, Watched } from "./harness.ts";
 
@@ -33,6 +33,13 @@ async function eachKindOfPage(site: RunningSite, watched: Watched, each: (hash: 
     await watched.show(hash, selector);
     await each(hash);
   }
+}
+
+/** Choose an option of one of the map's pickers, as a person does: open its list, then take the option. */
+async function pick(page: Page, label: string, value: string): Promise<void> {
+  const picker = page.locator(`.picker[data-picker="${label}"]`);
+  await picker.locator(".picker-button").click();
+  await picker.locator(`[role="option"][data-value="${value}"]`).click();
 }
 
 for (const [name, dir] of [
@@ -85,7 +92,7 @@ for (const [name, dir] of [
         assert.ok(await page.getByTitle("Expand " + context.name + " context", { exact: true }).isVisible());
         await page.getByTitle("Hide panel", { exact: true }).click();
         await page.getByTitle("Map options", { exact: true }).click();
-        await page.getByLabel("Level of detail").selectOption("domain");
+        await pick(page, "Level of detail", "domain");
         await page.getByTitle("Fit visible contexts", { exact: true }).click();
         await page.waitForFunction(
           (n) => document.querySelectorAll(".context-heading.central").length === n,
@@ -171,7 +178,7 @@ for (const [name, dir] of [
                   .evaluate((e) => getComputedStyle(e).stroke),
               );
             }
-            const mode = page.getByLabel("Level of detail");
+            const mode = { selectOption: (value: string) => pick(page, "Level of detail", value) };
             await mode.selectOption("groups");
             await view.locator(".group-heading.central").first().waitFor();
             assert.equal(await view.locator(".node").count(), 0);
@@ -197,7 +204,13 @@ for (const [name, dir] of [
             assert.ok((await view.locator(".node").count()) > 0);
             await checkContours();
             await mode.selectOption("auto");
-            await view.locator(".node").first().waitFor({ state: "detached" });
+            // Zoomed all the way out, only the group of the selected term stays unfolded.
+            const alert = site.model.terms.find((t) => t.id === "tracking/misdirection-alert")!;
+            await page.waitForFunction(
+              (kept) => document.querySelectorAll(".model-world .node").length === kept,
+              site.model.terms.filter((t) => t.context === alert.context && t.group === alert.group).length,
+            );
+            assert.ok(await view.locator(".node.focus").isVisible());
             await page.getByRole("button", { name: "Reset zoom to 100%" }).click();
             await view.locator(".node.focus").waitFor();
             await checkContours();
@@ -212,7 +225,7 @@ for (const [name, dir] of [
           const booking = page.locator('.context-border[data-border="booking"]');
           const relief = await terrain.evaluate((svg) => {
             const outlines = svg.querySelectorAll<SVGPathElement>(".plateau-edge");
-            const slopes = Array.from(svg.querySelectorAll<SVGPathElement>("path:not(.plateau-edge)"));
+            const slopes = Array.from(svg.querySelectorAll<SVGPathElement>("path:not(.plateau-edge, .contour)"));
             const a = outlines[0].getBBox(),
               b = outlines[1].getBBox();
             const gap = new DOMPoint((a.x + a.width + b.x) / 2, a.y + a.height / 2);
@@ -234,13 +247,19 @@ for (const [name, dir] of [
           assert.ok(await page.getByTitle("Show Booking on map").isVisible());
           await page.locator('.path-exit[aria-label*=" in Booking"]').first().waitFor({ state: "detached" });
           await page.getByTitle("Map preferences", { exact: true }).click();
-          const style = page.getByLabel("Hidden contexts");
-          assert.equal(await style.inputValue(), "ghosts");
+          const style = { selectOption: (value: string) => pick(page, "Hidden contexts", value) };
+          assert.equal(
+            await page.locator('.picker[data-picker="Hidden contexts"]').getAttribute("data-value"),
+            "ghosts",
+          );
           await style.selectOption("remove");
           await booking.waitFor({ state: "detached" });
           assert.ok(
             await terrain.evaluate(
-              (svg, point) => Array.from(svg.querySelectorAll("path")).every((path) => !path.isPointInFill(point)),
+              (svg, point) =>
+                Array.from(svg.querySelectorAll<SVGPathElement>("path:not(.contour)")).every(
+                  (path) => !path.isPointInFill(point),
+                ),
               relief.centre,
             ),
           );
@@ -256,7 +275,8 @@ for (const [name, dir] of [
           const { page } = watched;
           await watched.show(reviewHash, ".node.focus");
           const result = await page.locator(".model-world").evaluate((world) => {
-            const contours = Array.from(world.querySelectorAll<SVGPathElement>(".map-terrain path"));
+            // Each slope is one closed shape. Its outline is drawn apart from it, in short lines.
+            const contours = Array.from(world.querySelectorAll<SVGPathElement>(".map-terrain path:not(.contour)"));
             const higher = contours.filter((path) => path.classList.contains("upland"));
             const division = world.querySelector<SVGPathElement>('[data-fold="tracking"] .division')!;
             // The horizontal boundary between Delivery and the two groups below it.
@@ -313,11 +333,11 @@ for (const [name, dir] of [
           assert.equal(await page.locator(".node.focus,.active-plot,.context-border.selected").count(), 0);
           await page.getByTitle("Map preferences", { exact: true }).click();
           await page.getByLabel("Bundled Relations").uncheck();
-          await page.getByLabel("Level of detail").selectOption("groups");
+          await pick(page, "Level of detail", "groups");
           await term.waitFor({ state: "detached" });
           assert.deepEqual(await shapes(), original);
           assert.equal(await routes.count(), 0);
-          await page.getByLabel("Level of detail").selectOption("domain");
+          await pick(page, "Level of detail", "domain");
           await box.locator(".context-heading.central").waitFor();
           assert.equal(await routes.count(), 0);
           await page.getByTitle("Show Tracking on map").click();
@@ -371,6 +391,48 @@ for (const [name, dir] of [
           await page.locator(".info-panel").waitFor({ state: "hidden" });
           assert.equal(await view.locator(".terrace.selected").count(), 0);
         }));
+      test("a Relation is selected from its path or its label, and showing a panel keeps the camera", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          const world = page.locator(".model-world");
+          const camera = () => world.evaluate((el) => el.style.transform);
+          const position = await camera();
+          // The line that is pointed at is far wider than the line that is drawn.
+          const widths = await page
+            .locator(".edge.selectable.direct")
+            .first()
+            .evaluate((edge) => {
+              if (!(edge instanceof SVGGElement)) throw new Error("The Relation is not drawn");
+              const scale = edge.getBoundingClientRect().width / edge.getBBox().width;
+              const width = (path: string) =>
+                parseFloat(getComputedStyle(edge.querySelector(path)!).strokeWidth) * scale;
+              return { drawn: width("path:not(.path-casing, .edge-reach)"), reach: width(".edge-reach") };
+            });
+          assert.ok(widths.reach >= 12 && widths.reach > widths.drawn * 3, JSON.stringify(widths));
+          await page.locator(".edge-label.selectable.direct").first().click();
+          await page.locator(".relation-details .relation-sentence").waitFor();
+          assert.equal(await page.locator(".edge.chosen").count(), 1);
+          assert.match(await page.locator(".relation-details").innerText(), /Misdirection Alert/);
+          assert.equal(await camera(), position, "Selecting a Relation leaves the map where it is");
+          // Back and forward are with the rest of the navigation.
+          await page.locator(".explore-nav").getByTitle("Previous selection").click();
+          await page.locator(".relation-details").waitFor({ state: "detached" });
+          assert.equal(await page.locator(".info-body h1").first().textContent(), "Misdirection Alert");
+          const settled = await camera();
+          await page.getByTitle("Hide panel", { exact: true }).click();
+          await page.getByTitle("Collapse navigation", { exact: true }).click();
+          await page.locator(".panel-rail").getByTitle("Details").click();
+          assert.equal(await camera(), settled, "Showing and hiding panels keeps the camera");
+          // Only the Relations of the Selection, then none of them.
+          await pick(page, "Edges", "selected");
+          assert.ok(
+            (await page.locator(".edge.direct").first().isVisible()) &&
+              !(await page.locator(".highway").first().isVisible()),
+          );
+          await pick(page, "Edges", "none");
+          assert.equal(await page.locator(".edge:visible").count(), 0);
+        }));
       test("terms and their paths converge on the group or context centre and spread back out", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
           const { page } = watched;
@@ -408,7 +470,8 @@ for (const [name, dir] of [
                           r.x + r.width / 2 - plot.x - plot.width / 2,
                           r.y + r.height / 2 - plot.y - plot.height / 2,
                         ),
-                        length: path.getTotalLength(),
+                        // A path is drawn out from one end, and taken back the same way.
+                        length: path.getTotalLength() - parseFloat(getComputedStyle(path).strokeDashoffset),
                       };
                     };
                     const start = sample(0);

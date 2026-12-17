@@ -536,6 +536,7 @@ export function exploreMap(app, panel, state) {
         to: reversed ? e.from : e.to,
         priority: direct ? 0 : link ? 1 : 2,
         title: e.title,
+        relation: e.relation,
       };
       if (existing) {
         existing.ends.push(ends);
@@ -600,6 +601,44 @@ export function exploreMap(app, panel, state) {
     }
     const layer = svg.querySelector(".edges");
     const edgeElements = Array.from(layer.querySelectorAll(".edge"));
+    // A line a pixel or two wide is hard to point at. Each Relation is pointed at and
+    // selected through an unseen, wider line along the same path, and through its label.
+    const drawn = routes.filter((e) => e.points.length > 1);
+    const captions = Array.from(svg.querySelectorAll(".edge-label"));
+    const nodes = new Map(Array.from(svg.querySelectorAll(".node"), (el) => [el.dataset.node, el]));
+    for (const [index, route] of drawn.entries()) {
+      const edge = edgeElements[index];
+      const caption = route.labelAt ? captions.shift() : undefined;
+      const stated = route.ends.filter((end) => end.relation);
+      edge.relations = stated;
+      if (!stated.length) continue;
+      const reach = edge.querySelector("path:not(.path-casing)").cloneNode(false);
+      reach.classList.add("edge-reach");
+      edge.append(reach);
+      const lit = [edge, caption, nodes.get(route.from), nodes.get(route.to)].filter(Boolean);
+      const light = (on) => {
+        svg.classList.toggle("has-hot", on);
+        for (const el of lit) el.classList.toggle("hot", on);
+      };
+      const select = () => state.relate(stated);
+      for (const el of [edge, caption]) {
+        if (!el) continue;
+        el.classList.add("selectable");
+        el.addEventListener("pointerenter", () => light(true));
+        el.addEventListener("pointerleave", () => light(false));
+        el.addEventListener("click", select);
+      }
+      edge.setAttribute("tabindex", "0");
+      edge.setAttribute("role", "button");
+      edge.setAttribute("aria-label", "Relation: " + route.title.replaceAll("\n", " "));
+      edge.addEventListener("focus", () => light(true));
+      edge.addEventListener("blur", () => light(false));
+      edge.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        select();
+      });
+    }
     if (network) {
       const trunk = s("g", {
         class: "highways",

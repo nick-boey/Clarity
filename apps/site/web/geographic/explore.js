@@ -9,10 +9,12 @@ import { changeKind, changesByTerm, impact } from "./explore-changes.js";
 import { changeLine } from "../changes.ts";
 import { termHref } from "../graphs.ts";
 import { prose, sourceRef, replacement } from "../ui.ts";
-import { proposalBody, termView } from "./reading.js";
+import { proposalBody, relationDetails, termView } from "./reading.js";
 import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
 import { mapCamera } from "./explore-camera.js";
+import { picker } from "./explore-picker.js";
+import { traceEdge } from "./explore-motion.ts";
 const panes = {
   review: "Review",
   term: "Details",
@@ -83,20 +85,16 @@ export function exploreView(app) {
         ? "review"
         : "term";
   let focused = query.get("focus") !== "0" && (pane === "review" || query.get("focus") === "1");
-  const mode = h(
-    "select",
-    { "aria-label": "Level of detail", title: "Level of detail" },
-    h("option", { value: "auto" }, "Auto"),
-    h("option", { value: "domain" }, "Domain"),
-    h("option", { value: "groups" }, "Group"),
-    h("option", { value: "terms" }, "Terms"),
-  );
-  const hiddenStyle = h(
-    "select",
-    { "aria-label": "Hidden contexts" },
-    h("option", { value: "ghosts" }, "Ghosts"),
-    h("option", { value: "remove" }, "Remove"),
-  );
+  const mode = picker("levels", "Level of detail", [
+    { value: "auto", text: "Auto" },
+    { value: "domain", text: "Domain" },
+    { value: "groups", text: "Group" },
+    { value: "terms", text: "Terms" },
+  ]);
+  const hiddenStyle = picker(null, "Hidden contexts", [
+    { value: "ghosts", text: "Ghosts" },
+    { value: "remove", text: "Remove" },
+  ]);
   const hiddenStyleKey = "clarity:hidden-style:" + model.name;
   try {
     if (sessionStorage.getItem(hiddenStyleKey) === "remove") hiddenStyle.value = "remove";
@@ -110,6 +108,8 @@ export function exploreView(app) {
   const automatic = () => mode.value === "auto";
   let manualScale;
   let area;
+  // The Relations of the path a person selected, when the Selection is a Relation.
+  let related;
   const currentTerm = () => (area ? undefined : selected);
   const trail = selected
     ? [
@@ -216,7 +216,10 @@ export function exploreView(app) {
   root.append(map, nav, inspector, bar, noLayers);
   inspector.append(rail, info);
   info.hidden = whole;
-  const timeline = mapTimeline(app, root, camera.refit);
+  // Showing or hiding a panel leaves the map where the reader put it. On a small
+  // screen a panel covers most of the map, so the Selection is brought back into view.
+  const settle = () => (mobile.compact() ? camera.refit() : camera.stay());
+  const timeline = mapTimeline(app, root, settle);
   bar.append(timeline.strip, controls);
   const open = new Set(active ? [active] : []);
   const hidden = new Set();
@@ -242,6 +245,7 @@ export function exploreView(app) {
         },
         false,
       ),
+    relate,
     place(world) {
       decorate();
       return camera.place(world);
@@ -276,7 +280,18 @@ export function exploreView(app) {
       for (const c of model.contexts) if (level !== "groups" || c.groups.length) open.add(c.id);
     }
     setGroupsCollapsed(level === "groups");
+    if (automatic()) keepSelection();
     redraw("keep");
+  }
+  // However far out the map is, the term or group a person selected stays unfolded.
+  function keepSelection() {
+    const kept = area?.group ? area : !area && selected ? { context: selected.context, group: selected.group } : null;
+    if (!kept || hidden.has(kept.context)) return;
+    if (!open.has(kept.context))
+      for (const name of ix.contextsById.get(kept.context).groups)
+        workspace.collapsed.add(groupKey(kept.context, name));
+    open.add(kept.context);
+    if (kept.group) workspace.collapsed.delete(groupKey(kept.context, kept.group));
   }
   mode.addEventListener("change", applyLevel);
   const resetLevel = tool("reset", "Reset folds", applyLevel);
@@ -307,10 +322,12 @@ export function exploreView(app) {
         }
         if (level !== "groups") setGroupsCollapsed(false);
       }
-    } else if (level === "domain") open.clear();
-    else if (level === "groups") {
-      for (const c of model.contexts) if (!c.groups.length) open.delete(c.id);
+    } else {
+      // Zooming out folds everything except what the reader selected.
+      if (level === "domain") open.clear();
+      else for (const c of model.contexts) if (!c.groups.length) open.delete(c.id);
       setGroupsCollapsed(true);
+      keepSelection();
     }
     workspace.level = level;
     redraw("keep");
@@ -325,10 +342,16 @@ export function exploreView(app) {
   });
   const tree = h("div", { class: "context-tree" });
   const levels = navigationLevels(model, expandedNav, tree, currentTerm, visit, drawNav, query.get("nav"));
+  // Going back and forward through what has been selected belongs with the rest of the navigation.
+  const back = tool("back", "Previous term", () => navigate(-1));
+  const forward = tool("forward", "Next term", () => navigate(1));
+  back.classList.add("history-step");
+  forward.classList.add("history-step");
+  back.disabled = forward.disabled = true;
   const collapseNav = tool("nav", "Collapse navigation", () => {
     const closed = nav.classList.toggle("folded");
     rename(collapseNav, closed ? "Show navigation" : "Collapse navigation");
-    camera.fit("all");
+    settle();
   });
   nav.append(
     h(
@@ -338,7 +361,13 @@ export function exploreView(app) {
       h("h1", {}, model.name),
       collapseNav,
     ),
-    h("label", { class: "find-box" }, icon("search"), search, h("kbd", {}, "/")),
+    h(
+      "div",
+      { class: "nav-steps" },
+      back,
+      forward,
+      h("label", { class: "find-box" }, icon("search"), search, h("kbd", {}, "/")),
+    ),
     levels.control,
     tree,
   );
@@ -517,6 +546,8 @@ export function exploreView(app) {
     root.dispatchEvent(new Event("dismisspreview"));
     if (hidden.has(active)) active = group = undefined;
     if (hidden.has(review?.term?.context)) review = undefined;
+    if (related?.some((r) => hidden.has(r.term.context) || hidden.has(r.relation.target?.split("/")[0])))
+      related = undefined;
     if (hidden.has(area?.context ?? selected?.context)) {
       selected = area = undefined;
       if (pane === "term") info.hidden = true;
@@ -539,8 +570,35 @@ export function exploreView(app) {
       true,
     );
   }
+  // Selecting a Relation leaves the map as it is: only the path is marked and the details change.
+  function relate(ends, record = true) {
+    const relations = ends
+      .map(({ relation }) => {
+        const term = ix.termsById.get(relation.term);
+        return term?.relations[relation.index] && { term, relation: term.relations[relation.index] };
+      })
+      .filter(Boolean);
+    if (!relations.length) return;
+    mobile.close();
+    if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
+    const same = (a, b) => a.term === b.term && a.relation === b.relation;
+    if (record && !(related?.length === relations.length && related.every((r, i) => same(r, relations[i])))) {
+      trail.splice(++cursor, trail.length, {
+        term: selected,
+        area,
+        related: ends,
+        review: false,
+        category,
+      });
+    }
+    related = relations;
+    pane = "term";
+    info.hidden = false;
+    drawInfo();
+  }
   function inspect(next, fit, record = true) {
     if (hidden.has(next.context) || !ix.contextsById.has(next.context)) return;
+    related = undefined;
     mobile.close();
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
     if (record && (next.context !== area?.context || next.group !== area?.group)) {
@@ -651,6 +709,15 @@ export function exploreView(app) {
         );
       }
     }
+    for (const edge of map.querySelectorAll(".edge.selectable")) {
+      const chosen =
+        !!related &&
+        edge.relations.some((end) =>
+          related.some((r) => r.term.id === end.relation.term && r.term.relations[end.relation.index] === r.relation),
+        );
+      edge.classList.toggle("chosen", chosen);
+      edge.setAttribute("aria-pressed", String(chosen));
+    }
     for (const border of map.querySelectorAll(".group-border")) {
       border.classList.toggle(
         "selected",
@@ -688,6 +755,7 @@ export function exploreView(app) {
   }
   function choose(term, reviewing = false, record = true) {
     if (hidden.has(term.context)) return;
+    related = undefined;
     mobile.close();
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
     if (
@@ -695,6 +763,7 @@ export function exploreView(app) {
       (area ||
         trail[cursor]?.term !== term ||
         reviewing !== trail[cursor]?.review ||
+        trail[cursor]?.related ||
         (reviewing && trail[cursor]?.category !== category))
     ) {
       trail.splice(++cursor, trail.length, {
@@ -725,22 +794,15 @@ export function exploreView(app) {
   }
   function drawReview() {
     if (!lists.size) return h("p", {}, "Nothing is waiting for review.");
-    const picker = h(
-      "select",
-      { "aria-label": "Review category" },
-      [...lists].map(([key, items]) =>
-        h(
-          "option",
-          {
-            value: key,
-            selected: category === key,
-          },
-          key + " (" + items.length + ")",
-        ),
-      ),
+    const categories = picker(
+      null,
+      "Review category",
+      [...lists].map(([key, items]) => ({ value: key, text: key + " (" + items.length + ")" })),
+      category,
     );
-    picker.addEventListener("change", () => {
-      category = picker.value;
+    categories.classList.add("category-picker");
+    categories.addEventListener("change", () => {
+      category = categories.value;
       if (category === "Working copy") {
         highlight = workspace.changes = true;
         pressed(changes, true);
@@ -757,7 +819,7 @@ export function exploreView(app) {
       }
     });
     return frag(
-      h("label", { class: "category-picker" }, picker, icon("down")),
+      categories,
       h(
         "div",
         { class: "review-queue" },
@@ -862,14 +924,13 @@ export function exploreView(app) {
       nav.inert = map.inert = bar.inert = full;
       root.dispatchEvent(new Event("dismisspreview"));
       if (mobile.compact()) info.querySelector(".info-body")?.scrollTo(0, 0);
-      if (!full) camera.refit();
+      if (!full) settle();
     });
     const close = tool("close", "Hide panel", () => {
       if (root.classList.contains("maximized")) grow.click();
       info.hidden = true;
       drawRail();
-      if (mobile.compact()) camera.refit();
-      else camera.fit("all");
+      settle();
     });
     inspector.dataset.pane = pane;
     const parentId = area?.context ?? selected?.context;
@@ -888,17 +949,15 @@ export function exploreView(app) {
     let content;
     if (pane === "review") content = drawReview();
     else if (pane === "history") content = historyView(app);
+    else if (related) content = relationDetails(app, related);
     else if (area) content = frag(area.group ? locateContext() : null, areaDetails(app, area, visit));
     else
       content = selected
         ? frag(locateContext(), termView(app, selected.id), impact(app, selected, selected === linked))
         : h("p", {}, "Select a term on the map.");
-    const back = tool("back", area || trail[cursor - 1]?.area ? "Previous selection" : "Previous term", () =>
-      navigate(-1),
-    );
-    const forward = tool("forward", area || trail[cursor + 1]?.area ? "Next selection" : "Next term", () =>
-      navigate(1),
-    );
+    const other = (step) => trail[cursor + step]?.area || trail[cursor + step]?.related;
+    rename(back, area || related || other(-1) ? "Previous selection" : "Previous term");
+    rename(forward, area || related || other(1) ? "Next selection" : "Next term");
     back.disabled = !trail[nextIndex(-1)];
     forward.disabled = !trail[nextIndex(1)];
     const link = tool("link", "Copy link to selection", () => void copySelection());
@@ -922,11 +981,9 @@ export function exploreView(app) {
       h(
         "div",
         { class: "inspect-actions" },
-        back,
-        forward,
         queue,
         phoneLocate,
-        h("span", {}, area ? "" : (selected?.name ?? "")),
+        h("span", {}, related ? "Relation" : area ? "" : (selected?.name ?? "")),
         link,
       ),
       content,
@@ -968,6 +1025,13 @@ export function exploreView(app) {
     const item = trail[next];
     if (!item) return;
     cursor = next;
+    if (item.related) {
+      // Show the place the Relation was selected from, then the Relation itself.
+      if (item.area) inspect(item.area, true, false);
+      else if (item.term) choose(item.term, false, false);
+      relate(item.related, false);
+      return;
+    }
     if (item.area) {
       inspect(item.area, true, false);
       return;
@@ -1045,7 +1109,7 @@ export function exploreView(app) {
           if (id === "review" && review?.term && !hidden.has(review.term.context)) choose(review.term, true);
           else {
             drawInfo();
-            if (closed) camera.refit();
+            if (closed) settle();
           }
         });
         if (pane === id) button.classList.add("last-pane");
@@ -1119,25 +1183,38 @@ export function exploreView(app) {
     decorate();
     camera.fit("all");
   });
-  const edges = tool(
-    "edges",
-    "Edges",
-    () => {
-      const off = map.classList.toggle("edges-off");
-      pressed(edges, !off);
-      labels.disabled = off;
-    },
-    "Edges",
-  );
-  pressed(edges, true);
-  const labels = h(
-    "select",
-    { "aria-label": "Relationship labels" },
-    h("option", { value: "focus" }, "Selected"),
-    h("option", { value: "hover" }, "On hover"),
-    h("option", { value: "all" }, "All"),
-    h("option", { value: "none" }, "None"),
-  );
+  const labels = picker("labels", "Edge labels", [
+    { value: "focus", text: "Selected" },
+    { value: "hover", text: "On hover" },
+    { value: "all", text: "All" },
+    { value: "none", text: "None" },
+  ]);
+  // Which Relations are drawn: all of them, those of the Selection, or none.
+  const edges = picker("edges", "Edges", [
+    { value: "all", text: "All" },
+    { value: "selected", text: "Selected" },
+    { value: "none", text: "None" },
+  ]);
+  let edgesShown = "all";
+  edges.addEventListener("change", () => {
+    // Relations that come into view are drawn along their paths.
+    const fresh =
+      edges.value === "none"
+        ? null
+        : edgesShown === "none"
+          ? edges.value === "all"
+            ? ".edge"
+            : ".edge:is(.direct, .area-route)"
+          : edges.value === "all"
+            ? ".edge:not(.direct, .area-route)"
+            : null;
+    if (fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      for (const edge of map.querySelectorAll(fresh)) traceEdge(edge, true);
+    edgesShown = edges.value;
+    map.classList.toggle("edges-off", edges.value === "none");
+    map.classList.toggle("edges-selected", edges.value === "selected");
+    labels.disabled = edges.value === "none";
+  });
   labels.addEventListener("change", () => {
     const value = labels.value;
     if (value !== "focus" && value !== "all" && value !== "hover" && value !== "none") return;
@@ -1147,28 +1224,18 @@ export function exploreView(app) {
     if ((previous === "hover" || previous === "all") && (value === "hover" || value === "all")) return;
     redraw("keep");
   });
-  const changes = tool(
-    "changes",
-    "Changes",
-    () => {
-      highlight = workspace.changes = !highlight;
-      pressed(changes, highlight);
-      decorate();
-      redraw("keep");
-    },
-    "Changes",
-  );
+  const changes = tool("changes", "Changes", () => {
+    highlight = workspace.changes = !highlight;
+    pressed(changes, highlight);
+    decorate();
+    redraw("keep");
+  });
   pressed(changes, highlight);
-  const focusMode = tool(
-    "focus",
-    "Focus",
-    () => {
-      focused = !focused;
-      pressed(focusMode, focused);
-      decorate();
-    },
-    "Focus",
-  );
+  const focusMode = tool("focus", "Focus", () => {
+    focused = !focused;
+    pressed(focusMode, focused);
+    decorate();
+  });
   pressed(focusMode, focused);
   const miniSetting = h("input", {
     type: "checkbox",
@@ -1197,7 +1264,7 @@ export function exploreView(app) {
     h("label", {}, miniSetting, "Show minimap when zoomed in"),
     h("label", {}, borderSetting, "Show context borders"),
     h("label", {}, bundleSetting, "Bundled Relations"),
-    h("label", { class: "hidden-style" }, "Hidden contexts", hiddenStyle),
+    h("div", { class: "hidden-style" }, h("span", {}, "Hidden contexts"), hiddenStyle),
     h("p", {}, h("a", { href: "#/overview" }, "Context Map"), " · ", h("a", { href: "#/verbs" }, "Verbs")),
   );
   root.append(settings);
@@ -1250,11 +1317,11 @@ export function exploreView(app) {
     zoomControl,
     fit,
     h("i"),
-    h("label", { class: "label-picker level-picker" }, mode, icon("down")),
+    mode,
     resetLevel,
     h("i"),
     edges,
-    h("label", { class: "label-picker" }, icon("labels"), "Labels", labels, icon("down")),
+    labels,
     h("i"),
     focusMode,
     changes,
@@ -1276,7 +1343,7 @@ export function exploreView(app) {
     nav.inert = map.inert = bar.inert = false;
     root.dispatchEvent(new Event("dismisspreview"));
     root.querySelector('[title="Term timeline"]')?.setAttribute("aria-expanded", "false");
-    selected = area = active = group = undefined;
+    selected = area = active = group = related = undefined;
     trail.length = 0;
     cursor = -1;
     pane = "term";
@@ -1319,11 +1386,11 @@ export function exploreView(app) {
   grip.addEventListener("pointermove", (e) => {
     if (grip.hasPointerCapture(e.pointerId)) resize(inspector.getBoundingClientRect().right - e.clientX);
   });
-  grip.addEventListener("lostpointercapture", camera.refit);
+  grip.addEventListener("lostpointercapture", () => settle());
   grip.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       resize(info.clientWidth + (e.key === "ArrowLeft" ? 24 : -24));
-      camera.refit();
+      settle();
     }
   });
   if (query.get("panel") === "history") pane = "history";

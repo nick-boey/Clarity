@@ -156,10 +156,47 @@ function statusNotice(app, term) {
   note.classList.add("notice", term.status === "deprecated" ? "deprecated" : "plain");
   return note;
 }
+const credit = (label, { commit }) =>
+  h("span", { class: "origin" }, label, when(commit), " · ", commit.author, " ", commitLink(commit));
+const quantities = { 1: "exactly one", "0..1": "at most one", "0..*": "any number of", "1..*": "one or more" };
+/** The Relations selected on the map: each read back as a Sentence, with what it states and where it is written. */
+export function relationDetails(app, relations) {
+  const fact = (name, value) => (value ? frag(h("dt", {}, name), h("dd", {}, value)) : null);
+  const end = (term) => frag(termLink(app, term), h("span", { class: "muted" }, " · "), contextLink(app, term.context));
+  return h(
+    "section",
+    { class: "area-details relation-details" },
+    h("p", { class: "area-meta" }, relations.length > 1 ? relations.length + " Relations share this path" : "Relation"),
+    relations.map(({ term, relation }) => {
+      const origin = app.past ? relationOrigin(app.past, term, relation) : undefined;
+      const target = relation.target ? app.ix.termsById.get(relation.target) : null;
+      return h(
+        "article",
+        { class: "relation-card" },
+        h("p", { class: "relation-sentence" }, sentence(app, term, relation)),
+        h(
+          "dl",
+          { class: "relation-facts" },
+          fact("From", end(term)),
+          fact("To", target ? end(target) : h("span", { class: "missing" }, relation.targetText + " (not a term)")),
+          fact("Relation Type", relation.type === "verb" ? "Verb" : relation.type),
+          fact("Verb", relation.label),
+          fact("Quantity", quantities[relation.cardinality] ?? relation.cardinality),
+          fact("Since", origin?.added ? credit("", origin.added) : null),
+          fact("Changed", origin?.changed ? credit("", origin.changed) : null),
+        ),
+        h(
+          "p",
+          { class: "area-source" },
+          origin?.pending ? h("span", { class: "badge uncommitted" }, "not yet committed") : null,
+          sourceRef(app, relation.source ?? term.source, { label: "Source" }),
+        ),
+      );
+    }),
+  );
+}
 function claim(app, term, relation, { qualify, from }) {
   const origin = app.past ? relationOrigin(app.past, term, relation) : undefined;
-  const credit = (label, { commit }) =>
-    h("span", { class: "origin" }, label, when(commit), " · ", commit.author, " ", commitLink(commit));
   return h(
     "li",
     {},

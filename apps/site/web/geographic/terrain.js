@@ -100,7 +100,7 @@ function landscape(plots, mapWidth, mapHeight) {
   function trace(start, level, seen) {
     let a = start,
       b = a + 1;
-    let path = "M";
+    const ring = [];
     do {
       const edge = b - a;
       if (edge === 1 && seen) seen[a] = 1;
@@ -109,7 +109,7 @@ function landscape(plots, mapWidth, mapHeight) {
       const t = Math.max(0.001, Math.min(0.999, (level - field[a]) / (field[b] - field[a])));
       const x = mix(a % cols, b % cols, t) * step - margin;
       const y = mix(Math.floor(a / cols), Math.floor(b / cols), t) * step - margin;
-      path += x.toFixed(2) + "," + y.toFixed(2) + " ";
+      ring.push(x.toFixed(2) + "," + y.toFixed(2));
       const side = Math.abs(edge) === 1 ? edge * cols : -Math.sign(edge);
       const c = a + side,
         d = b + side;
@@ -121,7 +121,7 @@ function landscape(plots, mapWidth, mapHeight) {
         b = d;
       }
     } while (a !== start || b !== start + 1);
-    return path + "Z";
+    return ring;
   }
 
   // Every closed loop crosses at least one horizontal edge from high to low.
@@ -131,35 +131,74 @@ function landscape(plots, mapWidth, mapHeight) {
     for (let i = 0; i < field.length - 1; i++) {
       if (field[i] <= level && field[i + 1] > level && !seen[i]) rings.push(trace(i, level, seen));
     }
-    return rings.join("");
+    return rings;
   }
   function outline(plot) {
     const col = Math.round((plot.x + plot.width / 2 + margin) / step);
     const row = Math.round((plot.y + plot.height / 2 + margin) / step);
     let i = row * cols + col;
     while (field[i + 1] <= 0) i++;
-    return trace(i, 0);
+    return closed(trace(i, 0));
   }
   return { contours, outline };
+}
+
+const closed = (ring) => "M" + ring.join(" ") + " Z";
+
+// A contour drawn as one path costs the same for every part of the screen
+// that is repainted, however little of it is in view. Cut each one into
+// lines that stay within a square of the map, so that only those nearby are drawn.
+const square = 420;
+function lines(rings) {
+  const squares = new Map();
+  for (const ring of rings) {
+    let current;
+    let from = ring.at(-1);
+    let [x, y] = from.split(",").map(Number);
+    for (const to of ring) {
+      const [nextX, nextY] = to.split(",").map(Number);
+      const key = Math.floor((x + nextX) / 2 / square) + "," + Math.floor((y + nextY) / 2 / square);
+      if (key !== current?.key) {
+        current = squares.get(key);
+        if (!current) squares.set(key, (current = { key, d: [] }));
+        current.d.push("M" + from);
+      }
+      current.d.push(to);
+      from = to;
+      x = nextX;
+      y = nextY;
+    }
+  }
+  return Array.from(squares.values(), ({ d }) => d.join(" "));
 }
 
 export function drawPlateaus(terrain, plots, width, height) {
   terrain.replaceChildren();
   if (!plots.length) return;
   const { contours, outline } = landscape(plots, width, height);
+  // The filled slope is one closed shape. Its outline is drawn separately, in pieces.
+  function slope(level, kind, shade) {
+    const rings = contours(level);
+    const path = s("path", { d: rings.map(closed).join(""), class: kind });
+    if (shade) path.style.setProperty("--height", shade);
+    terrain.append(
+      path,
+      ...lines(rings).map((d) => s("path", { d, class: ["contour", kind === "upland" ? "high" : kind] })),
+    );
+  }
   for (let i = levels.length - 1; i > 0; i--) {
-    const path = s("path", { d: contours(levels[i]), class: i % 4 === 0 ? "major" : null });
-    path.style.setProperty("--height", (79 * (1 - smooth(i / levels.length))).toFixed(1) + "%");
-    terrain.append(path);
+    slope(
+      levels[i],
+      i === levels.length - 1 ? "fringe" : i % 4 === 0 ? "major" : null,
+      (79 * (1 - smooth(i / levels.length))).toFixed(1) + "%",
+    );
   }
   for (const plot of plots) {
     plot.outline = outline(plot);
     plot.plateau = s("path", { d: plot.outline, class: "plateau-edge" });
     terrain.append(plot.plateau);
   }
-  for (const level of uplands) {
-    terrain.append(s("path", { class: "upland", d: contours(level) }));
-  }
+  for (const level of uplands) slope(level, "upland");
 }
 
 // The reading pages outside the map use a flat column with textured margins.

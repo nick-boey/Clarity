@@ -17,13 +17,14 @@ export function installTermPreview(main, getApp) {
         )
       : null;
   function dismiss() {
+    leaving = false;
     clearTimeout(timer);
     active?.removeAttribute("aria-describedby");
     active = null;
     tip.hidden = true;
   }
   function show(link) {
-    clearTimeout(timer);
+    stay();
     if (active === link || !link.isConnected) return;
     const app = getApp();
     const id = link
@@ -47,6 +48,8 @@ export function installTermPreview(main, getApp) {
     link.removeAttribute("title");
     link.setAttribute("aria-describedby", tip.id);
     if (!tip.isConnected) main.append(tip);
+    // On the map a preview often covers the next term. Let the pointer pass through it there.
+    tip.classList.toggle("passing", !!link.closest(".explore-map"));
     tip.hidden = false;
     const rect = link.getBoundingClientRect();
     anchor = rect;
@@ -65,10 +68,17 @@ export function installTermPreview(main, getApp) {
     tip.style.left = Math.max(10, Math.min(left, innerWidth - tip.offsetWidth - 10)) + "px";
     tip.style.top = top + "px";
   }
+  let leaving = false;
   function leave() {
+    if (leaving) return;
+    leaving = true;
     clearTimeout(timer);
-    timer = window.setTimeout(dismiss, 150);
+    timer = window.setTimeout(dismiss, 70);
   }
+  const stay = () => {
+    leaving = false;
+    clearTimeout(timer);
+  };
   main.addEventListener("pointerover", (event) => {
     const link = linkAt(event.target);
     if (link && event.pointerType !== "touch" && linkAt(event.relatedTarget) !== link) show(link);
@@ -82,8 +92,19 @@ export function installTermPreview(main, getApp) {
     )
       leave();
   });
-  tip.addEventListener("pointerenter", () => clearTimeout(timer));
+  tip.addEventListener("pointerenter", stay);
   tip.addEventListener("pointerleave", leave);
+  // A link that is redrawn or scrolled from under the pointer never reports that the pointer left it.
+  document.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!active || event.pointerType === "touch" || active.matches(":focus-visible")) return;
+      const target = event.target;
+      const over = target instanceof Node && (tip.contains(target) || (active.isConnected && active.contains(target)));
+      if (!over) leave();
+    },
+    { passive: true },
+  );
   main.addEventListener("focusin", (event) => {
     const link = linkAt(event.target);
     if (link && (!link.closest(".explore.compact") || link.matches(":focus-visible"))) show(link);
@@ -102,6 +123,9 @@ export function installTermPreview(main, getApp) {
     if (firstTap && firstTap === linkAt(event.target) && event.detail) {
       event.preventDefault();
       show(firstTap);
+    } else if (active && event.detail && active === linkAt(event.target)) {
+      // Following the link shows the whole term. The preview has done its work.
+      dismiss();
     }
     firstTap = null;
   });

@@ -1994,6 +1994,9 @@ body:has(.view.term, .view.review) .top :is(.format, .counts, .reload:not(.lost,
   font-size: 14px;
   padding: 14px 17px;
 }
+#term-preview.passing {
+  pointer-events: none;
+}
 #term-preview strong {
   font-size: 15px;
 }

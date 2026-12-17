@@ -172,6 +172,7 @@ export function installPointers(app, panel, world) {
           end = shown.get(route.to);
         if (start === end) continue;
         const edge = groups[index];
+        if (panel.classList.contains("edges-selected") && !edge.matches(".direct, .area-route")) continue;
         // A collapsed route can bundle several relationships in either direction.
         // On mobile only follow paths from the selected term to a hidden endpoint.
         const ends = compact

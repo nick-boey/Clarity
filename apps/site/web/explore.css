@@ -64,26 +64,34 @@ main:has(.explore) {
   inset: 0;
   overflow: visible;
   pointer-events: none;
-  stroke: light-dark(#38533f25, #c3dac622);
-  stroke-width: 0.9;
 }
 .map-terrain path {
   fill-rule: evenodd;
   fill: color-mix(in srgb, var(--plateau) var(--height, 100%), var(--lowland));
 }
-.map-terrain .major {
+/* A slope is filled as one shape. Its outline is drawn in short lines, so that
+   moving the map repaints only the lines that are near. */
+.map-terrain .contour {
+  fill: none;
+  stroke: light-dark(#38533f25, #c3dac622);
+  stroke-width: 0.9;
+}
+.map-terrain .contour.major {
   stroke: light-dark(#38533f44, #c3dac63a);
   stroke-width: 1.15;
 }
-.map-terrain path:first-child {
+.map-terrain .contour.fringe {
   stroke: light-dark(#38533f10, #c3dac610);
 }
 .map-terrain .plateau-edge {
   --height: 79%;
   stroke: light-dark(#38533f20, #c3dac624);
+  stroke-width: 0.9;
 }
 .map-terrain .upland {
   fill: light-dark(#fff8df49, #ffffff02);
+}
+.map-terrain .contour.high {
   stroke: light-dark(#38533f21, #c3dac61f);
 }
 .explore-map .graph:not(.has-hot):has(.focus) .edge:not(.direct, .near) {
@@ -100,6 +108,10 @@ main:has(.explore) {
   stroke-width: 2.4;
 }
 .explore-map.edges-off :is(.edges, .edge-labels) {
+  display: none;
+}
+.explore-map.edges-selected
+  :is(.highways, .junction, .edge:not(.direct, .area-route), .edge-label:not(.direct, .area-route)) {
   display: none;
 }
 .explore-map[data-labels="hover"] .edge-label:not(.hot, :hover) {
@@ -146,7 +158,6 @@ main:has(.explore) {
 }
 .explore .atlas-tool,
 .atlas-logo,
-.label-picker,
 .locate-selected {
   display: inline-flex;
   align-items: center;
@@ -168,8 +179,7 @@ main:has(.explore) {
 .explore .tree-row:hover,
 .explore .subgroups button:hover,
 .explore .search-hits button:hover,
-.explore .queue-select:hover,
-.label-picker:hover {
+.explore .queue-select:hover {
   background-color: var(--sunken);
 }
 .explore .atlas-tool[aria-pressed="true"],
@@ -227,8 +237,28 @@ main:has(.explore) {
 .folded .atlas-brand {
   padding: 0;
 }
-.folded :is(.find-box, .context-tree, .atlas-logo, h1) {
+.folded :is(.nav-steps, .context-tree, .atlas-logo, h1) {
   display: none;
+}
+.nav-steps {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin: 16px 2px 18px 0;
+}
+.explore .nav-steps .history-step {
+  min-width: 28px;
+  height: 34px;
+  flex: none;
+}
+.explore .history-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.nav-steps .find-box {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 4px;
 }
 .find-box {
   gap: 8px;
@@ -405,31 +435,111 @@ main:has(.explore) {
   padding: 16px;
   scrollbar-width: thin;
 }
-.category-picker,
-.label-picker {
+/* A choice among a few: its icon, the option now chosen, and a list drawn like the other panels. */
+.picker {
   position: relative;
+  display: inline-flex;
+}
+.explore .picker-button {
+  gap: 5px;
+  padding: 0 6px 0 8px;
+}
+.picker-name {
+  display: none;
+}
+.picker-value {
+  color: var(--forest);
+}
+.picker-button > .atlas-icon:last-child {
+  width: 13px;
+  height: 13px;
+  color: var(--ink-3);
+  transition: rotate 140ms;
+}
+.picker-button[aria-expanded="true"] > .atlas-icon:last-child {
+  rotate: 180deg;
+}
+.picker-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.picker-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: max(100%, 148px);
+  padding: 5px;
+  display: grid;
+  gap: 1px;
+  border-radius: 11px;
+  animation: picker-open 120ms ease-out;
+}
+.picker-list[hidden] {
+  display: none;
+}
+.picker.opens-up .picker-list {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.picker.opens-left .picker-list {
+  left: auto;
+  right: 0;
+}
+@keyframes picker-open {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+.explore .picker-list [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink-2);
+  text-align: left;
+  white-space: nowrap;
+}
+.picker-list [role="option"] .atlas-icon {
+  width: 15px;
+  height: 15px;
+  visibility: hidden;
+}
+.picker-list [role="option"][aria-selected="true"] {
+  color: var(--forest);
+}
+.picker-list [role="option"][aria-selected="true"] .atlas-icon {
+  visibility: visible;
+}
+.explore .picker-list [role="option"]:is(:hover, :focus-visible) {
+  background: var(--sunken);
 }
 .category-picker {
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg);
+  display: flex;
   margin-bottom: 14px;
 }
-.category-picker select,
-.label-picker select {
-  appearance: none;
-  padding: 8px 32px 8px 12px;
+.explore .category-picker .picker-button {
+  flex: 1;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
   font-size: 14px;
   font-weight: 560;
-  width: 100%;
-  border-radius: 8px;
 }
-.category-picker svg,
-.label-picker svg:last-child {
-  position: absolute;
-  right: 10px;
-  pointer-events: none;
-  width: 15px;
+.category-picker .picker-value {
+  color: var(--ink);
+}
+.category-picker .picker-list {
+  right: 0;
+}
+.category-picker .picker-list [role="option"] {
+  font-size: 14px;
 }
 .queue-row + .queue-row {
   border-top: 1px solid var(--line);
@@ -568,22 +678,6 @@ main:has(.explore) {
 }
 .map-tools .atlas-tool:has(svg):not(:only-child) {
   padding: 0 8px;
-}
-.label-picker {
-  height: 34px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--ink-2);
-  padding-left: 8px;
-  gap: 5px;
-}
-.label-picker select {
-  color: var(--forest);
-  padding-left: 3px;
-  font-size: 13px;
-}
-.label-picker:has(:disabled) {
-  opacity: 0.45;
 }
 .map-notice {
   bottom: 85px;
@@ -1013,23 +1107,16 @@ main:has(.explore) {
 .explore:not(.maximized) .info-panel {
   width: var(--manual-width, var(--panel-width));
 }
-.explore .label-picker.level-picker select {
-  min-width: 88px;
-  padding-left: 8px;
-}
-.level-picker {
-  padding-left: 0;
-}
 .explore .hidden-style {
   align-items: center;
   justify-content: space-between;
 }
-.hidden-style select {
-  background-color: var(--panel);
-  color: var(--ink);
-  font: inherit;
-  padding: 5px;
-  border-radius: 6px;
+.explore .hidden-style {
+  display: flex;
+  font-weight: 600;
+}
+.explore .hidden-style .picker-button {
+  height: 30px;
   border: 1px solid var(--line);
 }
 .explore .atlas-settings {
@@ -1125,9 +1212,6 @@ main:has(.explore) {
 }
 .explore .tree-title .restore-contexts {
   font-size: 12px;
-}
-.explore .label-picker select {
-  min-width: 108px;
 }
 .explore .tree-name {
   line-height: 1.25;
@@ -2214,8 +2298,11 @@ main:has(.explore) {
 .compact .map-actions :is(i, [title="Timeline"], [title="Map preferences"], [title="Map controls"]) {
   display: none;
 }
-.compact .map-actions [title="Changes"] {
-  grid-column: 1/-1;
+.compact .map-actions .picker {
+  order: 1;
+}
+.compact .map-actions :is([title="Focus"], [title="Changes"]) {
+  order: 2;
 }
 .compact .map-actions .atlas-tool {
   font-size: 14px;
@@ -2231,24 +2318,35 @@ main:has(.explore) {
 .compact .map-actions [title="Reset folds"]::after {
   content: "Reset folds";
 }
-.compact .map-actions .level-picker::before {
-  content: "Level of detail";
+.compact .map-actions [title="Focus"]::after {
+  content: "Focus";
 }
-.compact .map-actions .label-picker.level-picker {
-  grid-row: 1;
+.compact .map-actions [title="Changes"]::after {
+  content: "Changes";
 }
-.compact .map-actions .label-picker {
+/* In the sheet of options each choice has a row to itself, with its name spelt out. */
+.compact .map-actions .picker {
   grid-column: 1/-1;
-  grid-row: 5;
-  font-size: 15px;
-  justify-content: space-between;
-  height: 44px;
-  padding: 0 14px;
+  display: flex;
 }
-.compact .label-picker select {
-  font-size: 16px;
+.compact .map-actions .picker-button {
   flex: 1;
-  text-align: right;
+  justify-content: flex-start;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.compact .map-actions > .picker .picker-name {
+  display: inline;
+  flex: 1;
+  text-align: left;
+}
+.compact .map-actions .picker-list {
+  left: auto;
+  right: 0;
+}
+.compact .picker-list [role="option"] {
+  font-size: 15px;
+  padding-block: 11px;
 }
 .compact .map-tools .atlas-settings {
   display: block;
@@ -2544,4 +2642,55 @@ main:has(.explore) {
 .explore-map .model-context.ghost *,
 .explore-map .graph .node.ghost * {
   pointer-events: none;
+}
+
+/* A Relation is pointed at and selected along a line wider than the one that is drawn. */
+.explore-map .graph .edge .edge-reach {
+  stroke: transparent !important;
+  stroke-width: calc(16 * var(--path-unit)) !important;
+  stroke-dasharray: none !important;
+  fill: none;
+  pointer-events: stroke;
+}
+.explore-map .graph :is(.edge, .edge-label).selectable {
+  cursor: pointer;
+}
+.explore-map .graph .edge.selectable:focus {
+  outline: none;
+}
+.explore-map .graph .edge.chosen,
+.explore-map .graph .edge.selectable:focus-visible {
+  opacity: 1 !important;
+}
+.explore-map .graph .edge.chosen path:not(.path-casing, .edge-reach),
+.explore-map .graph .edge.selectable:focus-visible path:not(.path-casing, .edge-reach) {
+  stroke: var(--accent);
+  stroke-width: calc(3.4 * var(--path-unit));
+}
+.explore-map .graph .edge.chosen .arrow {
+  fill: var(--accent);
+}
+.relation-details .relation-card + .relation-card {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.relation-details .relation-sentence {
+  margin: 4px 0 14px;
+  font-size: 19px;
+  line-height: 1.45;
+  font-weight: 560;
+}
+.relation-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 7px 16px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.relation-facts dt {
+  color: var(--ink-3);
+}
+.relation-facts dd {
+  margin: 0;
 }
