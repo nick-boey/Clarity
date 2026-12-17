@@ -132,7 +132,8 @@ jobs:
             echo "$name $VERSION is already on npm, so it is not published again."
             echo "published=before" >> "$GITHUB_OUTPUT"
           else
-            npm publish release/*.tgz --provenance --access public
+            # "./" makes npm read a file: "release/x.tgz" alone is read as a GitHub repository.
+            npm publish ./release/*.tgz --provenance --access public
             echo "published=now" >> "$GITHUB_OUTPUT"
           fi
       - name: Create the tag and the GitHub release
