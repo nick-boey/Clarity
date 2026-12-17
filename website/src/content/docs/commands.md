@@ -3,7 +3,7 @@ title: Commands
 description: Arguments, flags and sample output for each Clarity command.
 ---
 
-This page writes the command as `clarity`. Type `npx clarity` if you [installed it in a repository](/Clarity/install/). Run `clarity help` for the command list. The sample output comes from Clarity’s own model.
+This page writes the command as `clarity`. Type `npx clarity` if you [installed it in a repository](/Clarity/install/), and `npx clarity-ddd` if you didn’t. Run `clarity help` for the command list. The sample output comes from Clarity’s own model.
 
 ```text
 Usage: clarity <command> [options]

@@ -19,24 +19,28 @@ The [Geographic Map View](website/src/content/docs/geographic-map-view.md) draws
 
 ## Using it in a repository
 
-Node 22.18 or later.
+Node 22.18 or later. Try it at the root of a repository, with nothing to install:
+
+```sh
+npx clarity-ddd init        # start a model: GLOSSARY-MAP.md and a first GLOSSARY.md
+npx clarity-ddd lint        # check it
+npx clarity-ddd serve       # the local site, at http://localhost:4600
+npx clarity-ddd history     # every commit that changed the model, and what it changed
+npx clarity-ddd --help      # every command
+```
+
+To keep it, for a team, its CI and its agents, add it to the repository. Everyone then runs the same version, as `npx clarity`:
 
 ```sh
 npm install --save-dev clarity-ddd
-
-npx clarity init            # start a model: GLOSSARY-MAP.md and a first GLOSSARY.md
-npx clarity lint            # check it
-npx clarity serve           # the local site, at http://localhost:4600
-npx clarity history         # every commit that changed the model, and what it changed
 npx clarity skills install  # the Skills an agent follows; then ask your agent to set Clarity up
-npx clarity --help          # every command
 ```
 
 The package is `clarity-ddd` and the command is `clarity`.
-To run it once without installing it: `npx clarity-ddd lint`.
+Where Clarity is not installed in the repository, write `npx clarity-ddd`: `npx clarity` alone fetches an unrelated package called `clarity`.
 
 `clarity init` writes a `GLOSSARY-MAP.md` and a first `GLOSSARY.md` with two example terms, both `proposed`.
-Give it a directory to put the glossary beside the code of a context: `npx clarity init src/booking`.
+Give it a directory to put the glossary beside the code of a context: `npx clarity-ddd init src/booking`.
 In a repository that already has glossaries and no map, it writes a map that lists them and leaves them as they are.
 It never overwrites a file; `--dry-run` shows what it would write.
 
