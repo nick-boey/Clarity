@@ -13,7 +13,7 @@ export function installTermPreview(main, getApp) {
   const linkAt = (target) =>
     target instanceof Element
       ? target.closest(
-          ':is(.view.term, .view.review, .view.overview, .view.explore) a[href^="#/term/"]:not(.proposal-actions a,.exit-menu a)',
+          ':is(.view.term, .view.review, .view.overview, .view.explore) a[href^="#/term/"]:not(.proposal-actions a,.exit-menu a,.view-switch a,.open-page)',
         )
       : null;
   function dismiss() {

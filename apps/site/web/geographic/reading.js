@@ -1,4 +1,5 @@
 import { changeLine, commitLink, fold, when } from "../changes.ts";
+import { selectionHeading } from "../view-switch.ts";
 import { h, frag } from "../dom.ts";
 import { termHref } from "../graphs.ts";
 import { lineageOfTerm, uncommittedOf } from "../past.ts";
@@ -18,7 +19,7 @@ import {
   termLink,
 } from "../ui.ts";
 
-export function termView(app, id) {
+export function termView(app, id, href) {
   const { ix } = app;
   const term = ix.termsById.get(id);
   if (!term) return null;
@@ -40,7 +41,7 @@ export function termView(app, id) {
   return h(
     "div",
     { class: "view term" },
-    h("h1", { class: term.status === "deprecated" ? "deprecated" : null }, term.name),
+    selectionHeading(term.name, term.status === "deprecated" ? "deprecated" : null, href),
     comparison ?? definition,
     comparison && term.status === "proposed" ? null : statusNotice(app, term),
     avoidLine(term),

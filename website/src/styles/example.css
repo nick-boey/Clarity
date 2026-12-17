@@ -52,3 +52,12 @@
     overflow-x: auto;
   }
 }
+
+@media (max-width: 540px) {
+  .top .brand {
+    display: none;
+  }
+  .top .search {
+    min-width: 0;
+  }
+}

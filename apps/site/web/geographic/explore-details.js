@@ -1,7 +1,8 @@
+import { selectionHeading } from "../view-switch.ts";
 import { h } from "../dom.ts";
 import { linkTermNames, plural, relationshipSentence, sentence, sourceRef, termLink } from "../ui.ts";
 import { icon } from "./explore-icons.js";
-export function areaDetails(app, area, visit) {
+export function areaDetails(app, area, visit, href) {
   const { model, ix } = app;
   const context = ix.contextsById.get(area.context);
   const members = model.terms.filter((t) => t.context === context.id && (!area.group || t.group === area.group));
@@ -9,7 +10,7 @@ export function areaDetails(app, area, visit) {
   const head = h(
     "section",
     { class: "area-details" },
-    h("h1", { class: area.group ? "group-title" : "context-title" }, subject),
+    selectionHeading(subject, area.group ? "group-title" : "context-title", href),
     h(
       "p",
       { class: "area-meta" },

@@ -1,3 +1,20 @@
+/* Keep the reading pages' layout measurable while the first view is drawn off screen. */
+body:has(#startup) :is(.top, .side) {
+  visibility: hidden;
+}
+#startup,
+.view.explore {
+  --lowland: light-dark(#dce6d9, #101918);
+  background: var(--lowland);
+  position: fixed;
+  inset: 0;
+}
+#startup {
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+
 /* Full-window model explorer. Keep the underlying shell available on other routes. */
 body:has(.explore) {
   overflow: hidden;
@@ -18,13 +35,9 @@ main:has(.explore) {
   --inset: 20px;
   --context-colour: light-dark(#285781, #a2d2ff);
   --group-colour: light-dark(#895310, #f3c47e);
-  --lowland: light-dark(#dce6d9, #101918);
   --plateau: light-dark(#fcf8ed, #1e302b);
-  background: var(--lowland);
   --forest: light-dark(#245542, #b0d7bc);
   --sage: light-dark(#e3eee4, #314a3d);
-  position: fixed;
-  inset: 0;
   max-width: none;
   overflow: hidden;
 }
@@ -2544,4 +2557,35 @@ main:has(.explore) {
 .explore-map .model-context.ghost *,
 .explore-map .graph .node.ghost * {
   pointer-events: none;
+}
+
+.explore-nav .view-switch {
+  margin: 12px 1px 0;
+}
+.explore-nav.folded .view-switch {
+  display: none;
+}
+.explore-nav .find-box {
+  margin-top: 12px;
+}
+.selection-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.selection-heading h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explore .selection-heading .open-page {
+  flex: none;
+  margin-top: -3px;
+  border: 1px solid var(--line);
+  color: var(--forest);
+}
+.explore .area-details .open-page {
+  margin-top: 5px;
+}
+.explore.compact .view-switch > * {
+  min-height: 40px;
 }

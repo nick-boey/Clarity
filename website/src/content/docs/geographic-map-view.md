@@ -14,6 +14,12 @@ When an agent proposes a new term, start by asking where it belongs and which ex
 
 Use **Copy link to selection** to share a precise starting point with someone who can open the same site. For example, an agent can append `#/explore?term=exploration/geographic-map-view&panel=review` to the site address. A Domain Owner decides what to accept. Edit the glossary in the repository to record that decision.
 
+## Switch between Map and Page
+
+Choose **Page** in the map navigation to read the selected term or bounded context on its own page. For a group, the page opens at its heading within the bounded context. The page icon beside the name in **Details** does the same thing. On a phone, open the navigation at the top left to find the switch.
+
+Choose **Map** in the page header to locate the same item on the map. With nothing selected, switching between views takes you between the whole landscape and the **Context Map**.
+
 ## Read the map
 
 The [Clarity model](/Clarity/examples/clarity/) opens with every context folded. The [cargo shipping model](/Clarity/examples/cargo/) opens on the proposed **Misdirection Alert** in **Tracking**. Drag to pan. Scroll or pinch to zoom at the pointer, or drag the zoom slider. Select the percentage to return to 100%. On a phone, use the menu at the top left to search.
@@ -27,4 +33,4 @@ The [Clarity model](/Clarity/examples/clarity/) opens with every context folded.
 - **Bundled Relations** share a path between the same two bounded contexts. Each relation retains its own direction and endpoints.
 - Select a circular arrow at the edge of the map to see the connected terms beyond the screen. In **Map preferences** you can turn off **Bundled Relations**. The toolbar lets you show all relation labels or highlight changes.
 
-[Inspect Exploration](/Clarity/examples/clarity/#/explore?context=exploration) for the eight terms that describe this interface.
+[Inspect Exploration](/Clarity/examples/clarity/#/explore?context=exploration) for the terms that describe this interface.

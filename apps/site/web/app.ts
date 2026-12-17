@@ -16,6 +16,7 @@ import type { Graph } from "./graphs.ts";
 import { readPast } from "./past.ts";
 import type { Past } from "./past.ts";
 import { anchorId, finding, plural, RULES } from "./ui.ts";
+import { mapHref, viewSwitch } from "./view-switch.ts";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
 import { exploreView } from "./geographic/explore.js";
@@ -131,6 +132,8 @@ const FIGURE_FRAME = 34; // a figure's padding and border, left and right
 const main = byId("main", HTMLElement);
 const side = byId("side", HTMLElement);
 const searchBox = byId("search", HTMLInputElement);
+const pageSwitch = viewSwitch("page");
+byId("brand", HTMLElement).after(pageSwitch.control);
 
 /** What the views read. Rebuilt by `adopt` each time the model is loaded. */
 const app: StartingApp = {
@@ -315,9 +318,9 @@ function notFound(loaded: App, title: string, text: string): HTMLDivElement {
   );
 }
 
-function viewFor(loaded: App, route: Route): Drawn {
+function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
   const [kind, ...rest] = route.parts;
-  if (!kind || kind === "explore") return { view: exploreView(loaded), title: "Geographic Map View" };
+  if (!kind || kind === "explore") return { view: exploreView(loaded, fromPage), title: "Geographic Map View" };
   if (kind === "overview") return { view: overview(loaded), title: "Context Map" };
   if (kind === "context") {
     const context = loaded.ix.contextsById.get(rest[0]);
@@ -434,6 +437,8 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
     for (const key of ["context", "group", "term", "panel", "category"]) route.query.delete(key);
     for (const [key, value] of current) route.query.set(key, value);
   }
+  // A fresh switch must honour the page's selection even if this map address has saved camera state.
+  const fromPage = scroll === "top" && app.route.parts.length > 0 && app.route.parts[0] !== "explore";
   app.route = route;
   app.pending = [];
 
@@ -447,7 +452,7 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   const pastAtStart = app.past;
   let result: Drawn;
   try {
-    result = viewFor(app, route);
+    result = viewFor(app, route, fromPage);
   } catch (error) {
     console.error(error);
     result = {
@@ -560,6 +565,7 @@ function chrome(): void {
   reloadNote();
 
   if (!model || !ix) return side.replaceChildren();
+  pageSwitch.link.href = mapHref(route, ix);
   const [kind, ...rest] = route.parts;
   const activeContext =
     kind === "context" ? rest[0] : kind === "term" ? ix.termsById.get(rest.join("/"))?.context : null;
@@ -579,7 +585,6 @@ function chrome(): void {
 
   side.replaceChildren();
   append(side, [
-    item("#/", "Geographic Map View"),
     item("#/overview", "Context Map", { active: kind === "overview" }),
     item("#/review", "Review", {
       active: kind === "review",
@@ -741,6 +746,11 @@ async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
     data = await response.json();
   } catch {
     app.connected = false;
+    if (!app.data) {
+      main.replaceChildren(
+        h("p", { class: "alarm", role: "alert" }, "The model could not be loaded. Reload to try again."),
+      );
+    }
     reloadNote();
     return;
   }
