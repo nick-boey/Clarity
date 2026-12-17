@@ -60,7 +60,7 @@ Use **Maintain** when a definition changes, **Synchronise** to bring the code in
 
 ## Check pull requests
 
-With Clarity in your `package.json`, save this workflow to check the model on every pull request. Until the first release is on npm, use the [workflow that fetches Clarity from source](https://github.com/nick-boey/Clarity/blob/main/docs/ci.md#until-the-first-release) instead.
+With Clarity in your `package.json`, save this workflow to check the model on every pull request.
 
 ```yaml title=".github/workflows/model.yml"
 name: Model

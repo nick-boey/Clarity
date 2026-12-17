@@ -11,7 +11,10 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
-- Nothing has been released yet. This entry gathers what the first release will hold.
+## 0.1.0 (2026-12-17)
+
+Glossary Format: 1
+
 - The Glossary Format, version 1: a model written in `GLOSSARY.md` files and a `GLOSSARY-MAP.md`.
 - The `clarity` command, which checks a model, reads it back and tells its History.
 - The Site, with the History of the model read from Git.

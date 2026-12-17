@@ -120,18 +120,3 @@ Where the model is not at the top of the repository, add `--model <dir>` to both
 - **`clarity comparison --base`** is the Revision Comparison between the commit at which the pull request left its base branch and the pull request as it is. The reviewer reads "Quay Time was renamed from Dwell Time", not a difference between two texts.
 
 GitHub shows no more than ten annotations of each kind from one step. The log of the step always has every Finding.
-
-### Until the first release
-
-Clarity is not on npm yet. Until it is, fetch it beside the model. Put these two steps in place of `npm ci`:
-
-```yaml
-      - uses: actions/checkout@v7
-        with:
-          repository: nick-boey/Clarity
-          path: .clarity
-      - run: npm ci
-        working-directory: .clarity
-```
-
-Then write each command as `node .clarity/apps/cli/bin/clarity.ts` in place of `npx clarity`.
