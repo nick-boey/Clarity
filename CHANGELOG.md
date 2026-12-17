@@ -11,6 +11,14 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+## 0.2.0 (2026-12-17)
+
+Glossary Format: 1
+
+- The Geographic Map View now uses WebGL 2 by default for smoother panning and zooming. It switches to SVG automatically if WebGL 2 is unavailable or loses its graphics context.
+- Open Graphics settings in Map preferences (Map options on a phone) to switch between WebGL 2 and SVG or show a live FPS counter. The counter is off by default.
+- Choose Fade in, Zoom in or Extend edges when unfolding the map. With Extend edges, terms appear first, then each line grows from its source to its destination.
+
 ## 0.1.1 (2026-12-17)
 
 Glossary Format: 1
