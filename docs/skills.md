@@ -42,7 +42,7 @@ clarity skills instructions   # print the standing instructions
 clarity format                # print the Glossary Format in full
 ```
 
-The Skills write the command as `clarity`. Where it is installed in the repository and not on the `PATH`, an agent runs it as `npx clarity`; the ground rules say so.
+The Skills write the command as `clarity`. Where it is installed in the repository and not on the `PATH`, an agent runs it as `npx --no -- clarity`; the ground rules say so. The `--no` matters: where Clarity is not installed, `npx clarity` would fetch an unrelated package called `clarity`. The `--` keeps npx from reading Clarity's options as its own.
 
 From a checkout of Clarity, install the Skills into another repository with `npm run clarity -- skills install --repository ../other-repository`.
 

@@ -33,7 +33,7 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
 
-`clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx clarity`: use that wherever these Skills write `clarity`. If neither runs, stop and tell the person. Do not carry on without it.
+`clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx --no -- clarity`: use that wherever these Skills write `clarity`. Keep `--no` and `--`: where Clarity is not installed, `npx clarity` fetches an unrelated package of that name, and `--no` stops it; `--` keeps npx from taking Clarity's options, such as `--model`, as its own. If neither runs, stop and tell the person. Do not carry on without it.
 
 ### Take a baseline first
 
