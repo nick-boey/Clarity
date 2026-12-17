@@ -32,6 +32,11 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 - _shows_: at most one **Neighbourhood** (Viewing)
 - _shows_: at most one **Timeline** (Viewing)
 
+**Page View**: A **View** that presents the model as linked pages. Switching between the **Geographic Map View** and the Page View keeps the same **Selection**. A Group opens at its heading on the page for its Bounded Context.
+- _Status_: proposed
+- _Is a_: **View** (Viewing)
+- _shows_: at most one **Selection**
+
 ### Reading the landscape
 
 **Bounded Context Boundaries**: The fixed outer outlines of the **Bounded Context**s on a **Geographic Map View**. Each outline encloses the space where that context’s terms have their meaning. It stays in place when the context folds.
