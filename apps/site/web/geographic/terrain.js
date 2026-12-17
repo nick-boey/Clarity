@@ -14,7 +14,9 @@ function noise(x, y) {
   return mix(mix(random(i, j), random(i + 1, j), t), mix(random(i, j + 1), random(i + 1, j + 1), t), smooth(y - j));
 }
 
-// Distances beyond the plateau edge, in map units. Steps widen out on the plain.
+// One height field measured downwards from the context rim (zero). Negative
+// values are above it. Lower contours spread further apart on the plain.
+const uplands = [-12, -21, -30];
 const levels = [0, 14, 30, 48, 68, 90, 114, 140, 168, 198, 230, 264, 300, 338, 378];
 const margin = 560;
 
@@ -22,11 +24,13 @@ const margin = 560;
 // so the contours can wrap around several contexts without crossing each other.
 function landscape(plots, mapWidth, mapHeight) {
   // Limit the sample count on larger maps, retaining several samples across even the smallest plot.
-  const step = Math.min(32, Math.max(8, Math.ceil(Math.sqrt((mapWidth * mapHeight) / 800000))));
+  const step = Math.min(20, Math.max(8, Math.ceil(Math.sqrt((mapWidth * mapHeight) / 800000))));
   const cols = Math.ceil((mapWidth + margin * 2) / step) + 1;
   const rows = Math.ceil((mapHeight + margin * 2) / step) + 1;
   const field = new Float32Array(cols * rows).fill(margin);
-  for (const { x, y, width, height } of plots) {
+  const reach = 72;
+  const channels = new Float32Array(field.length).fill(Infinity);
+  for (const { x, y, width, height, divisions } of plots) {
     const radius = 28;
     const right = x + width,
       bottom = y + height;
@@ -40,21 +44,55 @@ function landscape(plots, mapWidth, mapHeight) {
         field[i] = Math.min(field[i], Math.sqrt(dx * dx + dy * dy) - radius);
       }
     }
+    // The distance to the closest division controls erosion. At a junction
+    // the branches share one floor.
+    for (const line of divisions) {
+      const left = line.x + margin,
+        top = line.y + margin;
+      const endX = left + line.dx,
+        endY = top + line.dy;
+      for (let row = Math.ceil((top - reach) / step); row * step <= endY + reach; row++) {
+        const dy = Math.max(0, top - row * step, row * step - endY);
+        for (let col = Math.ceil((left - reach) / step); col * step <= endX + reach; col++) {
+          const dx = Math.max(0, left - col * step, col * step - endX);
+          const i = row * cols + col;
+          channels[i] = Math.min(channels[i], Math.sqrt(dx * dx + dy * dy));
+        }
+      }
+    }
   }
   // Keep the rim close to the plot. Allow much rougher ridges, islands and
   // inlets in the gaps, then run out of contour levels at the outer fringe.
   for (let i = 0; i < field.length; i++) {
     const distance = field[i];
-    if (distance >= margin || distance < 0) continue;
+    if (distance >= margin) continue;
     const x = (i % cols) * step - margin,
       y = Math.floor(i / cols) * step - margin;
     const rim = 22 + noise(x / 108, y / 108) * 21 + noise(x / 43, y / 43) * 10 + noise(x / 18, y / 18) * 6;
-    const relief =
-      noise(x / 154, y / 154) * 108 +
-      noise(x / 66, y / 66) * 72 +
-      noise(x / 31, y / 31) * 44 +
-      noise(x / 14, y / 14) * 24;
-    field[i] = distance - rim + relief * Math.min(1, Math.max(0, (distance - 32) / 149));
+    let slope = distance - rim;
+    if (distance > 32) {
+      const relief =
+        noise(x / 154, y / 154) * 108 +
+        noise(x / 66, y / 66) * 72 +
+        noise(x / 31, y / 31) * 44 +
+        noise(x / 14, y / 14) * 24;
+      slope += relief * Math.min(1, (distance - 32) / 149);
+    }
+    if (distance < 0 || channels[i] < reach) {
+      const broad = noise(x / 83, y / 83),
+        fine = noise(x / 24, y / 24);
+      // Even a coarse grid must sample the floor on both sides of the boundary.
+      const halfWidth = Math.max(step * 3.6, 43 + broad * 29 + fine * 17);
+      const valley = 1 - smooth(Math.min(1, channels[i] / halfWidth));
+      // Keep the valley floor higher than the rim to keep each plateau connected.
+      // The mouth also indents the rim and the first few downhill contours.
+      const surface = mix(-40 + broad * 13 + fine * 9, -5 + fine * 3, valley);
+      slope += valley * rim * 0.54 * (1 - smooth(Math.min(1, Math.max(0, distance / 108))));
+      // Smooth maximum joins the valley to the outside slope without a seam.
+      const blend = Math.max(0, 9 - Math.abs(slope - surface));
+      slope = Math.max(slope, surface) + (blend * blend) / 36;
+    }
+    field[i] = slope;
   }
 
   // Trace a closed contour with the uphill sample on the left of each
@@ -66,10 +104,12 @@ function landscape(plots, mapWidth, mapHeight) {
     do {
       const edge = b - a;
       if (edge === 1 && seen) seen[a] = 1;
-      const t = (level - field[a]) / (field[b] - field[a]);
+      // Keep the crossing on the open edge even when a sample lands exactly
+      // on the slice. Adjacent cells then share one unambiguous intersection.
+      const t = Math.max(0.001, Math.min(0.999, (level - field[a]) / (field[b] - field[a])));
       const x = mix(a % cols, b % cols, t) * step - margin;
       const y = mix(Math.floor(a / cols), Math.floor(b / cols), t) * step - margin;
-      path += x.toFixed(1) + "," + y.toFixed(1) + " ";
+      path += x.toFixed(2) + "," + y.toFixed(2) + " ";
       const side = Math.abs(edge) === 1 ? edge * cols : -Math.sign(edge);
       const c = a + side,
         d = b + side;
@@ -109,7 +149,7 @@ export function drawPlateaus(terrain, plots, width, height) {
   const { contours, outline } = landscape(plots, width, height);
   for (let i = levels.length - 1; i > 0; i--) {
     const path = s("path", { d: contours(levels[i]), class: i % 4 === 0 ? "major" : null });
-    path.style.setProperty("--height", (100 * (1 - smooth(i / levels.length))).toFixed(1) + "%");
+    path.style.setProperty("--height", (79 * (1 - smooth(i / levels.length))).toFixed(1) + "%");
     terrain.append(path);
   }
   for (const plot of plots) {
@@ -117,45 +157,9 @@ export function drawPlateaus(terrain, plots, width, height) {
     plot.plateau = s("path", { d: plot.outline, class: "plateau-edge" });
     terrain.append(plot.plateau);
   }
-}
-
-// Trace the inside of each group. At a junction each contour turns into
-// the next side of its own group, so neighbouring ridges never cross.
-export function ridge(plot, left, top, right, bottom) {
-  const corners = [
-    [left, top],
-    [right, top],
-    [right, bottom],
-    [left, bottom],
-  ];
-  const rings = [[], [], []];
-  const point = (x, y) => x.toFixed(1) + "," + y.toFixed(1);
-  const spacing = (x, y) => {
-    const edge = Math.min(x - plot.x, plot.x + plot.width - x, y - plot.y, plot.y + plot.height - y);
-    const taper = smooth(Math.min(1, Math.max(0, (edge + 20) / 75)));
-    return 2 + taper * (5 + noise(x / 65, y / 65) * 5 + noise(x / 21, y / 21) * 3);
-  };
-  for (const [side, [x, y]] of corners.entries()) {
-    const [u, v] = corners[(side + 1) % 4];
-    const dx = Math.sign(u - x),
-      dy = Math.sign(v - y);
-    const length = Math.hypot(u - x, v - y);
-    const bend = 34;
-    for (let i = bend; i <= length - bend; i += 7) {
-      const px = x + i * dx,
-        py = y + i * dy;
-      const gap = spacing(px, py);
-      for (let j = 0; j < rings.length; j++) {
-        const offset = gap * (j + 1);
-        rings[j].push((i === bend ? "" : "L") + point(px - dy * offset, py + dx * offset));
-      }
-    }
-    for (let j = 0; j < rings.length; j++) {
-      const offset = spacing(u, v) * (j + 1);
-      rings[j].push("Q" + point(u - (dx + dy) * offset, v + (dx - dy) * offset));
-    }
+  for (const level of uplands) {
+    terrain.append(s("path", { class: "upland", d: contours(level) }));
   }
-  return rings.map((ring) => "M" + ring.join(" ") + " " + ring[0] + "Z").join("");
 }
 
 // The reading pages outside the map use a flat column with textured margins.

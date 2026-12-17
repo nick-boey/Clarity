@@ -79,7 +79,12 @@ main:has(.explore) {
   stroke: light-dark(#38533f10, #c3dac610);
 }
 .map-terrain .plateau-edge {
+  --height: 79%;
   stroke: light-dark(#38533f20, #c3dac624);
+}
+.map-terrain .upland {
+  fill: light-dark(#fff8df49, #ffffff02);
+  stroke: light-dark(#38533f21, #c3dac61f);
 }
 .explore-map .graph:not(.has-hot):has(.focus) .edge:not(.direct, .near) {
   opacity: 0.79;
@@ -656,13 +661,6 @@ main:has(.explore) {
   stroke-width: calc(1.25 * var(--path-unit));
   stroke-dasharray: calc(4 * var(--path-unit)) calc(4 * var(--path-unit));
   opacity: 0.85;
-}
-/* Gentle relief flanks the dashed crest inside the plateau clip. */
-.ridge {
-  stroke: light-dark(#735c3924, #d3debd20);
-  stroke-width: 1;
-  stroke-dasharray: none;
-  stroke-linejoin: round;
 }
 .group-border {
   stroke: none;

@@ -5,7 +5,7 @@ import { installPointers } from "./explore-pointers.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
 import { icon } from "./explore-icons.js";
-import { drawPlateaus, ridge } from "./terrain.js";
+import { drawPlateaus } from "./terrain.js";
 import { draw, roundedPath, layout, sized, textWidth } from "../diagram.ts";
 import { termGraph } from "../graphs.ts";
 const center = (b) => ({
@@ -26,20 +26,10 @@ const shift = (p, d) => ({
 });
 const pair = (a, b) => JSON.stringify([a, b]);
 export const groupKey = pair;
-// Divide each row at the midpoint of the space between groups. The exact same
-// cut forms both sides of a border. Clip the outside cells to the context.
-function divisions(p, borders, outline, index) {
-  const id = "plot-clip-" + index;
-  const layer = s("g", {
-    "clip-path": "url(#" + id + ")",
-    dataset: { fold: p.id },
-  });
-  borders.append(s("clipPath", { id }, s("path", { d: outline })), layer);
-  const ridges = s("g");
-  layer.append(ridges);
-  function divide(x, y, dx, dy) {
-    layer.append(s("path", { class: "division", d: "M" + x + "," + y + "l" + dx + "," + dy }));
-  }
+// The terrain and the dashed borders use exactly the same fixed divisions.
+// Extend lines at the perimeter past the irregular rim before clipping the dashes.
+function dividePlot(p) {
+  const divisions = [];
   const cells = new Map();
   for (let i = 0; i < p.groups.length;) {
     const first = p.groups[i++];
@@ -48,10 +38,10 @@ function divisions(p, borders, outline, index) {
     const top = first === p.groups[0] ? p.y : first.y - 14;
     const bottom = next ? next.y - 14 : p.y + p.height;
     const split = second ? (first.x + first.width + second.x) / 2 : p.x + p.width;
-    if (next) divide(p.x - 60, bottom, p.width + 120, 0);
+    if (next) divisions.push({ x: p.x - 60, y: bottom, dx: p.width + 120, dy: 0 });
     if (second) {
       const start = top === p.y ? top - 60 : top;
-      divide(split, start, 0, (next ? bottom : bottom + 60) - start);
+      divisions.push({ x: split, y: start, dx: 0, dy: (next ? bottom : bottom + 60) - start });
     }
     for (const group of second ? [first, second] : [first]) {
       const left = group === first ? p.x : split;
@@ -62,28 +52,38 @@ function divisions(p, borders, outline, index) {
         width: right - left,
         height: bottom - top,
       });
-      const x = left === p.x ? left - 60 : left,
-        y = top === p.y ? top - 60 : top;
-      const r = right === p.x + p.width ? right + 60 : right,
-        b = next ? bottom : bottom + 60;
-      if (p.groups.length > 1) {
-        group.ridge ??= ridge(p, x, y, r, b);
-        ridges.append(s("path", { class: "ridge", d: group.ridge }));
-      }
-      if (!group.name) continue;
-      layer.append(
-        s("path", {
-          class: "group-border",
-          dataset: {
-            parent: p.id,
-            group: group.name,
-          },
-          d: "M" + x + "," + y + "H" + r + "V" + b + "H" + x + "Z",
-        }),
-      );
     }
   }
-  return cells;
+  return { cells, divisions };
+}
+
+function drawDivisions(p, borders, index) {
+  const id = "plot-clip-" + index;
+  const layer = s("g", {
+    "clip-path": "url(#" + id + ")",
+    dataset: { fold: p.id },
+  });
+  borders.append(s("clipPath", { id }, s("path", { d: p.outline })), layer);
+  for (const { x, y, dx, dy } of p.divisions) {
+    layer.append(s("path", { class: "division", d: "M" + x + "," + y + "l" + dx + "," + dy }));
+  }
+  for (const group of p.groups) {
+    if (!group.name) continue;
+    const cell = p.cells.get(group.id);
+    const x = cell.x === p.x ? cell.x - 60 : cell.x;
+    const y = cell.y === p.y ? cell.y - 60 : cell.y;
+    const right = cell.x + cell.width,
+      bottom = cell.y + cell.height;
+    const r = right === p.x + p.width ? right + 60 : right;
+    const b = bottom === p.y + p.height ? bottom + 60 : bottom;
+    layer.append(
+      s("path", {
+        class: "group-border",
+        dataset: { parent: p.id, group: group.name },
+        d: "M" + x + "," + y + "H" + r + "V" + b + "H" + x + "Z",
+      }),
+    );
+  }
 }
 function heading(state, p, expanded, group) {
   const name = group?.name ?? p.name;
@@ -240,6 +240,7 @@ async function geography(app) {
         g.x += p.x + p.width / 2;
         g.y += p.y;
       }
+      Object.assign(p, dividePlot(p));
     }
     top += height + rowGap;
   }
@@ -396,7 +397,7 @@ export function exploreMap(app, panel, state) {
       const { outline } = p;
       const regionBorders = s("g", { class: ghost ? "ghost" : null });
       borders.append(regionBorders);
-      const cells = expanded ? divisions(p, regionBorders, outline, index) : undefined;
+      if (expanded) drawDivisions(p, regionBorders, index);
       regionBorders.append(
         s("path", {
           class: ["context-border", selected?.context === p.id && "selected"],
@@ -414,8 +415,8 @@ export function exploreMap(app, panel, state) {
           projected.set(n.id, target || n.id);
           owners.set(target || n.id, p.id);
         }
-        if (!cells) continue;
-        const cell = cells.get(g.id);
+        if (!expanded) continue;
+        const cell = p.cells.get(g.id);
         centres.set(g.id, center(cell));
         const terrace = h("div", {
           class: "terrace",

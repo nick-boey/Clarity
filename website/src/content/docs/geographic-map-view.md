@@ -18,7 +18,7 @@ Use **Copy link to selection** to share a precise starting point with someone wh
 
 The [Clarity model](/Clarity/examples/clarity/) opens with every context folded. The [cargo shipping model](/Clarity/examples/cargo/) opens on the proposed **Misdirection Alert** in **Tracking**. Drag to pan. Scroll or pinch to zoom at the pointer, or drag the zoom slider. Select the percentage to return to 100%. On a phone, use the menu at the top left to search.
 
-- **Bounded Context Boundaries** are blue outlines. **Group Boundaries** follow low ridges marked with ochre dashes.
+- **Bounded Context Boundaries** are blue outlines. **Group Boundaries** follow shallow valleys marked with ochre dashes. The contour lines curve around the higher ground on either side.
 - Choose a name to read its details. Use the adjacent plus or minus to unfold or fold the region without moving its neighbours.
 - **Auto** changes the level of detail as you zoom. Choose **Domain**, **Group** or **Terms** to hold a level. After expanding or folding individual regions, **Reset folds** restores the selected level at the same position and zoom. On a phone these controls are under **Map options**.
 - Press **Escape** to clear the selection and close the information panel without moving the map.

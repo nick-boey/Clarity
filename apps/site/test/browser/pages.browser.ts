@@ -251,14 +251,45 @@ for (const [name, dir] of [
           await page.locator('.model-context[data-context="booking"][inert]').waitFor({ state: "detached" });
           assert.ok((await terrain.innerHTML()) === original, "Restoring the context restores the same contours");
         }));
-      test("ghosts retain group ridges but cannot be selected or connected", () =>
+      test("closed contours wrap around both sides of a group valley", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".node.focus");
+          const result = await page.locator(".model-world").evaluate((world) => {
+            const contours = Array.from(world.querySelectorAll<SVGPathElement>(".map-terrain path"));
+            const higher = contours.filter((path) => path.classList.contains("upland"));
+            const division = world.querySelector<SVGPathElement>('[data-fold="tracking"] .division')!;
+            // The horizontal boundary between Delivery and the two groups below it.
+            const point = division.getPointAtLength(division.getTotalLength() / 4);
+            const side = (dy: number) => new DOMPoint(point.x, point.y + dy);
+            return {
+              closed: contours.every(
+                (path) =>
+                  !path.closest("[clip-path]") &&
+                  path
+                    .getAttribute("d")!
+                    .split("M")
+                    .slice(1)
+                    .every((loop) => loop.endsWith("Z")),
+              ),
+              valley:
+                higher.length > 0 &&
+                higher.every(
+                  (path) => !path.isPointInFill(point) && path.isPointInFill(side(-65)) && path.isPointInFill(side(65)),
+                ),
+              connected: world.querySelector<SVGPathElement>('[data-border="tracking"]')!.isPointInFill(point),
+            };
+          });
+          assert.deepEqual(result, { closed: true, valley: true, connected: true });
+        }));
+      test("ghosts retain group valleys but cannot be selected or connected", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           await watched.show(reviewHash + "&panel=term", ".node.focus");
           const term = page.locator('.node[data-node="tracking/misdirection-alert"]');
           const box = page.locator('.model-context[data-context="tracking"]');
-          const ridges = page.locator('.context-borders [data-fold="tracking"] .ridge');
-          const shapes = () => ridges.evaluateAll((paths) => paths.map((p) => p.getAttribute("d")));
+          const valleys = page.locator(".map-terrain .upland");
+          const shapes = () => valleys.evaluateAll((paths) => paths.map((p) => p.getAttribute("d")));
           const original = await shapes();
           assert.ok(original.length > 0);
           const routes = page.locator('.edges [data-from^="tracking"],.edges [data-to^="tracking"]');
