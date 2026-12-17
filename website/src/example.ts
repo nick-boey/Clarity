@@ -1,12 +1,11 @@
 // The model browser is exported as a standalone page outside Starlight.
 // Share its theme preference with the documentation on the same origin.
-import { mountTerrain } from "./terrain";
 
 const controls = document.querySelector<HTMLElement>(".example-controls")!;
 const header = controls.parentElement!;
 const main = document.querySelector("main")!;
 function placeControls() {
-  (main.querySelector(".explore-nav") ?? header).append(controls);
+  (main.querySelector(".atlas-settings") ?? header).append(controls);
 }
 new MutationObserver(placeControls).observe(main, { childList: true });
 placeControls();
@@ -35,4 +34,3 @@ preference.addEventListener("change", () => {
 });
 system.addEventListener("change", applyTheme);
 window.addEventListener("pageshow", loadTheme);
-mountTerrain(null, document.querySelector("main"));

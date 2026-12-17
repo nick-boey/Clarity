@@ -4,7 +4,7 @@
 
 import { SYMMETRIC_PATTERNS } from "@clarity/model";
 import type { Index, Model, Term } from "@clarity/model";
-import { contextRelationshipSentence, relationSentence } from "@clarity/viewing";
+import { contextRelationshipSentence, relationSentence, relationSentenceParts } from "@clarity/viewing";
 
 /** One box of a diagram. */
 export interface GraphNode {
@@ -44,6 +44,7 @@ export interface TermGraphOptions {
   group?: string | null;
   /** The id of a term: it and what it is directly related to. */
   around?: string;
+  sentences?: boolean;
 }
 
 export const contextHref = (id: string): string => `#/context/${encodeURIComponent(id)}`;
@@ -114,7 +115,11 @@ export function contextMapGraph(model: Model, { focus }: { focus?: string } = {}
  * Terms and the relations between them: the terms of one group of a context, or with `around`
  * one term and what it is directly related to. Terms from outside the scope are drawn dashed.
  */
-export function termGraph(model: Model, ix: Index, { context, group, around }: TermGraphOptions = {}): Graph {
+export function termGraph(
+  model: Model,
+  ix: Index,
+  { context, group, around, sentences }: TermGraphOptions = {},
+): Graph {
   let terms = model.terms.filter((t) => !context || t.context === context);
   if (group !== undefined) terms = terms.filter((t) => (t.group ?? null) === group);
   if (around) {
@@ -134,7 +139,7 @@ export function termGraph(model: Model, ix: Index, { context, group, around }: T
   const declare = (t: Term, outside: boolean): void => {
     if (declared.has(t.id)) return;
     declared.add(t.id);
-    const elsewhere = t.context !== home;
+    const elsewhere = !!home && t.context !== home;
     nodes.push({
       id: t.id,
       label: t.name,
@@ -171,10 +176,13 @@ export function termGraph(model: Model, ix: Index, { context, group, around }: T
         to = target.id;
         if (!inside.has(target.id)) declare(target, true);
       }
+      const parts =
+        sentences && target && (r.cardinality || r.type !== "verb") ? relationSentenceParts(model, t, r) : [];
+      const between = parts.find((_, i) => parts[i - 1]?.term === t.id && parts[i + 1]?.term === target?.id);
       edges.push({
         from: t.id,
         to,
-        label: [r.label ?? r.type, r.cardinality].filter(Boolean).join(" "),
+        label: between?.text.trim() || [r.label ?? r.type, r.cardinality].filter(Boolean).join(" "),
         arrow: true,
         classes: [r.type === "is-a" ? "dashed" : null, target ? null : "broken"],
         title: relationSentence(model, t, r),

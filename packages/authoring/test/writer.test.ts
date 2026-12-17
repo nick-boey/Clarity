@@ -148,8 +148,11 @@ test("renaming a term and renaming it back leaves every file as it was but for t
       assert.equal(back.refused, undefined);
       const after = { ...between, ...back.files };
       for (const path of Object.keys(before)) {
-        const kept = after[path].split("\n").filter((l) => l !== "- _Renamed from_: Quite Another Name");
-        assert.equal(kept.join("\n"), before[path], `${path} after renaming ${term.name} there and back`);
+        // A term may already have Former Names. Remove only the addition made by this round trip.
+        const kept = after[path]
+          .replace(/^- _Renamed from_: Quite Another Name\n/m, "")
+          .replace(/^(- _Renamed from_: .+), Quite Another Name$/m, "$1");
+        assert.equal(kept, before[path], `${path} after renaming ${term.name} there and back`);
       }
     }
   }

@@ -43,7 +43,7 @@ export const HELP = `Usage: clarity <command> [options]
   timeline <name>            How one term has changed, commit by commit, whatever it was called.
   comparison [from] [to]     What differs between two commits, or between a commit and the files now.
   rename <old> <new>         Give a term a new name everywhere the model uses it, and note the old one.
-  serve [--port 4600]        Serve the Model Map locally with live reload.
+  serve [--port 4600]        Serve the Geographic Map View locally with live reload.
   skills                     The Skills that come with Clarity, for an agent to follow.
   skills show <name>         One Skill in full.
   skills install             Put the Skills into a repository, for its agents to find.

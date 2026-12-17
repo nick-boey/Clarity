@@ -13,9 +13,9 @@ The way a model is written is chosen and specified: [the Glossary Format](docs/g
 Reading it, checking it and showing it work.
 A first [Check](docs/checks.md) of code against the model works, and the [Skills](docs/skills.md) that tell an agent how to work with a model are written.
 
-The [Standard View](website/src/content/docs/standard-view.md) is Clarity’s map-first interface for people. `clarity serve` and the published examples use the same map. An agent can link directly to a proposed term so the reader can check its meaning against its neighbours.
+The [Geographic Map View](website/src/content/docs/geographic-map-view.md) draws a landscape with fixed boundaries for contexts and groups. `clarity serve` and the published examples use the same map. An agent can link directly to a proposed term so the reader can check its meaning against its neighbours.
 
-![Exploration and its terms in the Standard View](docs/screenshots/standard-view.png)
+![Exploration and its terms in the Geographic Map View](docs/screenshots/geographic-map-view.png)
 
 ## Using it in a repository
 
@@ -112,7 +112,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |
 | [`packages/stewardship`](packages/stewardship) | What the Skills share, the standing instructions for agents, the code that installs both, and the evals that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
-| [`apps/site`](apps/site) | The Standard View for local and exported models. |
+| [`apps/site`](apps/site) | The Geographic Map View for local and exported models. |
 | [`scripts/build.ts`](scripts/build.ts) | The build that makes the published package. |
 | [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |
 | [`archive/`](archive/README.md) | The five prototypes the format was chosen from, and the assessment that compared them. |

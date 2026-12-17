@@ -5,6 +5,7 @@ export default defineConfig({
   site: "https://nick-boey.github.io",
   base: "/Clarity",
   trailingSlash: "always",
+  redirects: { "/standard-view": "/Clarity/geographic-map-view/" },
   integrations: [
     starlight({
       title: "Clarity",
@@ -21,7 +22,7 @@ export default defineConfig({
       customCss: ["./src/styles/global.css", "./src/styles/home.css"],
       sidebar: [
         { label: "Start here", items: ["quick-start", "install", "first-model"] },
-        { label: "Guides", items: ["standard-view", "skills", "adopting", "history"] },
+        { label: "Guides", items: ["geographic-map-view", "skills", "adopting", "history"] },
         { label: "Glossary format", items: ["format", "relations", "spec/glossary-format"] },
         { label: "Reference", items: ["commands", "findings", "spec/model", "spec/history", "spec/checks"] },
         {

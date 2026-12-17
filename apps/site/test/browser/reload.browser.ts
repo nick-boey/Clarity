@@ -58,6 +58,22 @@ test("editing a glossary file changes the page that is open, without loading it 
   await watched.check("after two edits");
 });
 
+test("a live edit keeps the term reached from a proposal selected on the map", async () => {
+  const { page } = watched;
+  await watched.show("#/explore?term=tracking/misdirection-alert&why=Review+the+alert", ".node.focus");
+  await page.locator(".explore-search").fill("Dwell Time");
+  await page.locator(".search-hits button").first().click();
+  await page.locator('.node.focus[data-node="tracking/dwell-time"]').waitFor();
+  const original = readFileSync(join(model.dir, TRACKING), "utf8");
+  model.write({ [TRACKING]: original.replace(DWELL_TIME, "**Dwell Time**: Time alongside the quay.") });
+  await page.waitForFunction(
+    () => document.querySelector(".info-body .definition")?.textContent === "Time alongside the quay.",
+  );
+  assert.equal(await page.locator(".node.focus").getAttribute("data-node"), "tracking/dwell-time");
+  assert.doesNotMatch(await page.locator(".info-body").innerText(), /Review the alert/);
+  await watched.check("after a live edit on the map");
+});
+
 test("a file that cannot be read raises an alarm on the page, and mending it clears the alarm", async () => {
   const { page } = watched;
   await watched.show("#/context/tracking", ".view.context");

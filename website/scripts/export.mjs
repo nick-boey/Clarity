@@ -10,7 +10,7 @@ import { historyPayload } from "../../apps/cli/src/history.ts";
 const web = resolve(import.meta.dirname, "../../apps/site/web");
 const elk = createRequire(join(web, "app.ts")).resolve("elkjs/lib/elk.bundled.js");
 
-export async function exportSite(directory, destination) {
+export async function exportSite(directory, destination, start = "") {
   const modelDir = await realpath(directory);
   const read = await translator.load(modelDir);
   const { model, diagnostics } = check(read);
@@ -56,6 +56,11 @@ export async function exportSite(directory, destination) {
   });
   const html = (await readFile(join(web, "index.html"), "utf8"))
     .replace("<html ", "<html data-static ")
+    .replace("<head>", () =>
+      start
+        ? `<head><script>if (!location.hash) location.replace(${JSON.stringify(start).replaceAll("<", "\\u003c")})</script>`
+        : "<head>",
+    )
     .replace(/<script type="importmap">[\s\S]*?<\/script>/, "")
     .replace(
       '"/app.css" />',

@@ -1,0 +1,628 @@
+// Each group is laid out once. A context owns a fixed plot, including when it is closed.
+// Changing the selection, visibility, zoom or labels never reorders the plots.
+import { moveRegion } from "./explore-motion.ts";
+import { installPointers } from "./explore-pointers.js";
+import { streets, highways, planHighways } from "./explore-routes.js";
+import { h, s } from "../dom.ts";
+import { mapBorder } from "./terrain.js";
+import { draw, roundedPath, layout, sized, textWidth } from "../diagram.ts";
+import { termGraph } from "../graphs.ts";
+const center = (b) => ({
+  x: b.x + b.width / 2,
+  y: b.y + b.height / 2,
+});
+const position = (el, b) => {
+  Object.assign(el.style, {
+    left: b.x + "px",
+    top: b.y + "px",
+    width: b.width + "px",
+    height: b.height + "px",
+  });
+};
+const shift = (p, d) => ({
+  x: p.x + d.x,
+  y: p.y + d.y,
+});
+const pair = (a, b) => JSON.stringify([a, b]);
+export const groupKey = pair;
+// Divide each row at the midpoint of the space between groups. The exact same
+// cut forms both sides of a border. Clip the outside cells to the context.
+function divisions(p, borders, outline, index) {
+  const id = "plot-clip-" + index;
+  const layer = s("g", {
+    "clip-path": "url(#" + id + ")",
+    dataset: { fold: p.id },
+  });
+  borders.append(s("clipPath", { id }, s("path", { d: outline })), layer);
+  const cells = new Map();
+  for (let i = 0; i < p.groups.length;) {
+    const first = p.groups[i++];
+    const second = p.groups[i]?.y === first.y ? p.groups[i++] : undefined;
+    const next = p.groups[i];
+    const top = first === p.groups[0] ? p.y : first.y - 14;
+    const bottom = next ? next.y - 14 : p.y + p.height;
+    const split = second ? (first.x + first.width + second.x) / 2 : p.x + p.width;
+    if (next)
+      layer.append(
+        s("path", {
+          class: "division",
+          d: "M" + (p.x - 60) + "," + bottom + "h" + (p.width + 120),
+        }),
+      );
+    if (second)
+      layer.append(
+        s("path", {
+          class: "division",
+          d: "M" + split + "," + (top === p.y ? top - 60 : top) + "V" + (next ? bottom : bottom + 60),
+        }),
+      );
+    for (const group of second ? [first, second] : [first]) {
+      const left = group === first ? p.x : split;
+      const right = group === first ? split : p.x + p.width;
+      cells.set(group.id, {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+      });
+      if (!group.name) continue;
+      const x = left === p.x ? left - 60 : left,
+        y = top === p.y ? top - 60 : top;
+      const r = right === p.x + p.width ? right + 60 : right,
+        b = next ? bottom : bottom + 60;
+      layer.append(
+        s("path", {
+          class: "group-border",
+          dataset: {
+            parent: p.id,
+            group: group.name,
+          },
+          d: "M" + x + "," + y + "H" + r + "V" + b + "H" + x + "Z",
+        }),
+      );
+    }
+  }
+  return cells;
+}
+function heading(state, p, expanded, group) {
+  const name = group?.name ?? p.name;
+  const kind = group ? "group" : "context";
+  const label = (expanded ? "Collapse " : "Expand ") + name + " " + kind;
+  return h(
+    "div",
+    {
+      class: ["map-heading", kind + "-heading", !expanded && "central", group && !expanded && "group-node"],
+      dataset: { fold: group?.id ?? p.id },
+    },
+    h(
+      "button",
+      {
+        class: [kind + "-toggle", "map-fold"],
+        title: label,
+        "aria-label": label,
+        "aria-expanded": String(expanded),
+        onclick: () => state.toggle(p.id, group?.name),
+      },
+      expanded ? "−" : "+",
+    ),
+    h(
+      "button",
+      {
+        class: kind + "-name",
+        title: "View " + name + " details",
+        onclick: () => state.inspect(p.id, group?.name),
+      },
+      name,
+    ),
+  );
+}
+function centralLabel(el, area, parent, name, size) {
+  const natural = textWidth(name, "650 24px") + 76;
+  const scale = Math.min(size, (area.width - 12) / Math.min(260, natural), (area.height - 8) / 70);
+  const width = Math.min(area.width - 10, natural * scale);
+  const height = (natural * scale > width + 1 ? 74 : 50) * scale;
+  const b = {
+    x: center(area).x - width / 2,
+    y: center(area).y - height / 2,
+    width,
+    height,
+  };
+  el.style.setProperty("--label-size", String(scale));
+  position(el, {
+    x: b.x - parent.x,
+    y: b.y - parent.y,
+    width: width / scale,
+    height: height / scale,
+  });
+  return b;
+}
+// Reserve the larger group-level heading even at other zoom levels, so that
+// changing the level of detail does not move the routes.
+function contextHeading(p) {
+  return {
+    x: p.x,
+    y: p.y - 104,
+    width: textWidth(p.name, "650 38px") + 84,
+    height: 62,
+  };
+}
+async function geography(app) {
+  const graph = termGraph(app.model, app.ix, { sentences: true });
+  const membership = app.ix.termsById;
+  const plots = [];
+  const owner = new Map(app.model.terms.map((t) => [t.id, t.context]));
+  for (const e of graph.edges) if (!owner.has(e.to)) owner.set(e.to, owner.get(e.from));
+  for (const c of app.model.contexts) {
+    const rows = new Map();
+    for (const n of graph.nodes) {
+      if (owner.get(n.id) !== c.id) continue;
+      const name = membership.get(n.id)?.group ?? "";
+      if (!rows.has(name)) rows.set(name, new Set());
+      rows.get(name).add(n.id);
+    }
+    const groups = [];
+    let width = Math.max(430, textWidth(c.name, "650 38px") + 84);
+    for (const [name, ids] of rows) {
+      const measured = sized({
+        nodes: graph.nodes.filter((n) => ids.has(n.id)),
+        edges: graph.edges.filter((e) => ids.has(e.from) && ids.has(e.to)),
+      });
+      for (const n of measured.nodes) {
+        n.width += 14;
+        n.height += 6;
+      }
+      for (const e of measured.edges) if (e.label) e.labelWidth += 12;
+      let g = await layout(measured, "RIGHT");
+      if (g.width > 850 && g.width > 2 * g.height) {
+        const vertical = await layout(measured, "DOWN");
+        if (Math.max(vertical.width, vertical.height) < g.width) g = vertical;
+      }
+      const box = {
+        id: "$" + c.id + "/" + groups.length,
+        name,
+        graph: g,
+        x: 0,
+        y: 0,
+        width: Math.max(g.width + 48, textWidth(name, "600 15px") + 66, 300),
+        height: g.height + 68,
+      };
+      groups.push(box);
+      width = Math.max(width, box.width + 60);
+    }
+    // Pack neighbouring terraces into short rows to avoid long, narrow contexts.
+    let y = 20;
+    for (let i = 0; i < groups.length;) {
+      const a = groups[i++],
+        b = groups[i];
+      if (b && a.width + b.width + 40 <= Math.max(1030, width - 60)) {
+        const rowWidth = a.width + b.width + 40;
+        width = Math.max(width, rowWidth + 60);
+        a.x = -rowWidth / 2;
+        b.x = a.x + a.width + 40;
+        a.y = b.y = y;
+        y += Math.max(a.height, b.height) + 28;
+        i++;
+      } else {
+        a.x = -a.width / 2;
+        a.y = y;
+        y += a.height + 28;
+      }
+    }
+    plots.push({
+      id: c.id,
+      name: c.name,
+      x: 0,
+      y: 0,
+      width,
+      height: Math.max(160, y + 4),
+      groups,
+    });
+  }
+  // Keep authored context order. Pack the last row symmetrically.
+  const cols = Math.ceil(Math.sqrt(plots.length));
+  const widths = Array.from({ length: cols }, (_, i) =>
+    Math.max(...plots.filter((_item, j) => j % cols === i).map((p) => p.width)),
+  );
+  const gap = 265;
+  const rowGap = 315;
+  const width = widths.reduce((a, b) => a + b + gap, 0);
+  let top = gap / 2;
+  for (let i = 0; i < plots.length; i += cols) {
+    const row = plots.slice(i, i + cols);
+    const height = Math.max(...row.map((p) => p.height));
+    let left = gap / 2 + (row.length === 1 ? (width - widths[0] - gap) / 2 : 0);
+    for (const [j, p] of row.entries()) {
+      p.x = left + (widths[j] - p.width) / 2;
+      p.y = top + (height - p.height) / 2;
+      left += widths[j] + gap;
+      for (const g of p.groups) {
+        g.x += p.x + p.width / 2;
+        g.y += p.y;
+      }
+    }
+    top += height + rowGap;
+  }
+  const plan = planHighways(plots, plots.map(contextHeading), owner, graph.edges);
+  return {
+    plots,
+    graph,
+    plan,
+    width: Math.max(width, 1),
+    height: top - rowGap + gap / 2,
+  };
+}
+// Only the contents of a folded region and the streets leading to them
+// change. The terrain, perimeter, highways and neighbouring terms stay put.
+function foldChanges(plots, before, after, centres) {
+  const changed = new Map();
+  for (const plot of plots) {
+    const context = before.has(plot.id) !== after.has(plot.id);
+    if (context) changed.set(plot.id, center(plot));
+    for (const group of plot.groups) {
+      if (context || before.has(group.id) !== after.has(group.id)) {
+        const pivot = context ? center(plot) : (centres.get(group.id) ?? center(group));
+        changed.set(group.id, pivot);
+        for (const node of group.graph.nodes) changed.set(node.id, pivot);
+      }
+    }
+  }
+  return changed;
+}
+export function exploreMap(app, panel, state) {
+  const shell = h("div", { class: "model-world" });
+  const drawing = h("div", { class: "model-drawing" });
+  const description = h("div", {
+    id: "atlas-relations",
+    hidden: true,
+  });
+  const borders = s("svg", {
+    class: "context-borders",
+    "aria-hidden": "true",
+    width: "100%",
+    height: "100%",
+  });
+  shell.append(borders, drawing);
+  panel.append(h("div", { class: "model-viewport" }, h("div", { class: "model-frame" }, shell)), description);
+  const pointers = installPointers(app, panel, shell);
+  const ready = geography(app);
+  let version = 0;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const boxes = new Map();
+  const centres = new Map();
+  let visible = new Set();
+  let leaving = [];
+  async function paint(selected) {
+    const token = ++version;
+    const { plots, graph, plan, width, height } = await ready;
+    if (token !== version) return;
+    const { level, hidden, open } = state;
+    const groups = level === "groups";
+    const owners = new Map();
+    const next = new Set();
+    for (const plot of plots) {
+      if (hidden.has(plot.id) || !open.has(plot.id)) continue;
+      next.add(plot.id);
+      for (const g of plot.groups) if (!g.name || !state.collapsed.has(groupKey(plot.id, g.name))) next.add(g.id);
+    }
+    const changes =
+      !reduced.matches && shell.isConnected && boxes.size ? foldChanges(plots, visible, next, centres) : new Map();
+    for (const effect of leaving) effect.cancel();
+    if (changes.size) {
+      leaving = moveRegion(shell, changes, false);
+      await Promise.allSettled(leaving.map((effect) => effect.finished));
+      if (token !== version) return;
+      leaving = [];
+    }
+    visible = next;
+    const focus = selected?.id;
+    const area = state.area;
+    const members = new Set(
+      area
+        ? app.model.terms
+            .filter((t) => t.context === area.context && (!area.group || t.group === area.group))
+            .map((t) => t.id)
+        : [],
+    );
+    const near = new Set();
+    const indirect = new Set();
+    for (const e of graph.edges) {
+      if (e.from === focus) near.add(e.to);
+      if (e.to === focus) near.add(e.from);
+    }
+    for (const e of graph.edges) {
+      if (near.has(e.from)) indirect.add(e.to);
+      if (near.has(e.to)) indirect.add(e.from);
+    }
+    const scene = {
+      width,
+      height,
+      nodes: [],
+      edges: [],
+    };
+    const bounds = new Map();
+    const obstacles = [];
+    const projected = new Map();
+    const routing = new Map();
+    shell.style.width = width + "px";
+    shell.style.height = height + "px";
+    const removed = app.past?.uncommitted.filter((c) => c.kind === "term-removed") ?? [];
+    const factor =
+      level === "domain" ? Math.min(5, Math.max(2, width / (panel.closest(".compact") ? 700 : 1050))) : 1.45;
+    borders.replaceChildren();
+    for (const [index, p] of plots.entries()) {
+      const expanded = open.has(p.id);
+      const button = heading(state, p, expanded);
+      let box = boxes.get(p.id);
+      if (!box) {
+        box = h("div", {
+          class: "model-context",
+          dataset: { context: p.id },
+        });
+        shell.insertBefore(box, drawing);
+        boxes.set(p.id, box);
+      }
+      box.hidden = hidden.has(p.id);
+      box.replaceChildren(button);
+      box.classList.toggle("expanded", expanded);
+      const cx = center(p);
+      position(box, p);
+      const region = expanded ? p : centralLabel(button, p, p, p.name, factor);
+      owners.set(p.id, p.id);
+      Object.assign(box.dataset, {
+        cx: String(cx.x),
+        cy: String(cx.y),
+        plotWidth: String(p.width),
+        plotHeight: String(p.height),
+      });
+      if (box.hidden) continue;
+      const outline = mapBorder(p);
+      const cells = expanded ? divisions(p, borders, outline, index) : undefined;
+      borders.append(
+        s("path", {
+          class: ["context-border", selected?.context === p.id && "selected"],
+          dataset: { border: p.id },
+          d: outline,
+        }),
+      );
+      bounds.set(p.id, region);
+      if (!expanded) obstacles.push(region);
+      else obstacles.push(contextHeading(p));
+      for (const g of p.groups) {
+        const folded = !!g.name && state.collapsed.has(groupKey(p.id, g.name));
+        const target = expanded ? (folded ? g.id : "") : p.id;
+        for (const n of g.graph.nodes) {
+          projected.set(n.id, target || n.id);
+          owners.set(target || n.id, p.id);
+        }
+        if (!cells) continue;
+        const cell = cells.get(g.id);
+        centres.set(g.id, center(cell));
+        const terrace = h("div", {
+          class: "terrace",
+          dataset: { group: g.name },
+        });
+        position(terrace, {
+          x: cell.x - p.x,
+          y: cell.y - p.y,
+          width: cell.width,
+          height: cell.height,
+        });
+        box.append(terrace);
+        if (g.name) {
+          // Use the content bounds for framing. The territory can extend far past the terms.
+          const content = h("div", {
+            class: "group-content",
+            "aria-hidden": "true",
+          });
+          position(content, {
+            x: g.x + 10 - cell.x,
+            y: g.y - cell.y,
+            width: g.width - 20,
+            height: g.height,
+          });
+          terrace.append(content);
+        }
+        if (g.name) {
+          const caption = heading(state, p, !folded, g);
+          terrace.append(caption);
+          if (folded) {
+            const b = centralLabel(caption, cell, cell, g.name, groups ? 1.55 : 1.1);
+            bounds.set(g.id, b);
+            obstacles.push(b);
+            continue;
+          }
+          const label = {
+            x: g.x + 8,
+            y: g.y,
+            width: textWidth(g.name, "600 16px") + 54,
+            height: 40,
+          };
+          position(caption, {
+            ...label,
+            x: label.x - cell.x,
+            y: label.y - cell.y,
+          });
+          obstacles.push(label);
+        }
+        const start = {
+          x: g.x + (g.width - g.graph.width) / 2,
+          y: g.y + 42,
+        };
+        for (const n of g.graph.nodes) {
+          const pos = {
+            ...n,
+            ...shift(n, start),
+          };
+          bounds.set(n.id, pos);
+          obstacles.push(pos);
+          scene.nodes.push({
+            ...pos,
+            title: n.href ? undefined : n.title,
+            classes: [
+              ...(n.classes ?? []),
+              n.id === focus ? "focus" : near.has(n.id) ? "adjacent" : indirect.has(n.id) ? "linked" : null,
+            ],
+          });
+        }
+        for (const e of g.graph.edges) {
+          const key = pair(e.from, e.to);
+          if (!routing.has(key)) routing.set(key, []);
+          routing.get(key).push({
+            ...e,
+            points: e.points.map((pt) => shift(pt, start)),
+            labelAt: e.labelAt
+              ? {
+                  ...e.labelAt,
+                  ...shift(e.labelAt, start),
+                }
+              : null,
+          });
+        }
+      }
+      if ((state.changes || level === "detail") && expanded) {
+        const ghosts = removed.filter((c) => c.context === p.id);
+        if (ghosts.length)
+          box.append(
+            h(
+              "div",
+              { class: "removed-list" },
+              ghosts.map((c) => h("del", { title: "Removed term" }, c.name)),
+            ),
+          );
+      }
+    }
+    const { connect, labelBox } = streets(obstacles);
+    const network = state.bundle ? highways(plan, owners, connect) : null;
+    const bundles = new Map();
+    for (const [index, e] of graph.edges.entries()) {
+      const from = projected.get(e.from),
+        to = projected.get(e.to);
+      if (!from || !to) continue;
+      const bundled = from !== e.from || to !== e.to;
+      if (from === to && bundled) continue;
+      const direct = e.from === focus || e.to === focus;
+      const relevant = members.has(e.from) || members.has(e.to);
+      const withinGroup = area?.group && members.has(e.from) && members.has(e.to);
+      const link = near.has(e.from) || near.has(e.to);
+      const key = bundled ? (from < to ? pair(from, to) : pair(to, from)) : String(index);
+      const existing = bundles.get(key);
+      const reversed = existing && existing.from !== from;
+      const ends = {
+        from: reversed ? e.to : e.from,
+        to: reversed ? e.from : e.to,
+        priority: direct ? 0 : link ? 1 : 2,
+        title: e.title,
+      };
+      if (existing) {
+        existing.ends.push(ends);
+        existing.title += "\n" + e.title;
+        existing.labelAt = null;
+        if (direct) existing.classes?.push("direct");
+        if (relevant) existing.classes?.push("area-route");
+        if (link) existing.classes?.push("near");
+        continue;
+      }
+      const a = bounds.get(from),
+        b = bounds.get(to);
+      const local = routing.get(pair(from, to))?.shift();
+      const points = local?.points ?? network?.route(from, to, a, b) ?? connect(a, b);
+      let label = e.label;
+      if (bundled) {
+        if (from !== e.from) label = (app.ix.termsById.get(e.from)?.name ?? "") + " " + label;
+        if (to !== e.to) label += " " + (app.ix.termsById.get(e.to)?.name ?? "");
+      }
+      const labelWidth = textWidth(label, "500 12px") + 12;
+      const show =
+        !groups &&
+        !(from !== e.from && to !== e.to) &&
+        state.labels !== "none" &&
+        (state.labels !== "focus" || direct || link || withinGroup || level === "detail");
+      const delta = app.past?.uncommitted.find(
+        (c) => "relation" in c && c.term === e.from && c.relation.target === e.to && c.kind !== "relation-removed",
+      );
+      const proposal = [e.from, e.to].some((id) => app.ix.termsById.get(id)?.status === "proposed");
+      bundles.set(key, {
+        ...e,
+        id: "e" + index,
+        ends: [ends],
+        from,
+        to,
+        label,
+        arrow: !bundled,
+        labelWidth,
+        points,
+        labelAt: show ? (local?.labelAt ?? labelBox(points, labelWidth)) : null,
+        classes: [
+          ...(e.classes ?? []),
+          bundled ? "bundle" : null,
+          relevant ? "area-route" : null,
+          direct ? "direct" : link ? "near" : null,
+          delta?.kind === "relation-added" ? "edge-added" : delta ? "edge-amended" : proposal ? "edge-proposed" : null,
+        ],
+      });
+    }
+    const routes = [...bundles.values()];
+    scene.edges = routes;
+    const svg = draw(scene);
+    svg.setAttribute("aria-label", "Relationships between terms");
+    svg.setAttribute("aria-describedby", description.id);
+    description.textContent = scene.edges.map((e) => e.title).join(" ");
+    for (const path of svg.querySelectorAll(".edge path")) {
+      const casing = path.cloneNode(false);
+      if (casing instanceof SVGPathElement) {
+        casing.classList.add("path-casing");
+        path.before(casing);
+      }
+    }
+    const layer = svg.querySelector(".edges");
+    const edgeElements = Array.from(layer.querySelectorAll(".edge"));
+    if (network) {
+      const trunk = s("g", {
+        class: "highways",
+        "aria-hidden": "true",
+      });
+      const junctions = s("g", { "aria-hidden": "true" });
+      for (const { from, to, points, start, end } of network.trunks) {
+        const d = roundedPath(points);
+        const route = s(
+          "g",
+          {
+            class: "highway",
+            dataset: {
+              from,
+              to,
+            },
+          },
+          s("path", { d }),
+          s("path", {
+            d,
+            class: "centre-line",
+          }),
+        );
+        for (const gate of [start, end])
+          junctions.append(
+            s("circle", {
+              class: "junction",
+              cx: gate.x,
+              cy: gate.y,
+              r: 9,
+            }),
+          );
+        trunk.append(route);
+      }
+      layer.append(trunk);
+      layer.append(...layer.querySelectorAll(".edge.direct,.edge.area-route"), junctions);
+    }
+    drawing.replaceChildren(svg);
+    for (const id of open) bounds.delete(id);
+    pointers(svg, routes, bounds, focus, edgeElements);
+    panel.dataset.level = level;
+    state.place(shell);
+    if (changes.size && !reduced.matches) moveRegion(shell, changes, true);
+  }
+  return (term) => {
+    const task = paint(term);
+    if (!panel.isConnected) void app.wait(task);
+    else void task;
+  };
+}

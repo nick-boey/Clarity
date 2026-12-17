@@ -168,7 +168,7 @@ Renamed "Leg" to "Passage" in Routing: 12 lines in 2 files.
 
 ## serve
 
-`clarity serve` opens the [Standard View](/Clarity/standard-view/) on a local server. The map reloads when the files change. Use `--port 4601` to change the port and `--branch <name>` to choose the branch for History. The default port is 4600. The `PORT` environment variable sets the fallback port and `HOST` sets the listening address. Keep the default loopback address for local use.
+`clarity serve` opens the [Geographic Map View](/Clarity/geographic-map-view/) on a local server. The map reloads when the files change. Use `--port 4601` to change the port and `--branch <name>` to choose the branch for History. The default port is 4600. The `PORT` environment variable sets the fallback port and `HOST` sets the listening address. Keep the default loopback address for local use.
 
 ```text
 Clarity  http://localhost:4600/

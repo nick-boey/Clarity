@@ -18,7 +18,9 @@ import type { Past } from "./past.ts";
 import { anchorId, finding, plural, RULES } from "./ui.ts";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
-import { exploreView } from "./views/explore.ts";
+import { exploreView } from "./geographic/explore.js";
+import { installTermPreview } from "./geographic/term-preview.js";
+import { mountTerrain } from "./geographic/terrain.js";
 import { overview } from "./views/overview.ts";
 import { reviewView } from "./views/review.ts";
 import { searchModel, searchView } from "./views/search.ts";
@@ -315,7 +317,7 @@ function notFound(loaded: App, title: string, text: string): HTMLDivElement {
 
 function viewFor(loaded: App, route: Route): Drawn {
   const [kind, ...rest] = route.parts;
-  if (!kind || kind === "explore") return { view: exploreView(loaded), title: "Model Map" };
+  if (!kind || kind === "explore") return { view: exploreView(loaded), title: "Geographic Map View" };
   if (kind === "overview") return { view: overview(loaded), title: "Context Map" };
   if (kind === "context") {
     const context = loaded.ix.contextsById.get(rest[0]);
@@ -421,11 +423,16 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   if (scroll === "keep" && owed !== null) scroll = owed;
   owed = scroll;
   const route = parseRoute();
-  // A file save should keep the term the reader is inspecting, including after they followed a relation.
+  // A live edit can arrive after the reader has followed the original proposal to another term.
   const selection = main.querySelector<HTMLElement>(".explore")?.dataset.selection;
-  if (scroll === "keep" && selection !== undefined && app.route.hash === route.hash) {
-    for (const key of ["context", "group", "term", "panel"]) route.query.delete(key);
-    for (const [key, value] of new URLSearchParams(selection)) route.query.set(key, value);
+  if (scroll === "keep" && selection && app.route.hash === route.hash) {
+    const current = new URLSearchParams(selection);
+    if (current.get("term") !== route.query.get("term")) {
+      route.query.delete("why");
+      route.query.delete("decision");
+    }
+    for (const key of ["context", "group", "term", "panel", "category"]) route.query.delete(key);
+    for (const [key, value] of current) route.query.set(key, value);
   }
   app.route = route;
   app.pending = [];
@@ -437,6 +444,7 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
     return;
   }
 
+  const pastAtStart = app.past;
   let result: Drawn;
   try {
     result = viewFor(app, route);
@@ -458,7 +466,10 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   owed = null;
 
   const y = window.scrollY;
+  dismissPreview();
   main.replaceChildren(...alarms(), result.view ?? "");
+  // The map waits for layout off the page. History can arrive before it is mounted.
+  if (app.past !== pastAtStart) main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
   document.title = `${result.title} · ${app.model.name} · Clarity`;
   chrome();
 
@@ -568,7 +579,7 @@ function chrome(): void {
 
   side.replaceChildren();
   append(side, [
-    item("#/", "Model Map"),
+    item("#/", "Geographic Map View"),
     item("#/overview", "Context Map", { active: kind === "overview" }),
     item("#/review", "Review", {
       active: kind === "review",
@@ -714,8 +725,7 @@ document.addEventListener("keydown", (event) => {
     return;
   event.preventDefault();
   const input = main.querySelector<HTMLInputElement>(".explore-search") ?? searchBox;
-  input.closest(".explore")?.classList.remove("nav-closed");
-  input.closest(".explore")?.classList.add("browsing");
+  input.closest(".explore")?.dispatchEvent(new Event("findterm"));
   input.focus();
   input.select();
 });
@@ -797,5 +807,7 @@ function listen(): void {
 }
 
 history.scrollRestoration = "manual";
+const dismissPreview = installTermPreview(main, () => (isLoaded(app) ? app : null));
 await refresh();
+mountTerrain(main);
 if (!published) listen();

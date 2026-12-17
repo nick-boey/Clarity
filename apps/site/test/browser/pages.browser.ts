@@ -56,20 +56,20 @@ for (const [name, dir] of [
       }
     };
 
-    test("the Standard View opens on the whole model and follows a term without leaving the map", () =>
+    test("the Geographic Map View opens on the whole model and follows a term without leaving the map", () =>
       withPage({}, async (watched) => {
         const { page } = watched;
-        await watched.show("", ".explore .region-closed");
-        assert.equal(await page.title(), `Model Map · ${site.model.name} · Clarity`);
-        assert.equal(await page.locator(".region-heading:not(.group-name)").count(), site.model.contexts.length);
+        await watched.show("", ".explore .context-heading.central");
+        assert.equal(await page.title(), `Geographic Map View · ${site.model.name} · Clarity`);
+        assert.equal(await page.locator(".context-heading.central").count(), site.model.contexts.length);
         assert.equal(await page.locator(".info-panel").isVisible(), false);
         const term = site.model.terms[0];
         await page.locator(".explore-search").fill(term.name);
-        await page.locator(".map-tree button").first().click();
-        await page.locator(".map-term.current").waitFor();
-        assert.equal(await page.locator(".info-body h2").first().textContent(), term.name);
+        await page.locator(".search-hits button").first().click();
+        await page.locator(".explore-map .node.focus").waitFor();
+        assert.equal(await page.locator(".info-body h1").first().textContent(), term.name);
         await page.locator('[title="Review"]').click();
-        assert.ok(await page.locator(".map-review").isVisible());
+        assert.ok(await page.locator(".review-queue").isVisible());
         await page.locator('[title="Details"]').click();
         assert.ok(await page.locator(".info-body .definition").isVisible());
       }));
@@ -78,14 +78,19 @@ for (const [name, dir] of [
       withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async (watched) => {
         const { page } = watched;
         const context = site.model.contexts[0];
-        await watched.show("#/explore?context=" + context.id, ".info-body h2");
-        assert.equal(await page.locator(".info-body h2").first().textContent(), context.name);
-        await page.getByTitle("Collapse " + context.name, { exact: true }).click();
-        await page.getByTitle("Zoom in", { exact: true }).click();
-        assert.ok(await page.getByTitle("Expand " + context.name, { exact: true }).isVisible());
+        await watched.show("#/explore?context=" + context.id, ".info-body h1");
+        assert.equal(await page.locator(".info-body h1").first().textContent(), context.name);
+        await page.getByTitle("Collapse " + context.name + " context", { exact: true }).click();
+        await page.getByTitle("Zoom map in", { exact: true }).click();
+        assert.ok(await page.getByTitle("Expand " + context.name + " context", { exact: true }).isVisible());
         await page.getByTitle("Hide panel", { exact: true }).click();
+        await page.getByTitle("Map options", { exact: true }).click();
         await page.getByTitle("Collapse all contexts", { exact: true }).click();
-        const labels = await page.locator(".region-heading:not(.group-name)").evaluateAll((nodes) =>
+        await page.waitForFunction(
+          (n) => document.querySelectorAll(".context-heading.central").length === n,
+          site.model.contexts.length,
+        );
+        const labels = await page.locator(".context-heading.central").evaluateAll((nodes) =>
           nodes.map((n) => {
             const { left, right, top, bottom } = n.getBoundingClientRect();
             return { left, right, top, bottom };
@@ -101,6 +106,96 @@ for (const [name, dir] of [
               );
         }
       }));
+
+    if (dir === EXAMPLE) {
+      const reviewHash = "#/explore?term=tracking/misdirection-alert&nav=terms";
+      test("the terrain follows fixed plots and route arrows open connected terms", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".model-world canvas.map-terrain");
+          await page.locator(".node.focus").waitFor();
+          assert.ok((await page.locator(".highway").count()) > 0);
+          assert.notEqual(
+            await page
+              .locator(".division")
+              .first()
+              .evaluate((e) => getComputedStyle(e).stroke),
+            await page
+              .locator(".context-border")
+              .first()
+              .evaluate((e) => getComputedStyle(e).stroke),
+          );
+          const arrow = page.getByRole("button", { name: "Show connections to Cargo in Booking" });
+          await arrow.click();
+          const destination = page.locator('.exit-menu [data-term="booking/cargo"]');
+          assert.ok(await destination.isVisible());
+          await page.keyboard.press("Escape");
+          assert.ok(await destination.isHidden());
+          await arrow.click();
+          await destination.click();
+          await page.locator('.node.focus[data-node="booking/cargo"]').waitFor();
+          assert.equal(await page.locator(".info-body h1").textContent(), "Cargo");
+        }));
+      test("terms and their paths converge on the group or context centre and spread back out", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".node.focus");
+          const border = page.locator('[data-border="tracking"]');
+          const outline = await border.getAttribute("d");
+          for (const [label, region] of [
+            ["Expectations group", '[data-group="Expectations"].terrace'],
+            ["Tracking context", '.model-context[data-context="tracking"]'],
+          ]) {
+            for (const action of ["Collapse", "Expand"]) {
+              // Sample both ends of the actual browser animations, independent of frame rate.
+              const result = await page.evaluate(
+                async (input) => {
+                  const plot = document.querySelector(input.region)!.getBoundingClientRect();
+                  document
+                    .querySelector<HTMLButtonElement>('.map-fold[title="' + input.action + " " + input.label + '"]')!
+                    .click();
+                  for (let frame = 0; frame < 100; frame++) {
+                    await new Promise(requestAnimationFrame);
+                    const node = document.querySelector(".node.focus");
+                    const path = document.querySelector<SVGPathElement>(
+                      '.edge[data-to="tracking/misdirection-alert"] path',
+                    );
+                    if (!node?.getAnimations().length || !path?.getAnimations().length) continue;
+                    const animations = [...node.getAnimations(), ...path.getAnimations()];
+                    const sample = (ratio: number) => {
+                      for (const a of animations) {
+                        a.pause();
+                        a.currentTime = Number(a.effect!.getTiming().duration) * ratio;
+                      }
+                      const r = node.getBoundingClientRect();
+                      return {
+                        distance: Math.hypot(
+                          r.x + r.width / 2 - plot.x - plot.width / 2,
+                          r.y + r.height / 2 - plot.y - plot.height / 2,
+                        ),
+                        length: path.getTotalLength(),
+                      };
+                    };
+                    const start = sample(0);
+                    const end = sample(0.999);
+                    for (const a of animations) a.finish();
+                    return input.action === "Collapse" ? [start, end] : [end, start];
+                  }
+                  throw new Error("No simultaneous node and path animations");
+                },
+                { label, region, action },
+              );
+              const [open, closed] = result;
+              assert.ok(closed.distance < 2 && open.distance > 10, JSON.stringify(result));
+              assert.ok(closed.length < 2 && open.length > 10, JSON.stringify(result));
+              await page
+                .getByTitle((action === "Collapse" ? "Expand " : "Collapse ") + label, { exact: true })
+                .waitFor();
+              assert.equal(await border.getAttribute("d"), outline);
+            }
+          }
+        }));
+    }
 
     test("the Context Map, Review, Verbs and Search draw without an error", () =>
       withPage({}, async (watched) => {

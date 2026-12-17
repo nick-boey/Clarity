@@ -21,9 +21,13 @@ for (const [name, title] of Object.entries(specs)) {
     .replaceAll("](screenshots/", "](../../../../../docs/screenshots/");
   await writeFile(resolve(target, name + ".md"), `---\ntitle: ${title}\n---\n${body}`);
 }
-for (const [name, dir] of [
+for (const [name, dir, start] of [
   ["clarity", "."],
-  ["cargo", "examples/cargo-shipping"],
+  [
+    "cargo",
+    "examples/cargo-shipping",
+    "#/explore?term=tracking/misdirection-alert&nav=terms&why=Distinguish+the+customer+notification+from+the+state+that+triggers+it.",
+  ],
 ]) {
-  await exportSite(resolve(root, dir), resolve(root, "website/public/examples", name));
+  await exportSite(resolve(root, dir), resolve(root, "website/public/examples", name), start);
 }

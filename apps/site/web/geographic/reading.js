@@ -1,0 +1,436 @@
+import { changeLine, commitLink, fold, when } from "../changes.ts";
+import { h, frag } from "../dom.ts";
+import { termHref } from "../graphs.ts";
+import { lineageOfTerm, uncommittedOf } from "../past.ts";
+import {
+  avoidLine,
+  contextLink,
+  finding,
+  termFindings,
+  kindBadge,
+  plural,
+  prose,
+  replacement,
+  sentence,
+  sourceLines,
+  sourceRef,
+  statusBadge,
+  termLink,
+} from "../ui.ts";
+
+export function termView(app, id) {
+  const { ix } = app;
+  const term = ix.termsById.get(id);
+  if (!term) return null;
+  const inbound = (ix.incoming.get(id) ?? []).filter((i) => i.from !== term);
+  const mentioners = (ix.mentionedBy.get(id) ?? []).filter((t) => !inbound.some((i) => i.from === t));
+  const findings = (app.findingsByTerm.get(id) ?? []).filter((d) => d.code !== "proposed-term");
+  const count = term.relations.length + inbound.length;
+  const pending = app.past ? uncommittedOf(app.past, id) : [];
+  const committed = app.past ? lineageOfTerm(app.past, id)?.changes : [];
+  const previous =
+    pending.find((c) => c.kind === "term-redefined") ??
+    committed?.findLast((c) => c.change.kind === "term-redefined")?.change;
+  const namesakes = (app.sharedNames.get(term.name.toLowerCase()) ?? []).filter((t) => t !== term);
+  const definition = h("p", { class: "definition lede" }, prose(app, term));
+  const comparison =
+    previous?.kind === "term-redefined" && previous.to === term.definition
+      ? compareDefinitions(app, term, definition, previous.from, pending.includes(previous))
+      : null;
+  return h(
+    "div",
+    { class: "view term" },
+    h("h1", { class: term.status === "deprecated" ? "deprecated" : null }, term.name),
+    comparison ?? definition,
+    comparison && term.status === "proposed" ? null : statusNotice(app, term),
+    avoidLine(term),
+    findings.length
+      ? h(
+          "div",
+          { class: "findings" },
+          findings.map((d) => finding(app, d)),
+        )
+      : null,
+    namesakes.length ? polysemy(app, term, namesakes) : null,
+    h(
+      "div",
+      { class: "reference" },
+      count
+        ? reference(app, "relations", "Relationship details", () =>
+            h(
+              "ol",
+              { class: "claims" },
+              term.relations.map((r) => claim(app, term, r, { qualify: true })),
+              inbound.map(({ from, relation }) =>
+                claim(app, from, relation, {
+                  qualify: false,
+                  from: from.context !== term.context ? from.context : null,
+                }),
+              ),
+            ),
+          )
+        : null,
+      mentioners.length ? reference(app, "mentions", "Mentioned by", () => mentionedBy(app, term, mentioners)) : null,
+      timeline(app, term),
+      reference(app, "source", "Source", () => sourcePanel(app, term)),
+    ),
+  );
+}
+/** Compare rendered words so emphasis and links stay intact, even across a rename. */
+function compareDefinitions(app, term, current, before, pending) {
+  const previous = h(
+    "p",
+    { class: "definition previous" },
+    prose(app, {
+      ...term,
+      definition: before,
+    }),
+  );
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
+  const words = (p) => Array.from(segmenter.segment(p.textContent ?? ""));
+  const left = words(previous);
+  const right = words(current);
+  let first = 0,
+    endLeft = left.length,
+    endRight = right.length;
+  while (first < Math.min(endLeft, endRight) && left[first].segment === right[first].segment) first++;
+  while (endLeft > first && endRight > first && left[endLeft - 1].segment === right[endRight - 1].segment) {
+    endLeft--;
+    endRight--;
+  }
+  // Highlight the changed passage without replacing any of the linked terms within it.
+  function highlight(p, parts, end, tag) {
+    if (end === first || (first === 0 && end === parts.length)) return;
+    const start = parts[first].index;
+    const stop = parts[end]?.index ?? p.textContent.length;
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) if (walker.currentNode instanceof Text) nodes.push(walker.currentNode);
+    let offset = 0;
+    for (const node of nodes) {
+      const lo = Math.max(0, start - offset),
+        hi = Math.min(node.length, stop - offset);
+      offset += node.length;
+      if (hi <= lo || !node.data.slice(lo, hi).trim()) continue;
+      const change = node.splitText(lo);
+      change.splitText(hi - lo);
+      change.replaceWith(h(tag, {}, change.data));
+    }
+  }
+  highlight(previous, left, endLeft, "del");
+  highlight(current, right, endRight, "ins");
+  const label = term.status === "proposed" ? "Proposed" : pending ? "Draft" : "Current";
+  return h(
+    "dl",
+    { class: "comparison" },
+    h("dt", {}, label),
+    h("dd", {}, current),
+    h("dt", {}, "Previous"),
+    h("dd", {}, previous),
+  );
+}
+/** The two scales of the same model. Only draw the full map when the reader asks for it. */
+function mentionedBy(app, term, mentioners) {
+  const contexts = [...new Set([term.context, ...mentioners.map((t) => t.context)])].filter((id) =>
+    mentioners.some((t) => t.context === id),
+  );
+  return h(
+    "dl",
+    { class: "mentioners" },
+    contexts.map((id) => [
+      h("dt", {}, contextLink(app, id)),
+      h(
+        "dd",
+        {},
+        mentioners.filter((t) => t.context === id).map((t, i) => [i ? ", " : null, termLink(app, t)]),
+      ),
+    ]),
+  );
+}
+function statusNotice(app, term) {
+  if (term.status === "proposed" && !/\bproposed:/i.test(term.definition)) {
+    return h("p", { class: "muted" }, "Proposed term awaiting review.");
+  }
+  const note = replacement(app, term);
+  if (!note) return null;
+  note.classList.add("notice", term.status === "deprecated" ? "deprecated" : "plain");
+  return note;
+}
+function claim(app, term, relation, { qualify, from }) {
+  const origin = app.past ? relationOrigin(app.past, term, relation) : undefined;
+  const credit = (label, { commit }) =>
+    h("span", { class: "origin" }, label, when(commit), " · ", commit.author, " ", commitLink(commit));
+  return h(
+    "li",
+    {},
+    h(
+      "div",
+      { class: "claim-line" },
+      sentence(app, term, relation, { qualify }),
+      h(
+        "span",
+        { class: "claim-meta" },
+        from ? h("span", { class: "claim-from" }, "from ", contextLink(app, from)) : null,
+        relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
+        origin?.added ? credit("Since ", origin.added) : null,
+        origin?.changed ? credit("Changed ", origin.changed) : null,
+        origin?.pending ? h("span", { class: "badge uncommitted" }, "not yet committed") : null,
+        sourceRef(app, relation.source ?? term.source),
+      ),
+    ),
+  );
+}
+/** The same name in another context is normal in DDD. Put the meanings next to each other so a person can check each is deliberate. */
+function polysemy(app, term, namesakes) {
+  const card = (t, here) =>
+    h(
+      "article",
+      { class: ["meaning", here ? "here" : null] },
+      h(
+        "p",
+        { class: "meaning-context" },
+        here
+          ? frag(contextLink(app, t.context), h("span", { class: "muted" }, " · this page"))
+          : contextLink(app, t.context),
+      ),
+      h("h3", {}, here ? t.name : termLink(app, t), " ", kindBadge(t.kind), statusBadge(t.status)),
+      h("p", { class: "definition" }, prose(app, t)),
+      avoidLine(t),
+    );
+  return h(
+    "section",
+    {},
+    h("h2", {}, `“${term.name}” means something else elsewhere`),
+    h(
+      "p",
+      { class: "hint" },
+      "The same name is defined in ",
+      String(namesakes.length + 1),
+      " contexts. Are these deliberately different, or has one drifted?",
+    ),
+    h(
+      "div",
+      { class: "meanings" },
+      card(term, true),
+      namesakes.map((t) => card(t, false)),
+    ),
+  );
+}
+/** A direct link to a folded section opens it before scrolling. */
+function reference(app, id, title, body) {
+  const details = fold(app, id, title, body, undefined, app.route.query.get("at") === id);
+  details.id = id;
+  return details;
+}
+/**
+ * The Timeline of the term: the Model Changes of its Lineage, newest first, under whatever name it
+ * went by, with what the Working Copy changes and is not yet committed at the top.
+ * Until the History arrives the section says it is being read; a model with no History has no Timeline.
+ */
+function timeline(app, term) {
+  const { past } = app;
+  if (!past) return h("p", { class: "loading" }, "Reading the History…");
+  if (!past.history) return null;
+  const { branch } = past.history;
+  const lineage = lineageOfTerm(past, term.id);
+  const committed = lineage?.changes.toReversed() ?? [];
+  const uncommitted = uncommittedOf(past, term.id).toReversed();
+  const commits = new Set(committed.map((c) => c.commit.hash)).size;
+  const others = lineage?.names.filter((name) => name !== term.name) ?? [];
+  const waiting = uncommitted.length ? `${uncommitted.length} not yet committed` : null;
+  return reference(app, "timeline", waiting ? "Timeline · " + waiting : "Timeline", () =>
+    h(
+      "section",
+      {},
+      h(
+        "p",
+        { class: "hint" },
+        committed.length
+          ? `${plural(committed.length, "change")} in ${plural(commits, "commit")}${waiting ? `, and ${waiting}` : ""}.`
+          : waiting
+            ? `No commit on ${branch} holds this term yet. ${plural(uncommitted.length, "change")} not yet committed.`
+            : `No commit on ${branch} holds this term yet.`,
+        others.length ? ` Also went by: ${others.join(", ")}.` : null,
+      ),
+      committed.length || uncommitted.length
+        ? h(
+            "ol",
+            { class: "claims timeline" },
+            uncommitted.map((change, i) =>
+              h(
+                "li",
+                {},
+                h(
+                  "div",
+                  { class: "claim-line" },
+                  h("span", { class: "when" }, "Working Copy"),
+                  changeLine(app, change, {
+                    committed: false,
+                    self: term.id,
+                    key: `uncommitted|${i}`,
+                  }),
+                  h("span", { class: "claim-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
+                ),
+              ),
+            ),
+            committed.map(({ commit, change }, i) =>
+              h(
+                "li",
+                {},
+                h(
+                  "div",
+                  { class: "claim-line" },
+                  when(commit),
+                  changeLine(app, change, {
+                    committed: true,
+                    self: term.id,
+                    key: `${commit.hash}|${committed.length - i}`,
+                  }),
+                  h("span", { class: "claim-meta" }, commit.author, commitLink(commit)),
+                ),
+              ),
+            ),
+          )
+        : null,
+    ),
+  );
+}
+/** The term as it is written on disk, so the reader sees what this storage format looks like. */
+function sourcePanel(app, term) {
+  if (!term.source?.file) {
+    return h(
+      "section",
+      {},
+      h("p", { class: "empty" }, "The adapter for this format did not say where this term was read from."),
+    );
+  }
+  const extent = app.extentOf(term);
+  // Relations a format keeps in another file (a diagram beside a glossary, say) are shown beneath.
+  const elsewhere = new Map();
+  for (const relation of term.relations) {
+    const at = relation.source;
+    if (!at?.file || !at.line) continue;
+    if (at.file === term.source.file && at.line >= extent.from && at.line <= extent.to) continue;
+    const key = `${at.file}:${at.line}`;
+    if (!elsewhere.has(key)) elsewhere.set(key, at);
+  }
+  return h(
+    "section",
+    { class: "source-section" },
+    h(
+      "div",
+      { class: "source-block" },
+      h("div", { class: "source-file" }, `${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`),
+      sourceLines(app, {
+        file: term.source.file,
+        line: term.source.line,
+        from: extent.from,
+        to: extent.to,
+      }),
+    ),
+    [...elsewhere.values()].map((at) =>
+      h(
+        "div",
+        { class: "source-block" },
+        h("div", { class: "source-file" }, `${at.file}:${at.line}`),
+        sourceLines(app, {
+          file: at.file,
+          line: at.line,
+          context: 1,
+        }),
+      ),
+    ),
+  );
+}
+/** Walk back through amendments, following both ends through renames. A rewording
+ * identifies the old verb to follow on the next iteration. Stop at a removal or re-addition. */
+export function relationOrigin(past, from, relation) {
+  const target = relation.target && lineageOfTerm(past, relation.target)?.id;
+  let verb = relation.verb;
+  const matches = (change) => {
+    if (!("relation" in change) || change.relation.type !== relation.type) return false;
+    if (relation.type === "verb" && change.relation.label?.toLowerCase() !== verb) return false;
+    if (change.targetLineage) return (past.joined.get(change.targetLineage) ?? change.targetLineage) === target;
+    return relation.target
+      ? change.relation.target === relation.target
+      : change.relation.targetName === relation.targetText;
+  };
+  const pending = uncommittedOf(past, from.id).find(matches);
+  let added;
+  let changed;
+  if (pending?.kind === "relation-added")
+    return {
+      added,
+      changed,
+      pending,
+    };
+  if (pending?.kind === "relation-reworded") verb = pending.from.toLowerCase();
+  const changes = lineageOfTerm(past, from.id)?.changes ?? [];
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const dated = changes[i];
+    const { change } = dated;
+    if (!matches(change)) continue;
+    if (change.kind === "relation-removed") break;
+    if (change.kind === "relation-added") {
+      added = dated;
+      break;
+    }
+    changed ??= dated;
+    if (change.kind === "relation-reworded") verb = change.from.toLowerCase();
+  }
+  return {
+    added,
+    changed,
+    pending,
+  };
+}
+
+export function proposalBody(app, term) {
+  // Only separate a note explicitly marked by the glossary author.
+  const parts = /^(.+?)\s+Proposed:\s+(.+)$/s.exec(term.definition);
+  const meaning = parts?.[1] ?? term.definition;
+  const note = parts?.[2];
+  return h(
+    "div",
+    { class: "proposal-body" },
+    replacement(app, term),
+    h(
+      "p",
+      { class: "definition" },
+      prose(app, {
+        ...term,
+        definition: meaning,
+      }),
+    ),
+    avoidLine(term),
+    note
+      ? h(
+          "p",
+          { class: "definition proposal-note" },
+          h("strong", {}, "Still to decide"),
+          " ",
+          prose(app, {
+            ...term,
+            definition: note.replace(/^[a-z]/, (c) => c.toUpperCase()),
+          }),
+        )
+      : null,
+    termFindings(app, term),
+    h(
+      "div",
+      { class: "proposal-actions" },
+      h(
+        "a",
+        {
+          href: termHref(term.id),
+          "aria-label": "Open term " + term.name,
+        },
+        "Open term →",
+      ),
+      sourceRef(app, term.source, {
+        context: 8,
+        label: "Source",
+      }),
+    ),
+  );
+}
