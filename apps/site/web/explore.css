@@ -2295,13 +2295,13 @@ main:has(.explore) {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-.compact .map-actions :is(i, [title="Timeline"], [title="Map preferences"], [title="Map controls"]) {
+.compact .map-actions :is(i, [data-tip="Timeline"], [data-tip="Map preferences"], [data-tip="Map controls"]) {
   display: none;
 }
 .compact .map-actions .picker {
   order: 1;
 }
-.compact .map-actions :is([title="Focus"], [title="Changes"]) {
+.compact .map-actions :is([data-tip="Focus"], [data-tip="Changes"]) {
   order: 2;
 }
 .compact .map-actions .atlas-tool {
@@ -2312,16 +2312,16 @@ main:has(.explore) {
   height: auto;
   min-height: 46px;
 }
-.compact .map-actions [title="Fit visible contexts"]::after {
+.compact .map-actions [data-tip="Fit visible contexts"]::after {
   content: "Fit map";
 }
-.compact .map-actions [title="Reset folds"]::after {
+.compact .map-actions [data-tip="Reset folds"]::after {
   content: "Reset folds";
 }
-.compact .map-actions [title="Focus"]::after {
+.compact .map-actions [data-tip="Focus"]::after {
   content: "Focus";
 }
-.compact .map-actions [title="Changes"]::after {
+.compact .map-actions [data-tip="Changes"]::after {
   content: "Changes";
 }
 /* In the sheet of options each choice has a row to itself, with its name spelt out. */
@@ -2592,7 +2592,7 @@ main:has(.explore) {
 .view.explore.without-term {
   --time-height: 0px;
 }
-.view.explore.without-term :is(.map-time, [title="Term timeline"], [title="Timeline"]) {
+.view.explore.without-term :is(.map-time, [data-tip="Term timeline"], [data-tip="Timeline"]) {
   display: none;
 }
 .explore.without-term .map-actions {
@@ -2693,4 +2693,20 @@ main:has(.explore) {
 }
 .relation-facts dd {
   margin: 0;
+}
+
+/* The name of a control, shown as soon as it is pointed at. */
+.atlas-tip {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: light-dark(#23302a, #eef3ec);
+  color: light-dark(#fbf9f0, #1c2622);
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 3px 12px rgb(20 30 25 / 22%);
 }

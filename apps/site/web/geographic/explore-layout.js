@@ -1,6 +1,6 @@
 // Each group is laid out once. A context owns a fixed plot, including when it is closed.
 // Changing the selection, visibility, zoom or labels never reorders the plots.
-import { moveRegion } from "./explore-motion.ts";
+import { animated, moveRegion } from "./explore-motion.ts";
 import { installPointers } from "./explore-pointers.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
@@ -99,7 +99,7 @@ function heading(state, p, expanded, group) {
       "button",
       {
         class: [kind + "-toggle", "map-fold"],
-        title: label,
+        "data-tip": label,
         "aria-label": label,
         "aria-expanded": String(expanded),
         onclick: () => state.toggle(p.id, group?.name),
@@ -110,7 +110,7 @@ function heading(state, p, expanded, group) {
       "button",
       {
         class: kind + "-name",
-        title: "View " + name + " details",
+        "data-tip": "View " + name + " details",
         onclick: () => state.inspect(p.id, group?.name),
       },
       name,
@@ -291,7 +291,6 @@ export function exploreMap(app, panel, state) {
   const ready = geography(app);
   let terrainPlots = [];
   let version = 0;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const boxes = new Map();
   const centres = new Map();
   let visible = new Set();
@@ -312,7 +311,7 @@ export function exploreMap(app, panel, state) {
       for (const g of plot.groups) if (!g.name || !state.collapsed.has(groupKey(plot.id, g.name))) next.add(g.id);
     }
     const changes =
-      !reduced.matches && shell.isConnected && boxes.size && !terrainChanged
+      animated() && shell.isConnected && boxes.size && !terrainChanged
         ? foldChanges(plots, visible, next, centres)
         : new Map();
     for (const effect of leaving) effect.cancel();
@@ -681,7 +680,7 @@ export function exploreMap(app, panel, state) {
     pointers(svg, routes, bounds, focus, edgeElements);
     panel.dataset.level = level;
     state.place(shell);
-    if (changes.size && !reduced.matches) moveRegion(shell, changes, true);
+    if (changes.size && animated()) moveRegion(shell, changes, true);
   }
   return (term) => {
     const task = paint(term);

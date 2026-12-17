@@ -14,7 +14,8 @@ import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
 import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
-import { traceEdge } from "./explore-motion.ts";
+import { animated, setAnimated, traceEdge } from "./explore-motion.ts";
+import { installTips } from "./explore-tips.js";
 const panes = {
   review: "Review",
   term: "Details",
@@ -157,7 +158,7 @@ export function exploreView(app) {
     {
       type: "button",
       class: "atlas-tool percent",
-      title: "Reset to 100%",
+      "data-tip": "Reset to 100%",
       "aria-label": "Reset zoom to 100%",
       onclick: () => camera.zoomTo(1),
     },
@@ -214,6 +215,7 @@ export function exploreView(app) {
     h("button", { onclick: () => showAll() }, "Show all"),
   );
   root.append(map, nav, inspector, bar, noLayers);
+  installTips(root);
   inspector.append(rail, info);
   info.hidden = whole;
   // Showing or hiding a panel leaves the map where the reader put it. On a small
@@ -372,7 +374,7 @@ export function exploreView(app) {
     tree,
   );
   function rename(button, label) {
-    button.title = label;
+    button.dataset.tip = label;
     button.setAttribute("aria-label", label);
   }
   function drawNav() {
@@ -522,7 +524,7 @@ export function exploreView(app) {
               {
                 class: "tree-name",
                 disabled: !shown,
-                title: shown ? "Fit " + c.name : "Show this context to select it",
+                "data-tip": shown ? "Fit " + c.name : "Show this context to select it",
                 onclick: () => visit(c.id),
               },
               c.name,
@@ -552,7 +554,7 @@ export function exploreView(app) {
       selected = area = undefined;
       if (pane === "term") info.hidden = true;
       root.classList.remove("show-time");
-      root.querySelector('[title="Term timeline"]')?.setAttribute("aria-expanded", "false");
+      root.querySelector('[data-tip="Term timeline"]')?.setAttribute("aria-expanded", "false");
     }
     drawInfo();
   }
@@ -913,7 +915,7 @@ export function exploreView(app) {
     root.classList.toggle("without-term", !currentTerm());
     if (area && root.classList.contains("show-time")) {
       root.classList.remove("show-time");
-      root.querySelector('[title="Term timeline"]')?.setAttribute("aria-expanded", "false");
+      root.querySelector('[data-tip="Term timeline"]')?.setAttribute("aria-expanded", "false");
     }
     const max = root.classList.contains("maximized");
     const grow = tool(max ? "restore" : "maximize", max ? "Restore panel" : "Expand panel to full screen", () => {
@@ -1100,7 +1102,7 @@ export function exploreView(app) {
       ...["review", "term", "history"].map((id) => {
         const button = tool(id, panes[id], () => {
           if (pane === id && !info.hidden) {
-            info.querySelector('[title="Hide panel"]')?.click();
+            info.querySelector('[data-tip="Hide panel"]')?.click();
             return;
           }
           const closed = info.hidden;
@@ -1174,7 +1176,7 @@ export function exploreView(app) {
       redraw(camera.ready() ? "keep" : workspace.level === "domain" ? "all" : "selection");
   });
   root.addEventListener("findterm", () => {
-    if (root.classList.contains("maximized")) info.querySelector('[title="Restore panel"]')?.click();
+    if (root.classList.contains("maximized")) info.querySelector('[data-tip="Restore panel"]')?.click();
     if (nav.classList.contains("folded") && !mobile.compact()) collapseNav.click();
   });
   const fit = tool("fit", "Fit visible contexts", () => {
@@ -1208,8 +1210,7 @@ export function exploreView(app) {
           : edges.value === "all"
             ? ".edge:not(.direct, .area-route)"
             : null;
-    if (fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      for (const edge of map.querySelectorAll(fresh)) traceEdge(edge, true);
+    if (fresh && animated()) for (const edge of map.querySelectorAll(fresh)) traceEdge(edge, true);
     edgesShown = edges.value;
     map.classList.toggle("edges-off", edges.value === "none");
     map.classList.toggle("edges-selected", edges.value === "selected");
@@ -1255,6 +1256,12 @@ export function exploreView(app) {
       redraw("keep");
     },
   });
+  // It starts as the reader's system asks. Ticking it animates the map all the same.
+  const motionSetting = h("input", {
+    type: "checkbox",
+    checked: animated(),
+    onchange: () => setAnimated(motionSetting.checked),
+  });
   const settings = h(
     "div",
     {
@@ -1264,6 +1271,7 @@ export function exploreView(app) {
     h("label", {}, miniSetting, "Show minimap when zoomed in"),
     h("label", {}, borderSetting, "Show context borders"),
     h("label", {}, bundleSetting, "Bundled Relations"),
+    h("label", {}, motionSetting, "Animate movement and folds"),
     h("div", { class: "hidden-style" }, h("span", {}, "Hidden contexts"), hiddenStyle),
     h("p", {}, h("a", { href: "#/overview" }, "Context Map"), " · ", h("a", { href: "#/verbs" }, "Verbs")),
   );
@@ -1342,7 +1350,7 @@ export function exploreView(app) {
     root.classList.remove("maximized", "show-time");
     nav.inert = map.inert = bar.inert = false;
     root.dispatchEvent(new Event("dismisspreview"));
-    root.querySelector('[title="Term timeline"]')?.setAttribute("aria-expanded", "false");
+    root.querySelector('[data-tip="Term timeline"]')?.setAttribute("aria-expanded", "false");
     selected = area = active = group = related = undefined;
     trail.length = 0;
     cursor = -1;

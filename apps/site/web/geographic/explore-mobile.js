@@ -74,12 +74,12 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   nav.addEventListener("click", (e) => {
     if (
       e.target instanceof Element &&
-      e.target.closest(".tree-name,.group-name,.nav-term,.search-hits button,.solo,[title='Fit entire model']")
+      e.target.closest(".tree-name,.group-name,.nav-term,.search-hits button,.solo,[data-tip='Fit entire model']")
     )
       close();
   });
   controls.addEventListener("click", (e) => {
-    if (e.target instanceof Element && e.target.closest("[title='Fit visible contexts'],[title='Reset folds']"))
+    if (e.target instanceof Element && e.target.closest("[data-tip='Fit visible contexts'],[data-tip='Reset folds']"))
       close();
   });
   // Swiping the handle and using the panel buttons go through the same state changes.
@@ -92,10 +92,10 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   inspector.prepend(handle);
   function restore() {
     if (info.hidden) inspector.querySelector(".panel-rail .last-pane")?.click();
-    else info.querySelector('[title="Restore panel"]')?.click();
+    else info.querySelector('[data-tip="Restore panel"]')?.click();
   }
   function expand() {
-    info.querySelector('[title="Expand panel to full screen"]')?.click();
+    info.querySelector('[data-tip="Expand panel to full screen"]')?.click();
   }
   let start;
   let swiped = false;
@@ -117,7 +117,7 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
       if (info.hidden) restore();
       else expand();
     } else if (root.classList.contains("maximized")) restore();
-    else info.querySelector('[title="Hide panel"]')?.click();
+    else info.querySelector('[data-tip="Hide panel"]')?.click();
   });
   handle.addEventListener(
     "click",

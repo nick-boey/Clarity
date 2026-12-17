@@ -130,7 +130,7 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
         "button",
         {
           class: ["group-name", current === name && "selected"],
-          title: "Fit " + name,
+          "data-tip": "Fit " + name,
           onclick: () => visit(context.id, name),
         },
         name,

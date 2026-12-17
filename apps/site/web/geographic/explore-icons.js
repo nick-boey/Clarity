@@ -58,7 +58,7 @@ export function tool(name, label, click, text) {
     {
       type: "button",
       class: "atlas-tool",
-      title: label,
+      "data-tip": label,
       "aria-label": label,
       onclick: click,
     },

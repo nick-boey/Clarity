@@ -17,7 +17,7 @@ export function picker(name, label, options, initial = options[0]?.value) {
     {
       type: "button",
       class: "atlas-tool picker-button",
-      title: label,
+      "data-tip": label,
       "aria-haspopup": "listbox",
       "aria-expanded": "false",
     },

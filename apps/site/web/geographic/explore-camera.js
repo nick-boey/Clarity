@@ -1,4 +1,5 @@
 import { h, s } from "../dom.ts";
+import { animated } from "./explore-motion.ts";
 export function mapCamera(root, panel, setZoom, onZoom, save) {
   let world;
   let scale = 1,
@@ -10,7 +11,6 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   let flight;
   let destinationTransform = "";
   let restore;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const mini = h("div", {
     class: "island mini",
     hidden: true,
@@ -147,7 +147,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       for (const layer of world.querySelectorAll(":scope > :is(.context-borders, .model-drawing)"))
         layer.style.setProperty("--path-unit", Math.min(5, 1 / scale) + "px");
     }
-    if (duration && changed && initialized && !reduced.matches && previous) {
+    if (duration && changed && initialized && animated() && previous) {
       const frames = [{ transform: previous }, { transform }];
       let easing = "cubic-bezier(.22,.77,.25,1)";
       if (duration > 300) {
@@ -249,7 +249,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     if (!target || !world?.isConnected) return;
     const dt = Math.max(1, now - lastFrame);
     lastFrame = now;
-    const done = now - target.time > 205 || reduced.matches;
+    const done = now - target.time > 205 || !animated();
     const k = done ? 1 : 1 - Math.exp(-dt / 48);
     x += (target.x - x) * k;
     y += (target.y - y) * k;

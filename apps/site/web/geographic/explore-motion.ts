@@ -1,5 +1,21 @@
 type Point = { x: number; y: number };
 
+// The map moves and folds with animation unless the reader's system asks for less motion.
+// A reader may choose otherwise in the map's preferences, and the choice is remembered.
+const motionKey = "clarity:motion";
+export function animated(): boolean {
+  let chosen: string | null = null;
+  try {
+    chosen = localStorage.getItem(motionKey);
+  } catch {}
+  return chosen ? chosen === "on" : !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+export function setAnimated(on: boolean): void {
+  try {
+    localStorage.setItem(motionKey, on ? "on" : "off");
+  } catch {}
+}
+
 /**
  * Draw a Relation's line along its path from the Term that states it to the Term it points at,
  * or take it back the same way. The arrowhead and the label arrive as the line does.
