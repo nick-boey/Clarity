@@ -4,7 +4,7 @@ glossary-format: 1
 
 # Clarity
 
-Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into six Bounded Contexts: what a model is, how it is written, how it has changed, how it is checked, how it is shown, and who decides what its words mean.
+Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into seven Bounded Contexts covering what a model is, how it is written, how it has changed, how it is checked, how it is shown, how people explore it, and who decides what its words mean.
 
 ## Contexts
 
@@ -13,6 +13,7 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - [History](packages/history/GLOSSARY.md) `history` (supporting)
 - [Checking](packages/checking/GLOSSARY.md) `checking` (core)
 - [Viewing](packages/viewing/GLOSSARY.md) `viewing` (core)
+- [Exploration](apps/site/GLOSSARY.md) `exploration` (core)
 - [Stewardship](packages/stewardship/GLOSSARY.md) `stewardship` (core)
 
 ## External systems
@@ -31,6 +32,10 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - **Domain Modelling → History** (customer-supplier): The Clarity Domain Model, which every Revision is, and the Terms and Relations that a Model Change is about.
 - **Authoring → History** (customer-supplier): The Translator, which reads the files of each commit into a Revision.
 - **History → Viewing** (customer-supplier): Lineages and their Model Changes, which a View shows as a Timeline, and Revision Comparisons.
+- **Domain Modelling → Exploration** (published-language): Bounded Contexts, Groups, Terms and Relations give the Model Map its regions and paths.
+- **Viewing → Exploration** (customer-supplier): The Standard View presents the Review Queue, the Neighbourhood of a selected Term and its Timeline.
+- **Checking → Exploration** (customer-supplier): Findings identify the terms and contexts that need attention.
+- **History → Exploration** (customer-supplier): Model Changes supply the highlights and dated events for a selection.
 - **Domain Modelling → Stewardship** (customer-supplier): Terms and their Status, which a Domain Owner Confirms and an Agent may only Propose.
 - **Authoring → Stewardship** (customer-supplier): The Glossary Format, which every Skill writes in, and the Legacy Glossaries that Migrate brings into it.
 - **Checking → Stewardship** (customer-supplier): Findings, which a Skill must clear before it has finished.
