@@ -11,7 +11,7 @@ A release is cut from `main` by `.github/workflows/release.yml` and by nothing e
 
 ## Rules
 
-- Never run `npm publish` yourself, and never create the tag or the GitHub release by hand. The workflow does all three.
+- Never run `npm publish` or `npm stage publish` yourself, and never create the tag or the GitHub release by hand. The workflow does all three. Approving the staged version on npm is the owner's, with 2FA.
 - Publishing cannot be undone. Run the workflow with `publish` ticked only when the owner has said, in this conversation, to publish this version. Preparing and rehearsing need no such word.
 - Do not merge the release's pull request unless the owner asks you to.
 - Change nothing but the release in the release's pull request: the version, the changelog, and the sentences that say Clarity is not yet released.
@@ -103,9 +103,9 @@ gh workflow run release.yml --ref main -f version=<version> -f publish=true
 
 The `release` environment may ask the owner to approve the run on GitHub. That approval is theirs to give.
 
-The workflow publishes the package to npm with provenance, creates the tag `v<version>`, and creates the GitHub release with the notes and the packed file.
+The workflow stages the package on npm with provenance, creates the tag `v<version>`, and creates the GitHub release with the notes and the packed file. The staged version is installable only once the owner approves it on npm: in the package's Staged Packages tab on npmjs.com, or with `npm stage approve`. Ask them to, and wait for their word before the checks in step 5.
 
-If the run stops after npm has accepted the package, its summary says so. Run it again with the same version: it leaves npm alone and creates the tag and the GitHub release. Never bump the version to get round a half-finished release.
+If the run stops after npm has accepted the package, its summary says so. Once the owner has approved the staged version, run it again with the same version: it leaves npm alone and creates the tag and the GitHub release. Never bump the version to get round a half-finished release.
 
 ## 5. Check what was released
 

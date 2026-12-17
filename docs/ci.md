@@ -48,7 +48,8 @@ An agent working in this repository has the same steps as a skill, with how to c
 2. Merge the pull request.
 3. On GitHub, open Actions, choose Release, and run the workflow on `main`. Type the version. Leave "publish" off.
    This is a rehearsal: the checks run, the package is built and packed, and the run's summary shows the notes. Nothing is published.
-4. Run it again with "publish" ticked. It publishes the package to npm with provenance, creates the tag `v0.1.0`, and creates the GitHub release with the notes and the packed file.
+4. Run it again with "publish" ticked. It stages the package on npm with provenance, creates the tag `v0.1.0`, and creates the GitHub release with the notes and the packed file.
+5. Approve the staged version on npm, with 2FA: on npmjs.com, in the package's Staged Packages tab, or with `npm stage approve <id>`, where `npm stage list clarity-ddd` gives the id. Until then nobody can install it.
 
 The workflow stops before publishing when:
 
@@ -58,7 +59,7 @@ The workflow stops before publishing when:
 - the tag already exists;
 - any of the checks fails.
 
-If a release stops after npm has accepted the package, the run's summary says so. Run it again with the same version: it leaves npm alone and creates the tag and the GitHub release.
+If a release stops after npm has accepted the package, the run's summary says so. Approve the staged version on npm, then run Release again with the same version: it leaves npm alone and creates the tag and the GitHub release.
 
 The notes of a release open with whether the Glossary Format changed since the release before. A repository that keeps its model in the format needs to know that before anything else.
 
@@ -66,7 +67,7 @@ The notes of a release open with whether the Glossary Format changed since the r
 
 ### What the owner sets up once
 
-- **npm.** On npmjs.com, make this repository a trusted publisher of the package: repository `nick-boey/Clarity`, workflow `release.yml`, environment `release`. The workflow then proves to npm which workflow is publishing, and no npm token is kept as a secret.
+- **npm.** On npmjs.com, make this repository a trusted publisher of the package: repository `nick-boey/Clarity`, workflow `release.yml`, environment `release`, allowed to stage (`npm stage publish`) and not to publish directly. The workflow then proves to npm which workflow is staging, no npm token is kept as a secret, and nothing is installable until a person approves it with 2FA.
 - **GitHub.** Create an environment called `release`. Requiring an approval on it means a tick in the wrong box still publishes nothing.
 
 ## Clarity in another repository's CI
