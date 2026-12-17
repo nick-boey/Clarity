@@ -12,6 +12,7 @@ import { prose, sourceRef, replacement } from "../ui.ts";
 import { proposalBody, termView } from "./reading.js";
 import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
+import { pageHref, viewSwitch } from "../view-switch.ts";
 import { mapCamera } from "./explore-camera.js";
 const panes = {
   review: "Review",
@@ -57,7 +58,7 @@ function reviewLists(app) {
   return new Map([...list].filter(([, rows]) => rows.length));
 }
 /** @param {import("../app.ts").App} app */
-export function exploreView(app) {
+export function exploreView(app, fromPage) {
   const { model, ix } = app;
   const query = app.route.query;
   const contextName = (id) => ix.contextsById.get(id)?.name ?? id;
@@ -75,13 +76,15 @@ export function exploreView(app) {
     [...lists.keys()].find((key) => lists.get(key)?.some((item) => item.term === linked && linked)) ??
     [...lists.keys()][0];
   let review = lists.get(category)?.find((item) => item.term === linked && linked) ?? lists.get(category)?.[0];
-  let selected = whole || fromLink ? undefined : (linked ?? review?.term ?? model.terms[0]);
+  const historyOnly = query.get("panel") === "history" && !linked;
+  let selected = whole || fromLink || historyOnly ? undefined : (linked ?? review?.term ?? model.terms[0]);
   let pane =
     whole || query.get("panel") === "term" || (linked && linked !== review?.term)
       ? "term"
       : lists.size
         ? "review"
         : "term";
+  if (query.get("panel") === "history") pane = "history";
   let focused = query.get("focus") !== "0" && (pane === "review" || query.get("focus") === "1");
   const mode = h(
     "select",
@@ -227,7 +230,7 @@ export function exploreView(app) {
       return hiddenStyle.value === "ghosts";
     },
     labels: "focus",
-    level: whole ? "domain" : "terms",
+    level: whole || historyOnly ? "domain" : "terms",
     changes: query.get("changes") === "1",
     get area() {
       return area;
@@ -315,6 +318,7 @@ export function exploreView(app) {
     workspace.level = level;
     redraw("keep");
   }
+  const mapSwitch = viewSwitch("map");
   const search = h("input", {
     type: "search",
     placeholder: "Find a term",
@@ -338,6 +342,7 @@ export function exploreView(app) {
       h("h1", {}, model.name),
       collapseNav,
     ),
+    mapSwitch.control,
     h("label", { class: "find-box" }, icon("search"), search, h("kbd", {}, "/")),
     levels.control,
     tree,
@@ -845,6 +850,8 @@ export function exploreView(app) {
     );
   }
   function drawInfo() {
+    const href = pageHref(area, selected?.id, pane);
+    mapSwitch.link.href = href;
     root.dataset.selection = area || selected ? selectionParams().toString() : "";
     timeline.select(currentTerm());
     root.classList.toggle("area-selected", !!area);
@@ -888,10 +895,10 @@ export function exploreView(app) {
     let content;
     if (pane === "review") content = drawReview();
     else if (pane === "history") content = historyView(app);
-    else if (area) content = frag(area.group ? locateContext() : null, areaDetails(app, area, visit));
+    else if (area) content = frag(area.group ? locateContext() : null, areaDetails(app, area, visit, href));
     else
       content = selected
-        ? frag(locateContext(), termView(app, selected.id), impact(app, selected, selected === linked))
+        ? frag(locateContext(), termView(app, selected.id, href), impact(app, selected, selected === linked))
         : h("p", {}, "Select a term on the map.");
     const back = tool("back", area || trail[cursor - 1]?.area ? "Previous selection" : "Previous term", () =>
       navigate(-1),
@@ -1057,6 +1064,7 @@ export function exploreView(app) {
   }
   root.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || !(event.target instanceof Element)) return;
+    if (event.target.closest(".view-switch, .open-page")) return;
     const link = event.target.closest("a")?.getAttribute("href");
     if (!link?.startsWith("#/")) return;
     const [kind, ...parts] = link.slice(2).split("?")[0].split("/").map(decodeURIComponent);
@@ -1326,9 +1334,8 @@ export function exploreView(app) {
       camera.refit();
     }
   });
-  if (query.get("panel") === "history") pane = "history";
   try {
-    const saved = new URLSearchParams(sessionStorage.getItem(storageKey) ?? "");
+    const saved = new URLSearchParams(fromPage ? "" : (sessionStorage.getItem(storageKey) ?? ""));
     const level = saved.get("level");
     const savedTerm = ix.termsById.get(saved.get("term") ?? "");
     const sameWindow = Number(saved.get("width")) === innerWidth && Number(saved.get("height")) === innerHeight;

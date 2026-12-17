@@ -2368,3 +2368,62 @@ body:has(.view.term, .view.review) .top :is(.format, .counts, .reload:not(.lost,
   position: static;
   opacity: 1;
 }
+
+/* The same choice lives in the page header and the map's navigation panel. */
+.view-switch {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sunken);
+  gap: 3px;
+}
+.view-switch > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 30px;
+  padding: 0 11px;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 7px;
+}
+.view-switch a:hover {
+  background: var(--panel);
+  text-decoration: none;
+}
+.view-switch [aria-current] {
+  background: light-dark(#dcece0, #314a3d);
+  color: light-dark(#245542, #b0d7bc);
+  box-shadow: var(--shadow);
+  font-weight: 650;
+}
+@media (max-width: 1100px) {
+  .top .format {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .top .reload:not(.failed, .lost) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .top .view-switch > * {
+    min-height: 36px;
+    min-width: 38px;
+    padding: 0 6px;
+  }
+  .top .view-switch > * > span {
+    display: none;
+  }
+  .top .search kbd {
+    display: none;
+  }
+  .top .search input {
+    padding-right: 6px;
+  }
+}

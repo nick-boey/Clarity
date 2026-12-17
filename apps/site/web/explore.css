@@ -2558,3 +2558,34 @@ main:has(.explore) {
 .explore-map .graph .node.ghost * {
   pointer-events: none;
 }
+
+.explore-nav .view-switch {
+  margin: 12px 1px 0;
+}
+.explore-nav.folded .view-switch {
+  display: none;
+}
+.explore-nav .find-box {
+  margin-top: 12px;
+}
+.selection-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.selection-heading h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.explore .selection-heading .open-page {
+  flex: none;
+  margin-top: -3px;
+  border: 1px solid var(--line);
+  color: var(--forest);
+}
+.explore .area-details .open-page {
+  margin-top: 5px;
+}
+.explore.compact .view-switch > * {
+  min-height: 40px;
+}
