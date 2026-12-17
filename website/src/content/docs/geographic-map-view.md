@@ -25,6 +25,7 @@ The [Clarity model](/Clarity/examples/clarity/) opens with every context folded.
 - Change the navigation depth to list groups or terms. Use the eye beside a context to grey it out and hide its relations. Its contents stay in place and cannot be selected. Use the eye again to restore it, or **Show all** to restore every context.
 - Under **Map preferences**, set **Hidden contexts** to **Ghosts** (the default) or **Remove** to clear them from the map completely.
 - **Bundled Relations** share a path between the same two bounded contexts. Each relation retains its own direction and endpoints.
+- Every relation runs from the term that states it to the term it points at. An arrowhead marks the term pointed at, and chevrons along the path point the same way. Point at a relation or select it and dashes move along its path in that direction. A path shared by relations that run both ways has an arrowhead at each end.
 - Select a circular arrow at the edge of the map to see the connected terms beyond the screen. In **Map preferences** you can turn off **Bundled Relations**. The toolbar lets you show all relations, only those of the selection or none, show all relation labels, or highlight changes. Select a relation's path or label to read it as a sentence in the panel, with where it is stated.
 
 [Inspect Exploration](/Clarity/examples/clarity/#/explore?context=exploration) for the eight terms that describe this interface.

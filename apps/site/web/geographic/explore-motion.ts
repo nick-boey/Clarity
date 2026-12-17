@@ -29,7 +29,7 @@ export function traceEdge(edge: SVGGElement, entering: boolean, delay = 0, durat
   };
   const order = <T>(hidden: T, shown: T): T[] => (entering ? [hidden, shown] : [shown, hidden]);
   const effects: Animation[] = [];
-  for (const path of edge.querySelectorAll<SVGPathElement>("path:not(.edge-reach)")) {
+  for (const path of edge.querySelectorAll<SVGPathElement>("path:not(.edge-reach, .edge-way, .edge-flow)")) {
     const length = path.getTotalLength();
     if (!length) continue;
     effects.push(
@@ -42,8 +42,7 @@ export function traceEdge(edge: SVGGElement, entering: boolean, delay = 0, durat
       ),
     );
   }
-  const arrow = edge.querySelector("polygon");
-  if (arrow) {
+  for (const arrow of edge.querySelectorAll("polygon, .edge-way")) {
     const hidden = { opacity: 0 },
       shown = { opacity: 1 };
     effects.push(
@@ -54,6 +53,35 @@ export function traceEdge(edge: SVGGElement, entering: boolean, delay = 0, durat
     );
   }
   return effects;
+}
+
+const flows = new WeakMap<Element, Animation>();
+/**
+ * Show a Relation moving along its path, from the Term that states it towards the Term it
+ * points at, while a person points at it or has selected it. A path shared by Relations
+ * that run both ways (`way` 0) stays still.
+ */
+export function flowEdge(edge: SVGGElement, on: boolean, way: number): void {
+  const flowing = edge.querySelector(".edge-flow");
+  if (!on || !way || !animated()) {
+    flows.get(edge)?.cancel();
+    flowing?.remove();
+    return;
+  }
+  if (flowing) return;
+  const line = edge.querySelector<SVGPathElement>("path:not(.path-casing, .edge-reach, .edge-way)");
+  const flow = line?.cloneNode(false);
+  if (!line || !(flow instanceof SVGPathElement)) return;
+  flow.classList.add("edge-flow");
+  line.after(flow);
+  const period = 18; // the dash and gap the stylesheet gives .edge-flow
+  flows.set(
+    edge,
+    flow.animate([{ strokeDashoffset: way > 0 ? period : 0 }, { strokeDashoffset: way > 0 ? 0 : period }], {
+      duration: 620,
+      iterations: Infinity,
+    }),
+  );
 }
 
 export function moveRegion(shell: HTMLElement, centres: Map<string, Point>, entering: boolean) {

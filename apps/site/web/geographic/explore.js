@@ -14,7 +14,7 @@ import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
 import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
-import { animated, setAnimated, traceEdge } from "./explore-motion.ts";
+import { animated, setAnimated, traceEdge, flowEdge } from "./explore-motion.ts";
 import { installTips } from "./explore-tips.js";
 const panes = {
   review: "Review",
@@ -718,6 +718,7 @@ export function exploreView(app) {
           related.some((r) => r.term.id === end.relation.term && r.term.relations[end.relation.index] === r.relation),
         );
       edge.classList.toggle("chosen", chosen);
+      flowEdge(edge, chosen || edge.classList.contains("hot"), edge.way ?? 0);
       edge.setAttribute("aria-pressed", String(chosen));
     }
     for (const border of map.querySelectorAll(".group-border")) {

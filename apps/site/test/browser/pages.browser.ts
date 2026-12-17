@@ -395,6 +395,37 @@ for (const [name, dir] of [
           await page.locator(".info-panel").waitFor({ state: "hidden" });
           assert.equal(await view.locator(".terrace.selected").count(), 0);
         }));
+      test("a Relation shows which way it runs, and moves that way while it is pointed at", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          // The head of each Relation that is not shared touches the Term it points at.
+          const heads = await page.locator(".edge.selectable:not(.bundle)").evaluateAll((edges) =>
+            edges.map((edge) => {
+              const head = edge.querySelector(".arrow")?.getBoundingClientRect();
+              const to = document
+                .querySelector(`.node[data-node="${CSS.escape(edge.dataset.to!)}"]`)
+                ?.getBoundingClientRect();
+              if (!head || !to) return false;
+              const gap = (a: number, b: number, c: number, d: number): number => Math.max(a - d, c - b, 0);
+              return gap(head.left, head.right, to.left, to.right) + gap(head.top, head.bottom, to.top, to.bottom) < 3;
+            }),
+          );
+          assert.ok(heads.length > 0 && heads.every(Boolean), JSON.stringify(heads));
+          assert.ok((await page.locator(".edge .edge-way").count()) > 0, "no path says which way it runs");
+          const edge = page.locator(".edge.selectable.direct:not(.bundle)").first();
+          assert.equal(await page.locator(".edge-flow").count(), 0);
+          await edge.locator(".edge-reach").hover({ force: true });
+          const flow = edge.locator(".edge-flow");
+          await flow.waitFor({ state: "attached" });
+          const offset = (): Promise<number> =>
+            flow.evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset));
+          const first = await offset();
+          await page.waitForTimeout(120);
+          assert.notEqual(await offset(), first, "the Relation does not move along its path");
+          await page.mouse.move(2, 2);
+          await flow.waitFor({ state: "detached" });
+        }));
       test("a Relation is selected from its path or its label, and showing a panel keeps the camera", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
