@@ -19,7 +19,7 @@ function port(box, p) {
 }
 export function streets(obstacles) {
   const occupied = [];
-  const labels = [];
+  const labelObstacles = [...obstacles];
   function connect(a, b) {
     const u = middle(a),
       v = middle(b);
@@ -56,10 +56,16 @@ export function streets(obstacles) {
         if (score >= min) return;
         for (const box of blocks) {
           if ((box === a && i === 1) || (box === b && i === path.length - 1)) continue;
-          if (crosses(p, q, box)) score += 5e3;
+          if (crosses(p, q, box)) {
+            score += 5e3;
+            if (score >= min) return;
+          }
         }
         for (const lane of lanes) {
-          if (crosses(p, q, lane, 5)) score += (lane.width === 0) === (p.x === q.x) ? 100 : 4;
+          if (crosses(p, q, lane, 5)) {
+            score += (lane.width === 0) === (p.x === q.x) ? 100 : 4;
+            if (score >= min) return;
+          }
         }
       }
       if (score < min) {
@@ -151,26 +157,19 @@ export function streets(obstacles) {
           height: 18,
         };
         let score = (a.x === b.x ? 30 : 0) + Math.abs(t - 0.5) * 20 + i;
-        for (const el of [...obstacles, ...labels])
-          if (
-            crosses(
-              box,
-              {
-                x: box.x + width,
-                y: box.y + 18,
-              },
-              el,
-              3,
-            )
-          )
-            score += 200;
+        if (score >= cost) continue;
+        const corner = { x: box.x + width, y: box.y + 18 };
+        for (const el of labelObstacles) {
+          if (crosses(box, corner, el, 3)) score += 200;
+          if (score >= cost) break;
+        }
         if (score < cost) {
           best = box;
           cost = score;
         }
       }
     }
-    if (best) labels.push(best);
+    if (best) labelObstacles.push(best);
     return best;
   }
   return {

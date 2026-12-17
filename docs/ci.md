@@ -38,6 +38,31 @@ npm run test:site
 
 When a test fails, a picture of the page is kept in `test-results/`. In CI the pictures are attached to the run.
 
+### Measuring the Geographic Map View
+
+Open **Map preferences** or **Map options** on a phone. Expand **Graphics settings** and enable **Show FPS counter** for a quick check. The counter is off by default.
+The counter estimates the browser’s animation callback rate about four times a second. Compare the idle reading with the rate during movement.
+Turning it off stops sampling. The browser remembers the setting when local storage is available.
+
+The map defaults to WebGL 2. Use **Map graphics** under **Graphics settings** to compare SVG and WebGL 2 at the same position and zoom.
+WebGL 2 shades the terrain and draws the connections. The map keeps the interactive nodes and boundaries in the document.
+During a fold, the connections temporarily use the same SVG animations as the terms. The terrain and nodes share a single camera transform.
+If WebGL 2 is unavailable or loses its context, the map switches back to SVG.
+
+Use **Fold animation** to choose **Fade in**, **Zoom in** or **Extend edges** (the default).
+With **Extend edges**, the terms settle first. Each line then draws from the term that states the Relation to the term it points to.
+**Animate movement and folds** follows the system’s reduced motion preference until you change it.
+
+Run `npm run perf:map` to measure wheel panning, zooming and dragging with all terms in Clarity’s own model expanded.
+For a high-refresh display, run `npm run perf:map -- --headed` and keep the Chromium window in the foreground.
+Add `--svg` to compare with SVG, for example `npm run perf:map -- --headed --svg`. Use `--webgl` to require WebGL 2 and fail if it is unavailable.
+Use the same machine, display and browser for comparisons.
+
+The idle row shows how often the browser can call `requestAnimationFrame` on that display.
+At 120 Hz each frame has 8.33 ms. Check the 95th percentile and maximum intervals for stalls even when the average looks good.
+The main-thread column measures work in the renderer. GPU work and actual presentation timing need a separate browser performance trace.
+These measurements vary with the machine, so CI runs the interaction tests without enforcing a timing threshold.
+
 ## Cutting a release
 
 A release is cut from `main` by [`.github/workflows/release.yml`](../.github/workflows/release.yml), and by nothing else. Nobody publishes from their own machine.

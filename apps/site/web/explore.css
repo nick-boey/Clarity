@@ -73,6 +73,9 @@ main:has(.explore) {
   overflow: visible;
 }
 .map-terrain {
+  /* Keep the static contours on their own compositor layer. Repainting a
+     road, heading or animated fold should never rasterize the terrain. */
+  will-change: transform;
   position: absolute;
   inset: 0;
   overflow: visible;
@@ -653,6 +656,62 @@ main:has(.explore) {
   font-size: 30px;
 }
 /* Map controls */
+#map-fps {
+  position: absolute;
+  top: var(--inset);
+  left: calc(var(--inset) + clamp(242px, 16vw, 270px) + 12px);
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  contain: layout paint;
+  width: 126px;
+  height: 44px;
+  border-radius: 12px;
+  background: #173f34;
+  border: 1px solid #ffffff42;
+  padding: 6px 11px 8px;
+  color: #e4f5eb;
+  font:
+    600 12px/21px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+#map-fps strong {
+  font-size: 20px;
+  color: white;
+}
+#map-fps .fps-track {
+  position: absolute;
+  inset: auto 11px 7px;
+  background: #ffffff30;
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+#map-fps .fps-fill {
+  display: block;
+  height: 100%;
+  background: #87efbf;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.compact #map-fps {
+  top: var(--map-top);
+  left: var(--inset);
+}
+.compact.show-time #map-fps {
+  top: auto;
+  bottom: calc(var(--map-bottom) + 65px);
+}
+.explore.maximized #map-fps,
+.compact[data-drawer] #map-fps,
+#map-fps[hidden] {
+  display: none;
+}
+
 .map-tools,
 .map-notice,
 .no-layers {
@@ -1120,34 +1179,109 @@ main:has(.explore) {
 .explore:not(.maximized) .info-panel {
   width: var(--manual-width, var(--panel-width));
 }
-.explore .hidden-style {
-  align-items: center;
-  justify-content: space-between;
-}
-.explore .hidden-style {
-  display: flex;
-  font-weight: 600;
-}
 .explore .hidden-style .picker-button {
-  height: 30px;
-  border: 1px solid var(--line);
+  height: 33px;
+  width: 132px;
+  justify-content: space-between;
+  border: 1px solid var(--line-2);
 }
 .explore .atlas-settings {
   position: absolute;
-  bottom: 85px;
-  left: calc(50% + 145px);
-  width: 259px;
-  padding: 15px;
+  left: min(calc(50% + 110px), calc(100% - 348px));
+  width: 328px;
+  padding: 16px 18px 12px;
   z-index: 2;
+  max-height: calc(100dvh - 105px - var(--time-height, 0px));
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-.atlas-settings label {
+.settings-heading {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.atlas-settings label,
+.atlas-settings .hidden-style,
+.atlas-settings summary {
   display: flex;
-  gap: 8px;
-  font-weight: 600;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  color: var(--ink-2);
+  font-weight: 550;
+  cursor: pointer;
 }
-.atlas-settings p {
-  margin: 6px 0 0;
+.atlas-settings select {
+  background-color: var(--panel);
+  color: var(--ink);
+  padding: 5px 8px;
+  width: 132px;
+  min-width: 0;
+  border-radius: 7px;
+  border: 1px solid var(--line-2);
+}
+.atlas-settings input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  margin: 0;
+  padding: 3px;
+  background: var(--ink-3);
+  cursor: pointer;
+}
+.atlas-settings input[type="checkbox"]::before {
+  display: block;
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--panel);
+}
+.atlas-settings input[type="checkbox"]:checked {
+  background: var(--forest);
+}
+.atlas-settings input[type="checkbox"]:checked::before {
+  transform: translateX(14px);
+}
+@media (forced-colors: active) {
+  .atlas-settings input[type="checkbox"] {
+    appearance: auto;
+  }
+  .atlas-settings input[type="checkbox"]::before {
+    display: none;
+  }
+}
+.atlas-settings details {
+  border-block: 1px solid var(--line);
+  margin-top: 10px;
+}
+.atlas-settings summary {
+  list-style: none;
+  color: var(--forest);
+  min-height: 44px;
+  font-weight: 650;
+}
+.atlas-settings summary::-webkit-details-marker {
+  display: none;
+}
+.atlas-settings details[open] {
+  padding-bottom: 8px;
+}
+.atlas-settings details[open] summary svg {
+  transform: rotate(180deg);
+}
+.graphics-setting p {
+  margin: 4px 0;
   color: var(--ink-3);
+}
+.settings-links {
+  display: flex;
+  gap: 18px;
+  padding-top: 12px;
+  font-size: 13px;
 }
 .explore .mini {
   position: absolute;
@@ -1274,10 +1408,6 @@ main:has(.explore) {
 .explore.maximized .mini {
   display: none;
 }
-.atlas-settings label + label,
-.atlas-settings p + label {
-  margin-top: 12px;
-}
 .explore.no-mini .explore-nav {
   max-height: calc(100vh - 110px);
 }
@@ -1351,6 +1481,8 @@ main:has(.explore) {
   z-index: 1;
 }
 .explore .path-exit {
+  top: 0;
+  left: 0;
   pointer-events: auto;
   position: absolute;
   transform: translate(-50%, -50%);
@@ -2371,22 +2503,36 @@ main:has(.explore) {
   width: 100%;
   padding: 12px 6px 0;
   margin-top: 10px;
+  max-height: none;
+  overflow: visible;
 }
-.compact .atlas-settings label {
-  min-height: 40px;
-  margin: 0 !important;
+.compact .settings-heading {
+  display: none;
+}
+.compact .atlas-settings label,
+.compact .atlas-settings .hidden-style,
+.compact .atlas-settings summary {
+  min-height: 46px;
   font-size: 15px;
 }
-.compact .atlas-settings input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--forest);
+.compact .atlas-settings select {
+  font-size: 16px;
+  width: max(46%, 138px);
+  flex: none;
+  padding: 7px 4px;
 }
-.compact .atlas-settings p {
-  margin: 2px 0 6px 28px;
+@media (max-width: 360px) {
+  .compact .map-tools .atlas-settings {
+    padding-inline: 0;
+  }
+  .compact .atlas-settings label {
+    font-size: 14px;
+    gap: 6px;
+  }
 }
-.compact .atlas-settings p + label {
-  display: none;
+.compact .settings-links {
+  font-size: 15px;
+  padding-bottom: 6px;
 }
 .compact .map-tools .map-time {
   display: none;
@@ -2828,4 +2974,27 @@ main:has(.explore) {
 .explore .selection-top .open-page {
   margin: 0;
   border: none;
+}
+
+/* The canvas and all interactive content inherit one camera transform. */
+.map-surface {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.model-world.webgl .map-terrain {
+  visibility: hidden;
+}
+/* Keep the hit areas, direction marks and animated flow in SVG. */
+.model-world.webgl:not(.folding, .tracing) .edges :is(path:not(.edge-way, .edge-flow, .edge-reach), polygon, circle) {
+  stroke-opacity: 0;
+  fill-opacity: 0;
+}
+.model-world:is(.folding, .tracing) .edge-flow {
+  visibility: hidden;
+}
+.model-world.webgl .edge {
+  transition: none;
 }

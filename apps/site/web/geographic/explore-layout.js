@@ -329,7 +329,8 @@ export function exploreMap(app, panel, state) {
   panel.append(h("div", { class: "model-viewport" }, h("div", { class: "model-frame" }, shell)), description);
   const pointers = installPointers(app, panel, shell);
   const ready = geography(app);
-  let terrainPlots = [];
+  let terrainPlots = [],
+    grid;
   let version = 0;
   const boxes = new Map();
   const centres = new Map();
@@ -339,8 +340,9 @@ export function exploreMap(app, panel, state) {
     const token = ++version;
     const { plots, graph, owner, plan, width, height } = await ready;
     if (token !== version) return;
-    const { level, hidden, open } = state;
+    const { level, hidden, open, animation } = state;
     const groups = level === "groups";
+    const changeLevel = panel.dataset.level !== level;
     const shown = state.ghosts ? plots : plots.filter((p) => !hidden.has(p.id));
     const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
     const owners = new Map();
@@ -356,7 +358,8 @@ export function exploreMap(app, panel, state) {
         : new Map();
     for (const effect of leaving) effect.cancel();
     if (changes.size) {
-      leaving = moveRegion(shell, changes, false);
+      state.graphics.fold(true);
+      leaving = moveRegion(shell, changes, false, changeLevel, animation);
       await Promise.allSettled(leaving.map((effect) => effect.finished));
       if (token !== version) return;
       leaving = [];
@@ -399,7 +402,7 @@ export function exploreMap(app, panel, state) {
     const factor =
       level === "domain" ? Math.min(5, Math.max(2, width / (panel.closest(".compact") ? 700 : 1050))) : 1.45;
     if (terrainChanged) {
-      drawPlateaus(terrain, shown, width, height);
+      grid = drawPlateaus(terrain, shown, width, height);
       terrainPlots = shown;
     }
     borders.replaceChildren();
@@ -758,8 +761,14 @@ export function exploreMap(app, panel, state) {
     for (const id of open) bounds.delete(id);
     pointers(svg, routes, bounds, focus, edgeElements);
     panel.dataset.level = level;
+    state.graphics.scene(shell, grid);
     state.place(shell);
-    if (changes.size && animated()) moveRegion(shell, changes, true);
+    if (changes.size && animated()) {
+      const entering = moveRegion(shell, changes, true, changeLevel, animation);
+      await Promise.allSettled(entering.map((effect) => effect.finished));
+      if (token !== version) return;
+    }
+    state.graphics.fold(false);
   }
   return (term) => {
     const task = paint(term);

@@ -13,9 +13,11 @@ import { proposalBody, relationDetails, termView } from "./reading.js";
 import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
 import { pageHref, viewSwitch } from "../view-switch.ts";
+import { mapGraphics } from "./explore-graphics.js";
+import { mapFps } from "./explore-fps.ts";
 import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
-import { animated, setAnimated, traceEdge, flowEdge } from "./explore-motion.ts";
+import { animated, setAnimated, foldAnimation, traceEdge, flowEdge } from "./explore-motion.ts";
 import { installTips } from "./explore-tips.js";
 const panes = {
   review: "Review",
@@ -168,14 +170,25 @@ export function exploreView(app, fromPage) {
     "100%",
   );
   // Equal distances on the slider give equal proportional changes in scale.
-  const slider = h("input", { type: "range", min: -464, max: 200, step: 1, value: 0, "aria-label": "Map zoom" });
+  const slider = h("input", {
+    type: "range",
+    "aria-valuetext": "100%",
+    min: -464,
+    max: 200,
+    step: 1,
+    value: 0,
+    "aria-label": "Map zoom",
+  });
   const zoomControl = h("div", { class: "zoom-control" }, slider, percent);
   slider.addEventListener("input", () => camera.zoomTo(2 ** (slider.valueAsNumber / 100)));
   function setZoom(scale, targetScale) {
     const label = Math.round(scale * 100) + "%";
-    percent.textContent = label;
-    slider.setAttribute("aria-valuetext", label);
-    slider.value = String(Math.round(100 * Math.log2(targetScale)));
+    if (percent.textContent !== label) {
+      percent.firstChild.data = label;
+      slider.setAttribute("aria-valuetext", label);
+    }
+    const value = Math.round(100 * Math.log2(targetScale));
+    if (slider.valueAsNumber !== value) slider.valueAsNumber = value;
   }
   const storageKey = "clarity:explore:" + model.name + ":" + location.hash;
   const camera = mapCamera(root, map, setZoom, semantic, (pos) => {
@@ -219,6 +232,9 @@ export function exploreView(app, fromPage) {
   );
   root.append(map, nav, inspector, bar, noLayers);
   installTips(root);
+  const animation = foldAnimation();
+  const fpsSetting = mapFps(root);
+  const graphics = mapGraphics(root, map);
   inspector.append(rail, info);
   info.hidden = whole;
   // Showing or hiding a panel leaves the map where the reader put it. On a small
@@ -229,6 +245,10 @@ export function exploreView(app, fromPage) {
   const open = new Set(active ? [active] : []);
   const hidden = new Set();
   const workspace = {
+    graphics,
+    get animation() {
+      return animation.value;
+    },
     open,
     hidden,
     get ghosts() {
@@ -265,7 +285,7 @@ export function exploreView(app, fromPage) {
       else open.add(id);
       // Keep the surrounding labels at their current size during a local fold.
       manualScale = camera.scale();
-      redraw("keep");
+      redrawFolds();
     },
   };
   function setGroupsCollapsed(collapsed) {
@@ -274,6 +294,11 @@ export function exploreView(app, fromPage) {
       for (const c of model.contexts) for (const name of c.groups) workspace.collapsed.add(groupKey(c.id, name));
   }
   const renderMap = exploreMap(app, map, workspace);
+  // Folds change only the map. Keep the navigation tree and its scroll position.
+  function redrawFolds() {
+    camera.aim("keep");
+    renderMap(currentTerm());
+  }
   const steps = ["domain", "groups", "terms", "detail"];
   function applyLevel() {
     const scale = camera.scale();
@@ -286,7 +311,7 @@ export function exploreView(app, fromPage) {
     }
     setGroupsCollapsed(level === "groups");
     if (automatic()) keepSelection();
-    redraw("keep");
+    redrawFolds();
   }
   // However far out the map is, the term or group a person selected stays unfolded.
   function keepSelection() {
@@ -335,7 +360,7 @@ export function exploreView(app, fromPage) {
       keepSelection();
     }
     workspace.level = level;
-    redraw("keep");
+    redrawFolds();
   }
   const mapSwitch = viewSwitch("map");
   const search = h("input", {
@@ -1284,11 +1309,14 @@ export function exploreView(app, fromPage) {
           : edges.value === "all"
             ? ".edge:not(.direct, .area-route)"
             : null;
-    if (fresh && animated()) for (const edge of map.querySelectorAll(fresh)) traceEdge(edge, true);
     edgesShown = edges.value;
     map.classList.toggle("edges-off", edges.value === "none");
     map.classList.toggle("edges-selected", edges.value === "selected");
     labels.disabled = edges.value === "none";
+    if (fresh && animated()) {
+      const effects = Array.from(map.querySelectorAll(fresh)).flatMap((edge) => traceEdge(edge, true));
+      void graphics.trace(effects);
+    }
   });
   labels.addEventListener("change", () => {
     const value = labels.value;
@@ -1342,12 +1370,20 @@ export function exploreView(app, fromPage) {
       class: "island atlas-settings",
       hidden: true,
     },
-    h("label", {}, miniSetting, "Show minimap when zoomed in"),
-    h("label", {}, borderSetting, "Show context borders"),
-    h("label", {}, bundleSetting, "Bundled Relations"),
-    h("label", {}, motionSetting, "Animate movement and folds"),
+    h("strong", { class: "settings-heading" }, "View settings"),
+    h("label", {}, "Show minimap when zoomed in", miniSetting),
+    h("label", {}, "Show context borders", borderSetting),
+    h("label", {}, "Bundled Relations", bundleSetting),
     h("div", { class: "hidden-style" }, h("span", {}, "Hidden contexts"), hiddenStyle),
-    h("p", {}, h("a", { href: "#/overview" }, "Context Map"), " · ", h("a", { href: "#/verbs" }, "Verbs")),
+    h("label", {}, "Animate movement and folds", motionSetting),
+    h("label", {}, "Fold animation", animation),
+    h("details", {}, h("summary", {}, "Graphics settings", icon("down")), graphics.setting, fpsSetting),
+    h(
+      "div",
+      { class: "settings-links" },
+      h("a", { href: "#/overview" }, "Context Map"),
+      h("a", { href: "#/verbs" }, "Verbs"),
+    ),
   );
   root.append(settings);
   const help = h(
