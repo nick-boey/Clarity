@@ -203,6 +203,39 @@ for (const [name, dir] of [
             await checkContours();
           },
         ));
+      test("the slopes merge across gaps and recede when a context is hidden", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".node.focus");
+          const terrain = page.locator(".map-terrain");
+          const original = await terrain.innerHTML();
+          const booking = page.locator('.context-border[data-border="booking"]');
+          const relief = await terrain.evaluate((svg) => {
+            const outlines = svg.querySelectorAll<SVGPathElement>(".plateau-edge");
+            const slopes = Array.from(svg.querySelectorAll<SVGPathElement>("path:not(.plateau-edge)"));
+            const a = outlines[0].getBBox(),
+              b = outlines[1].getBBox();
+            const gap = new DOMPoint((a.x + a.width + b.x) / 2, a.y + a.height / 2);
+            return {
+              centre: { x: a.x + a.width / 2, y: a.y + a.height / 2 },
+              connected: slopes[0].isPointInFill(gap),
+              islands: slopes.some((p) => p.getAttribute("d")!.split("M").length - 1 > outlines.length),
+            };
+          });
+          assert.ok(relief.connected, "A low contour spans the gap between Booking and Routing");
+          assert.ok(relief.islands, "Some levels have additional closed contours");
+          await page.getByTitle("Hide Booking on map").click();
+          await booking.waitFor({ state: "detached" });
+          assert.ok(
+            await terrain.evaluate(
+              (svg, point) => Array.from(svg.querySelectorAll("path")).every((path) => !path.isPointInFill(point)),
+              relief.centre,
+            ),
+          );
+          await page.getByTitle("Show Booking on map").click();
+          await booking.waitFor({ state: "attached" });
+          assert.ok((await terrain.innerHTML()) === original, "Restoring the context restores the same contours");
+        }));
       test("wheel zoom interpolates around the pointer and Escape clears the selection in place", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
           const { page } = watched;

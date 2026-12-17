@@ -19,7 +19,7 @@ main:has(.explore) {
   --context-colour: light-dark(#285781, #a2d2ff);
   --group-colour: light-dark(#895310, #f3c47e);
   --lowland: light-dark(#dce6d9, #101918);
-  --plateau: light-dark(#fcf8ed, #2b4038);
+  --plateau: light-dark(#fcf8ed, #1e302b);
   background: var(--lowland);
   --forest: light-dark(#245542, #b0d7bc);
   --sage: light-dark(#e3eee4, #314a3d);
@@ -68,14 +68,15 @@ main:has(.explore) {
   stroke-width: 0.9;
 }
 .map-terrain path {
-  fill: color-mix(in srgb, var(--plateau) var(--height), var(--lowland));
+  fill-rule: evenodd;
+  fill: color-mix(in srgb, var(--plateau) var(--height, 100%), var(--lowland));
 }
 .map-terrain .major {
   stroke: light-dark(#38533f44, #c3dac63a);
   stroke-width: 1.15;
 }
 .map-terrain path:first-child {
-  stroke: none;
+  stroke: light-dark(#38533f10, #c3dac610);
 }
 .map-terrain .plateau-edge {
   stroke: light-dark(#38533f20, #c3dac624);

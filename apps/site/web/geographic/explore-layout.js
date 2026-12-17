@@ -5,7 +5,7 @@ import { installPointers } from "./explore-pointers.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
 import { icon } from "./explore-icons.js";
-import { plateau } from "./terrain.js";
+import { drawPlateaus } from "./terrain.js";
 import { draw, roundedPath, layout, sized, textWidth } from "../diagram.ts";
 import { termGraph } from "../graphs.ts";
 const center = (b) => ({
@@ -286,13 +286,8 @@ export function exploreMap(app, panel, state) {
   shell.append(terrain, borders, drawing);
   panel.append(h("div", { class: "model-viewport" }, h("div", { class: "model-frame" }, shell)), description);
   const pointers = installPointers(app, panel, shell);
-  const ready = geography(app).then((geographyData) => {
-    for (const plot of geographyData.plots) {
-      plot.plateau = plateau(plot);
-      terrain.append(plot.plateau.group);
-    }
-    return geographyData;
-  });
+  const ready = geography(app);
+  let terrainPlots = [];
   let version = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const boxes = new Map();
@@ -356,6 +351,11 @@ export function exploreMap(app, panel, state) {
     const removed = app.past?.uncommitted.filter((c) => c.kind === "term-removed") ?? [];
     const factor =
       level === "domain" ? Math.min(5, Math.max(2, width / (panel.closest(".compact") ? 700 : 1050))) : 1.45;
+    const shown = plots.filter((p) => !hidden.has(p.id));
+    if (shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i])) {
+      drawPlateaus(terrain, shown, width, height);
+      terrainPlots = shown;
+    }
     borders.replaceChildren();
     for (const [index, p] of plots.entries()) {
       const expanded = open.has(p.id);
@@ -382,9 +382,8 @@ export function exploreMap(app, panel, state) {
         plotWidth: String(p.width),
         plotHeight: String(p.height),
       });
-      p.plateau.group.style.display = box.hidden ? "none" : "";
       if (box.hidden) continue;
-      const { outline } = p.plateau;
+      const { outline } = p;
       const cells = expanded ? divisions(p, borders, outline, index) : undefined;
       borders.append(
         s("path", {
