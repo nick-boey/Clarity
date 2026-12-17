@@ -18,7 +18,8 @@ after(() => browser.close());
 async function eachKindOfPage(site: RunningSite, watched: Watched, each: (hash: string) => Promise<void>) {
   const term = site.model.terms.find((t) => t.relations.length > 0) ?? site.model.terms[0];
   const pages: [hash: string, selector: string][] = [
-    ["#/", ".view.overview"],
+    ["#/", ".explore .map-heading"],
+    ["#/overview", ".view.overview"],
     [contextHash(term.context), ".view.context"],
     [`${contextHash(term.context)}?view=sentences`, ".view.context"],
     [termHash(term.id), ".view.term"],
@@ -55,10 +56,56 @@ for (const [name, dir] of [
       }
     };
 
+    test("the Standard View opens on the whole model and follows a term without leaving the map", () =>
+      withPage({}, async (watched) => {
+        const { page } = watched;
+        await watched.show("", ".explore .region-closed");
+        assert.equal(await page.title(), `Model Map · ${site.model.name} · Clarity`);
+        assert.equal(await page.locator(".region-heading:not(.group-name)").count(), site.model.contexts.length);
+        assert.equal(await page.locator(".info-panel").isVisible(), false);
+        const term = site.model.terms[0];
+        await page.locator(".explore-search").fill(term.name);
+        await page.locator(".map-tree button").first().click();
+        await page.locator(".map-term.current").waitFor();
+        assert.equal(await page.locator(".info-body h2").first().textContent(), term.name);
+        await page.locator('[title="Review"]').click();
+        assert.ok(await page.locator(".map-review").isVisible());
+        await page.locator('[title="Details"]').click();
+        assert.ok(await page.locator(".info-body .definition").isVisible());
+      }));
+
+    test("a context link opens Details and a small zoom preserves manual folds", () =>
+      withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async (watched) => {
+        const { page } = watched;
+        const context = site.model.contexts[0];
+        await watched.show("#/explore?context=" + context.id, ".info-body h2");
+        assert.equal(await page.locator(".info-body h2").first().textContent(), context.name);
+        await page.getByTitle("Collapse " + context.name, { exact: true }).click();
+        await page.getByTitle("Zoom in", { exact: true }).click();
+        assert.ok(await page.getByTitle("Expand " + context.name, { exact: true }).isVisible());
+        await page.getByTitle("Hide panel", { exact: true }).click();
+        await page.getByTitle("Collapse all contexts", { exact: true }).click();
+        const labels = await page.locator(".region-heading:not(.group-name)").evaluateAll((nodes) =>
+          nodes.map((n) => {
+            const { left, right, top, bottom } = n.getBoundingClientRect();
+            return { left, right, top, bottom };
+          }),
+        );
+        for (const a of labels) {
+          assert.ok(a.left >= 0 && a.right <= 390, "Context label fits the phone");
+          for (const b of labels)
+            if (a !== b)
+              assert.ok(
+                a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left,
+                "Context labels do not overlap",
+              );
+        }
+      }));
+
     test("the Context Map, Review, Verbs and Search draw without an error", () =>
       withPage({}, async (watched) => {
         const { page } = watched;
-        await watched.show("#/", ".view.overview");
+        await watched.show("#/overview", ".view.overview");
         assert.equal(await page.title(), `Context Map · ${site.model.name} · Clarity`);
         // The Context Map is a diagram with one node for each context.
         await page.waitForFunction(

@@ -112,7 +112,8 @@ describe("the Site on a model that is in no Git repository", () => {
   test("every other page draws, and a term has no Timeline", async () => {
     const { page } = watched;
     for (const [hash, selector] of [
-      ["#/", ".view.overview"],
+      ["#/", ".explore .map-heading"],
+      ["#/overview", ".view.overview"],
       ["#/context/tracking", ".view.context"],
       ["#/review", ".view.review"],
       ["#/verbs", ".view.verbs"],

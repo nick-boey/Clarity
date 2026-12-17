@@ -18,6 +18,7 @@ import type { Past } from "./past.ts";
 import { anchorId, finding, plural, RULES } from "./ui.ts";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
+import { exploreView } from "./views/explore.ts";
 import { overview } from "./views/overview.ts";
 import { reviewView } from "./views/review.ts";
 import { searchModel, searchView } from "./views/search.ts";
@@ -308,13 +309,14 @@ function notFound(loaded: App, title: string, text: string): HTMLDivElement {
     h("p", { class: "eyebrow" }, h("a", { href: "#/" }, loaded.model.name)),
     h("h1", {}, title),
     h("p", { class: "lede" }, text),
-    h("p", {}, h("a", { href: "#/" }, "Back to the Context Map")),
+    h("p", {}, h("a", { href: "#/" }, "Back to the Model Map")),
   );
 }
 
 function viewFor(loaded: App, route: Route): Drawn {
   const [kind, ...rest] = route.parts;
-  if (!kind) return { view: overview(loaded), title: "Context Map" };
+  if (!kind || kind === "explore") return { view: exploreView(loaded), title: "Model Map" };
+  if (kind === "overview") return { view: overview(loaded), title: "Context Map" };
   if (kind === "context") {
     const context = loaded.ix.contextsById.get(rest[0]);
     return context
@@ -419,6 +421,12 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   if (scroll === "keep" && owed !== null) scroll = owed;
   owed = scroll;
   const route = parseRoute();
+  // A file save should keep the term the reader is inspecting, including after they followed a relation.
+  const selection = main.querySelector<HTMLElement>(".explore")?.dataset.selection;
+  if (scroll === "keep" && selection !== undefined && app.route.hash === route.hash) {
+    for (const key of ["context", "group", "term", "panel"]) route.query.delete(key);
+    for (const [key, value] of new URLSearchParams(selection)) route.query.set(key, value);
+  }
   app.route = route;
   app.pending = [];
 
@@ -560,7 +568,8 @@ function chrome(): void {
 
   side.replaceChildren();
   append(side, [
-    item("#/", "Context Map", { active: !kind }),
+    item("#/", "Model Map"),
+    item("#/overview", "Context Map", { active: kind === "overview" }),
     item("#/review", "Review", {
       active: kind === "review",
       extra: queue
@@ -642,8 +651,8 @@ function chrome(): void {
 }
 
 function reloadNote({ flash = false }: { flash?: boolean } = {}): void {
-  const note = byId("reload", HTMLElement);
   if (published) return;
+  const note = byId("reload", HTMLElement);
   const { data } = app;
   if (!data) return;
   note.className = "reload";
@@ -704,8 +713,11 @@ document.addEventListener("keydown", (event) => {
   )
     return;
   event.preventDefault();
-  searchBox.focus();
-  searchBox.select();
+  const input = main.querySelector<HTMLInputElement>(".explore-search") ?? searchBox;
+  input.closest(".explore")?.classList.remove("nav-closed");
+  input.closest(".explore")?.classList.add("browsing");
+  input.focus();
+  input.select();
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -757,6 +769,7 @@ async function refreshHistory(): Promise<void> {
   if (app.past && text === historyText) return;
   historyText = text;
   app.past = readPast(payload);
+  main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
   if (isLoaded(app) && ["context", "term", "history"].includes(app.route.parts[0])) await render({ scroll: "keep" });
   else chrome();
 }

@@ -13,7 +13,9 @@ The way a model is written is chosen and specified: [the Glossary Format](docs/g
 Reading it, checking it and showing it work.
 A first [Check](docs/checks.md) of code against the model works, and the [Skills](docs/skills.md) that tell an agent how to work with a model are written.
 
-![The local site showing one term](docs/screenshots/term.png)
+The [Standard View](website/src/content/docs/standard-view.md) is Clarity’s map-first interface for people. `clarity serve` and the published examples use the same map. An agent can link directly to a proposed term so the reader can check its meaning against its neighbours.
+
+![Exploration and its terms in the Standard View](docs/screenshots/standard-view.png)
 
 ## Using it in a repository
 
@@ -85,6 +87,7 @@ Clarity describes itself in the Glossary Format.
 | History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
 | Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
 | Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | Showing a model back so that it can be questioned. |
+| Exploration | [`apps/site`](apps/site/GLOSSARY.md) | How people explore a model and review proposals on the map. |
 | Stewardship | [`packages/stewardship`](packages/stewardship/GLOSSARY.md) | Who decides what the words mean, and how people and agents change the model. |
 
 A term marked `proposed` is waiting for the owner's confirmation.
@@ -109,7 +112,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |
 | [`packages/stewardship`](packages/stewardship) | What the Skills share, the standing instructions for agents, the code that installs both, and the evals that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
-| [`apps/site`](apps/site) | The local site. |
+| [`apps/site`](apps/site) | The Standard View for local and exported models. |
 | [`scripts/build.ts`](scripts/build.ts) | The build that makes the published package. |
 | [`examples/cargo-shipping`](examples/cargo-shipping/README.md) | An example model: cargo shipping, in seven contexts. |
 | [`archive/`](archive/README.md) | The five prototypes the format was chosen from, and the assessment that compared them. |

@@ -94,6 +94,7 @@ test("the installed command serves the Site, with the browser's code built ahead
     assert.doesNotMatch(script.text, /from\s+["']@clarity\//);
 
     assert.match((await get("/app.css")).type ?? "", /css/);
+    assert.match((await get("/explore.css")).type ?? "", /css/);
     assert.match((await get("/vendor/elk.js")).text, /ELK/);
 
     const model: unknown = JSON.parse((await get("/api/model")).text);
