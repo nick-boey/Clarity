@@ -57,7 +57,7 @@ export function termView(app, id, href) {
       "div",
       { class: "reference" },
       count
-        ? reference(app, "relations", "Relationship details", () =>
+        ? reference(app, "relations", "Relation details", () =>
             h(
               "ol",
               { class: "claims" },
