@@ -1,6 +1,6 @@
 # Clarity
 
-[Documentation](https://nick-boey.github.io/Clarity/) · [Getting started](https://nick-boey.github.io/Clarity/getting-started/) · [Clarity Domain Map](https://nick-boey.github.io/Clarity/examples/clarity/) · [Cargo shipping](https://nick-boey.github.io/Clarity/examples/cargo/)
+[Documentation](https://nick-boey.github.io/Clarity/) · [Quick start](https://nick-boey.github.io/Clarity/quick-start/) · [Clarity Domain Map](https://nick-boey.github.io/Clarity/examples/clarity/) · [Cargo shipping](https://nick-boey.github.io/Clarity/examples/cargo/)
 
 Tooling for Domain-Driven Design when much of the code is written by agents.
 

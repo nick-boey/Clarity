@@ -13,7 +13,7 @@ const home = Boolean(Astro.locals.starlightRoute.entry.data.hero);
     Clarity<span aria-hidden="true">Clarity</span>
   </a>
   <nav aria-label="Site">
-    <a href={base + "getting-started/"}>Documentation</a>
+    <a href={base + "quick-start/"}>Documentation</a>
     <details class="example-menu">
       <summary>
         Examples <Icon name="down-caret" size="16px" />
@@ -40,7 +40,7 @@ const home = Boolean(Astro.locals.starlightRoute.entry.data.hero);
     </span>
   </a>
   {home && (
-    <a class="mobile" href={base + "getting-started/"}>
+    <a class="mobile" href={base + "quick-start/"}>
       Docs
     </a>
   )}

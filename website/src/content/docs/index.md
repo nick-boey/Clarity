@@ -1,7 +1,7 @@
 ---
-title: Check your domain model
+title: Get Clarity on your Domain
 template: splash
 hero:
-  title: Check your domain model
+  title: Get Clarity on your Domain
 pagefind: false
 ---

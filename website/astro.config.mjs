@@ -20,9 +20,10 @@ export default defineConfig({
       },
       customCss: ["./src/styles/global.css", "./src/styles/home.css"],
       sidebar: [
-        { label: "Guides", items: ["getting-started", "adopting", "skills"] },
+        { label: "Start here", items: ["quick-start", "install", "first-model"] },
+        { label: "Guides", items: ["skills", "adopting", "history"] },
         { label: "Glossary format", items: ["format", "relations", "spec/glossary-format"] },
-        { label: "Reference", items: ["commands", "findings", "history", "spec/model", "spec/history", "spec/checks"] },
+        { label: "Reference", items: ["commands", "findings", "spec/model", "spec/history", "spec/checks"] },
         {
           label: "Examples",
           items: [

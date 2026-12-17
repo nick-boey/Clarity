@@ -60,7 +60,7 @@ html[data-has-hero] {
   letter-spacing: -0.066em;
   margin: 0 0 24px;
 }
-.intro h1 span,
+.intro h1 > span:not(.word),
 .models span {
   color: var(--rust);
 }
@@ -158,10 +158,52 @@ html[data-has-hero] {
     0 0 0 1px var(--rule),
     0 7px 18px #050a0822;
 }
-.terminal div {
+.terminal > * {
   padding: 1rem 1.3rem 0;
 }
-.terminal div:first-child {
+.terminal .steps p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.terminal .steps p + p {
+  margin-top: 0.35rem;
+}
+.terminal .steps code {
+  all: unset;
+}
+.terminal .steps .then {
+  margin-top: 0.9rem;
+  color: #a9ad9d;
+}
+.terminal > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 13px;
+  color: #e6e1d3;
+}
+.terminal > a:hover,
+.terminal > a:focus-visible {
+  color: #c3db99;
+}
+.terminal select {
+  font: inherit;
+  color: #fffaed;
+  background: #ffffff12;
+  border: 1px solid #556054;
+  border-radius: 4px;
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+}
+.terminal select:hover,
+.terminal select:focus-visible {
+  border-color: #c3db99;
+}
+.terminal option {
+  color: #fffaed;
+  background: #2e342d;
+}
+.terminal > div:first-child {
   display: flex;
   gap: 0.65rem;
   align-items: center;
@@ -273,10 +315,10 @@ html[data-has-hero] {
       0 0 0 1px var(--rule),
       0 7px 18px #050a0822;
   }
-  .terminal div {
+  .terminal > * {
     padding-inline: 12px;
   }
-  .terminal div:first-child {
+  .terminal > div:first-child {
     font-size: 12px;
   }
   .models a {

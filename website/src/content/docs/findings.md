@@ -11,7 +11,7 @@ Errors make `lint` exit with status 1. Warnings flag decisions to check with the
 
 ### map-missing
 
-Clarity found no `GLOSSARY-MAP.md` in the model root. If you ran it inside `routing/`, move up to the directory with the map or pass `--model ..`. For a new model, [write the map](/Clarity/getting-started/#start-a-repository).
+Clarity found no `GLOSSARY-MAP.md` in the model root. If you ran it inside `routing/`, move up to the directory with the map or pass `--model ..`. For a new model, run `clarity init` or [write the map](/Clarity/first-model/#start-a-model).
 
 ### glossary-missing
 

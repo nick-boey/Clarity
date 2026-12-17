@@ -3,13 +3,13 @@ title: Commands
 description: Arguments, flags and sample output for each Clarity command.
 ---
 
-Use the [shell function](/Clarity/getting-started/#install-from-source) or replace `clarity` with `npm run --silent clarity --` inside the Clarity checkout. The examples below show excerpts from that checkout. Run `clarity help` for the command list.
+This page writes the command as `clarity`. Type `npx clarity` if you [installed it in a repository](/Clarity/install/). Run `clarity help` for the command list. The sample output comes from Clarity’s own model.
 
 ```text
 Usage: clarity <command> [options]
 ```
 
-Put flags before or after the command. All commands accept `--model <dir>` to read a different directory. For the shipping example, run `clarity lint --model examples/cargo-shipping`.
+Put flags before or after the command. All commands accept `--model <dir>` to read a different directory. For a model kept in `docs`, run `clarity lint --model docs`.
 
 `clarity --version` prints the version of the package and the versions of the Glossary Format it reads. `clarity --help` prints the command list.
 
@@ -105,7 +105,7 @@ Deprecated (1)
 
 ## mermaid
 
-`clarity mermaid` and `clarity mermaid map` print the context map. Pass a context instead, as in `clarity mermaid routing --model examples/cargo-shipping`, for its terms.
+`clarity mermaid` and `clarity mermaid map` print the context map. Pass a context instead, as in `clarity mermaid routing`, for its terms.
 
 ```text
 flowchart LR
@@ -132,7 +132,7 @@ contextRelationships   17
   "name": "Clarity",
 ```
 
-To publish a browsable copy with history, install the [documentation dependencies](https://github.com/nick-boey/Clarity/tree/main/website), then run `node website/scripts/export.mjs . dist/example` in the checkout. Serve that directory over HTTP. The files include glossary sources and Git authors, so check the contents before sharing them.
+To publish a browsable copy with history, you need a [checkout of Clarity](/Clarity/install/#install-from-source). Install the [documentation dependencies](https://github.com/nick-boey/Clarity/tree/main/website), then run `node website/scripts/export.mjs PATH_TO_MODEL dist/example` in the checkout. Serve that directory over HTTP. The files include glossary sources and Git authors, so check the contents before sharing them.
 
 ## history
 
