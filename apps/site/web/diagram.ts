@@ -95,12 +95,16 @@ export interface Figure {
 
 let elk: Layouter | null = null;
 let pen: CanvasRenderingContext2D | null = null;
+let fontFamily: string;
 const geometries = new Map<string, Geometry>();
 
 export function textWidth(text: string, font: string): number {
   pen ??= document.createElement("canvas").getContext("2d");
   if (!pen) throw new Error("the browser gave no canvas to measure text with");
-  pen.font = `${font} ${getComputedStyle(document.body).fontFamily}`;
+  // All views and themes share the same family. Reading computed style
+  // between map insertions forces the browser to restyle a partial drawing.
+  fontFamily ??= getComputedStyle(document.body).fontFamily;
+  pen.font = `${font} ${fontFamily}`;
   return pen.measureText(text).width;
 }
 

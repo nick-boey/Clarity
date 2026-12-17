@@ -221,7 +221,184 @@ for (const [name, dir] of [
           },
         ));
 
+      test("the FPS counter can be enabled on desktop and disabled on a phone after reloading", () =>
+        withPage({ viewport: { width: 1440, height: 900 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/", ".map-heading");
+          const meter = page.locator("#map-fps");
+          const setting = page.getByRole("checkbox", { name: "Show FPS counter" });
+          assert.ok(await meter.isHidden());
+          await tipped(page, "Map preferences", { exact: true }).click();
+          assert.ok(await page.getByLabel("Map graphics").isHidden());
+          assert.ok(await page.getByLabel("Show FPS counter").isHidden());
+          assert.equal(await page.getByLabel("Fold animation").inputValue(), "extend");
+          await page.getByText("Graphics settings", { exact: true }).click();
+          assert.ok(!(await setting.isChecked()));
+          await setting.check();
+          await meter.getByText(/^\d+$/).waitFor();
+          assert.match(await meter.innerText(), /120 FPS/);
+
+          await page.setViewportSize({ width: 375, height: 812 });
+          await page.reload();
+          await meter.getByText(/^\d+$/).waitFor();
+          await tipped(page, "Map options", { exact: true }).click();
+          assert.ok(await page.getByLabel("Map graphics").isHidden());
+          await page.getByText("Graphics settings", { exact: true }).click();
+          assert.ok(await setting.isChecked());
+          await setting.uncheck();
+          await tipped(page, "Close map options").click();
+          assert.ok(await meter.isHidden());
+          await page.reload();
+          await page.locator(".map-heading").first().waitFor();
+          assert.ok(await meter.isHidden());
+        }));
+
       const reviewHash = "#/explore?term=tracking/misdirection-alert&nav=terms";
+      test("WebGL stays registered with HTML plots and terms through a flight, interruption, zoom and pan", (context) =>
+        withPage({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1.25 }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".node.focus");
+          if (!(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))))
+            return context.skip("WebGL 2 unavailable on this browser");
+          await tipped(page, "Map preferences", { exact: true }).click();
+          const choice = page.getByLabel("Map graphics");
+          await page.getByText("Graphics settings", { exact: true }).click();
+          assert.equal(await choice.inputValue(), "webgl");
+          await page.locator(".model-world.webgl .map-surface").waitFor();
+          await tipped(page, "Map preferences", { exact: true }).click();
+          const maxError = await page.locator(".model-world").evaluate(async (world) => {
+            const canvas = world.querySelector("canvas")!;
+            const gl = canvas.getContext("webgl2")!;
+            const panel = world.closest(".explore-map")!;
+            const plot = world.querySelector<HTMLElement>('.model-context[data-context="tracking"]')!;
+            const node = world.querySelector<SVGGElement>(".node.focus")!;
+            const errors: number[] = [];
+            function sample() {
+              const program = gl.getParameter(gl.CURRENT_PROGRAM);
+              const [x, y, w, h] = gl.getUniform(program, gl.getUniformLocation(program, "bounds")!);
+              const box = canvas.getBoundingClientRect();
+              const screen = panel.getBoundingClientRect();
+              errors.push(
+                box.left - screen.left,
+                box.top - screen.top,
+                screen.right - box.right,
+                screen.bottom - box.bottom,
+              );
+              function compare(px: number, py: number, left: number, top: number) {
+                errors.push(
+                  Math.abs(box.left + ((px - x) * box.width) / w - left),
+                  Math.abs(box.top + ((py - y) * box.height) / h - top),
+                );
+              }
+              const p = plot.getBoundingClientRect();
+              compare(Number(plot.dataset.cx), Number(plot.dataset.cy), p.left + p.width / 2, p.top + p.height / 2);
+              const pos = node.transform.baseVal.getItem(0).matrix;
+              const r = node.querySelector("rect")!.getBoundingClientRect();
+              compare(pos.e, pos.f, r.left, r.top);
+              if (gl.getError() !== gl.NO_ERROR) throw Error("WebGL drawing failed");
+            }
+            sample();
+            panel.dispatchEvent(new KeyboardEvent("keydown", { key: "0" }));
+            const [flight] = world.getAnimations();
+            for (const t of [0, 0.2, 0.65, 0.98, 0.4]) {
+              flight.currentTime = t * Number(flight.effect!.getTiming().duration);
+              sample();
+            }
+            for (const [deltaX, deltaY] of [
+              [0, -150],
+              [460, 0],
+              [-600, 0],
+            ]) {
+              panel.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, clientX: 620, clientY: 420 }));
+              do {
+                await new Promise(requestAnimationFrame);
+                sample();
+              } while (world.style.willChange);
+            }
+            return Math.max(...errors);
+          });
+          assert.ok(maxError < 0.1, "Maximum projection error in CSS pixels " + maxError);
+
+          // Check an actual framebuffer pixel at an SVG junction. Read it in
+          // the same task as the draw so no preserved buffer is necessary.
+          await page.locator(".explore-map").press("0");
+          await page.evaluate(async () => {
+            await Promise.allSettled(document.getAnimations().map((a) => a.finished));
+          });
+          await tipped(page, "Map preferences", { exact: true }).click();
+          await choice.selectOption("svg");
+          assert.ok(await page.locator("svg.map-terrain").isVisible());
+          const colour = await choice.evaluate((el: HTMLSelectElement) => {
+            const dot = document.querySelector<SVGCircleElement>(".junction")!;
+            dot.style.fill = "magenta";
+            dot.style.stroke = "magenta";
+            el.value = "webgl";
+            el.dispatchEvent(new Event("change"));
+            const canvas = document.querySelector<HTMLCanvasElement>(".map-surface")!;
+            const gl = canvas.getContext("webgl2")!;
+            const box = canvas.getBoundingClientRect();
+            const r = dot.getBoundingClientRect();
+            const x = ((r.left + r.width / 2 - box.left) * canvas.width) / box.width;
+            const y = ((box.bottom - r.top - r.height / 2) * canvas.height) / box.height;
+            const pixel = new Uint8Array(4);
+            gl.readPixels(Math.floor(x), Math.floor(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+            return Array.from(pixel);
+          });
+          assert.deepEqual(colour, [255, 0, 255, 255]);
+          await page.reload();
+          await page.locator(".model-world.webgl .map-surface").waitFor();
+          // Local folds use the SVG paths for both halves of the animation.
+          for (const action of ["Collapse", "Expand"]) {
+            const title = action + " Expectations group";
+            await tipped(page, title, { exact: true }).evaluate((button: HTMLButtonElement) => button.click());
+            await page.locator(".webgl.folding").waitFor();
+            assert.equal(
+              await page
+                .locator(".webgl .edge path.path-casing")
+                .first()
+                .evaluate((e) => getComputedStyle(e).strokeOpacity),
+              "1",
+            );
+            await page.locator(".webgl:not(.folding)").waitFor();
+            assert.equal(
+              await page
+                .locator(".webgl .edge path.path-casing")
+                .first()
+                .evaluate((e) => getComputedStyle(e).strokeOpacity),
+              "0",
+            );
+          }
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.locator(".compact .map-surface").waitFor();
+          await page.locator(".map-surface").evaluate((canvas: HTMLCanvasElement) => {
+            canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext();
+          });
+          await page.locator("svg.map-terrain .upland[d]").first().waitFor();
+          assert.equal(await choice.inputValue(), "svg");
+          assert.equal(await page.locator(".map-surface").count(), 0);
+        }));
+
+      test("the map stays usable when WebGL 2 is unavailable", () =>
+        withPage({}, async (watched) => {
+          const { page } = watched;
+          await page.addInitScript(() => {
+            const original = Reflect.get(HTMLCanvasElement.prototype, "getContext");
+            HTMLCanvasElement.prototype.getContext = new Proxy(original, {
+              apply(target, self, args) {
+                return args[0] === "webgl2" ? null : Reflect.apply(target, self, args);
+              },
+            });
+          });
+          await watched.show(reviewHash, ".node.focus");
+          await tipped(page, "Map preferences", { exact: true }).click();
+          await page.getByText("Graphics settings", { exact: true }).click();
+          assert.equal(await page.getByLabel("Map graphics").inputValue(), "svg");
+          await page.getByText("WebGL 2 unavailable. Using SVG.").waitFor();
+          assert.ok(await page.locator("svg.map-terrain").isVisible());
+          assert.ok(await page.locator(".node.focus").isVisible());
+          assert.equal(await page.locator(".map-surface").count(), 0);
+        }));
+
       test("the terrain follows fixed plots and route arrows open connected terms", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
@@ -324,6 +501,7 @@ for (const [name, dir] of [
       test("the slopes merge across gaps and recede when a context is hidden", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
+          await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "svg"));
           await watched.show(reviewHash, ".node.focus");
           const terrain = page.locator(".map-terrain");
           const original = await terrain.innerHTML();
@@ -378,6 +556,7 @@ for (const [name, dir] of [
       test("closed contours wrap around both sides of a group valley", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
+          await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "svg"));
           await watched.show(reviewHash, ".node.focus");
           const result = await page.locator(".model-world").evaluate((world) => {
             // Each slope is one closed shape. Its outline is drawn apart from it, in short lines.
@@ -410,6 +589,7 @@ for (const [name, dir] of [
       test("ghosts retain group valleys but cannot be selected or connected", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
+          await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "svg"));
           await watched.show(reviewHash + "&panel=term", ".node.focus");
           const term = page.locator('.node[data-node="tracking/misdirection-alert"]');
           const box = page.locator('.model-context[data-context="tracking"]');
@@ -448,6 +628,48 @@ for (const [name, dir] of [
           await tipped(page, "Show Tracking on map").click();
           await routes.first().waitFor({ state: "attached" });
           assert.ok(await box.evaluate((el) => !el.hasAttribute("inert")));
+        }));
+      test("a burst of drag events draws once per frame and saves the last position on release", () =>
+        withPage({ viewport: { width: 1440, height: 900 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".node.focus");
+          const map = page.locator(".explore-map");
+          const view = map.locator(".model-world");
+          await page.mouse.move(650, 100);
+          await page.mouse.down();
+
+          const result = await view.evaluate(async (world) => {
+            const panel = world.closest(".explore-map")!;
+            const position = () => new DOMMatrix(getComputedStyle(world).transform).e;
+            const start = position();
+            const saved = JSON.stringify(sessionStorage);
+            let draws = 0;
+            const count = () => draws++;
+            document.addEventListener("mapchange", count);
+            for (let i = 1; i <= 10; i++) {
+              panel.dispatchEvent(
+                new PointerEvent("pointermove", {
+                  pointerId: 1,
+                  pointerType: "mouse",
+                  buttons: 1,
+                  clientX: 650 + i * 5,
+                  clientY: 100,
+                  bubbles: true,
+                }),
+              );
+            }
+            await new Promise(requestAnimationFrame);
+            document.removeEventListener("mapchange", count);
+            return { draws, delta: position() - start, unchanged: saved === JSON.stringify(sessionStorage) };
+          });
+          await page.mouse.up();
+          assert.equal(result.draws, 1);
+          assert.ok(Math.abs(result.delta - 50) < 0.1);
+          assert.ok(result.unchanged);
+          const transform = await view.evaluate((world) => world.style.transform);
+          await page.reload();
+          await view.locator(".node.focus").waitFor();
+          assert.equal(await view.evaluate((world) => world.style.transform), transform);
         }));
       test("wheel zoom interpolates around the pointer and Escape clears the selection in place", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
@@ -595,7 +817,52 @@ for (const [name, dir] of [
           await pick(page, "Edges", "none");
           assert.equal(await page.locator(".edge:visible").count(), 0);
         }));
-      test("terms and their paths converge on the group or context centre and spread back out", () =>
+      test("fade and zoom keep terms centred and leave the route geometry fixed", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash, ".node.focus");
+          const choice = page.getByLabel("Fold animation");
+          for (const style of ["fade", "zoom"]) {
+            await tipped(page, "Map preferences", { exact: true }).click();
+            await choice.selectOption(style);
+            await tipped(page, "Map preferences", { exact: true }).click();
+            for (const action of ["Collapse", "Expand"]) {
+              await tipped(page, action + " Expectations group", { exact: true }).dispatchEvent("click");
+              await page.waitForFunction(() => document.querySelector(".node.focus")?.getAnimations().length);
+              const frames = await page.locator(".node.focus").evaluate((node) => {
+                const path = document.querySelector<SVGPathElement>(
+                  '.edge[data-to="tracking/misdirection-alert"] path',
+                )!;
+                const [effect] = node.getAnimations();
+                function sample(ratio: number) {
+                  effect.pause();
+                  effect.currentTime = Number(effect.effect!.getTiming().duration) * ratio;
+                  const r = node.getBoundingClientRect();
+                  return {
+                    x: r.x + r.width / 2,
+                    y: r.y + r.height / 2,
+                    width: r.width,
+                    opacity: Number(getComputedStyle(node).opacity),
+                  };
+                }
+                const ends = [sample(0), sample(0.999)];
+                effect.finish();
+                return { ends, paths: path.getAnimations().length };
+              });
+              const [open, folded] = action === "Collapse" ? frames.ends : frames.ends.toReversed();
+              assert.equal(frames.paths, 0);
+              assert.ok(Math.hypot(open.x - folded.x, open.y - folded.y) < 0.1);
+              assert.ok(open.opacity > 0.95 && folded.opacity < 0.05);
+              assert.ok(Math.abs(folded.width / open.width - (style === "zoom" ? 0.64 : 1)) < 0.01);
+              await page.locator(".model-world:not(.folding)").waitFor();
+            }
+            await page.reload();
+            await page.locator(".node.focus").waitFor();
+            assert.equal(await choice.inputValue(), style);
+          }
+        }));
+
+      test("terms settle before each Relation is drawn from its start to its destination", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
           const { page } = watched;
           await watched.show(reviewHash, ".node.focus");
@@ -621,10 +888,14 @@ for (const [name, dir] of [
                     );
                     if (!node?.getAnimations().length || !path?.getAnimations().length) continue;
                     const animations = [...node.getAnimations(), ...path.getAnimations()];
+                    const nodeTime = node.getAnimations()[0].effect!.getTiming();
+                    const pathTime = path.getAnimations()[0].effect!.getTiming();
+                    const startDrawing = pathTime.delay!;
+                    const finishDrawing = startDrawing + Number(pathTime.duration);
                     const sample = (ratio: number) => {
                       for (const a of animations) {
                         a.pause();
-                        a.currentTime = Number(a.effect!.getTiming().duration) * ratio;
+                        a.currentTime = finishDrawing * ratio;
                       }
                       const r = node.getBoundingClientRect();
                       return {
@@ -637,15 +908,29 @@ for (const [name, dir] of [
                       };
                     };
                     const start = sample(0);
+                    const settled = sample(Number(nodeTime.duration) / finishDrawing);
+                    const middle = sample((startDrawing + Number(pathTime.duration) / 2) / finishDrawing);
                     const end = sample(0.999);
                     for (const a of animations) a.finish();
-                    return input.action === "Collapse" ? [start, end] : [end, start];
+                    return {
+                      open: input.action === "Collapse" ? start : end,
+                      closed: input.action === "Collapse" ? end : start,
+                      settled,
+                      middle,
+                    };
                   }
                   throw new Error("No simultaneous node and path animations");
                 },
                 { label, region, action },
               );
-              const [open, closed] = result;
+              const { open, closed, settled, middle } = result;
+              if (action === "Expand") {
+                assert.ok(
+                  Math.abs(settled.distance - open.distance) < 0.1 && settled.length < 0.1,
+                  JSON.stringify(result),
+                );
+                assert.ok(middle.length > 0 && middle.length < open.length, JSON.stringify(result));
+              }
               assert.ok(closed.distance < 2 && open.distance > 10, JSON.stringify(result));
               assert.ok(closed.length < 2 && open.length > 10, JSON.stringify(result));
               await tipped(page, (action === "Collapse" ? "Expand " : "Collapse ") + label, { exact: true }).waitFor();

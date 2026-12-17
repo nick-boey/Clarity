@@ -1,9 +1,41 @@
+import { h } from "../dom.ts";
+
+const preference = "clarity:fold-animation";
+const choices = { fade: "Fade in", zoom: "Zoom in", extend: "Extend edges" };
+let selected = "extend";
+try {
+  const saved = localStorage.getItem(preference);
+  if (saved && Object.hasOwn(choices, saved)) selected = saved;
+} catch {
+  // Standalone files can keep the choice in memory without storage.
+}
+
+export function foldAnimation() {
+  const select = h(
+    "select",
+    {},
+    Object.entries(choices).map(([value, label]) => h("option", { value }, label)),
+  );
+  select.value = selected;
+  select.addEventListener("change", () => {
+    selected = select.value;
+    try {
+      localStorage.setItem(preference, selected);
+    } catch {
+      // The selection still applies to this page.
+    }
+  });
+  return select;
+}
+
 type Point = { x: number; y: number };
 
 // The map moves and folds with animation unless the reader's system asks for less motion.
 // A reader may choose otherwise in the map's preferences, and the choice is remembered.
 const motionKey = "clarity:motion";
+let motionOverride: boolean | undefined;
 export function animated(): boolean {
+  if (motionOverride !== undefined) return motionOverride;
   let chosen: string | null = null;
   try {
     chosen = localStorage.getItem(motionKey);
@@ -11,6 +43,7 @@ export function animated(): boolean {
   return chosen ? chosen === "on" : !matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 export function setAnimated(on: boolean): void {
+  motionOverride = on;
   try {
     localStorage.setItem(motionKey, on ? "on" : "off");
   } catch {}
@@ -99,38 +132,81 @@ export function flowEdge(edge: SVGGElement, on: boolean, way: number, lasting = 
   effect.onfinish = stop;
 }
 
-export function moveRegion(shell: HTMLElement, centres: Map<string, Point>, entering: boolean) {
+export function moveRegion(
+  shell: HTMLElement,
+  centres: Map<string, Point>,
+  entering: boolean,
+  changeLevel: boolean,
+  animation: keyof typeof choices,
+) {
   const effects: Animation[] = [];
-  function move(el: Element, folded: Keyframe, expanded: Keyframe = {}, duration = entering ? 320 : 220) {
+  function move(el: Element, folded: Keyframe, expanded: Keyframe = {}, ms = duration) {
     effects.push(
       el.animate(entering ? [folded, expanded] : [expanded, folded], {
-        duration,
+        duration: ms,
         easing: entering ? "cubic-bezier(.18,.75,.25,1)" : "cubic-bezier(.5,0,.8,.6)",
         fill: entering ? "none" : "forwards",
       }),
     );
   }
-  for (const el of shell.querySelectorAll<HTMLElement>("[data-fold]")) {
-    if (centres.has(el.dataset.fold!)) move(el, { opacity: 0 }, {}, 110);
+  const zoom = animation === "zoom";
+  const extend = animation === "extend";
+  const duration = extend ? (entering ? 320 : 220) : 200;
+  for (const el of shell.querySelectorAll<HTMLElement | SVGGElement>("[data-fold]")) {
+    if (!centres.has(el.dataset.fold!)) continue;
+    if (zoom && el.classList.contains("map-heading")) {
+      // Central labels already scale from the upper left. Offset the
+      // additional scale so the visible centre stays at the fold point.
+      const shift = "calc(18% * var(--label-size, 1))";
+      const translate = el.classList.contains("central") ? shift + " " + shift : "none";
+      move(el, { opacity: 0, scale: 0.64, translate }, {}, duration);
+    } else move(el, { opacity: 0 }, {}, extend ? 110 : duration);
+  }
+  // On a large fade, animate the drawing once instead of every path.
+  const batch = changeLevel && centres.size > 40;
+  if (batch && animation === "fade") {
+    move(shell.querySelector(".model-drawing > svg")!, { opacity: 0 }, {}, duration);
+    return effects;
   }
   for (const el of shell.querySelectorAll<SVGGElement>(".node")) {
     const centre = centres.get(el.dataset.node!);
     if (!centre) continue;
+    if (animation === "fade") {
+      move(el, { opacity: 0 }, {}, duration);
+      continue;
+    }
     const pos = el.transform.baseVal.getItem(0).matrix;
-    const box = el.getBBox();
-    const x = centre.x - pos.e - box.x - box.width / 2;
-    const y = centre.y - pos.f - box.y - box.height / 2;
+    // draw() puts the node's rectangle at its local origin. Reading the
+    // attributes avoids forcing layout between successive animations.
+    const box = el.querySelector("rect")!;
+    const halfWidth = Number(box.getAttribute("width")) / 2;
+    const halfHeight = Number(box.getAttribute("height")) / 2;
+    if (zoom) {
+      // Preserve draw()'s SVG translation while scaling about the term centre.
+      const transform = (k: number) =>
+        `translate(${pos.e + (1 - k) * halfWidth}px, ${pos.f + (1 - k) * halfHeight}px) scale(${k})`;
+      move(el, { transform: transform(0.64), opacity: 0 }, { transform: transform(1) }, duration);
+      continue;
+    }
+    const x = centre.x - pos.e - halfWidth;
+    const y = centre.y - pos.f - halfHeight;
     move(el, { translate: x + "px " + y + "px", opacity: 0 });
+  }
+  if (zoom && batch) {
+    for (const layer of shell.querySelectorAll(".edges,.edge-labels")) move(layer, { opacity: 0 }, {}, duration);
+    return effects;
   }
   // The terms settle first. Then each line is drawn out to them, and its label follows.
   for (const el of shell.querySelectorAll<SVGGElement>(".edge,.edge-label")) {
     if (!centres.has(el.dataset.from!) && !centres.has(el.dataset.to!)) continue;
-    if (el.matches(".edge")) effects.push(...traceEdge(el, entering, entering ? 140 : 0, entering ? 420 : 220));
+    if (!extend) move(el, { opacity: 0 }, {}, duration);
+    else if (el.matches(".edge"))
+      effects.push(...traceEdge(el, entering, entering ? duration : 0, entering ? 420 : 220));
     else
       effects.push(
         el.animate(entering ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }], {
           duration: entering ? 180 : 110,
-          delay: entering ? 420 : 0,
+          delay: entering ? duration + 320 : 0,
           fill: entering ? "backwards" : "forwards",
         }),
       );

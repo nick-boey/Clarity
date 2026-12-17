@@ -7,8 +7,8 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     y = 0,
     initialized = false;
   let destination = "all";
-  let strokeScale = 1;
-  let flight;
+  let strokeScale;
+  let flight, flightFrames;
   let destinationTransform = "";
   let restore;
   const mini = h("div", {
@@ -19,7 +19,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     role: "img",
     "aria-label": "Model overview",
   });
-  const windowBox = s("rect", { class: "view-window" });
+  const windowBox = s("rect", { class: "view-window", width: 1, height: 1 });
   const coordinates = h("div", { class: "mini-title" }, "Overview");
   mini.append(coordinates, overview);
   root.append(mini);
@@ -33,7 +33,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     if (room || !world) return;
     world.style.willChange = "transform";
     drawnScale = scale;
-    room = area();
+    room = measureArea();
     setMoving(true);
   }
   function release() {
@@ -112,26 +112,41 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     }
     overview.append(windowBox);
   }
+  // The camera moves independently of the controls. Measure them once per
+  // gesture and refresh on layout, resize or release.
+  function measureArea() {
+    return { ...area(), short: root.clientHeight < 580 };
+  }
   function locate(event) {
-    interrupt();
     const matrix = overview.getScreenCTM();
     if (!matrix) return;
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    const a = area();
+    hold();
+    const a = room;
     x = a.left + a.width / 2 - p.x * scale;
     y = a.top + a.height / 2 - p.y * scale;
-    move();
+    follow();
   }
   overview.addEventListener("pointerdown", (e) => {
+    interrupt();
     overview.setPointerCapture(e.pointerId);
     locate(e);
   });
   overview.addEventListener("pointermove", (e) => {
     if (overview.hasPointerCapture(e.pointerId)) locate(e);
   });
+  overview.addEventListener("lostpointercapture", rest);
   function move(layout = false, duration = 0, moving = false) {
-    if (!world || !world.isConnected || !world.offsetWidth) return;
-    const transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+    if (!world?.isConnected) return;
+    const a = room ?? measureArea();
+    if (layout) plots();
+    const hideMini =
+      (width * scale < a.width * 1.15 && height * scale < a.height * 1.15) ||
+      a.short ||
+      overview.childElementCount <= 1;
+    // Keep the world composited between gestures without pinning the
+    // foreground to a low raster resolution after a zoom.
+    const transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
     // A redraw midway through a zoom should not jump to the end of the flight.
     // Repeated button presses start from the current frame.
     const changed = destinationTransform !== transform;
@@ -143,7 +158,9 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       world.style.transform = transform;
     }
     // The HTML camera also scales SVG non-scaling strokes. Keep roads readable in the overview.
-    if (!moving || Math.abs(Math.log(scale / strokeScale)) > 0.12) {
+    // Reuse the current strokes during short gestures. For long zooms,
+    // bound the change in apparent width, then refine it on release.
+    if (scale !== strokeScale && (!moving || Math.abs(Math.log(scale / strokeScale)) > 0.4)) {
       strokeScale = scale;
       // Only the boundaries and the relations use the unit. The terrain has far more lines and none of them do.
       for (const layer of world.querySelectorAll(":scope > :is(.context-borders, .model-drawing)"))
@@ -156,7 +173,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
         // A journey takes longer the further it goes, and starts and ends gently.
         // A long one rises first, so that the reader sees where they are being taken.
         const start = new DOMMatrix(previous);
-        const space = room ?? area();
+        const space = a;
         const cx = space.left + space.width / 2,
           cy = space.top + space.height / 2;
         const from = { x: (cx - start.e) / start.a, y: (cy - start.f) / start.a };
@@ -181,6 +198,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
           });
         }
       }
+      flightFrames = frames;
       flight = world.animate(frames, { duration, easing });
       flight.onfinish = () =>
         root.dispatchEvent(
@@ -190,27 +208,26 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
           }),
         );
     }
-    if (layout) plots();
     redraw();
-    const a = room ?? area();
     if (!root.classList.contains("maximized")) {
-      mini.hidden =
-        (width * scale < a.width * 1.15 && height * scale < a.height * 1.15) ||
-        root.clientHeight < 580 ||
-        !overview.querySelector(".mini-plot,.mini-active");
-      const frame = {
-        x: (a.left - x) / scale,
-        y: (a.top - y) / scale,
-        width: a.width / scale,
-        height: a.height / scale,
-      };
-      for (const [key, value] of Object.entries(frame)) windowBox.setAttribute(key, String(value));
+      if (mini.hidden !== hideMini) mini.hidden = hideMini;
+      if (!hideMini) {
+        windowBox.setAttribute(
+          "transform",
+          `translate(${(a.left - x) / scale} ${(a.top - y) / scale}) scale(${a.width / scale} ${a.height / scale})`,
+        );
+      }
     }
     setZoom(scale, target?.scale ?? scale);
     root.dispatchEvent(
       new CustomEvent("mapchange", {
         bubbles: true,
-        detail: { layout },
+        detail: {
+          layout,
+          view: { x, y, scale },
+          moving,
+          flightFrames: flight?.playState === "running" ? flightFrames : undefined,
+        },
       }),
     );
     initialized = true;
@@ -224,11 +241,30 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   // Wheel events and slider input accumulate on one target. Interpolate the
   // camera in screen space, preserving the point under the cursor. Only
   // recompute folds when the gesture settles, never for intermediate frames.
-  let target, frameId, lastFrame, startScale, settle;
+  let target, frameId, lastFrame, startScale;
+  // Pointer events can outnumber display frames. Accumulate all movement
+  // in map coordinates, but draw at most once per frame and persist on release.
+  let following = false;
+  function follow() {
+    if (!world) return;
+    if (target) interrupt();
+    hold();
+    following = true;
+    if (!frameId) frameId = requestAnimationFrame(tick);
+  }
+  function rest() {
+    if (!following) return;
+    following = false;
+    cancelAnimationFrame(frameId);
+    frameId = undefined;
+    release();
+    move();
+    finishZoom();
+  }
   function interrupt() {
     cancelAnimationFrame(frameId);
-    clearTimeout(settle);
-    const interrupted = target;
+    const interrupted = target || following;
+    following = false;
     frameId = target = startScale = undefined;
     if (!world) return;
     release();
@@ -248,11 +284,13 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   }
   function tick(now) {
     frameId = undefined;
+    if (following) return move(false, 0, true);
     if (!target || !world?.isConnected) return;
     const dt = Math.max(1, now - lastFrame);
     lastFrame = now;
     const done = now - target.time > 205 || !animated();
-    const k = done ? 1 : 1 - Math.exp(-dt / 48);
+    // Time-based easing gives precision wheels the same response at 60 and 120 Hz.
+    const k = done ? 1 : 1 - Math.exp(-dt / 32);
     x += (target.x - x) * k;
     y += (target.y - y) * k;
     scale += (target.scale - scale) * k;
@@ -279,7 +317,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   function zoom(factor, cx, cy, immediate = false) {
     if (!initialized) return;
     if (!immediate) prepare();
-    const space = cx === undefined ? area() : null;
+    const space = cx === undefined ? (room ?? measureArea()) : null;
     if (cx === undefined && panel.classList.contains("focused")) {
       const node = panel.querySelector(".node.focus")?.getBoundingClientRect();
       if (
@@ -304,9 +342,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     // Touch events already provide continuous positions.
     startScale ??= scale;
     ({ x, y, scale } = pos);
-    move(false, 0, !!room);
-    clearTimeout(settle);
-    settle = setTimeout(finishZoom, 120);
+    follow();
   }
   function fit(where) {
     destination = where;
@@ -505,11 +541,13 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       x += current.x - previous.x;
       y += current.y - previous.y;
       if (previous.span > 1 && current.span > 1) zoom(current.span / previous.span, current.x, current.y, true);
-      else move(false, 0, true);
+      else follow();
       return;
     }
     if (drag?.id !== e.pointerId) return;
     if (!(e.buttons & 1)) {
+      panel.classList.remove("panning");
+      rest();
       drag = undefined;
       return;
     }
@@ -524,24 +562,19 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     hold();
     x = e.clientX - drag.x;
     y = e.clientY - drag.y;
-    move(false, 0, true);
+    follow();
   });
-  // The position is remembered when the map comes to rest, not for each frame of the gesture.
-  function rest() {
-    if (!room || target) return;
-    release();
-    move();
-  }
-  for (const type of ["pointerup", "pointercancel"])
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     panel.addEventListener(type, (e) => {
-      if (fingers.delete(e.pointerId) && !fingers.size) rest();
-      if (drag?.id === e.pointerId && !panel.hasPointerCapture(e.pointerId)) drag = undefined;
+      // A touch initially captured by a child can transfer to the panel.
+      if (type === "lostpointercapture" && e.target !== panel) return;
+      if (drag?.id === e.pointerId) {
+        drag = undefined;
+        panel.classList.remove("panning");
+        rest();
+      } else if (fingers.delete(e.pointerId) && !fingers.size) rest();
     });
-  panel.addEventListener("lostpointercapture", () => {
-    if (drag) rest();
-    drag = undefined;
-    panel.classList.remove("panning");
-  });
+  }
   panel.addEventListener("dblclick", (e) => {
     if (e.target instanceof Element && !e.target.closest("a,button")) zoom(1.15, e.clientX, e.clientY);
   });

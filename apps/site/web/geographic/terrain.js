@@ -140,7 +140,7 @@ function landscape(plots, mapWidth, mapHeight) {
     while (field[i + 1] <= 0) i++;
     return closed(trace(i, 0));
   }
-  return { contours, outline };
+  return { contours, outline, grid: { field, cols, rows, step, margin } };
 }
 
 const closed = (ring) => "M" + ring.join(" ") + " Z";
@@ -174,17 +174,17 @@ function lines(rings) {
 
 export function drawPlateaus(terrain, plots, width, height) {
   terrain.replaceChildren();
-  if (!plots.length) return;
-  const { contours, outline } = landscape(plots, width, height);
+  if (!plots.length) return undefined;
+  const { contours, outline, grid } = landscape(plots, width, height);
+  const bands = new Map();
   // The filled slope is one closed shape. Its outline is drawn separately, in pieces.
   function slope(level, kind, shade) {
-    const rings = contours(level);
-    const path = s("path", { d: rings.map(closed).join(""), class: kind });
+    // WebGL reads both styles. Only SVG needs the actual contour paths.
+    const path = s("path", { class: kind });
     if (shade) path.style.setProperty("--height", shade);
-    terrain.append(
-      path,
-      ...lines(rings).map((d) => s("path", { d, class: ["contour", kind === "upland" ? "high" : kind] })),
-    );
+    const stroke = s("path", { class: ["contour", kind === "upland" ? "high" : kind] });
+    terrain.append(path, stroke);
+    bands.set(level, { path, stroke });
   }
   for (let i = levels.length - 1; i > 0; i--) {
     slope(
@@ -199,6 +199,19 @@ export function drawPlateaus(terrain, plots, width, height) {
     terrain.append(plot.plateau);
   }
   for (const level of uplands) slope(level, "upland");
+  return {
+    ...grid,
+    plots,
+    levels: levels.toReversed().concat(uplands),
+    svg() {
+      for (const [level, { path, stroke }] of bands) {
+        const rings = contours(level);
+        path.setAttribute("d", rings.map(closed).join(""));
+        stroke.replaceWith(...lines(rings).map((d) => s("path", { d, class: stroke.getAttribute("class") })));
+      }
+      bands.clear();
+    },
+  };
 }
 
 // The reading pages outside the map use a flat column with textured margins.
