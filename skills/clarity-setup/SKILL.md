@@ -31,7 +31,7 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
 
-`clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx clarity`: use that wherever these Skills write `clarity`. If neither runs, stop and tell the person. Do not carry on without it.
+`clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx --no -- clarity`: use that wherever these Skills write `clarity`. Keep `--no` and `--`: where Clarity is not installed, `npx clarity` fetches an unrelated package of that name, and `--no` stops it; `--` keeps npx from taking Clarity's options, such as `--model`, as its own. If neither runs, stop and tell the person. Do not carry on without it.
 
 ### Take a baseline first
 
@@ -100,7 +100,7 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 
 ## 1. Check that the command runs
 
-Run `clarity help`, and if that is not found, `npx clarity help`. If neither runs, stop. Tell the person that the Skills need the `clarity` command, that it needs Node 22.18 or later, and that `npm install --save-dev clarity-ddd` installs it in the repository. Do not go on until it runs.
+Run `clarity help`, and if that is not found, `npx --no -- clarity help`. If neither runs, stop. Tell the person that the Skills need the `clarity` command, that it needs Node 22.18 or later, and that `npm install --save-dev clarity-ddd` installs it in the repository. Do not go on until it runs.
 
 ## 2. Look at what is there
 
@@ -109,7 +109,7 @@ Change nothing yet. Find out:
 - **A model.** Is there a `GLOSSARY-MAP.md`? Run `clarity lint`: `map-missing` means there is none.
 - **A Legacy Glossary.** A glossary, a list of terms or a ubiquitous-language document written before Clarity was used: look in the root, in `docs/`, in the README and beside the code.
 - **The files agents read.** Which of `AGENTS.md`, `CLAUDE.md` and the like does the repository have? Does any hold the lines between `<!-- clarity:begin -->` and `<!-- clarity:end -->` already?
-- **How `clarity` is run here.** Plainly as `clarity`, as `npx clarity`, or through something else, such as a script of the repository's own.
+- **How `clarity` is run here.** Plainly as `clarity`, as `npx --no -- clarity`, or through something else, such as a script of the repository's own.
 
 Tell the person what you found, in a few lines.
 

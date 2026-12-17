@@ -11,6 +11,8 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+- The Skills run Clarity as `npx --no -- clarity` where it is installed in the repository and not on the `PATH`. Without `--no`, in a repository where Clarity is not installed, `npx clarity` would fetch an unrelated package called `clarity`.
+
 ## 0.1.0 (2026-12-17)
 
 Glossary Format: 1
