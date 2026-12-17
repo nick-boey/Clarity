@@ -120,6 +120,107 @@ for (const [name, dir] of [
       }));
 
     if (dir === EXAMPLE) {
+      test("the first paint keeps the reading navigation hidden until a reading page opens", () =>
+        withPage({}, async (watched) => {
+          const { page } = watched;
+          let release!: () => void;
+          const ready = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route("**/api/model", async (route) => {
+            await ready;
+            await route.continue();
+          });
+          const header = page.locator(".top");
+          const side = page.locator("#side");
+          try {
+            await page.goto(site.url, { waitUntil: "domcontentloaded" });
+            await page.getByRole("status").filter({ hasText: "Loading the model" }).waitFor();
+            assert.ok(await header.isHidden());
+            assert.ok(await side.isHidden());
+          } finally {
+            release();
+          }
+          await page.locator(".context-border").first().waitFor();
+          assert.ok(await header.isHidden());
+          assert.ok(await side.isHidden());
+          await watched.show("#/verbs", ".view.verbs");
+          assert.ok(await header.isVisible());
+          assert.ok(await side.isVisible());
+        }));
+
+      test("the view switch follows the live selection, including a Group on its Bounded Context page", () =>
+        withPage({ reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          const toPage = page.getByRole("link", { name: "Page View", exact: true });
+          const toMap = page.getByRole("link", { name: "Geographic Map View", exact: true });
+          await watched.show("#/", ".map-heading");
+          await toPage.click();
+          await page.locator(".view.overview").waitFor();
+          await toMap.click();
+          await page.locator(".map-heading").first().waitFor();
+          assert.equal(await page.locator(".info-panel").isVisible(), false);
+
+          await page.locator(".explore-search").fill("Misdirection Alert");
+          await page.locator(".search-hits button").first().click();
+          await page.locator(".node.focus").waitFor();
+          assert.equal(await toPage.getAttribute("href"), "#/term/tracking/misdirection-alert");
+          await page.locator(".info-body .definition a", { hasText: "Misdirected" }).first().click();
+          await page.locator('.node.focus[data-node="tracking/misdirected"]').waitFor();
+          await toPage.click();
+          await page.locator("#main > .term").waitFor();
+          assert.equal(new URL(page.url()).hash, "#/term/tracking/misdirected");
+          await toMap.click();
+          await page.locator('.node.focus[data-node="tracking/misdirected"]').waitFor();
+          assert.equal(await page.locator(".selection-heading h1").textContent(), "Misdirected");
+
+          await page.locator(".explore-nav .group-name", { hasText: "Transport Status" }).click();
+          await page.getByRole("link", { name: "Open Transport Status in Page View" }).click();
+          const heading = page.locator(".view.context #at-transport-status");
+          await heading.waitFor();
+          const box = await heading.boundingBox();
+          assert.ok(box && box.y >= 52 && box.y < 150);
+          await toMap.click();
+          await page.locator(".selection-heading .group-title").waitFor();
+          assert.equal(await page.locator(".selection-heading h1").textContent(), "Transport Status");
+
+          await page.locator(".info-body .locate-selected:visible").first().click();
+          await page.getByRole("link", { name: "Open Tracking in Page View" }).click();
+          await page.locator("#main > .context").waitFor();
+          assert.equal(new URL(page.url()).hash, "#/context/tracking");
+          await toMap.click();
+          await page.locator(".selection-heading .context-title").waitFor();
+          assert.equal(await page.locator(".selection-heading h1").textContent(), "Tracking");
+
+          await page.keyboard.press("Escape");
+          await toPage.click();
+          await page.locator(".view.overview").waitFor();
+          await toMap.click();
+          await page.locator(".context-heading.central").first().waitFor();
+          assert.ok(
+            await page.locator(".info-panel").isHidden(),
+            "A previous visit must not restore the cleared selection",
+          );
+        }));
+
+      test("on a phone the Details shortcut and Browse switch open the selected page in one tap", () =>
+        withPage(
+          { viewport: { width: 375, height: 812 }, hasTouch: true, reducedMotion: "reduce" },
+          async (watched) => {
+            const { page } = watched;
+            await watched.show("#/explore?term=tracking/misdirection-alert&panel=term", ".node.focus");
+            await page.getByRole("link", { name: "Open Misdirection Alert in Page View" }).tap();
+            await page.locator("#main > .term").waitFor();
+            assert.equal(await scrollsSideways(page), false);
+            await page.getByRole("link", { name: "Geographic Map View", exact: true }).tap();
+            await page.locator('.node.focus[data-node="tracking/misdirection-alert"]').waitFor();
+            await tipped(page, "Browse model").tap();
+            await page.getByRole("link", { name: "Page View", exact: true }).tap();
+            await page.locator("#main > .term").waitFor();
+            assert.equal(new URL(page.url()).hash, "#/term/tracking/misdirection-alert");
+          },
+        ));
+
       const reviewHash = "#/explore?term=tracking/misdirection-alert&nav=terms";
       test("the terrain follows fixed plots and route arrows open connected terms", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {

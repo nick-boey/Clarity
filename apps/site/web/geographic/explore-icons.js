@@ -1,5 +1,7 @@
 import { h, s } from "../dom.ts";
 const icons = {
+  map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16",
+  page: "M5 3a1 1 0 0 1 1-1h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z M14 2v6h5 M9 12h6 M9 16h6",
   focus: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   solo: "M8 8h8v8H8z M3 7V3h4 M17 3h4v4 M21 17v4h-4 M7 21H3v-4",
   back: "M19 12H5 M12 5l-7 7 7 7",

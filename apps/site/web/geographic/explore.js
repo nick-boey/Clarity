@@ -12,6 +12,7 @@ import { plural, prose, sourceRef, replacement } from "../ui.ts";
 import { proposalBody, relationDetails, termView } from "./reading.js";
 import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
+import { pageHref, viewSwitch } from "../view-switch.ts";
 import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
 import { animated, setAnimated, traceEdge, flowEdge } from "./explore-motion.ts";
@@ -60,7 +61,7 @@ function reviewLists(app) {
   return new Map([...list].filter(([, rows]) => rows.length));
 }
 /** @param {import("../app.ts").App} app */
-export function exploreView(app) {
+export function exploreView(app, fromPage) {
   const { model, ix } = app;
   const query = app.route.query;
   const contextName = (id) => ix.contextsById.get(id)?.name ?? id;
@@ -78,13 +79,15 @@ export function exploreView(app) {
     [...lists.keys()].find((key) => lists.get(key)?.some((item) => item.term === linked && linked)) ??
     [...lists.keys()][0];
   let review = lists.get(category)?.find((item) => item.term === linked && linked) ?? lists.get(category)?.[0];
-  let selected = whole || fromLink ? undefined : (linked ?? review?.term ?? model.terms[0]);
+  const historyOnly = query.get("panel") === "history" && !linked;
+  let selected = whole || fromLink || historyOnly ? undefined : (linked ?? review?.term ?? model.terms[0]);
   let pane =
     whole || query.get("panel") === "term" || (linked && linked !== review?.term)
       ? "term"
       : lists.size
         ? "review"
         : "term";
+  if (query.get("panel") === "history") pane = "history";
   let focused = query.get("focus") !== "0" && (pane === "review" || query.get("focus") === "1");
   const mode = picker("levels", "Level of detail", [
     { value: "auto", text: "Auto" },
@@ -232,7 +235,7 @@ export function exploreView(app) {
       return hiddenStyle.value === "ghosts";
     },
     labels: "focus",
-    level: whole ? "domain" : "terms",
+    level: whole || historyOnly ? "domain" : "terms",
     changes: query.get("changes") === "1",
     get area() {
       return area;
@@ -334,6 +337,7 @@ export function exploreView(app) {
     workspace.level = level;
     redraw("keep");
   }
+  const mapSwitch = viewSwitch("map");
   const search = h("input", {
     type: "search",
     placeholder: "Find a term",
@@ -363,6 +367,7 @@ export function exploreView(app) {
       h("h1", {}, model.name),
       collapseNav,
     ),
+    mapSwitch.control,
     h(
       "div",
       { class: "nav-steps" },
@@ -910,6 +915,8 @@ export function exploreView(app) {
     );
   }
   function drawInfo() {
+    const href = pageHref(area, selected?.id, pane);
+    mapSwitch.link.href = href;
     root.dataset.selection = area || selected ? selectionParams().toString() : "";
     timeline.select(currentTerm());
     root.classList.toggle("area-selected", !!area);
@@ -961,6 +968,16 @@ export function exploreView(app) {
             parents.map((parent, index) => [h("i", { "aria-hidden": "true" }, index ? "›" : "·"), parent]),
           ),
           link,
+          h(
+            "a",
+            {
+              class: "atlas-tool open-page",
+              href,
+              "data-tip": "Open " + title + " in Page View",
+              "aria-label": "Open " + title + " in Page View",
+            },
+            icon("page"),
+          ),
         ),
         h("h1", { class: titleClass }, title),
         facts.filter(Boolean).length ? h("p", { class: "selection-facts" }, facts.filter(Boolean).join(" · ")) : null,
@@ -1179,6 +1196,7 @@ export function exploreView(app) {
   }
   root.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || !(event.target instanceof Element)) return;
+    if (event.target.closest(".view-switch, .open-page")) return;
     const link = event.target.closest("a")?.getAttribute("href");
     if (!link?.startsWith("#/")) return;
     const [kind, ...parts] = link.slice(2).split("?")[0].split("/").map(decodeURIComponent);
@@ -1457,9 +1475,8 @@ export function exploreView(app) {
       settle();
     }
   });
-  if (query.get("panel") === "history") pane = "history";
   try {
-    const saved = new URLSearchParams(sessionStorage.getItem(storageKey) ?? "");
+    const saved = new URLSearchParams(fromPage ? "" : (sessionStorage.getItem(storageKey) ?? ""));
     const level = saved.get("level");
     const savedTerm = ix.termsById.get(saved.get("term") ?? "");
     const sameWindow = Number(saved.get("width")) === innerWidth && Number(saved.get("height")) === innerHeight;
