@@ -18,11 +18,12 @@ Use **Copy link to selection** to share a precise starting point with someone wh
 
 The [Clarity model](/Clarity/examples/clarity/) opens with every context folded. The [cargo shipping model](/Clarity/examples/cargo/) opens on the proposed **Misdirection Alert** in **Tracking**. Drag to pan. Scroll or pinch to zoom at the pointer, or drag the zoom slider. Select the percentage to return to 100%. On a phone, use the menu at the top left to search.
 
-- **Bounded Context Boundaries** are blue outlines. **Group Boundaries** are ochre dashes inside them.
+- **Bounded Context Boundaries** are blue outlines. **Group Boundaries** follow low ridges marked with ochre dashes.
 - Choose a name to read its details. Use the adjacent plus or minus to unfold or fold the region without moving its neighbours.
 - **Auto** changes the level of detail as you zoom. Choose **Domain**, **Group** or **Terms** to hold a level. After expanding or folding individual regions, **Reset folds** restores the selected level at the same position and zoom. On a phone these controls are under **Map options**.
 - Press **Escape** to clear the selection and close the information panel without moving the map.
-- Change the navigation depth to list groups or terms. The eye beside a context hides it. **Fit entire model** brings all contexts back.
+- Change the navigation depth to list groups or terms. Use the eye beside a context to grey it out and hide its relations. Its contents stay in place and cannot be selected. Use the eye again to restore it, or **Show all** to restore every context.
+- Under **Map preferences**, set **Hidden contexts** to **Ghosts** (the default) or **Remove** to clear them from the map completely.
 - **Bundled Relations** share a path between the same two bounded contexts. Each relation retains its own direction and endpoints.
 - Select a circular arrow at the edge of the map to see the connected terms beyond the screen. In **Map preferences** you can turn off **Bundled Relations**. The toolbar lets you show all relation labels or highlight changes.
 

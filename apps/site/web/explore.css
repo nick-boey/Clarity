@@ -310,6 +310,16 @@ main:has(.explore) {
   color: var(--ink-3);
   opacity: 0.7;
 }
+.muted-layer .tree-name:disabled,
+.explore .info-body a[aria-disabled="true"],
+.explore .queue-select:disabled {
+  color: var(--ink-3);
+  cursor: default;
+  text-decoration: none;
+}
+.explore .queue-select:disabled {
+  opacity: 0.55;
+}
 .subgroups {
   margin: 3px 0 7px 16px;
   border-left: 1px solid var(--line);
@@ -646,6 +656,13 @@ main:has(.explore) {
   stroke-width: calc(1.25 * var(--path-unit));
   stroke-dasharray: calc(4 * var(--path-unit)) calc(4 * var(--path-unit));
   opacity: 0.85;
+}
+/* Gentle relief flanks the dashed crest inside the plateau clip. */
+.ridge {
+  stroke: light-dark(#735c3924, #d3debd20);
+  stroke-width: 1;
+  stroke-dasharray: none;
+  stroke-linejoin: round;
 }
 .group-border {
   stroke: none;
@@ -1004,6 +1021,18 @@ main:has(.explore) {
 }
 .level-picker {
   padding-left: 0;
+}
+.explore .hidden-style {
+  align-items: center;
+  justify-content: space-between;
+}
+.hidden-style select {
+  background-color: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  padding: 5px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
 }
 .explore .atlas-settings {
   position: absolute;
@@ -2497,4 +2526,24 @@ main:has(.explore) {
   width: 44px;
   height: 44px;
   font-size: 32px;
+}
+
+/* A hidden context stays in the landscape, with no interactive targets. */
+.map-terrain .plateau-edge.ghost {
+  fill: light-dark(#e9e9e4, #242a29);
+}
+.explore-map .model-context.ghost,
+.explore-map .context-borders .ghost,
+.explore-map .graph .node.ghost,
+.mini-plot.ghost {
+  filter: grayscale(1);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.explore-map .model-context.ghost .map-fold {
+  visibility: hidden;
+}
+.explore-map .model-context.ghost *,
+.explore-map .graph .node.ghost * {
+  pointer-events: none;
 }

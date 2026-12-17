@@ -5,7 +5,7 @@ import { installPointers } from "./explore-pointers.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
 import { icon } from "./explore-icons.js";
-import { drawPlateaus } from "./terrain.js";
+import { drawPlateaus, ridge } from "./terrain.js";
 import { draw, roundedPath, layout, sized, textWidth } from "../diagram.ts";
 import { termGraph } from "../graphs.ts";
 const center = (b) => ({
@@ -35,6 +35,11 @@ function divisions(p, borders, outline, index) {
     dataset: { fold: p.id },
   });
   borders.append(s("clipPath", { id }, s("path", { d: outline })), layer);
+  const ridges = s("g");
+  layer.append(ridges);
+  function divide(x, y, dx, dy) {
+    layer.append(s("path", { class: "division", d: "M" + x + "," + y + "l" + dx + "," + dy }));
+  }
   const cells = new Map();
   for (let i = 0; i < p.groups.length;) {
     const first = p.groups[i++];
@@ -43,20 +48,11 @@ function divisions(p, borders, outline, index) {
     const top = first === p.groups[0] ? p.y : first.y - 14;
     const bottom = next ? next.y - 14 : p.y + p.height;
     const split = second ? (first.x + first.width + second.x) / 2 : p.x + p.width;
-    if (next)
-      layer.append(
-        s("path", {
-          class: "division",
-          d: "M" + (p.x - 60) + "," + bottom + "h" + (p.width + 120),
-        }),
-      );
-    if (second)
-      layer.append(
-        s("path", {
-          class: "division",
-          d: "M" + split + "," + (top === p.y ? top - 60 : top) + "V" + (next ? bottom : bottom + 60),
-        }),
-      );
+    if (next) divide(p.x - 60, bottom, p.width + 120, 0);
+    if (second) {
+      const start = top === p.y ? top - 60 : top;
+      divide(split, start, 0, (next ? bottom : bottom + 60) - start);
+    }
     for (const group of second ? [first, second] : [first]) {
       const left = group === first ? p.x : split;
       const right = group === first ? split : p.x + p.width;
@@ -66,11 +62,15 @@ function divisions(p, borders, outline, index) {
         width: right - left,
         height: bottom - top,
       });
-      if (!group.name) continue;
       const x = left === p.x ? left - 60 : left,
         y = top === p.y ? top - 60 : top;
       const r = right === p.x + p.width ? right + 60 : right,
         b = next ? bottom : bottom + 60;
+      if (p.groups.length > 1) {
+        group.ridge ??= ridge(p, x, y, r, b);
+        ridges.append(s("path", { class: "ridge", d: group.ridge }));
+      }
+      if (!group.name) continue;
       layer.append(
         s("path", {
           class: "group-border",
@@ -247,6 +247,7 @@ async function geography(app) {
   return {
     plots,
     graph,
+    owner,
     plan,
     width: Math.max(width, 1),
     height: top - rowGap + gap / 2,
@@ -296,19 +297,23 @@ export function exploreMap(app, panel, state) {
   let leaving = [];
   async function paint(selected) {
     const token = ++version;
-    const { plots, graph, plan, width, height } = await ready;
+    const { plots, graph, owner, plan, width, height } = await ready;
     if (token !== version) return;
     const { level, hidden, open } = state;
     const groups = level === "groups";
+    const shown = state.ghosts ? plots : plots.filter((p) => !hidden.has(p.id));
+    const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
     const owners = new Map();
     const next = new Set();
-    for (const plot of plots) {
-      if (hidden.has(plot.id) || !open.has(plot.id)) continue;
+    for (const plot of shown) {
+      if (!open.has(plot.id)) continue;
       next.add(plot.id);
       for (const g of plot.groups) if (!g.name || !state.collapsed.has(groupKey(plot.id, g.name))) next.add(g.id);
     }
     const changes =
-      !reduced.matches && shell.isConnected && boxes.size ? foldChanges(plots, visible, next, centres) : new Map();
+      !reduced.matches && shell.isConnected && boxes.size && !terrainChanged
+        ? foldChanges(plots, visible, next, centres)
+        : new Map();
     for (const effect of leaving) effect.cancel();
     if (changes.size) {
       leaving = moveRegion(shell, changes, false);
@@ -326,13 +331,15 @@ export function exploreMap(app, panel, state) {
             .map((t) => t.id)
         : [],
     );
+    // Only visible endpoints participate in highlighting, bundling and exit arrows.
+    const edges = graph.edges.filter((e) => !hidden.has(owner.get(e.from)) && !hidden.has(owner.get(e.to)));
     const near = new Set();
     const indirect = new Set();
-    for (const e of graph.edges) {
+    for (const e of edges) {
       if (e.from === focus) near.add(e.to);
       if (e.to === focus) near.add(e.from);
     }
-    for (const e of graph.edges) {
+    for (const e of edges) {
       if (near.has(e.from)) indirect.add(e.to);
       if (near.has(e.to)) indirect.add(e.from);
     }
@@ -351,8 +358,7 @@ export function exploreMap(app, panel, state) {
     const removed = app.past?.uncommitted.filter((c) => c.kind === "term-removed") ?? [];
     const factor =
       level === "domain" ? Math.min(5, Math.max(2, width / (panel.closest(".compact") ? 700 : 1050))) : 1.45;
-    const shown = plots.filter((p) => !hidden.has(p.id));
-    if (shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i])) {
+    if (terrainChanged) {
       drawPlateaus(terrain, shown, width, height);
       terrainPlots = shown;
     }
@@ -369,7 +375,10 @@ export function exploreMap(app, panel, state) {
         shell.insertBefore(box, drawing);
         boxes.set(p.id, box);
       }
-      box.hidden = hidden.has(p.id);
+      const ghost = hidden.has(p.id);
+      box.hidden = ghost && !state.ghosts;
+      box.inert = ghost;
+      box.classList.toggle("ghost", ghost);
       box.replaceChildren(button);
       box.classList.toggle("expanded", expanded);
       const cx = center(p);
@@ -383,9 +392,12 @@ export function exploreMap(app, panel, state) {
         plotHeight: String(p.height),
       });
       if (box.hidden) continue;
+      p.plateau.classList.toggle("ghost", ghost);
       const { outline } = p;
-      const cells = expanded ? divisions(p, borders, outline, index) : undefined;
-      borders.append(
+      const regionBorders = s("g", { class: ghost ? "ghost" : null });
+      borders.append(regionBorders);
+      const cells = expanded ? divisions(p, regionBorders, outline, index) : undefined;
+      regionBorders.append(
         s("path", {
           class: ["context-border", selected?.context === p.id && "selected"],
           dataset: { border: p.id },
@@ -465,13 +477,16 @@ export function exploreMap(app, panel, state) {
           obstacles.push(pos);
           scene.nodes.push({
             ...pos,
-            title: n.href ? undefined : n.title,
+            href: ghost ? undefined : n.href,
+            title: ghost || n.href ? undefined : n.title,
             classes: [
               ...(n.classes ?? []),
+              ghost && "ghost",
               n.id === focus ? "focus" : near.has(n.id) ? "adjacent" : indirect.has(n.id) ? "linked" : null,
             ],
           });
         }
+        if (ghost) continue;
         for (const e of g.graph.edges) {
           const key = pair(e.from, e.to);
           if (!routing.has(key)) routing.set(key, []);
@@ -487,7 +502,7 @@ export function exploreMap(app, panel, state) {
           });
         }
       }
-      if ((state.changes || level === "detail") && expanded) {
+      if (!ghost && (state.changes || level === "detail") && expanded) {
         const ghosts = removed.filter((c) => c.context === p.id);
         if (ghosts.length)
           box.append(
@@ -502,7 +517,7 @@ export function exploreMap(app, panel, state) {
     const { connect, labelBox } = streets(obstacles);
     const network = state.bundle ? highways(plan, owners, connect) : null;
     const bundles = new Map();
-    for (const [index, e] of graph.edges.entries()) {
+    for (const [index, e] of edges.entries()) {
       const from = projected.get(e.from),
         to = projected.get(e.to);
       if (!from || !to) continue;

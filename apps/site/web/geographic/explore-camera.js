@@ -76,7 +76,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
             width: w,
             height: plotHeight,
             rx: 42,
-            class: box.classList.contains("active-plot") ? "mini-active" : "mini-plot",
+            class: [box.classList.contains("active-plot") ? "mini-active" : "mini-plot", box.inert && "ghost"],
           },
           s("title", {}, box.querySelector(".context-name").textContent),
         ),
@@ -287,8 +287,10 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     }
     const contexts = Array.from(world.querySelectorAll(".model-context:not([hidden])"));
     // A closed context still occupies its plot. Fit the outer borders, including those surrounding small labels.
-    const borders = Array.from(world.querySelectorAll(".context-border"));
-    const headings = Array.from(world.querySelectorAll(".model-context:not([hidden]) .context-heading:not(.central)"));
+    const borders = Array.from(world.querySelectorAll(".context-borders > g:not(.ghost) .context-border"));
+    const headings = Array.from(
+      world.querySelectorAll(".model-context:not([hidden], .ghost) .context-heading:not(.central)"),
+    );
     let bounds = extent([...borders, ...headings, ...world.querySelectorAll(".highway")], 24);
     let max = 1.3;
     if (typeof where === "object") {

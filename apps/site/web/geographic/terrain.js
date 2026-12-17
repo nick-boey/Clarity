@@ -114,8 +114,48 @@ export function drawPlateaus(terrain, plots, width, height) {
   }
   for (const plot of plots) {
     plot.outline = outline(plot);
-    terrain.append(s("path", { d: plot.outline, class: "plateau-edge" }));
+    plot.plateau = s("path", { d: plot.outline, class: "plateau-edge" });
+    terrain.append(plot.plateau);
   }
+}
+
+// Trace the inside of each group. At a junction each contour turns into
+// the next side of its own group, so neighbouring ridges never cross.
+export function ridge(plot, left, top, right, bottom) {
+  const corners = [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ];
+  const rings = [[], [], []];
+  const point = (x, y) => x.toFixed(1) + "," + y.toFixed(1);
+  const spacing = (x, y) => {
+    const edge = Math.min(x - plot.x, plot.x + plot.width - x, y - plot.y, plot.y + plot.height - y);
+    const taper = smooth(Math.min(1, Math.max(0, (edge + 20) / 75)));
+    return 2 + taper * (5 + noise(x / 65, y / 65) * 5 + noise(x / 21, y / 21) * 3);
+  };
+  for (const [side, [x, y]] of corners.entries()) {
+    const [u, v] = corners[(side + 1) % 4];
+    const dx = Math.sign(u - x),
+      dy = Math.sign(v - y);
+    const length = Math.hypot(u - x, v - y);
+    const bend = 34;
+    for (let i = bend; i <= length - bend; i += 7) {
+      const px = x + i * dx,
+        py = y + i * dy;
+      const gap = spacing(px, py);
+      for (let j = 0; j < rings.length; j++) {
+        const offset = gap * (j + 1);
+        rings[j].push((i === bend ? "" : "L") + point(px - dy * offset, py + dx * offset));
+      }
+    }
+    for (let j = 0; j < rings.length; j++) {
+      const offset = spacing(u, v) * (j + 1);
+      rings[j].push("Q" + point(u - (dx + dy) * offset, v + (dx - dy) * offset));
+    }
+  }
+  return rings.map((ring) => "M" + ring.join(" ") + " " + ring[0] + "Z").join("");
 }
 
 // The reading pages outside the map use a flat column with textured margins.

@@ -224,7 +224,19 @@ for (const [name, dir] of [
           });
           assert.ok(relief.connected, "A low contour spans the gap between Booking and Routing");
           assert.ok(relief.islands, "Some levels have additional closed contours");
+          const world = page.locator(".model-world");
+          const originalCamera = await world.evaluate((el) => el.style.transform);
+          const shape = await booking.getAttribute("d");
           await page.getByTitle("Hide Booking on map").click();
+          await page.locator('.model-context[data-context="booking"][inert]').waitFor({ state: "attached" });
+          assert.equal(await booking.getAttribute("d"), shape);
+          assert.equal(await world.evaluate((el) => el.style.transform), originalCamera);
+          assert.ok(await page.getByTitle("Show Booking on map").isVisible());
+          await page.locator('.path-exit[aria-label*=" in Booking"]').first().waitFor({ state: "detached" });
+          await page.getByTitle("Map preferences", { exact: true }).click();
+          const style = page.getByLabel("Hidden contexts");
+          assert.equal(await style.inputValue(), "ghosts");
+          await style.selectOption("remove");
           await booking.waitFor({ state: "detached" });
           assert.ok(
             await terrain.evaluate(
@@ -232,9 +244,54 @@ for (const [name, dir] of [
               relief.centre,
             ),
           );
-          await page.getByTitle("Show Booking on map").click();
+          await style.selectOption("ghosts");
           await booking.waitFor({ state: "attached" });
+          assert.equal(await booking.getAttribute("d"), shape);
+          await page.getByTitle("Show Booking on map").click();
+          await page.locator('.model-context[data-context="booking"][inert]').waitFor({ state: "detached" });
           assert.ok((await terrain.innerHTML()) === original, "Restoring the context restores the same contours");
+        }));
+      test("ghosts retain group ridges but cannot be selected or connected", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          const term = page.locator('.node[data-node="tracking/misdirection-alert"]');
+          const box = page.locator('.model-context[data-context="tracking"]');
+          const ridges = page.locator('.context-borders [data-fold="tracking"] .ridge');
+          const shapes = () => ridges.evaluateAll((paths) => paths.map((p) => p.getAttribute("d")));
+          const original = await shapes();
+          assert.ok(original.length > 0);
+          const routes = page.locator('.edges [data-from^="tracking"],.edges [data-to^="tracking"]');
+          assert.ok((await routes.count()) > 0);
+          // The focus outline changes stroke width. Compare the centre of the text.
+          const centre = () =>
+            term.locator("text.name").evaluate((el) => {
+              const rect = el.getBoundingClientRect();
+              return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+            });
+          const position = await centre();
+          await page.getByTitle("Hide Tracking on map").click();
+          await page.locator(".info-panel").waitFor({ state: "hidden" });
+          await routes.first().waitFor({ state: "detached" });
+          assert.ok(await box.evaluate((el) => el.hasAttribute("inert")));
+          assert.ok(await term.isVisible());
+          assert.deepEqual(await centre(), position);
+          assert.deepEqual(await shapes(), original);
+          assert.ok(await term.evaluate((el) => !el.closest("a") && getComputedStyle(el).pointerEvents === "none"));
+          assert.ok(await page.locator('[data-layer="tracking"] .tree-name').isDisabled());
+          assert.equal(await page.locator(".node.focus,.active-plot,.context-border.selected").count(), 0);
+          await page.getByTitle("Map preferences", { exact: true }).click();
+          await page.getByLabel("Bundled Relations").uncheck();
+          await page.getByLabel("Level of detail").selectOption("groups");
+          await term.waitFor({ state: "detached" });
+          assert.deepEqual(await shapes(), original);
+          assert.equal(await routes.count(), 0);
+          await page.getByLabel("Level of detail").selectOption("domain");
+          await box.locator(".context-heading.central").waitFor();
+          assert.equal(await routes.count(), 0);
+          await page.getByTitle("Show Tracking on map").click();
+          await routes.first().waitFor({ state: "attached" });
+          assert.ok(await box.evaluate((el) => !el.hasAttribute("inert")));
         }));
       test("wheel zoom interpolates around the pointer and Escape clears the selection in place", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {

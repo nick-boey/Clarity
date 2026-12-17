@@ -91,6 +91,22 @@ export function exploreView(app) {
     h("option", { value: "groups" }, "Group"),
     h("option", { value: "terms" }, "Terms"),
   );
+  const hiddenStyle = h(
+    "select",
+    { "aria-label": "Hidden contexts" },
+    h("option", { value: "ghosts" }, "Ghosts"),
+    h("option", { value: "remove" }, "Remove"),
+  );
+  const hiddenStyleKey = "clarity:hidden-style:" + model.name;
+  try {
+    if (sessionStorage.getItem(hiddenStyleKey) === "remove") hiddenStyle.value = "remove";
+  } catch {}
+  hiddenStyle.addEventListener("change", () => {
+    try {
+      sessionStorage.setItem(hiddenStyleKey, hiddenStyle.value);
+    } catch {}
+    redraw("keep");
+  });
   const automatic = () => mode.value === "auto";
   let manualScale;
   let area;
@@ -207,6 +223,9 @@ export function exploreView(app) {
   const workspace = {
     open,
     hidden,
+    get ghosts() {
+      return hiddenStyle.value === "ghosts";
+    },
     labels: "focus",
     level: whole ? "domain" : "terms",
     changes: query.get("changes") === "1",
@@ -228,6 +247,7 @@ export function exploreView(app) {
       return camera.place(world);
     },
     toggle(id, name) {
+      if (hidden.has(id)) return;
       if (name) {
         const key = groupKey(id, name);
         if (workspace.collapsed.has(key)) workspace.collapsed.delete(key);
@@ -280,7 +300,7 @@ export function exploreView(app) {
       // terms in an already expanded one.
       if (level !== "domain" && current < 2) {
         for (const c of model.contexts) {
-          if (hidden.has(c.id) || (level === "groups" && !c.groups.length)) continue;
+          if (level === "groups" && !c.groups.length) continue;
           if (level === "groups" && !open.has(c.id))
             for (const name of c.groups) workspace.collapsed.add(groupKey(c.id, name));
           open.add(c.id);
@@ -333,6 +353,7 @@ export function exploreView(app) {
       const words = q.split(/\s+/);
       const matches = model.terms
         .filter((t) => {
+          if (hidden.has(t.context)) return false;
           const haystack = [
             t.name,
             contextName(t.context),
@@ -398,6 +419,7 @@ export function exploreView(app) {
     );
     const fitModel = tool("fit", "Fit entire model", () => {
       hidden.clear();
+      updateVisibility();
       if (automatic()) {
         open.clear();
         workspace.level = "domain";
@@ -419,7 +441,7 @@ export function exploreView(app) {
     const changed = changesByTerm(app);
     for (const c of model.contexts) {
       const shown = !hidden.has(c.id),
-        expanded = levels.hasChildren(c) && expandedNav.has(c.id);
+        expanded = shown && levels.hasChildren(c) && expandedNav.has(c.id);
       const toggle = tool(
         "next",
         (expanded ? "Hide" : "Show") + (levels.showTerms ? " terms in " : " groups in ") + c.name,
@@ -433,16 +455,12 @@ export function exploreView(app) {
       toggle.classList.add("tree-toggle");
       toggle.setAttribute("aria-expanded", String(expanded));
       toggle.hidden = !levels.hasChildren(c);
+      toggle.disabled = !shown;
       const eye = tool(shown ? "eye" : "hidden", (shown ? "Hide " : "Show ") + c.name + " on map", () => {
-        if (shown) {
-          hidden.add(c.id);
-          if (automatic()) open.delete(c.id);
-        } else hidden.delete(c.id);
-        if (active === c.id) {
-          active = undefined;
-          group = undefined;
-        }
-        redraw("all");
+        if (shown) hidden.add(c.id);
+        else hidden.delete(c.id);
+        updateVisibility();
+        redraw("keep");
         tree.querySelector('[data-layer="' + CSS.escape(c.id) + '"] .eye-toggle')?.focus({ preventScroll: true });
       });
       eye.classList.add("eye-toggle");
@@ -451,6 +469,7 @@ export function exploreView(app) {
         if (soloed) return showAll();
         hidden.clear();
         for (const other of model.contexts) if (other !== c) hidden.add(other.id);
+        updateVisibility();
         frame(c.id);
       });
       solo.classList.add("solo");
@@ -473,7 +492,8 @@ export function exploreView(app) {
               "button",
               {
                 class: "tree-name",
-                title: "Fit " + c.name,
+                disabled: !shown,
+                title: shown ? "Fit " + c.name : "Show this context to select it",
                 onclick: () => visit(c.id),
               },
               c.name,
@@ -493,8 +513,21 @@ export function exploreView(app) {
     }
     tree.scrollTop = scroll;
   }
+  function updateVisibility() {
+    root.dispatchEvent(new Event("dismisspreview"));
+    if (hidden.has(active)) active = group = undefined;
+    if (hidden.has(review?.term?.context)) review = undefined;
+    if (hidden.has(area?.context ?? selected?.context)) {
+      selected = area = undefined;
+      if (pane === "term") info.hidden = true;
+      root.classList.remove("show-time");
+      root.querySelector('[title="Term timeline"]')?.setAttribute("aria-expanded", "false");
+    }
+    drawInfo();
+  }
   function showAll() {
     hidden.clear();
+    updateVisibility();
     redraw("all");
   }
   function visit(context, sub) {
@@ -507,7 +540,7 @@ export function exploreView(app) {
     );
   }
   function inspect(next, fit, record = true) {
-    if (!ix.contextsById.has(next.context)) return;
+    if (hidden.has(next.context) || !ix.contextsById.has(next.context)) return;
     mobile.close();
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
     if (record && (next.context !== area?.context || next.group !== area?.group)) {
@@ -531,8 +564,8 @@ export function exploreView(app) {
     levels.reveal();
   }
   function frame(context, sub) {
+    if (hidden.has(context)) return;
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
-    hidden.delete(context);
     if (automatic()) {
       workspace.level = "terms";
       open.add(context);
@@ -590,9 +623,9 @@ export function exploreView(app) {
     root.dataset.level = workspace.level;
     for (const box of map.querySelectorAll(".model-context")) {
       const id = box.dataset.context;
-      const match = pane === "review" && affected.has(id);
+      const match = !hidden.has(id) && pane === "review" && affected.has(id);
       box.classList.toggle("has-items", match);
-      box.classList.toggle("changed", diff && changedContexts.has(id));
+      box.classList.toggle("changed", diff && !hidden.has(id) && changedContexts.has(id));
       box.classList.toggle("active-plot", active === id);
       const button = box.querySelector(".context-name");
       if (match) button.setAttribute("aria-description", "Contains " + category.toLowerCase());
@@ -601,7 +634,7 @@ export function exploreView(app) {
     for (const node of map.querySelectorAll(".node")) {
       const id = node.dataset.node;
       const term = ix.termsById.get(id);
-      const kind = term ? changeKind(term, changed.get(id)) : "";
+      const kind = term && !hidden.has(term.context) ? changeKind(term, changed.get(id)) : "";
       node.classList.toggle("changed", diff && !!kind);
       node.dataset.change = diff ? kind : "";
       node.classList.toggle("in-group", !!group && term?.context === active && term?.group === group);
@@ -654,6 +687,7 @@ export function exploreView(app) {
     renderMap(currentTerm());
   }
   function choose(term, reviewing = false, record = true) {
+    if (hidden.has(term.context)) return;
     mobile.close();
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
     if (
@@ -680,7 +714,6 @@ export function exploreView(app) {
     group = undefined;
     selected = term;
     levels.openContext(ix.contextsById.get(active));
-    hidden.delete(active);
     if (automatic()) open.add(active);
     pane = reviewing ? "review" : "term";
     info.hidden = false;
@@ -714,7 +747,8 @@ export function exploreView(app) {
         redraw("keep");
       }
       offsets.delete(category);
-      review = lists.get(category)[0];
+      review = lists.get(category).find((item) => !hidden.has(item.term?.context));
+      if (!review) return drawInfo();
       if (review.term) choose(review.term, true);
       else {
         const delta = review.changes?.[0];
@@ -737,6 +771,7 @@ export function exploreView(app) {
             "button",
             {
               class: "queue-select",
+              disabled: hidden.has(term?.context ?? delta?.context),
               "aria-expanded": String(current),
               onclick: () => {
                 if (review === item) {
@@ -864,8 +899,8 @@ export function exploreView(app) {
     const forward = tool("forward", area || trail[cursor + 1]?.area ? "Next selection" : "Next term", () =>
       navigate(1),
     );
-    back.disabled = cursor <= 0;
-    forward.disabled = cursor >= trail.length - 1;
+    back.disabled = !trail[nextIndex(-1)];
+    forward.disabled = !trail[nextIndex(1)];
     const link = tool("link", "Copy link to selection", () => void copySelection());
     link.disabled = !selected && !area;
     const list = lists.get(category) ?? [];
@@ -902,6 +937,15 @@ export function exploreView(app) {
         if (body.isConnected) offsets.set(key, body.scrollTop);
       });
     }
+    if (hidden.size) {
+      for (const anchor of body.querySelectorAll('a[href^="#/term/"],a[href^="#/context/"]')) {
+        const id = decodeURIComponent(anchor.getAttribute("href").split("/")[2].split("?")[0]);
+        if (!hidden.has(id)) continue;
+        anchor.removeAttribute("href");
+        anchor.setAttribute("aria-disabled", "true");
+        anchor.title = "Show " + contextName(id) + " on the map to select it";
+      }
+    }
     info.replaceChildren(h("div", { class: "info-heading" }, h("h2", {}, panes[pane]), grow, close), body);
     drawRail();
     decorate();
@@ -914,10 +958,16 @@ export function exploreView(app) {
             Math.max(0, Math.min(row.offsetTop - 45, row.offsetTop + row.offsetHeight - body.clientHeight));
       });
   }
+  function nextIndex(step) {
+    let index = cursor + step;
+    while (trail[index] && hidden.has(trail[index].area?.context ?? trail[index].term?.context)) index += step;
+    return index;
+  }
   function navigate(step) {
-    const item = trail[cursor + step];
+    const next = nextIndex(step);
+    const item = trail[next];
     if (!item) return;
-    cursor += step;
+    cursor = next;
     if (item.area) {
       inspect(item.area, true, false);
       return;
@@ -992,7 +1042,7 @@ export function exploreView(app) {
           const closed = info.hidden;
           info.hidden = false;
           pane = id;
-          if (id === "review" && review?.term) choose(review.term, true);
+          if (id === "review" && review?.term && !hidden.has(review.term.context)) choose(review.term, true);
           else {
             drawInfo();
             if (closed) camera.refit();
@@ -1033,6 +1083,7 @@ export function exploreView(app) {
     review =
       lists.get(category)?.find((i) => i.term === review?.term && i.finding === review?.finding) ??
       lists.get(category)?.[0];
+    if (hidden.has(review?.term?.context)) review = undefined;
     if (lists.has("Working copy") && linked && (!query.has("category") || query.get("category") === "Working copy")) {
       const item = lists.get("Working copy")?.find((i) => i.term === linked);
       if (item && !area && selected === linked) {
@@ -1146,6 +1197,7 @@ export function exploreView(app) {
     h("label", {}, miniSetting, "Show minimap when zoomed in"),
     h("label", {}, borderSetting, "Show context borders"),
     h("label", {}, bundleSetting, "Bundled Relations"),
+    h("label", { class: "hidden-style" }, "Hidden contexts", hiddenStyle),
     h("p", {}, h("a", { href: "#/overview" }, "Context Map"), " · ", h("a", { href: "#/verbs" }, "Verbs")),
   );
   root.append(settings);
@@ -1160,7 +1212,7 @@ export function exploreView(app) {
     h(
       "p",
       {},
-      "Choose a heading for details. Use + or − beside it to expand or collapse its contents. The eye hides a context.",
+      "Choose a heading for details. Use + or − beside it to expand or collapse its contents. Use the eye to grey out a context and hide its connections. In Map preferences, choose Remove to hide it completely.",
     ),
     h(
       "p",
@@ -1279,6 +1331,12 @@ export function exploreView(app) {
     const saved = new URLSearchParams(sessionStorage.getItem(storageKey) ?? "");
     const level = saved.get("level");
     const savedTerm = ix.termsById.get(saved.get("term") ?? "");
+    const sameWindow = Number(saved.get("width")) === innerWidth && Number(saved.get("height")) === innerHeight;
+    if (sameWindow && saved.get("term") === "" && saved.get("hidden") && !fromLink) {
+      selected = active = undefined;
+      trail.length = 0;
+      cursor = -1;
+    }
     if (!linked && !fromLink && savedTerm) {
       cursor = 0;
       selected = savedTerm;
@@ -1295,8 +1353,7 @@ export function exploreView(app) {
     }
     if (
       saved.get("term") === (selected?.id ?? "") &&
-      Number(saved.get("width")) === innerWidth &&
-      Number(saved.get("height")) === innerHeight &&
+      sameWindow &&
       (level === "domain" || level === "groups" || level === "terms" || level === "detail")
     ) {
       info.hidden = saved.get("closed") === "1";
@@ -1336,6 +1393,7 @@ export function exploreView(app) {
       open.clear();
       for (const id of saved.get("open")?.split(",") ?? []) if (ix.contextsById.has(id)) open.add(id);
       for (const id of saved.get("hidden")?.split(",") ?? []) if (ix.contextsById.has(id)) hidden.add(id);
+      if (hidden.has(review?.term?.context)) review = undefined;
       camera.restore({
         x: Number(saved.get("x")),
         y: Number(saved.get("y")),
@@ -1343,7 +1401,7 @@ export function exploreView(app) {
       });
     }
   } catch {}
-  if (fromLink) {
+  if (fromLink && !hidden.has(fromLink.id)) {
     cursor = 0;
     const sub = query.get("group") ?? "";
     inspect(
