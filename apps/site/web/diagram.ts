@@ -285,10 +285,12 @@ export function draw(laid: LaidGraph): SVGSVGElement {
       group.addEventListener("pointerleave", () => label.classList.remove("hot"));
       lit.push(label);
     }
-    for (const end of [e.from, e.to]) {
-      parts.get(end)?.push(...lit);
-      const other = end === e.from ? e.to : e.from;
-      parts.get(end)?.push({ node: other });
+    if (!e.classes?.includes("ghost")) {
+      for (const end of [e.from, e.to]) {
+        parts.get(end)?.push(...lit);
+        const other = end === e.from ? e.to : e.from;
+        parts.get(end)?.push({ node: other });
+      }
     }
   }
 
@@ -328,7 +330,7 @@ export function draw(laid: LaidGraph): SVGSVGElement {
   // Pointing at a node lights up its relations and dims the rest, so a busy picture can be read one term at a time.
   for (const [id, lit] of parts) {
     const body = nodeElements.get(id);
-    if (!body) continue;
+    if (!body || body.classList.contains("ghost")) continue;
     const targets = [body, ...lit.map((x) => (x instanceof SVGGElement ? x : nodeElements.get(x.node)))].filter(
       (x) => x !== undefined,
     );

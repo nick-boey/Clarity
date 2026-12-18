@@ -24,7 +24,8 @@ export function installTips(root) {
     tip.style.left =
       Math.max(6, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 6)) + "px";
   }
-  const named = (target) => (target instanceof Element ? target.closest("[data-tip]") : null);
+  const named = (target) =>
+    target instanceof Element && !target.closest(".context-tree") ? target.closest("[data-tip]") : null;
   root.addEventListener("pointerover", (event) => {
     if (event.pointerType === "touch") return;
     const target = named(event.target);

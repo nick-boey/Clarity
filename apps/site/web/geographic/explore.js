@@ -303,6 +303,9 @@ export function exploreView(app, fromPage) {
     get ghosts() {
       return hiddenStyle.value === "ghosts";
     },
+    get focused() {
+      return focused && !group && active === selected?.context;
+    },
     labels: "focus",
     level: whole || historyOnly ? "domain" : "terms",
     changes: query.get("changes") === "1",
@@ -412,16 +415,14 @@ export function exploreView(app, fromPage) {
     redrawFolds();
   }
   const mapSwitch = viewSwitch("map");
-  const quickSwitch = tool("search", "Quick switcher", () => dialogs.showSwitcher());
   const search = h("input", {
-    type: "search",
-    placeholder: "Find a term",
+    type: "text",
+    placeholder: "Filter",
     class: "explore-search",
-    "aria-label": "Find a term",
+    "aria-label": "Filter navigation",
     autocomplete: "off",
-    title: "Filter by term, context, group, status or former name",
   });
-  const tree = h("div", { class: "context-tree" });
+  const tree = h("div", { class: "context-tree", id: "explore-tree" });
   const levels = navigationLevels(model, expandedNav, tree, currentTerm, visit, drawNav, query.get("nav"));
   // Going back and forward through what has been selected belongs with the rest of the navigation.
   const back = tool("back", "Previous term", () => navigate(-1));
@@ -429,29 +430,48 @@ export function exploreView(app, fromPage) {
   back.classList.add("history-step");
   forward.classList.add("history-step");
   back.disabled = forward.disabled = true;
+  const panelTitle = h("h2");
+  const panelControls = h("div", { class: "panel-controls" });
+  const infoHeading = h("div", { class: "info-heading" }, panelTitle, back, forward, panelControls);
+  let infoBody;
+  info.append(infoHeading);
   const collapseNav = tool("nav", "Collapse navigation", () => {
     const closed = nav.classList.toggle("folded");
     rename(collapseNav, closed ? "Show navigation" : "Collapse navigation");
     settle();
   });
+  const restore = tool("eye", "Show all", showAll);
+  const clearFilter = tool("close", "Clear filter", resetFilter);
+  clearFilter.hidden = true;
+  search.setAttribute("aria-keyshortcuts", "/");
+  search.setAttribute("aria-controls", tree.id);
+  function resetFilter() {
+    search.value = "";
+    drawNav();
+    search.focus({ preventScroll: true });
+  }
   nav.append(
     h(
       "div",
       { class: "atlas-brand" },
-      h("span", { class: "atlas-logo" }, icon("logo")),
-      h("h1", {}, model.name),
-      quickSwitch,
+      h(
+        "h1",
+        { class: "atlas-title" },
+        h("span", {}, model.name),
+        h("span", { "aria-hidden": "true" }, model.name),
+        h("span", { "aria-hidden": "true" }, model.name),
+      ),
+      mapSwitch.control,
       collapseNav,
     ),
-    mapSwitch.control,
     h(
       "div",
-      { class: "nav-steps" },
-      back,
-      forward,
-      h("label", { class: "find-box" }, icon("search"), search, h("kbd", {}, "/")),
+      { class: "nav-tools", role: "group", "aria-label": "Tree controls" },
+      levels.control,
+      levels.disclosure,
+      restore,
+      h("div", { class: "find-box" }, icon("filter"), search, clearFilter),
     ),
-    levels.control,
     tree,
   );
   function rename(button, label) {
@@ -460,100 +480,39 @@ export function exploreView(app, fromPage) {
   }
   function drawNav() {
     const q = search.value.trim().toLocaleLowerCase();
-    levels.control.hidden = !!q;
-    if (q) {
-      const words = q.split(/\s+/);
-      const matches = model.terms
-        .filter((t) => {
-          if (hidden.has(t.context)) return false;
-          const haystack = [
-            t.name,
-            contextName(t.context),
-            t.group,
-            t.status,
-            t.kind,
-            ...t.avoid,
-            ...t.renamedFrom.map((n) => n.name),
-          ]
-            .join(" ")
-            .toLocaleLowerCase();
-          return words.every((word) => haystack.includes(word));
-        })
-        .toSorted(
-          (a, b) =>
-            Number(!a.name.toLocaleLowerCase().startsWith(q)) - Number(!b.name.toLocaleLowerCase().startsWith(q)) ||
-            a.name.localeCompare(b.name),
-        );
-      tree.replaceChildren(
-        h(
-          "div",
-          {
-            class: "filter-count",
-            role: "status",
-          },
-          matches.length
-            ? matches.length + (matches.length === 1 ? " matching term" : " matching terms")
-            : "No matching terms",
-        ),
-        h(
-          "div",
-          { class: "search-hits" },
-          matches.map((t) =>
-            h(
-              "button",
-              {
-                onclick: () => {
-                  search.value = "";
-                  choose(t);
-                },
-              },
-              h("strong", {}, t.name),
-              h(
-                "small",
-                {},
-                [contextName(t.context), t.group, t.status !== "accepted" && t.status].filter(Boolean).join(" · "),
-              ),
+    clearFilter.hidden = !search.value;
+    restore.hidden = !hidden.size && !hiddenGroups.size && !hiddenTerms.size && !hiddenRelations.size && !soloSelection;
+    levels.updateDisclosure();
+    const words = q.split(/\s+/);
+    const matches = (...fields) => {
+      const text = fields.join(" ").toLocaleLowerCase();
+      return words.every((word) => text.includes(word));
+    };
+    const terms = q
+      ? model.terms.filter(
+          (term) =>
+            !contextHidden(term.context) &&
+            matches(
+              term.name,
+              contextName(term.context),
+              term.group,
+              term.status,
+              term.kind,
+              ...term.avoid,
+              ...term.renamedFrom.map((former) => former.name),
             ),
-          ),
-        ),
-      );
-      tree.scrollTop = 0;
-      return;
-    }
-    const restore = h(
-      "button",
-      {
-        class: "restore-contexts",
-        onclick: showAll,
-        hidden: !hidden.size && !hiddenGroups.size && !hiddenTerms.size && !hiddenRelations.size && !soloSelection,
-      },
-      "Show all",
-    );
-    const fitModel = tool("fit", "Fit entire model", () => {
-      clearVisibility();
-      updateVisibility();
-      if (automatic()) {
-        open.clear();
-        workspace.level = "domain";
-      }
-      group = undefined;
-      redraw("all");
-    });
+        )
+      : [];
+    const filter = q ? { terms: new Set(terms.map((term) => term.id)), matches } : null;
+    const matchingContexts = new Set(terms.map((term) => term.context));
     const scroll = tree.scrollTop;
-    tree.replaceChildren(
-      h(
-        "div",
-        { class: "tree-title" },
-        h("h2", {}, hidden.size && levels.showTerms ? "Contexts" : "Bounded contexts"),
-        restore,
-        levels.allTerms(),
-        fitModel,
-      ),
-    );
+    tree.replaceChildren();
     const changed = changesByTerm(app);
     for (const c of model.contexts) {
-      const shown = !contextHidden(c.id),
-        expanded = shown && levels.hasChildren(c) && expandedNav.has(c.id);
+      const shown = !contextHidden(c.id);
+      const matchingChildren = matchingContexts.has(c.id) || (filter && c.groups.some((name) => matches(c.name, name)));
+      if (filter && !matchingChildren && !matches(c.name)) continue;
+      const expanded = shown && (filter ? matchingChildren : levels.hasChildren(c) && expandedNav.has(c.id));
       const toggle = tool(
         "next",
         (expanded ? "Hide" : "Show") + (levels.showTerms ? " terms in " : " groups in ") + c.name,
@@ -566,7 +525,7 @@ export function exploreView(app, fromPage) {
       );
       toggle.classList.add("tree-toggle");
       toggle.setAttribute("aria-expanded", String(expanded));
-      toggle.hidden = !levels.hasChildren(c);
+      toggle.hidden = !!filter || !levels.hasChildren(c);
       toggle.disabled = !shown;
       const eye = tool(shown ? "eye" : "hidden", (shown ? "Hide " : "Show ") + c.name + " on map", () => {
         soloSelection = undefined;
@@ -612,24 +571,25 @@ export function exploreView(app, fromPage) {
               {
                 class: "tree-name",
                 disabled: !shown,
-                "data-tip": shown ? "Fit " + c.name : "Show this context to select it",
+                "aria-description": outstanding ? "Contains proposals, deprecations or local edits" : null,
                 onclick: () => visit(c.id),
               },
-              c.name,
+              h("span", { class: "tree-label" }, c.name),
               outstanding
                 ? h("span", {
                     class: "pending-dot",
-                    title: "Contains proposals, deprecations or local edits",
+                    "aria-hidden": "true",
                   })
                 : null,
             ),
             solo,
             eye,
           ),
-          expanded ? levels.children(c, currentTerm(), active === c.id ? group : undefined) : null,
+          expanded ? levels.children(c, currentTerm(), active === c.id ? group : undefined, filter) : null,
         ),
       );
     }
+    if (filter && !tree.childElementCount) tree.append(h("p", { class: "filter-empty", role: "status" }, "No matches"));
     tree.scrollTop = scroll;
   }
   function updateVisibility() {
@@ -775,10 +735,24 @@ export function exploreView(app, fromPage) {
         : undefined,
     });
   }
-  search.addEventListener("input", drawNav);
+  search.addEventListener("input", () => {
+    tree.scrollTop = 0;
+    drawNav();
+  });
   search.addEventListener("keydown", (e) => {
-    if (search.value.trim() && e.key === "Enter") tree.querySelector("button")?.click();
-    if (e.key === "ArrowDown") tree.querySelector("button")?.focus();
+    if (e.isComposing) return;
+    const match = tree.querySelector(".nav-term") ?? tree.querySelector(".group-name, .tree-name:not(:disabled)");
+    if (search.value.trim() && e.key === "Enter") match?.click();
+    if (e.key === "ArrowDown" && match) {
+      e.preventDefault();
+      match.focus();
+    }
+  });
+  nav.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented && search.value) {
+      e.preventDefault();
+      resetFilter();
+    }
   });
   let highlight = workspace.changes;
   const status = h("div", {
@@ -802,10 +776,7 @@ export function exploreView(app, fromPage) {
     const detail = workspace.level === "detail" && !area;
     const diff = highlight || detail;
     map.classList.toggle("show-changes", diff);
-    map.classList.toggle(
-      "focused",
-      focused && !group && active === selected?.context && !!map.querySelector(".node.focus:not(.ghost)"),
-    );
+    map.classList.toggle("focused", workspace.focused && !!map.querySelector(".node.focus:not(.ghost)"));
     root.dataset.level = workspace.level;
     for (const box of map.querySelectorAll(".model-context")) {
       const id = box.dataset.context;
@@ -1201,7 +1172,11 @@ export function exploreView(app, fromPage) {
         anchor.title = "Show " + contextName(id) + " on the map to select it";
       }
     }
-    info.replaceChildren(h("div", { class: "info-heading" }, h("h2", {}, panes[pane]), grow, close), body);
+    panelTitle.textContent = panes[pane];
+    panelControls.replaceChildren(grow, close);
+    if (infoBody) infoBody.replaceWith(body);
+    else info.append(body);
+    infoBody = body;
     drawRail();
     decorate();
     const row = body.querySelector(".queue-row.current");
@@ -1261,6 +1236,24 @@ export function exploreView(app, fromPage) {
     const returnScale = step < 0 ? selectionScales.pop() : undefined;
     if (step > 0) selectionScales.push(scale);
     camera.fit({ context, ...frames[next], selection: true, maxScale: scale / 1.32, scale: returnScale });
+  }
+  function centreSelection() {
+    if (related) {
+      camera.centre(map.querySelector(".edge.chosen .edge-reach"));
+      return;
+    }
+    const term = currentTerm();
+    const context = area?.context ?? term?.context;
+    if (!context) return;
+    const plot = map.querySelector(`.model-context[data-context="${CSS.escape(context)}"]:not([hidden])`);
+    const name = area?.group ?? term?.group;
+    const region = name ? plot?.querySelector(`.terrace[data-group="${CSS.escape(name)}"]`) : undefined;
+    const folded = region?.querySelector(".group-heading.central") ?? plot?.querySelector(".context-heading.central");
+    if (term) {
+      camera.centre(map.querySelector(`.node[data-node="${CSS.escape(term.id)}"]`) ?? folded);
+    } else {
+      camera.centre(folded ?? region?.querySelector(".group-content") ?? plot);
+    }
   }
   function selectionParams() {
     const params = new URLSearchParams({
@@ -1329,7 +1322,7 @@ export function exploreView(app, fromPage) {
       ...["review", "term", "history"].map((id) => {
         const button = tool(id, panes[id], () => togglePanel(id));
         if (pane === id) button.classList.add("last-pane");
-        if (pane === id && !info.hidden) button.append(panes[id]);
+        if (pane === id && !info.hidden) button.append(h("span", { class: "pane-label" }, panes[id]));
         pressed(button, pane === id && !info.hidden);
         return button;
       }),
@@ -1393,6 +1386,9 @@ export function exploreView(app, fromPage) {
   root.addEventListener("findterm", () => {
     if (root.classList.contains("maximized")) info.querySelector('[data-tip="Restore panel"]')?.click();
     if (nav.classList.contains("folded") && !mobile.compact()) collapseNav.click();
+    mobile.openNavigation();
+    search.focus({ preventScroll: true });
+    search.select();
   });
   const fit = tool("fit", "Fit visible contexts", () => {
     group = undefined;
@@ -1453,7 +1449,7 @@ export function exploreView(app, fromPage) {
   const focusMode = tool("focus", "Focus", () => {
     focused = !focused;
     pressed(focusMode, focused);
-    decorate();
+    redrawFolds();
   });
   pressed(focusMode, focused);
   const miniSetting = h("input", {
@@ -1580,7 +1576,6 @@ export function exploreView(app, fromPage) {
     cursor = -1;
     pane = "term";
     info.hidden = true;
-    search.value = "";
     drawInfo();
     redraw("keep");
     map.focus({ preventScroll: true });
@@ -1590,8 +1585,7 @@ export function exploreView(app, fromPage) {
     timeline.toggle,
     camera.refit,
     () => {
-      if (area) frame(area.context, area.group);
-      else if (selected) choose(selected, pane === "review", false);
+      if (related || area || selected) centreSelection();
       else camera.fit("all");
     },
     zoomControl,
@@ -1629,7 +1623,7 @@ export function exploreView(app, fromPage) {
     });
     return [
       ...[mode, edges, labels, hiddenStyle].flatMap((control) => control.choices()),
-      ...levels.choices(),
+      ...levels.control.choices(),
       ...timeline.choices(),
       setting("Show minimap when zoomed in", miniSetting),
       setting("Show context borders", borderSetting),
@@ -1644,6 +1638,7 @@ export function exploreView(app, fromPage) {
       action("Zoom out", zoomOut),
       action("Reset zoom to 100%", () => percent.click()),
       action("Fit visible contexts", () => fit.click()),
+      action("Centre selection", centreSelection),
       action("Reset folds", () => resetLevel.click()),
       action("Show all", showAll),
       action("Show or hide selection", toggleSelectionVisibility),
@@ -1718,6 +1713,7 @@ export function exploreView(app, fromPage) {
         action = () => camera.pan(...distance);
         repeats = true;
       } else if (shiftKey && key === "h") action = () => togglePanel("history");
+      else if (shiftKey && key === "f") action = centreSelection;
       else if (canvas && key === "0" && !shiftKey) action = () => camera.fit("all");
       else if (!shiftKey || ["?", "+", "d", "s"].includes(key)) {
         action = Object.hasOwn(commands, key) ? commands[key] : undefined;

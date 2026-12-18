@@ -399,7 +399,7 @@ export function planHighways(plots, headings, owners, edges) {
   return paths;
 }
 export function highways(plan, owners, connect) {
-  const trunks = new Set();
+  const trunks = new Map();
   const approaches = new Map();
   function approach(id, box, gate) {
     // A folded context's line ends at its border, leaving its name clear.
@@ -416,7 +416,7 @@ export function highways(plan, owners, connect) {
     if (!cache.has(box)) cache.set(box, connect(box, gate));
     return cache.get(box);
   }
-  function route(from, to, a, b) {
+  function route(from, to, a, b, ghost) {
     const start = owners.get(from),
       end = owners.get(to);
     if (start === end) return undefined;
@@ -426,7 +426,8 @@ export function highways(plan, owners, connect) {
     const first = approach(from, a, reverse ? trunk.end : trunk.start);
     const last = approach(to, b, reverse ? trunk.start : trunk.end);
     if (!first.length || !last.length) return undefined;
-    trunks.add(trunk);
+    // A shared trunk stays prominent if it carries any Relation in the Neighbourhood.
+    trunks.set(trunk, (trunks.get(trunk) ?? true) && ghost);
     return [...first, ...(reverse ? trunk.points.toReversed() : trunk.points).slice(1, -1), ...last.toReversed()];
   }
   return {

@@ -8,7 +8,7 @@ When an agent proposes a new term, start by asking where it belongs and which ex
 ## Try a review
 
 1. Open [Geographic Map View in Clarity’s model](/Clarity/examples/clarity/#/explore?term=exploration/geographic-map-view&panel=review). The proposed definition appears beside the term on the map. In a local project, run `clarity serve` and open **Review** at the top right.
-2. Read **Directly related**. Follow **Model Map** to see what the view shows. Hover over a term for a quick definition, or select it to examine its own connections. Use the back arrow beside the search box to return.
+2. Read **Directly related**. Follow **Model Map** to see what the view shows. Hover over a term on the map for a quick definition, or select it to examine its own connections. Use the back arrow at the top of the information panel to return.
 3. Select the **Exploration** heading. Under **Connections**, open **Viewing** to see what it supplies. A path on the map represents a relation between terms. A context can also have a declared dependency without a path. The **Context Map** under **Map preferences** lists these dependencies and external systems.
 4. Choose a term and open **Timeline** in the bottom toolbar. Hover over a point for the change and date. Switch from **Term lifetime** to **Model history** to compare it with the rest of the model.
 
@@ -22,13 +22,15 @@ Choose **Map** in the page header to locate the same item on the map. With nothi
 
 ## Read the map
 
-The [Clarity model](/Clarity/examples/clarity/) opens with every context folded. The [cargo shipping model](/Clarity/examples/cargo/) opens on the proposed **Misdirection Alert** in **Tracking**. Drag to pan. Scroll or pinch to zoom at the pointer, or drag the zoom slider. Select the percentage to return to 100%. On a phone, use the menu at the top left to search.
+The [Clarity model](/Clarity/examples/clarity/) opens with every context folded. The [cargo shipping model](/Clarity/examples/cargo/) opens on the proposed **Misdirection Alert** in **Tracking**. Drag to pan. Scroll or pinch to zoom at the pointer, or drag the zoom slider. Select the percentage to return to 100%.
 
 - **Bounded Context Boundaries** are blue outlines. **Group Boundaries** follow shallow valleys marked with ochre dashes. The contour lines curve around the higher ground on either side.
 - Choose a name to read its details. Use the adjacent plus or minus to unfold or fold the region without moving its neighbours.
 - **Auto** changes the level of detail as you zoom. Choose **Domain**, **Group** or **Terms** to hold a level. After expanding or folding individual regions, **Reset folds** restores the selected level at the same position and zoom. On a phone these controls are under **Map options**.
 - Press **Escape** to clear the selection and close the information panel without moving the map.
-- Change the navigation depth to list groups or terms. Use the eye beside a context to grey it out and hide its relations. Its contents stay in place and cannot be selected. Use the eye again to restore it, or **Show all** to restore every context.
+- Press **Shift+F** to centre the selection at the current zoom. Use **F** to toggle Focus. The selected term, its direct neighbours, and the Relations between them stay prominent. Other terms and Relations appear as non-interactive ghosts.
+- Use **Navigation depth** above the tree to list bounded contexts, groups, or terms. Type in **Filter** or press **/** to focus it. Matching branches expand as you type. Clearing the filter restores the previous tree expansion.
+- Use the eye beside a context to grey it out and hide its relations. Its contents stay in place and cannot be selected. Use the eye again to restore it, or **Show all** to restore every context.
 - Under **Map preferences**, set **Hidden contexts** to **Ghosts** (the default) or **Remove** to clear them from the map completely.
 - **Bundled Relations** share a path between the same two bounded contexts. Each relation retains its own direction and endpoints.
 - Every relation runs from the term that states it to the term it points at. An arrowhead marks the term pointed at, and chevrons along the path point the same way. Point at a relation or select it and dashes move along its path in that direction. A path shared by relations that run both ways has an arrowhead at each end.

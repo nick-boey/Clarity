@@ -75,8 +75,9 @@ for (const [name, dir] of [
         assert.equal(await page.locator(".context-heading.central").count(), site.model.contexts.length);
         assert.equal(await page.locator(".info-panel").isVisible(), false);
         const term = site.model.terms[0];
+        await page.keyboard.press("/");
         await page.locator(".explore-search").fill(term.name);
-        await page.locator(".search-hits button").first().click();
+        await page.locator(".context-tree").getByRole("link", { name: term.name, exact: true }).first().click();
         await page.locator(".explore-map .node.focus").waitFor();
         assert.equal(await page.locator(".info-body h1").first().textContent(), term.name);
         await page.locator('[data-tip="Review"]').click();
@@ -161,8 +162,9 @@ for (const [name, dir] of [
           await page.locator(".map-heading").first().waitFor();
           assert.equal(await page.locator(".info-panel").isVisible(), false);
 
+          await page.keyboard.press("/");
           await page.locator(".explore-search").fill("Misdirection Alert");
-          await page.locator(".search-hits button").first().click();
+          await page.locator(".context-tree").getByRole("link", { name: "Misdirection Alert", exact: true }).click();
           await page.locator(".node.focus").waitFor();
           assert.equal(await toPage.getAttribute("href"), "#/term/tracking/misdirection-alert");
           await page.locator(".info-body .definition a", { hasText: "Misdirected" }).first().click();
@@ -254,11 +256,57 @@ for (const [name, dir] of [
         }));
 
       const reviewHash = "#/explore?term=tracking/misdirection-alert&nav=terms";
+      test("navigation filters the expanded tree without changing its chosen depth", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/", ".map-heading");
+          const nav = page.locator(".explore-nav");
+          const tree = nav.locator(".context-tree");
+          assert.equal(await nav.getByRole("button", { name: "Quick switcher", exact: true }).count(), 0);
+          assert.equal(await nav.getByRole("heading", { name: "Bounded contexts", exact: true }).count(), 0);
+          assert.equal(await nav.getByRole("button", { name: "Fit entire model", exact: true }).count(), 0);
+          assert.ok(await nav.locator(".atlas-brand .view-switch a span").isHidden());
+          assert.ok(await nav.getByRole("heading", { name: "Cargo Shipping", exact: true }).isVisible());
+          assert.equal(await nav.locator(".history-step").count(), 0);
+
+          await pick(page, "Navigation depth", "terms");
+          await nav.getByRole("button", { name: "Expand all terms", exact: true }).click();
+          const expanded = await tree.locator('.tree-toggle[aria-expanded="true"]').count();
+          assert.ok(expanded > 1);
+          const field = nav.getByRole("textbox", { name: "Filter navigation" });
+          assert.ok(await field.isVisible());
+          await field.fill("Misdirection Alert");
+          assert.equal(await tree.locator(".tree-branch").count(), 1);
+          const tracking = tree.getByRole("button", { name: "Tracking", exact: true });
+          const expectations = tree.getByRole("button", { name: "Expectations", exact: true });
+          const alert = tree.getByRole("link", { name: "Misdirection Alert", exact: true });
+          for (const row of [tracking, expectations, alert]) {
+            assert.ok(await row.isVisible());
+            assert.equal(await row.getAttribute("data-tip"), null);
+            assert.equal(await row.getAttribute("title"), null);
+          }
+          await alert.click();
+          assert.equal(await page.locator(".info-heading .history-step").count(), 2);
+          assert.equal(await field.inputValue(), "Misdirection Alert");
+          assert.equal(await tree.locator(".tree-branch").count(), 1);
+          await field.fill("Nothing in this model");
+          assert.ok(await tree.getByRole("status").getByText("No matches").isVisible());
+          await field.press("Escape");
+          assert.equal(await field.inputValue(), "");
+          assert.equal(await tree.locator('.tree-toggle[aria-expanded="true"]').count(), expanded);
+          assert.ok(await nav.getByRole("button", { name: "Navigation depth: Terms", exact: true }).isVisible());
+          assert.equal(await page.locator(".info-body h1").textContent(), "Misdirection Alert");
+          await nav.getByRole("button", { name: "Collapse term list", exact: true }).click();
+          assert.equal(await tree.locator('.tree-toggle[aria-expanded="true"]').count(), 0);
+          await pick(page, "Navigation depth", "contexts");
+          assert.equal(await tree.locator(".nav-term").count(), 0);
+        }));
+
       test("WebGL stays registered with HTML plots and terms through a flight, interruption, zoom and pan", (context) =>
         withPage({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1.25 }, async (watched) => {
           const { page } = watched;
           await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "webgl"));
-          await watched.show(reviewHash, ".node.focus");
+          await watched.show(reviewHash + "&focus=0", ".node.focus");
           if (!(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))))
             return context.skip("WebGL 2 unavailable on this browser");
           await tipped(page, "Map preferences", { exact: true }).click();
@@ -474,6 +522,19 @@ for (const [name, dir] of [
             );
           }
           const initial = (await camera()).a;
+          const panned = await camera();
+          await page.keyboard.press("Shift+F");
+          const centred = await camera();
+          assert.equal(centred.a, initial);
+          assert.notDeepEqual([centred.e, centred.f], [panned.e, panned.f]);
+          await page.locator(".node.focus").evaluate((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            const left = document.querySelector(".explore-nav")!.getBoundingClientRect().right;
+            const right = document.querySelector(".inspector")!.getBoundingClientRect().left;
+            const bottom = document.querySelector(".map-tools")!.getBoundingClientRect().top;
+            if (Math.abs(x + width / 2 - (left + right) / 2) > 1 || Math.abs(y + height / 2 - bottom / 2) > 1)
+              throw new Error("The selected term is off centre");
+          });
           await page.keyboard.press("=");
           await page.waitForFunction(
             (start) => new DOMMatrix(getComputedStyle(document.querySelector(".model-world")!).transform).a > start,
@@ -506,6 +567,64 @@ for (const [name, dir] of [
           assert.equal(await page.locator(".explore-nav.folded").count(), 1);
           await page.keyboard.press("f");
           assert.equal(await tipped(page, "Focus").getAttribute("aria-pressed"), "true");
+        }));
+
+      test("Focus ghosts terms and Relations outside the Neighbourhood without moving the map", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term&focus=0", ".node.focus");
+          await pick(page, "Level of detail", "terms");
+          await page.waitForFunction(() => !document.querySelector(".context-heading.central"));
+          const selected = site.model.terms.find((term) => term.id === "tracking/misdirection-alert")!;
+          const neighbours = site.model.terms.filter(
+            (term) =>
+              selected.relations.some((relation) => relation.target === term.id) ||
+              term.relations.some((relation) => relation.target === selected.id),
+          );
+          const ids = [selected.id, ...neighbours.map((term) => term.id)].toSorted();
+          const world = page.locator(".model-world");
+          const transform = () => world.evaluate((node) => node.style.transform);
+          const start = await transform();
+          const count = await world.locator(".node").count();
+          const relations = await world.locator(".edge").count();
+          assert.ok(count > ids.length);
+          await page.keyboard.press("f");
+          await world.locator(".node.ghost").first().waitFor();
+          assert.deepEqual(
+            await world
+              .locator(".node:not(.ghost)")
+              .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-node") ?? "").toSorted()),
+            ids,
+          );
+          assert.equal(await world.locator(".node").count(), count);
+          assert.equal(await world.locator(".edge").count(), relations);
+          assert.equal(await world.locator(".edge:not(.direct, .ghost)").count(), 0);
+          assert.ok(await world.locator(".edge.direct:not(.ghost).selectable").count());
+          assert.equal(
+            await world.locator("a:has(.node.ghost), .edge.ghost.selectable, .edge.ghost[tabindex]").count(),
+            0,
+          );
+          for (const selector of [".node.ghost", ".edge.ghost", ".highway.ghost path"]) {
+            const style = await world
+              .locator(selector)
+              .first()
+              .evaluate((node) => {
+                const computed = getComputedStyle(node);
+                return {
+                  opacity: Number(computed.opacity),
+                  display: computed.display,
+                  pointerEvents: computed.pointerEvents,
+                };
+              });
+            assert.ok(style.opacity > 0 && style.opacity < 0.5 && style.display !== "none");
+            assert.equal(style.pointerEvents, "none");
+          }
+          assert.equal(await world.locator(".context-border").count(), site.model.contexts.length);
+          assert.equal(await transform(), start);
+          await page.keyboard.press("f");
+          await world.locator(".node.ghost").first().waitFor({ state: "detached" });
+          assert.equal(await world.locator(".edge.ghost").count(), 0);
+          assert.equal(await transform(), start);
         }));
 
       test("the quick switcher searches the model and settings and preserves keyboard navigation", () =>
@@ -592,7 +711,7 @@ for (const [name, dir] of [
       test("the terrain follows fixed plots and route arrows open connected terms", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
-          await watched.show(reviewHash, ".model-world svg.map-terrain");
+          await watched.show(reviewHash + "&focus=0", ".model-world svg.map-terrain");
           await page.locator(".node.focus").waitFor();
           assert.ok((await page.locator(".highway").count()) > 0);
           assert.notEqual(
@@ -605,7 +724,7 @@ for (const [name, dir] of [
               .first()
               .evaluate((e) => getComputedStyle(e).stroke),
           );
-          const arrow = page.getByRole("button", { name: "Show connections to Cargo in Booking" });
+          const arrow = page.getByRole("button", { name: "Show connections to Cargo in Booking", exact: true });
           await arrow.click();
           const destination = page.locator('.exit-menu [data-term="booking/cargo"]');
           assert.ok(await destination.isVisible());
@@ -619,7 +738,7 @@ for (const [name, dir] of [
           { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "dark" },
           async (watched) => {
             const { page } = watched;
-            await watched.show(reviewHash, ".node.focus");
+            await watched.show(reviewHash + "&focus=0", ".node.focus");
             const view = page.locator(".model-world");
             const original = await view.locator(".map-terrain").elementHandle();
             const plateau = await view.locator(".map-terrain").innerHTML();
@@ -997,7 +1116,7 @@ for (const [name, dir] of [
           await page.keyboard.press("h");
           await page.locator(".edge.chosen").waitFor({ state: "attached" });
           // Back and forward are with the rest of the navigation.
-          await tipped(page.locator(".explore-nav"), "Previous selection").click();
+          await tipped(page.locator(".info-heading"), "Previous selection").click();
           await page.locator(".relation-details").waitFor({ state: "detached" });
           assert.equal(await page.locator(".info-body h1").first().textContent(), "Misdirection Alert");
           const settled = await camera();

@@ -61,8 +61,9 @@ test("editing a glossary file changes the page that is open, without loading it 
 test("a live edit keeps the term reached from a proposal selected on the map", async () => {
   const { page } = watched;
   await watched.show("#/explore?term=tracking/misdirection-alert&why=Review+the+alert", ".node.focus");
+  await page.keyboard.press("/");
   await page.locator(".explore-search").fill("Dwell Time");
-  await page.locator(".search-hits button").first().click();
+  await page.locator(".context-tree").getByRole("link", { name: "Dwell Time", exact: true }).click();
   await page.locator('.node.focus[data-node="tracking/dwell-time"]').waitFor();
   const original = readFileSync(join(model.dir, TRACKING), "utf8");
   model.write({ [TRACKING]: original.replace(DWELL_TIME, "**Dwell Time**: Time alongside the quay.") });
