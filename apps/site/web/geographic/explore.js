@@ -19,6 +19,7 @@ import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
 import { animated, setAnimated, foldAnimation, traceEdge, flowEdge } from "./explore-motion.ts";
 import { installTips } from "./explore-tips.js";
+import { isTyping, mapDialogs } from "./explore-shortcuts.ts";
 const panes = {
   review: "Review",
   term: "Details",
@@ -137,7 +138,7 @@ export function exploreView(app, fromPage) {
     id: "explore-map",
     tabindex: 0,
     role: "region",
-    "aria-label": "Geographic Map View. Drag or scroll to pan. Pinch or Ctrl and scroll to zoom.",
+    "aria-label": "Geographic Map View. Use WASD to pan, minus and equals to zoom, or question mark for shortcuts.",
   });
   const nav = h("nav", {
     class: "island explore-nav",
@@ -244,13 +245,61 @@ export function exploreView(app, fromPage) {
   bar.append(timeline.strip, controls);
   const open = new Set(active ? [active] : []);
   const hidden = new Set();
+  const hiddenGroups = new Set();
+  const hiddenTerms = new Set();
+  const hiddenRelations = new Set();
+  let soloSelection;
+  const selectionScales = [];
+  const relationKey = ({ term, index }) => `${term}:${index}`;
+  function visibilitySelection() {
+    if (related) {
+      const relations = related.map(({ term, relation }) =>
+        relationKey({ term: term.id, index: term.relations.indexOf(relation) }),
+      );
+      const terms = new Set(related.flatMap(({ term, relation }) => [term.id, relation.target]));
+      const contexts = new Set(
+        related.flatMap(({ term, relation }) => [term.context, ix.termsById.get(relation.target)?.context]),
+      );
+      return { key: JSON.stringify(relations.toSorted()), relations, terms, contexts };
+    }
+    if (area?.group) return { key: groupKey(area.context, area.group), group: area.group, context: area.context };
+    if (area) return { key: area.context, context: area.context };
+    if (selected) return { key: selected.id, term: selected.id, group: selected.group, context: selected.context };
+    return undefined;
+  }
+  function contextHidden(context) {
+    if (soloSelection)
+      return soloSelection.contexts ? !soloSelection.contexts.has(context) : context !== soloSelection.context;
+    return hidden.has(context);
+  }
+  function groupHidden(context, name) {
+    if (!soloSelection) return hiddenGroups.has(groupKey(context, name));
+    return (
+      Boolean(soloSelection.term || soloSelection.group) &&
+      (soloSelection.context !== context || (soloSelection.group ?? "") !== name)
+    );
+  }
   const workspace = {
     graphics,
     get animation() {
       return animation.value;
     },
     open,
-    hidden,
+    contextHidden,
+    groupHidden,
+    termHidden(id) {
+      if (soloSelection?.terms) return !soloSelection.terms.has(id);
+      if (soloSelection) return !!soloSelection.term && soloSelection.term !== id;
+      return hiddenTerms.has(id);
+    },
+    get soloingRelations() {
+      return !!soloSelection?.relations;
+    },
+    relationHidden: (edge) => {
+      const key = edge.relation && relationKey(edge.relation);
+      if (soloSelection?.relations) return !soloSelection.relations.includes(key);
+      return !soloSelection && hiddenRelations.has(key);
+    },
     get ghosts() {
       return hiddenStyle.value === "ghosts";
     },
@@ -363,6 +412,7 @@ export function exploreView(app, fromPage) {
     redrawFolds();
   }
   const mapSwitch = viewSwitch("map");
+  const quickSwitch = tool("search", "Quick switcher", () => dialogs.showSwitcher());
   const search = h("input", {
     type: "search",
     placeholder: "Find a term",
@@ -390,6 +440,7 @@ export function exploreView(app, fromPage) {
       { class: "atlas-brand" },
       h("span", { class: "atlas-logo" }, icon("logo")),
       h("h1", {}, model.name),
+      quickSwitch,
       collapseNav,
     ),
     mapSwitch.control,
@@ -474,12 +525,12 @@ export function exploreView(app, fromPage) {
       {
         class: "restore-contexts",
         onclick: showAll,
-        hidden: !hidden.size,
+        hidden: !hidden.size && !hiddenGroups.size && !hiddenTerms.size && !hiddenRelations.size && !soloSelection,
       },
       "Show all",
     );
     const fitModel = tool("fit", "Fit entire model", () => {
-      hidden.clear();
+      clearVisibility();
       updateVisibility();
       if (automatic()) {
         open.clear();
@@ -501,7 +552,7 @@ export function exploreView(app, fromPage) {
     );
     const changed = changesByTerm(app);
     for (const c of model.contexts) {
-      const shown = !hidden.has(c.id),
+      const shown = !contextHidden(c.id),
         expanded = shown && levels.hasChildren(c) && expandedNav.has(c.id);
       const toggle = tool(
         "next",
@@ -518,6 +569,7 @@ export function exploreView(app, fromPage) {
       toggle.hidden = !levels.hasChildren(c);
       toggle.disabled = !shown;
       const eye = tool(shown ? "eye" : "hidden", (shown ? "Hide " : "Show ") + c.name + " on map", () => {
+        soloSelection = undefined;
         if (shown) hidden.add(c.id);
         else hidden.delete(c.id);
         updateVisibility();
@@ -525,9 +577,15 @@ export function exploreView(app, fromPage) {
         tree.querySelector('[data-layer="' + CSS.escape(c.id) + '"] .eye-toggle')?.focus({ preventScroll: true });
       });
       eye.classList.add("eye-toggle");
-      const soloed = shown && hidden.size === model.contexts.length - 1;
+      const soloed = soloSelection ? soloSelection.key === c.id : shown && hidden.size === model.contexts.length - 1;
       const solo = tool("solo", soloed ? "Exit solo" : "Solo " + c.name, () => {
+        if (soloSelection?.key === c.id) {
+          soloSelection = undefined;
+          redraw("keep");
+          return;
+        }
         if (soloed) return showAll();
+        soloSelection = undefined;
         hidden.clear();
         for (const other of model.contexts) if (other !== c) hidden.add(other.id);
         updateVisibility();
@@ -588,10 +646,44 @@ export function exploreView(app, fromPage) {
     }
     drawInfo();
   }
-  function showAll() {
+  function clearVisibility() {
     hidden.clear();
+    hiddenGroups.clear();
+    hiddenTerms.clear();
+    hiddenRelations.clear();
+    soloSelection = undefined;
+  }
+  function showAll() {
+    clearVisibility();
     updateVisibility();
     redraw("all");
+  }
+  function toggleSelectionVisibility() {
+    const selection = visibilitySelection();
+    if (!selection) return;
+    const keys = selection.relations ?? [selection.key];
+    const set = selection.relations
+      ? hiddenRelations
+      : selection.term
+        ? hiddenTerms
+        : selection.group
+          ? hiddenGroups
+          : hidden;
+    const show = keys.every((key) => set.has(key));
+    soloSelection = undefined;
+    for (const key of keys)
+      if (show) set.delete(key);
+      else set.add(key);
+    root.dispatchEvent(new Event("dismisspreview"));
+    drawInfo();
+    redraw("keep");
+  }
+  function soloSelected() {
+    const selection = visibilitySelection();
+    if (!selection && !soloSelection) return;
+    soloSelection = soloSelection?.key === selection?.key ? undefined : selection;
+    root.dispatchEvent(new Event("dismisspreview"));
+    redraw("keep");
   }
   function visit(context, sub) {
     inspect(
@@ -611,6 +703,7 @@ export function exploreView(app, fromPage) {
       })
       .filter(Boolean);
     if (!relations.length) return;
+    selectionScales.length = 0;
     mobile.close();
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
     const same = (a, b) => a.term === b.term && a.relation === b.relation;
@@ -631,6 +724,9 @@ export function exploreView(app, fromPage) {
   function inspect(next, fit, record = true) {
     if (hidden.has(next.context) || !ix.contextsById.has(next.context)) return;
     related = undefined;
+    selectionScales.length = 0;
+    if (soloSelection && soloSelection.key !== (next.group ? groupKey(next.context, next.group) : next.context))
+      soloSelection = undefined;
     mobile.close();
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
     if (record && (next.context !== area?.context || next.group !== area?.group)) {
@@ -708,7 +804,7 @@ export function exploreView(app, fromPage) {
     map.classList.toggle("show-changes", diff);
     map.classList.toggle(
       "focused",
-      focused && !group && active === selected?.context && !!map.querySelector(".node.focus"),
+      focused && !group && active === selected?.context && !!map.querySelector(".node.focus:not(.ghost)"),
     );
     root.dataset.level = workspace.level;
     for (const box of map.querySelectorAll(".model-context")) {
@@ -765,7 +861,7 @@ export function exploreView(app, fromPage) {
       h("span", { class: "key-proposed" }, "Proposed"),
       h("span", {}, "Deprecated"),
     );
-    detailText.hidden = !detail || !selected || !open.has(selected.context) || hidden.has(selected.context);
+    detailText.hidden = !detail || !selected || !map.querySelector(".node.focus:not(.ghost)");
     if (!detailText.hidden)
       detailText.replaceChildren(
         h("strong", {}, selected.name),
@@ -782,13 +878,15 @@ export function exploreView(app, fromPage) {
   function redraw(destination) {
     if (destination !== "keep") manualScale = undefined;
     camera.aim(destination);
-    noLayers.hidden = hidden.size !== model.contexts.length;
+    noLayers.hidden = !model.contexts.every((context) => contextHidden(context.id));
     drawNav();
     renderMap(currentTerm());
   }
   function choose(term, reviewing = false, record = true) {
     if (hidden.has(term.context)) return;
     related = undefined;
+    selectionScales.length = 0;
+    if (soloSelection && soloSelection.key !== term.id) soloSelection = undefined;
     mobile.close();
     if (mobile.compact() && root.classList.contains("maximized")) mobile.restore();
     if (
@@ -1147,6 +1245,23 @@ export function exploreView(app, fromPage) {
     }
     choose(item.term, item.review, false);
   }
+  function frameSelection(step) {
+    if (related || !camera.ready() || root.classList.contains("maximized")) return;
+    const term = currentTerm();
+    const context = area?.context ?? term?.context;
+    const selectedGroup = area?.group ?? term?.group;
+    const frames = [
+      term && { term: term.id, group: selectedGroup },
+      selectedGroup && { group: selectedGroup },
+      { context },
+    ].filter(Boolean);
+    const next = selectionScales.length + step;
+    if (next < 0 || next >= frames.length) return;
+    const scale = camera.scale();
+    const returnScale = step < 0 ? selectionScales.pop() : undefined;
+    if (step > 0) selectionScales.push(scale);
+    camera.fit({ context, ...frames[next], selection: true, maxScale: scale / 1.32, scale: returnScale });
+  }
   function selectionParams() {
     const params = new URLSearchParams({
       ...(area
@@ -1195,23 +1310,24 @@ export function exploreView(app, fromPage) {
       field.select();
     }
   }
+  function togglePanel(id) {
+    if (pane === id && !info.hidden) {
+      info.querySelector('[data-tip="Hide panel"]')?.click();
+      return;
+    }
+    const closed = info.hidden;
+    info.hidden = false;
+    pane = id;
+    if (id === "review" && review?.term && !hidden.has(review.term.context)) choose(review.term, true);
+    else {
+      drawInfo();
+      if (closed) settle();
+    }
+  }
   function drawRail() {
     rail.replaceChildren(
       ...["review", "term", "history"].map((id) => {
-        const button = tool(id, panes[id], () => {
-          if (pane === id && !info.hidden) {
-            info.querySelector('[data-tip="Hide panel"]')?.click();
-            return;
-          }
-          const closed = info.hidden;
-          info.hidden = false;
-          pane = id;
-          if (id === "review" && review?.term && !hidden.has(review.term.context)) choose(review.term, true);
-          else {
-            drawInfo();
-            if (closed) settle();
-          }
-        });
+        const button = tool(id, panes[id], () => togglePanel(id));
         if (pane === id) button.classList.add("last-pane");
         if (pane === id && !info.hidden) button.append(panes[id]);
         pressed(button, pane === id && !info.hidden);
@@ -1364,6 +1480,8 @@ export function exploreView(app, fromPage) {
     checked: animated(),
     onchange: () => setAnimated(motionSetting.checked),
   });
+  const contextMap = h("a", { href: "#/overview" }, "Context Map");
+  const verbs = h("a", { href: "#/verbs" }, "Verbs");
   const settings = h(
     "div",
     {
@@ -1378,12 +1496,7 @@ export function exploreView(app, fromPage) {
     h("label", {}, "Animate movement and folds", motionSetting),
     h("label", {}, "Fold animation", animation),
     h("details", {}, h("summary", {}, "Graphics settings", icon("down")), graphics.setting, fpsSetting),
-    h(
-      "div",
-      { class: "settings-links" },
-      h("a", { href: "#/overview" }, "Context Map"),
-      h("a", { href: "#/verbs" }, "Verbs"),
-    ),
+    h("div", { class: "settings-links" }, contextMap, verbs),
   );
   root.append(settings);
   const help = h(
@@ -1420,7 +1533,7 @@ export function exploreView(app, fromPage) {
       {},
       "Hover over a timeline point to see what changed. Click to keep it open. Escape clears the selection and closes the panel.",
     ),
-    h("p", {}, "Use / to find a term. With the map focused, use the arrow keys, +, − or 0 to fit."),
+    h("button", { type: "button", onclick: () => dialogs.showHelp() }, "Keyboard shortcuts"),
   );
   root.append(help);
   root.addEventListener("pointerdown", (event) => {
@@ -1462,6 +1575,7 @@ export function exploreView(app, fromPage) {
     root.dispatchEvent(new Event("dismisspreview"));
     root.querySelector('[data-tip="Term timeline"]')?.setAttribute("aria-expanded", "false");
     selected = area = active = group = related = undefined;
+    selectionScales.length = 0;
     trail.length = 0;
     cursor = -1;
     pane = "term";
@@ -1487,6 +1601,133 @@ export function exploreView(app, fromPage) {
     },
     levels.reveal,
   );
+  const toggleNavigation = () => (mobile.compact() ? mobile.toggleNavigation() : collapseNav.click());
+  const toggleHiddenStyle = () => hiddenStyle.choose(hiddenStyle.value === "ghosts" ? "remove" : "ghosts");
+  const zoomIn = () => camera.zoomBy(1.06);
+  const zoomOut = () => camera.zoomBy(1 / 1.06);
+  const showPage = () => mapSwitch.link.click();
+  const dialogs = mapDialogs(root, () => {
+    const setting = (name, input) => ({
+      name,
+      detail: "Setting · " + (input.checked ? "On" : "Off"),
+      run: () => input.click(),
+    });
+    const selectChoices = (label, select) =>
+      Array.from(select.options, (option) => ({
+        name: label + " — " + option.text,
+        detail: option.selected ? "Setting · Current" : "Setting",
+        run: () => {
+          select.value = option.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+      }));
+    const action = (name, run) => ({ name, detail: "Map control", run });
+    const toggle = (button) => ({
+      name: button.dataset.tip,
+      detail: "Setting · " + (button.getAttribute("aria-pressed") === "true" ? "On" : "Off"),
+      run: () => button.click(),
+    });
+    return [
+      ...[mode, edges, labels, hiddenStyle].flatMap((control) => control.choices()),
+      ...levels.choices(),
+      ...timeline.choices(),
+      setting("Show minimap when zoomed in", miniSetting),
+      setting("Show context borders", borderSetting),
+      setting("Bundled Relations", bundleSetting),
+      setting("Animate movement and folds", motionSetting),
+      ...selectChoices("Fold animation", animation),
+      ...selectChoices("Map graphics", graphics.setting.querySelector("select")),
+      setting("Show FPS counter", fpsSetting.querySelector("input")),
+      toggle(focusMode),
+      toggle(changes),
+      action("Zoom in", zoomIn),
+      action("Zoom out", zoomOut),
+      action("Reset zoom to 100%", () => percent.click()),
+      action("Fit visible contexts", () => fit.click()),
+      action("Reset folds", () => resetLevel.click()),
+      action("Show all", showAll),
+      action("Show or hide selection", toggleSelectionVisibility),
+      action("Solo selection or exit solo", soloSelected),
+      action("Toggle navigation", toggleNavigation),
+      action("Toggle Details", () => togglePanel("term")),
+      action("Toggle History", () => togglePanel("history")),
+      action("Toggle Review", () => togglePanel("review")),
+      action("Timeline", () =>
+        mobile.compact() ? root.querySelector('[data-tip="Term timeline"]').click() : timeline.toggle.click(),
+      ),
+      action("Page View", showPage),
+      action("Context Map", () => contextMap.click()),
+      action("Verbs", () => verbs.click()),
+      action("Keyboard shortcuts", () => dialogs.showHelp()),
+      ...model.contexts.flatMap((context) => {
+        const select = (name) => {
+          hidden.delete(context.id);
+          if (name) hiddenGroups.delete(groupKey(context.id, name));
+          visit(context.id, name);
+        };
+        return [
+          { name: context.name, detail: "Bounded context", keywords: context.id, run: () => select() },
+          ...context.groups.map((name) => ({ name, detail: "Group · " + context.name, run: () => select(name) })),
+        ];
+      }),
+      ...model.terms.map((term) => ({
+        name: term.name,
+        detail: ["Term", contextName(term.context), term.group].filter(Boolean).join(" · "),
+        keywords: [term.kind, term.status, ...term.avoid, ...term.renamedFrom.map(({ name }) => name)].join(" "),
+        run: () => {
+          hidden.delete(term.context);
+          hiddenTerms.delete(term.id);
+          if (term.group) hiddenGroups.delete(groupKey(term.context, term.group));
+          choose(term);
+        },
+      })),
+    ];
+  });
+  const pan = { w: [0, 32], a: [32, 0], s: [0, -32], d: [-32, 0] };
+  const arrows = { ArrowUp: pan.w, ArrowLeft: pan.a, ArrowDown: pan.s, ArrowRight: pan.d };
+  const commands = {
+    "[": () => frameSelection(1),
+    "]": () => frameSelection(-1),
+    "=": zoomIn,
+    "+": zoomIn,
+    "-": zoomOut,
+    d: () => togglePanel("term"),
+    s: soloSelected,
+    h: toggleSelectionVisibility,
+    n: toggleNavigation,
+    g: toggleHiddenStyle,
+    f: () => focusMode.click(),
+    p: showPage,
+    "?": () => dialogs.showHelp(),
+  };
+  root.addEventListener("mapshortcut", ({ detail: event }) => {
+    const { target, shiftKey, metaKey, ctrlKey, altKey, repeat } = event;
+    if (altKey || (metaKey && ctrlKey)) return;
+    const key = event.key.toLowerCase();
+    let action;
+    let repeats = false;
+    if (metaKey || ctrlKey) {
+      if (shiftKey) return;
+      if (key === "k") action = () => dialogs.showSwitcher();
+      else if (!isTyping(target) && (key === "[" || key === "]")) action = () => navigate(key === "[" ? -1 : 1);
+    } else if (!isTyping(target)) {
+      const canvas = target === map;
+      const distance =
+        !shiftKey && (key === "w" || key === "a" || canvas) ? (pan[key] ?? (canvas && arrows[event.key])) : null;
+      if (distance) {
+        action = () => camera.pan(...distance);
+        repeats = true;
+      } else if (shiftKey && key === "h") action = () => togglePanel("history");
+      else if (canvas && key === "0" && !shiftKey) action = () => camera.fit("all");
+      else if (!shiftKey || ["?", "+", "d", "s"].includes(key)) {
+        action = Object.hasOwn(commands, key) ? commands[key] : undefined;
+        repeats = ["-", "=", "+"].includes(key);
+      }
+    }
+    if (!action) return;
+    event.preventDefault();
+    if (!repeat || repeats) action();
+  });
   const grip = h("div", {
     class: "resize-grip",
     role: "separator",

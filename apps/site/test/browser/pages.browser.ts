@@ -298,7 +298,7 @@ for (const [name, dir] of [
               if (gl.getError() !== gl.NO_ERROR) throw Error("WebGL drawing failed");
             }
             sample();
-            panel.dispatchEvent(new KeyboardEvent("keydown", { key: "0" }));
+            panel.dispatchEvent(new KeyboardEvent("keydown", { key: "0", bubbles: true }));
             const [flight] = world.getAnimations();
             for (const t of [0, 0.2, 0.65, 0.98, 0.4]) {
               flight.currentTime = t * Number(flight.effect!.getTiming().duration);
@@ -397,6 +397,146 @@ for (const [name, dir] of [
           assert.ok(await page.locator("svg.map-terrain").isVisible());
           assert.ok(await page.locator(".node.focus").isVisible());
           assert.equal(await page.locator(".map-surface").count(), 0);
+        }));
+
+      test("map shortcuts pan, zoom and frame the selection without changing it", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          const world = page.locator(".model-world");
+          const camera = () => world.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).toJSON());
+          const map = page.locator(".explore-map");
+          await map.focus();
+          for (const [key, axis, direction] of [
+            ["w", "f", 1],
+            ["a", "e", 1],
+            ["s", "f", -1],
+            ["d", "e", -1],
+          ] as const) {
+            const position = (await camera())[axis];
+            await page.keyboard.press(key);
+            await page.waitForFunction(
+              ([property, start, sign]) => {
+                const drawing = document.querySelector(".model-world")!;
+                return (new DOMMatrix(getComputedStyle(drawing).transform)[property] - start) * sign > 0;
+              },
+              [axis, position, direction] as const,
+            );
+          }
+          const initial = (await camera()).a;
+          await page.keyboard.press("=");
+          await page.waitForFunction(
+            (start) => new DOMMatrix(getComputedStyle(document.querySelector(".model-world")!).transform).a > start,
+            initial,
+          );
+          const zoomed = (await camera()).a;
+          await page.keyboard.press("-");
+          await page.waitForFunction(
+            (start) => new DOMMatrix(getComputedStyle(document.querySelector(".model-world")!).transform).a < start,
+            zoomed,
+          );
+          await page.keyboard.press("[");
+          const groupScale = (await camera()).a;
+          await page.keyboard.press("[");
+          const contextScale = (await camera()).a;
+          assert.ok(contextScale < groupScale && groupScale < zoomed);
+          await page.keyboard.press("[");
+          assert.equal((await camera()).a, contextScale);
+          await page.keyboard.press("]");
+          assert.equal((await camera()).a, groupScale);
+          await page.keyboard.press("]");
+          assert.equal(await page.locator(".info-body h1").textContent(), "Misdirection Alert");
+          await page.keyboard.press("Shift+D");
+          assert.equal(await page.locator(".info-panel").isVisible(), false);
+          await page.keyboard.press("Shift+H");
+          assert.equal(await page.locator(".inspector").getAttribute("data-pane"), "history");
+          await page.keyboard.press("Shift+H");
+          assert.equal(await page.locator(".info-panel").isVisible(), false);
+          await page.keyboard.press("n");
+          assert.equal(await page.locator(".explore-nav.folded").count(), 1);
+          await page.keyboard.press("f");
+          assert.equal(await tipped(page, "Focus").getAttribute("aria-pressed"), "true");
+        }));
+
+      test("the quick switcher searches the model and settings and preserves keyboard navigation", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show(reviewHash + "&panel=term", ".node.focus");
+          await page.keyboard.press("?");
+          const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+          assert.ok(await help.isVisible());
+          await page.keyboard.press("Escape");
+          assert.equal(await help.isVisible(), false);
+          assert.equal(await page.locator(".node.focus").count(), 1);
+
+          const search = page.getByRole("combobox", { name: /Search map settings/ });
+          const find = async (query: string) => {
+            await page.keyboard.press("Control+k");
+            assert.ok(await search.evaluate((input) => input === document.activeElement));
+            await search.fill(query);
+          };
+          await find("bundled relations");
+          const bundled = page.getByRole("checkbox", { name: "Bundled Relations", includeHidden: true });
+          assert.ok(await bundled.isChecked());
+          await search.press("Enter");
+          assert.equal(await bundled.isChecked(), false);
+
+          await find("fold animation zoom");
+          await search.press("Enter");
+          assert.equal(await page.getByLabel("Fold animation").inputValue(), "zoom");
+          await find("map graphics svg");
+          await search.press("Enter");
+          assert.equal(await page.getByLabel("Map graphics").inputValue(), "svg");
+
+          await find("tracking");
+          await search.press("ArrowDown");
+          assert.notEqual(await search.getAttribute("aria-activedescendant"), "map-choice-0");
+          await search.press("Escape");
+          assert.equal(await search.isVisible(), false);
+          assert.equal(await page.locator(".info-body h1").textContent(), "Misdirection Alert");
+
+          await find("Transport Status");
+          await page.getByRole("option", { name: /^Transport Status Group/ }).click();
+          assert.equal(await page.locator(".info-body h1").textContent(), "Transport Status");
+          const scale = () =>
+            page.locator(".model-world").evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).a);
+          const groupScale = await scale();
+          await page.keyboard.press("]");
+          assert.equal(await scale(), groupScale);
+          await page.keyboard.press("[");
+          assert.ok((await scale()) < groupScale);
+          await page.keyboard.press("]");
+          assert.equal(await scale(), groupScale);
+          await page.keyboard.press("Control+[");
+          assert.equal(await page.locator(".info-body h1").textContent(), "Misdirection Alert");
+          await page.keyboard.press("Meta+]");
+          assert.equal(await page.locator(".info-body h1").textContent(), "Transport Status");
+          await page.keyboard.press("p");
+          await page.locator(".view.context").waitFor();
+          assert.equal(new URL(page.url()).hash, "#/context/tracking?at=at-transport-status");
+          await page.keyboard.press("p");
+          await page.locator(".info-body .group-title").waitFor();
+
+          await find("Misdirection Alert");
+          await search.press("Enter");
+          await page.locator(".node.focus").waitFor();
+          await page.keyboard.press("h");
+          await page.locator(".node.focus.ghost").waitFor({ state: "attached" });
+          await page.keyboard.press("g");
+          await page.locator(".node.focus").waitFor({ state: "detached" });
+          await page.keyboard.press("h");
+          await page.locator(".node.focus").waitFor();
+          await page.keyboard.press("s");
+          await page.waitForFunction(() => document.querySelectorAll(".node").length === 1);
+          await page.keyboard.press("s");
+          await page.waitForFunction(() => document.querySelectorAll(".node").length > 1);
+
+          await find("Tracking");
+          await search.press("Enter");
+          assert.equal(await page.locator(".info-body .context-title").textContent(), "Tracking");
+          const contextScale = await scale();
+          await page.keyboard.press("[");
+          assert.equal(await scale(), contextScale);
         }));
 
       test("the terrain follows fixed plots and route arrows open connected terms", () =>
@@ -799,6 +939,13 @@ for (const [name, dir] of [
           assert.equal(await page.locator(".edge.chosen").count(), 1);
           assert.match(await page.locator(".relation-details").innerText(), /Misdirection Alert/);
           assert.equal(await camera(), position, "Selecting a Relation leaves the map where it is");
+          await page.keyboard.press("[");
+          assert.equal(await camera(), position, "A Relation has no level to frame");
+          await page.keyboard.press("h");
+          await page.locator(".edge.chosen").waitFor({ state: "detached" });
+          assert.ok(await page.locator(".relation-details").isVisible());
+          await page.keyboard.press("h");
+          await page.locator(".edge.chosen").waitFor({ state: "attached" });
           // Back and forward are with the rest of the navigation.
           await tipped(page.locator(".explore-nav"), "Previous selection").click();
           await page.locator(".relation-details").waitFor({ state: "detached" });
