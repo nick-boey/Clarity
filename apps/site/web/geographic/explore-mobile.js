@@ -1,6 +1,6 @@
 // Compact map controls reuse the desktop navigation, inspector and timeline.
 import { h } from "../dom.ts";
-import { icon, tool } from "./explore-icons.js";
+import { tool } from "./explore-icons.js";
 export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, reveal) {
   const map = root.querySelector(".explore-map");
   const nav = root.querySelector(".explore-nav");
@@ -8,14 +8,10 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   const inspector = info.parentElement;
   const controls = root.querySelector(".map-tools");
   const settings = root.querySelector(".atlas-settings");
-  const input = nav.querySelector("input");
   const name = h("span");
-  const browse = tool("logo", "Browse model", () => open("browse"));
-  browse.append(name, icon("down"));
-  const search = tool("search", "Search terms", () => {
-    open("browse");
-    input.focus();
-  });
+  const browse = tool("down", "Browse model", () => open("browse"));
+  browse.prepend(name);
+  const search = tool("filter", "Filter navigation", () => root.dispatchEvent(new Event("findterm")));
   const clock = tool("history", "Term timeline", () => {
     if (timeline.getAttribute("aria-expanded") === "false") timeline.click();
     const visible = root.classList.toggle("show-time");
@@ -73,13 +69,8 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
       close();
     }
   });
-  root.addEventListener("findterm", () => open("browse"));
   nav.addEventListener("click", (e) => {
-    if (
-      e.target instanceof Element &&
-      e.target.closest(".tree-name,.group-name,.nav-term,.search-hits button,.solo,[data-tip='Fit entire model']")
-    )
-      close();
+    if (e.target instanceof Element && e.target.closest(".tree-name,.group-name,.nav-term,.solo")) close();
   });
   controls.addEventListener("click", (e) => {
     if (e.target instanceof Element && e.target.closest("[data-tip='Fit visible contexts'],[data-tip='Reset folds']"))
@@ -159,6 +150,9 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   return {
     compact,
     close,
+    openNavigation: () => {
+      if (root.dataset.drawer !== "browse") open("browse");
+    },
     toggleNavigation: () => (root.dataset.drawer === "browse" ? close() : open("browse")),
     expand,
     restore,

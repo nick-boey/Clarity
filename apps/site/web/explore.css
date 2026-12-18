@@ -110,7 +110,7 @@ main:has(.explore) {
 .map-terrain .contour.high {
   stroke: light-dark(#38533f21, #c3dac61f);
 }
-.explore-map .graph:not(.has-hot):has(.focus) .edge:not(.direct, .near) {
+.explore-map .graph:not(.has-hot):has(.focus) .edge:not(.direct, .near, .ghost) {
   opacity: 0.79;
 }
 .explore-map .node:is(.adjacent, .linked) rect {
@@ -173,7 +173,6 @@ main:has(.explore) {
   padding: 0;
 }
 .explore .atlas-tool,
-.atlas-logo,
 .locate-selected {
   display: inline-flex;
   align-items: center;
@@ -194,7 +193,6 @@ main:has(.explore) {
 .explore .atlas-tool:hover,
 .explore .tree-row:hover,
 .explore .subgroups button:hover,
-.explore .search-hits button:hover,
 .explore .queue-select:hover {
   background-color: var(--sunken);
 }
@@ -209,82 +207,99 @@ main:has(.explore) {
 }
 /* Navigation */
 .explore-nav {
+  --nav-tool-size: 34px;
+  --tree-action-size: 27px;
   position: absolute;
   top: var(--inset);
   left: var(--inset);
-  width: clamp(242px, 16vw, 270px);
+  width: clamp(260px, 18vw, 280px);
   display: flex;
   flex-direction: column;
+  gap: 6px;
   max-height: calc(100% - 110px);
   padding: 12px;
 }
 .atlas-brand,
+.nav-tools,
 .find-box,
 .info-heading,
-.tree-title,
-.category-picker,
-.search-hits button {
+.category-picker {
   display: flex;
   align-items: center;
 }
 .atlas-brand {
-  gap: 10px;
-  padding: 3px 0 0 3px;
+  gap: 6px;
 }
-.atlas-brand h1 {
+.atlas-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   font-size: 16px;
   margin: 0;
-  flex: 1;
+  min-width: 0;
 }
-.atlas-logo {
-  width: 32px;
-  height: 32px;
-  background: light-dark(#285541, #385e4c);
-  color: #fffdf0;
+.atlas-title span {
+  grid-area: 1 / 1;
+  padding-block: 0.17em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.atlas-logo svg {
-  width: 21px;
-  height: 21px;
+.atlas-title span:first-child {
+  mask-image: linear-gradient(to left, #000, transparent 54%);
+}
+.atlas-title span:nth-child(2) {
+  filter: blur(0.037em);
+  mask-image: linear-gradient(to left, transparent, #000 50%, transparent);
+}
+.atlas-title span:last-child {
+  filter: blur(0.097em);
+  mask-image: linear-gradient(to left, transparent 37%, #000 94%);
+}
+.atlas-brand .view-switch {
+  margin-inline-start: auto;
+  flex: none;
+}
+@media (forced-colors: active) {
+  .atlas-title span:first-child {
+    mask-image: none;
+  }
+  .atlas-title span[aria-hidden] {
+    display: none;
+  }
 }
 .explore-nav.folded {
   width: auto;
   padding: 6px;
 }
-.folded .atlas-brand {
-  padding: 0;
-}
-.folded :is(.nav-steps, .context-tree, .atlas-logo, h1) {
+.folded :is(.nav-tools, .context-tree, .atlas-brand .view-switch, .atlas-title) {
   display: none;
 }
-.nav-steps {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  margin: 16px 2px 18px 0;
-}
-.explore .nav-steps .history-step {
-  min-width: 28px;
-  height: 34px;
+.explore-nav .nav-tools .atlas-tool {
+  min-width: var(--nav-tool-size);
+  height: var(--nav-tool-size);
   flex: none;
 }
 .explore .history-step:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.nav-steps .find-box {
-  flex: 1;
-  min-width: 0;
-  margin: 0 0 0 4px;
+.nav-tools {
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.nav-tools .list-disclosure:disabled {
+  opacity: 0.35;
 }
 .find-box {
-  gap: 8px;
-  margin: 16px 2px 18px;
+  gap: 4px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  height: 38px;
-  flex: none;
+  min-height: var(--nav-tool-size);
+  min-width: 0;
+  flex: 1;
   background: var(--bg);
-  padding: 0 9px;
+  padding: 0 2px 0 7px;
   color: var(--ink-3);
 }
 .find-box:focus-within {
@@ -299,32 +314,26 @@ main:has(.explore) {
   font: inherit;
   color: var(--ink);
 }
-.find-box kbd {
-  font-size: 12px;
-  line-height: 18px;
-  min-width: 18px;
-  text-align: center;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel);
+.find-box > .atlas-icon {
+  width: 15px;
+}
+.explore .nav-tools .find-box .atlas-tool {
+  min-width: 24px;
+  height: calc(var(--nav-tool-size) - 2px);
+}
+.find-box button .atlas-icon {
+  width: 14px;
 }
 .context-tree {
   overflow: auto;
   min-height: 0;
   padding: 0 1px;
 }
-.tree-title {
-  padding: 0 6px;
-  margin-bottom: 7px;
-  justify-content: space-between;
-}
-.tree-title h2 {
-  margin: 0;
-  font-size: 13px;
+.filter-empty {
+  margin: 8px;
   color: var(--ink-3);
-  font-weight: 600;
+  font-size: 13px;
 }
-.explore .restore-contexts,
 .explore .no-layers button {
   font-size: 13px;
   color: var(--accent);
@@ -332,20 +341,34 @@ main:has(.explore) {
 }
 .tree-row {
   display: grid;
-  grid-template-columns: 28px 1fr 34px;
-  min-height: 38px;
+  grid-template-columns: 23px minmax(0, 1fr) repeat(2, var(--tree-action-size));
+  min-height: var(--nav-tool-size);
   align-items: center;
   border-radius: 8px;
   margin-bottom: 2px;
 }
 .explore .tree-name {
   grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding-inline: 4px;
   text-align: left;
   font-weight: 600;
   align-self: stretch;
 }
-.tree-row .tree-toggle {
-  min-width: 25px;
+.tree-label,
+.explore-nav :is(.group-name, .nav-term) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-label {
+  min-width: 0;
+}
+.tree-row .solo {
+  grid-column: 3;
 }
 .tree-toggle svg {
   width: 15px;
@@ -376,8 +399,7 @@ main:has(.explore) {
   border-left: 1px solid var(--line);
   padding-left: 9px;
 }
-.explore .subgroups button,
-.explore .search-hits button {
+.explore .subgroups button {
   width: 100%;
   padding: 6px 9px;
   border-radius: 6px;
@@ -385,12 +407,6 @@ main:has(.explore) {
   font-size: 13px;
   color: var(--ink-2);
 }
-.explore .search-hits button {
-  font-size: 14px;
-  justify-content: space-between;
-  gap: 10px;
-}
-.search-hits small,
 .queue-select small {
   color: var(--ink-3);
   font-size: 12px;
@@ -436,13 +452,17 @@ main:has(.explore) {
   overflow: hidden;
 }
 .info-heading {
-  display: flex;
   justify-content: flex-end;
   padding: 12px 10px;
   border-bottom: 1px solid var(--line);
 }
 .info-heading h2 {
   display: none;
+}
+.panel-controls {
+  display: flex;
+  align-items: center;
+  margin-inline-start: 5px;
 }
 .info-body {
   overflow: auto;
@@ -977,25 +997,13 @@ main:has(.explore) {
   stroke-width: 2.5;
   filter: drop-shadow(0 2px 4px rgba(92, 48, 23, 0.12));
 }
-.explore-map.focused .graph:not(.has-hot) .node:not(.adjacent, .focus, .linked) {
-  opacity: 0.35;
-}
-.explore-map.focused .graph:not(.has-hot) .node.linked {
-  opacity: 0.7;
-}
-.explore-map.focused .graph:not(.has-hot) :is(.edge, .edge-label):not(.near, .direct) {
-  opacity: 0.31;
-}
-.explore-map.focused .graph:not(.has-hot) .near:not(.direct) {
-  opacity: 0.94;
-}
 .explore-map[data-labels="hover"] .graph .edge-label:not(:hover, .hot) {
   opacity: 0 !important;
 }
-.explore-map.show-changes .graph:not(.has-hot) .node:not(.changed, .focus, .adjacent) {
+.explore-map.show-changes .graph:not(.has-hot) .node:not(.changed, .focus, .adjacent, .ghost) {
   opacity: 0.42;
 }
-.explore-map.show-changes .graph:not(.has-hot) .node.changed {
+.explore-map.show-changes .graph:not(.has-hot) .node.changed:not(.ghost) {
   opacity: 1;
 }
 .explore-map .graph .node.changed[data-change="added"] rect {
@@ -1014,7 +1022,7 @@ main:has(.explore) {
   stroke: var(--accent);
   stroke-width: 3;
 }
-.explore-map.show-changes .graph:not(.has-hot) .edge:is(.edge-added, .edge-amended, .edge-proposed) {
+.explore-map.show-changes .graph:not(.has-hot) .edge:is(.edge-added, .edge-amended, .edge-proposed):not(.ghost) {
   opacity: 1;
 }
 .explore-map.show-changes .graph .edge-added path {
@@ -1064,22 +1072,11 @@ main:has(.explore) {
 .key-proposed {
   color: var(--proposal);
 }
-.explore .tree-row {
-  grid-template-columns: 23px 1fr 29px 29px;
-}
 .explore .tree-row .atlas-tool {
   min-width: 0;
 }
 .explore .tree-row .tree-name {
   font-size: 13.5px;
-}
-.explore .tree-title {
-  padding: 0 3px 0 7px;
-  margin-bottom: 4px;
-}
-.tree-title .atlas-tool {
-  height: 27px;
-  min-width: 27px;
 }
 .explore .solo svg {
   width: 16px;
@@ -1092,7 +1089,7 @@ main:has(.explore) {
 }
 .pending-dot {
   display: inline-block;
-  margin: 0 0 2px 7px;
+  flex: none;
   width: 6px;
   height: 6px;
 }
@@ -1349,34 +1346,18 @@ main:has(.explore) {
   .explore .map-tools i {
     margin: 0 3px;
   }
-
-  .explore .tree-row .tree-name {
-    font-size: 12.5px;
-  }
 }
 .explore .mini {
   z-index: 1;
 }
-.explore .tree-title .restore-contexts {
-  font-size: 12px;
-}
 .explore .tree-name {
   line-height: 1.25;
-}
-.explore .tree-row {
-  grid-template-columns: 22px 1fr 27px 27px;
 }
 .explore .inspect-actions {
   position: sticky;
   z-index: 1;
   top: -16px;
   background: var(--panel);
-}
-.explore .tree-name .pending-dot {
-  margin-left: 5px;
-}
-.explore .tree-title h2 {
-  white-space: nowrap;
 }
 .explore-map .graph .edge path {
   stroke-width: calc(2.05 * var(--path-unit));
@@ -1388,9 +1369,6 @@ main:has(.explore) {
   white-space: nowrap;
 }
 @media (max-width: 1420px) {
-  .explore .tree-row .tree-name {
-    font-size: 12px;
-  }
   .explore .inspect-actions {
     top: -12px;
   }
@@ -1445,12 +1423,6 @@ main:has(.explore) {
 }
 .explore-map.show-changes .graph .edge.edge-added .arrow {
   fill: var(--added);
-}
-.explore-map.focused .graph:not(.has-hot) .edge-label.near:not(.direct) {
-  opacity: 1;
-}
-.explore-map.focused .graph:not(.has-hot) .edge-label.near:not(.direct) text {
-  fill: var(--ink-3);
 }
 .explore .info-panel .proposal-body .handover {
   margin: 14px 0 0;
@@ -1822,101 +1794,14 @@ main:has(.explore) {
 }
 
 /* Index depth can change without zooming or hiding any part of the map. */
-.explore-nav .find-box {
-  margin-bottom: 12px;
-}
-.folded .nav-depth {
+.explore-nav .nav-depth .picker-value {
   display: none;
-}
-.nav-depth {
-  margin: 0 1px 12px;
-  flex: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  position: relative;
-  padding: 3px;
-  background: var(--sunken);
-  border-radius: 10px;
-  user-select: none;
-}
-.nav-depth::before {
-  position: absolute;
-  content: "";
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 3);
-  transform: translateX(calc(100% * var(--depth)));
-  background: var(--forest);
-  border-radius: 7px;
-}
-.nav-depth span {
-  position: relative;
-  text-align: center;
-  font-size: 12px;
-  line-height: 30px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.nav-depth .depth-selected {
-  color: var(--panel);
-}
-.nav-depth input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  appearance: none;
-}
-.nav-depth input::-webkit-slider-thumb {
-  appearance: none;
-  width: 33.333%;
-  height: 36px;
-}
-.nav-depth input::-moz-range-thumb {
-  width: 33.333%;
-  height: 36px;
-  border: none;
-}
-.nav-depth:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .nav-depth::before {
-    transition: transform 160ms ease-out;
-  }
-  .nav-depth span {
-    transition: color 160ms;
-  }
 }
 .explore .context-tree {
   overscroll-behavior: contain;
-  scroll-padding-top: 32px;
+  scroll-padding-top: var(--nav-tool-size);
   scrollbar-width: thin;
   scrollbar-color: var(--line-2) transparent;
-}
-.explore .tree-title {
-  position: sticky;
-  top: 0;
-  background: var(--panel);
-  z-index: 1;
-  gap: 2px;
-}
-.explore .tree-title h2 {
-  margin-right: auto;
-}
-.explore .tree-title .restore-contexts {
-  margin-right: 4px;
-}
-.explore .tree-title .list-disclosure svg {
-  width: 16px;
-}
-.explore .tree-row:has(.tree-toggle[hidden]) {
-  grid-template-columns: 9px 1fr 27px 27px;
 }
 .explore .with-terms {
   margin-left: 11px;
@@ -1941,10 +1826,10 @@ main:has(.explore) {
   transform: rotate(90deg);
 }
 .explore .group-row .group-name {
+  grid-column: 2;
   font-weight: 600;
   padding: 6px 4px;
   line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 .group-row small {
   font-variant-numeric: tabular-nums;
@@ -1955,8 +1840,8 @@ main:has(.explore) {
   padding-right: 9px;
 }
 .nav-terms {
-  margin: 1px 0 6px 10px;
-  padding-left: 9px;
+  margin: 1px 0 6px 22px;
+  padding-left: 6px;
   border-left: 1px solid var(--line);
 }
 .explore .nav-term {
@@ -1967,7 +1852,6 @@ main:has(.explore) {
   line-height: 1.35;
   padding: 6px 8px;
   border-radius: 6px;
-  overflow-wrap: anywhere;
 }
 .explore .nav-term:hover {
   background: var(--sunken);
@@ -1979,24 +1863,9 @@ main:has(.explore) {
   background: var(--accent-soft);
   box-shadow: inset 3px 0 var(--accent);
 }
-@media (max-width: 1420px) {
-  .nav-depth span {
-    font-size: 11.5px;
-  }
-  .explore .context-tree:has(.list-disclosure) .tree-title h2 {
-    font-size: 12px;
-  }
-}
-
-.context-tree:has(.list-disclosure) {
-  scroll-padding-top: 70px;
-}
-.explore .context-tree .tree-title {
-  z-index: 2;
-}
 .explore .tree-branch:has(.with-terms) .tree-row {
   position: sticky;
-  top: 27px;
+  top: 0;
   z-index: 1;
 }
 .explore .tree-branch:has(.with-terms) .tree-row:not(.selected, :hover) {
@@ -2071,21 +1940,10 @@ main:has(.explore) {
   white-space: nowrap;
   overflow: hidden;
 }
-.compact .phone-head button:first-child svg:first-child {
-  background: var(--forest);
-  color: var(--panel);
-  border-radius: 8px;
-  padding: 5px;
-  width: 30px;
-  height: 30px;
-}
 .compact .phone-head button:first-child svg:last-child {
   width: 15px;
 }
 @media (orientation: landscape) and (max-width: 620px) {
-  .compact .phone-head button:first-child svg:first-child {
-    display: none;
-  }
   .compact .phone-head .atlas-tool:first-child {
     gap: 3px;
     font-size: 14px;
@@ -2183,10 +2041,14 @@ main:has(.explore) {
   top: calc(17px + env(safe-area-inset-top));
   left: 6px;
 }
+.compact .panel-rail .pane-label {
+  display: none;
+}
 .compact .panel-rail .atlas-tool[aria-pressed="true"] {
-  padding: 0 11px;
+  padding-inline: 0;
 }
 .compact .panel-rail .atlas-tool {
+  min-width: 38px;
   font-size: 14px;
 }
 .compact .inspector:has(.info-panel[hidden]) .panel-rail {
@@ -2207,10 +2069,13 @@ main:has(.explore) {
   padding: 18px 9px 6px;
   align-items: center;
 }
-.compact .info-heading button:last-child svg {
+.compact .info-heading .atlas-tool {
+  min-width: 36px;
+}
+.compact .panel-controls button:last-child svg {
   display: none;
 }
-.compact .info-heading button:last-child::after {
+.compact .panel-controls button:last-child::after {
   content: "";
   width: 10px;
   height: 10px;
@@ -2344,14 +2209,15 @@ main:has(.explore) {
   z-index: 5;
 }
 .explore.compact[data-drawer="browse"] .explore-nav {
+  --nav-tool-size: 42px;
+  --tree-action-size: 42px;
   display: flex;
   z-index: 6;
   inset: var(--safe-top) auto var(--safe-bottom) 10px;
   width: min(400px, calc(100% - 20px));
   max-height: none;
 }
-.compact .atlas-brand .atlas-tool:not(.phone-only),
-.compact .find-box kbd {
+.compact .atlas-brand .atlas-tool:not(.phone-only) {
   display: none;
 }
 .compact .atlas-brand .phone-only {
@@ -2360,44 +2226,19 @@ main:has(.explore) {
 .compact .atlas-brand h1 {
   font-size: 17px;
 }
-.compact .find-box {
-  height: 44px;
-  margin-top: 10px;
-}
 .compact .find-box input {
   font-size: 16px;
 }
-.compact .nav-depth span {
-  line-height: 38px;
-  font-size: 14px;
-}
 .compact .tree-row {
-  grid-template-columns: 36px 1fr 44px 44px;
-  min-height: 44px;
-}
-.compact .tree-row:has(.tree-toggle[hidden]) {
-  grid-template-columns: 10px 1fr 44px 44px;
+  grid-template-columns: 34px minmax(0, 1fr) repeat(2, var(--tree-action-size));
 }
 .compact .tree-row .tree-name {
   font-size: 15px;
 }
-.compact .tree-title .atlas-tool {
-  min-width: 40px;
-  height: 40px;
-}
-.compact .tree-title .atlas-icon {
-  width: 18px;
-}
-.compact .tree-title .restore-contexts {
-  font-size: 13px;
-}
-.compact .tree-branch:has(.with-terms) .tree-row {
-  top: 40px;
-}
 .compact .group-row {
   grid-template-columns: 36px 1fr 34px;
 }
-.compact .context-tree :is(.group-name, .group-toggle, .nav-term, .search-hits button) {
+.compact .context-tree :is(.group-name, .group-toggle, .nav-term) {
   min-height: 42px;
   font-size: 15px;
 }
@@ -2408,7 +2249,7 @@ main:has(.explore) {
   width: 16px;
 }
 .compact .nav-terms {
-  margin-left: 17px;
+  margin-left: 34px;
 }
 .compact .with-terms {
   margin-left: 17px;
@@ -2658,22 +2499,6 @@ main:has(.explore) {
 }
 
 /* One inspector for a term, a group or a bounded context. */
-.explore .filter-count {
-  color: var(--ink-3);
-  font-size: 13px;
-  margin: 4px 8px 8px;
-}
-.explore .search-hits button {
-  display: grid;
-  justify-content: start;
-  gap: 3px;
-  padding: 10px;
-  width: 100%;
-  text-align: left;
-}
-.explore .search-hits button strong {
-  font-weight: 600;
-}
 .explore .area-details h1 {
   margin: 6px 0 2px;
   font-size: 26px;
@@ -2800,7 +2625,12 @@ main:has(.explore) {
   visibility: hidden;
 }
 .explore-map .model-context.ghost *,
-.explore-map .graph .node.ghost * {
+.explore-map .graph :is(.node, .edge, .edge-label).ghost * {
+  pointer-events: none;
+}
+.explore-map.focused
+  :is(.node.ghost, .edge.ghost, .edge-label.ghost, .highway.ghost path, .junction.ghost, .removed-list.ghost) {
+  opacity: 0.3;
   pointer-events: none;
 }
 
@@ -3020,14 +2850,13 @@ main:has(.explore) {
   font-size: 13px;
   color: var(--ink-3);
 }
-.explore-nav .view-switch {
-  margin: 12px 1px 0;
+.atlas-brand .view-switch > * {
+  min-width: calc(var(--nav-tool-size) - 7px);
+  min-height: calc(var(--nav-tool-size) - 6px);
+  padding: 0;
 }
-.explore-nav.folded .view-switch {
+.explore-nav .view-switch > * > span {
   display: none;
-}
-.explore-nav .nav-steps {
-  margin-top: 12px;
 }
 .explore .selection-heading .open-page {
   flex: none;
@@ -3037,9 +2866,6 @@ main:has(.explore) {
 }
 .explore .area-details .open-page {
   margin-top: 5px;
-}
-.explore.compact .view-switch > * {
-  min-height: 40px;
 }
 .explore .selection-top .open-page {
   margin: 0;

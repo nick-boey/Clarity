@@ -379,6 +379,16 @@ export function exploreMap(app, panel, state) {
       ? new Set(graph.edges.filter((edge) => !relationHidden(edge)).flatMap((edge) => [edge.from, edge.to]))
       : null;
     const nodeHidden = (id) => !relationEndpoints?.has(id) && termHidden(id);
+    const focusOnNeighbourhood =
+      state.focused &&
+      !!selected &&
+      open.has(selected.context) &&
+      !state.collapsed.has(groupKey(selected.context, selected.group)) &&
+      !contextHidden(selected.context) &&
+      !groupHidden(selected.context, selected.group ?? "") &&
+      !nodeHidden(focus);
+    const directRelation = (edge) => edge.from === focus || edge.to === focus;
+    const ghostRelation = (edge) => focusOnNeighbourhood && (!directRelation(edge) || !app.ix.termsById.has(edge.to));
     const edgeVisible = (edge) =>
       !relationHidden(edge) &&
       [edge.from, edge.to].every((id) => {
@@ -391,6 +401,7 @@ export function exploreMap(app, panel, state) {
     const near = new Set();
     const indirect = new Set();
     for (const e of edges) {
+      if (ghostRelation(e)) continue;
       if (e.from === focus) near.add(e.to);
       if (e.to === focus) near.add(e.from);
     }
@@ -527,14 +538,15 @@ export function exploreMap(app, panel, state) {
           y: g.y + 42,
         };
         for (const n of g.graph.nodes) {
-          const nodeGhost = ghost || groupGhost || nodeHidden(n.id);
-          if (nodeGhost && !state.ghosts) continue;
+          const hidden = ghost || groupGhost || nodeHidden(n.id);
+          if (hidden && !state.ghosts) continue;
+          const nodeGhost = hidden || (focusOnNeighbourhood && n.id !== focus && !near.has(n.id));
           const pos = {
             ...n,
             ...shift(n, start),
           };
           bounds.set(n.id, pos);
-          if (!nodeGhost) obstacles.push(pos);
+          if (!hidden) obstacles.push(pos);
           scene.nodes.push({
             ...pos,
             href: nodeGhost ? undefined : n.href,
@@ -568,7 +580,10 @@ export function exploreMap(app, panel, state) {
           box.append(
             h(
               "div",
-              { class: "removed-list" },
+              {
+                class: ["removed-list", focusOnNeighbourhood && "ghost"],
+                "aria-hidden": focusOnNeighbourhood ? "true" : null,
+              },
               ghosts.map((c) => h("del", { title: "Removed term" }, c.name)),
             ),
           );
@@ -583,11 +598,12 @@ export function exploreMap(app, panel, state) {
       if (!from || !to) continue;
       const bundled = from !== e.from || to !== e.to;
       if (from === to && bundled) continue;
-      const direct = e.from === focus || e.to === focus;
+      const ghost = ghostRelation(e);
+      const direct = directRelation(e);
       const relevant = members.has(e.from) || members.has(e.to);
       const withinGroup = area?.group && members.has(e.from) && members.has(e.to);
       const link = near.has(e.from) || near.has(e.to);
-      const key = bundled ? (from < to ? pair(from, to) : pair(to, from)) : String(index);
+      const key = bundled ? (ghost ? "ghost:" : "") + (from < to ? pair(from, to) : pair(to, from)) : String(index);
       const existing = bundles.get(key);
       const reversed = existing && existing.from !== from;
       const ends = {
@@ -611,7 +627,7 @@ export function exploreMap(app, panel, state) {
       const a = bounds.get(from),
         b = bounds.get(to);
       const local = routing.get(pair(from, to))?.shift();
-      const points = local?.points ?? network?.route(from, to, a, b) ?? connect(a, b);
+      const points = local?.points ?? network?.route(from, to, a, b, ghost) ?? connect(a, b);
       let label = e.label;
       if (bundled) {
         if (from !== e.from) label = (app.ix.termsById.get(e.from)?.name ?? "") + " " + label;
@@ -629,6 +645,7 @@ export function exploreMap(app, panel, state) {
       const proposal = [e.from, e.to].some((id) => app.ix.termsById.get(id)?.status === "proposed");
       bundles.set(key, {
         ...e,
+        ghost,
         id: "e" + index,
         ends: [ends],
         from,
@@ -640,6 +657,7 @@ export function exploreMap(app, panel, state) {
         labelAt: show ? (local?.labelAt ?? labelBox(points, labelWidth)) : null,
         classes: [
           ...(e.classes ?? []),
+          ghost && "ghost",
           bundled ? "bundle" : null,
           relevant ? "area-route" : null,
           direct ? "direct" : link ? "near" : null,
@@ -652,7 +670,11 @@ export function exploreMap(app, panel, state) {
     const svg = draw(scene);
     svg.setAttribute("aria-label", "Relations between terms");
     svg.setAttribute("aria-describedby", description.id);
-    description.textContent = scene.edges.map((e) => e.title).join(" ");
+    description.textContent = routes
+      .filter((route) => !route.ghost)
+      .map((route) => route.title)
+      .join(" ");
+    for (const ghost of svg.querySelectorAll(".ghost")) ghost.setAttribute("aria-hidden", "true");
     for (const path of svg.querySelectorAll(".edge path")) {
       const casing = path.cloneNode(false);
       if (casing instanceof SVGPathElement) {
@@ -692,7 +714,7 @@ export function exploreMap(app, panel, state) {
       if (backward) edge.append(s("polygon", { class: "arrow", points: head(route.points.toReversed()) }));
       edge.way = way;
       if (d) edge.append(s("path", { class: "edge-way", d }));
-      if (!stated.length) continue;
+      if (route.ghost || !stated.length) continue;
       const reach = edge.querySelector("path:not(.path-casing, .edge-way)").cloneNode(false);
       reach.classList.add("edge-reach");
       edge.append(reach);
@@ -743,12 +765,12 @@ export function exploreMap(app, panel, state) {
         "aria-hidden": "true",
       });
       const junctions = s("g", { "aria-hidden": "true" });
-      for (const { from, to, points, start, end } of network.trunks) {
+      for (const [{ from, to, points, start, end }, ghost] of network.trunks) {
         const d = roundedPath(points);
         const route = s(
           "g",
           {
-            class: "highway",
+            class: ["highway", ghost && "ghost"],
             dataset: {
               from,
               to,
@@ -763,7 +785,7 @@ export function exploreMap(app, panel, state) {
         for (const gate of [start, end])
           junctions.append(
             s("circle", {
-              class: "junction",
+              class: ["junction", ghost && "ghost"],
               cx: gate.x,
               cy: gate.y,
               r: 9,
@@ -776,7 +798,7 @@ export function exploreMap(app, panel, state) {
     }
     drawing.replaceChildren(svg);
     for (const id of open) bounds.delete(id);
-    pointers(svg, routes, bounds, focus, edgeElements);
+    pointers(svg, drawn, bounds, focus, edgeElements);
     panel.dataset.level = level;
     state.graphics.scene(shell, grid);
     state.place(shell);

@@ -746,10 +746,11 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
   if (isTyping(event.target)) return;
   event.preventDefault();
-  const input = main.querySelector<HTMLInputElement>(".explore-search") ?? searchBox;
-  input.closest(".explore")?.dispatchEvent(new Event("findterm"));
-  input.focus();
-  input.select();
+  if (explore) explore.dispatchEvent(new Event("findterm"));
+  else {
+    searchBox.focus();
+    searchBox.select();
+  }
 });
 
 // ---------------------------------------------------------------------------------------------

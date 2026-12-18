@@ -187,8 +187,8 @@ export function installPointers(app, panel, world) {
     }
     const signs = [];
     const compact = root.classList.contains("compact");
-    const focused = panel.classList.contains("focused");
     for (const [index, route] of routes.entries()) {
+      if (route.ghost) continue;
       const label = route.labelAt;
       if (label && panel.dataset.labels !== "hover") reserve(label);
       const start = shown.get(route.from),
@@ -198,11 +198,7 @@ export function installPointers(app, panel, world) {
       if (panel.classList.contains("edges-selected") && !edge.matches(".direct, .area-route")) continue;
       // A collapsed route can bundle several relationships in either direction.
       // On mobile only follow paths from the selected term to a hidden endpoint.
-      const ends = compact
-        ? route.ends.filter((pair) => (start ? pair.from : pair.to) === selected)
-        : focused && !edge.classList.contains("hot")
-          ? route.ends.filter((pair) => pair.priority !== 2)
-          : route.ends;
+      const ends = compact ? route.ends.filter((pair) => (start ? pair.from : pair.to) === selected) : route.ends;
       if (!ends.length) continue;
       const local = locations.get(start ? route.from : route.to);
       const remote = locations.get(start ? route.to : route.from);

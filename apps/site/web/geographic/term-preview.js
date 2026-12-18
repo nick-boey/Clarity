@@ -13,7 +13,7 @@ export function installTermPreview(main, getApp) {
   const linkAt = (target) =>
     target instanceof Element
       ? target.closest(
-          ':is(.view.term, .view.review, .view.overview, .view.explore) a[href^="#/term/"]:not(.proposal-actions a,.exit-menu a,.view-switch a,.open-page)',
+          ':is(.view.term, .view.review, .view.overview, .view.explore) a[href^="#/term/"]:not(.proposal-actions a,.exit-menu a,.view-switch a,.context-tree a,.open-page)',
         )
       : null;
   function dismiss() {
@@ -53,13 +53,6 @@ export function installTermPreview(main, getApp) {
     tip.hidden = false;
     const rect = link.getBoundingClientRect();
     anchor = rect;
-    const nav = link.closest(".explore-nav")?.getBoundingClientRect();
-    if (nav && nav.right + 20 + tip.offsetWidth <= innerWidth) {
-      tip.style.maxHeight = innerHeight - 20 + "px";
-      tip.style.left = nav.right + 8 + "px";
-      tip.style.top = Math.max(10, Math.min(rect.top - 14, innerHeight - tip.offsetHeight - 10)) + "px";
-      return;
-    }
     const below = innerHeight - rect.bottom - 18;
     const above = rect.top - 18;
     tip.style.maxHeight = Math.max(above, below) + "px";

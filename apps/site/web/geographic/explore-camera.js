@@ -462,6 +462,22 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     y = space.top + space.height / 2 - (bounds.top + bounds.height / 2) * scale;
     move(true, 390);
   }
+  function centre(element) {
+    if (!element || !initialized || root.classList.contains("maximized") || !element.getClientRects().length) return;
+    interrupt();
+    const bounds = element.getBoundingClientRect();
+    let point = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+    if (element instanceof SVGPathElement) {
+      const matrix = element.getScreenCTM();
+      if (matrix) point = element.getPointAtLength(element.getTotalLength() / 2).matrixTransform(matrix);
+    }
+    const space = area();
+    const viewport = panel.getBoundingClientRect();
+    x += viewport.left + space.left + space.width / 2 - point.x;
+    y += viewport.top + space.top + space.height / 2 - point.y;
+    destination = "keep";
+    move(false, 280);
+  }
   function place(el) {
     world = el;
     fit(destination);
@@ -601,6 +617,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       schedule();
     },
     fit,
+    centre,
     refit,
     // The islands around the map changed. Keep the map where the reader put it.
     stay: () => move(true),
