@@ -103,13 +103,13 @@ What a domain model is made of, and the one form of it that everything else in C
 - _has_: any number of **External System**
 - _has_: any number of **Context Relationship**
 
-**Context Relationship**: A statement that one **Bounded Context** depends on another, or on an **External System**, with a **Pattern** and a note of what crosses the boundary. The end that is depended on is called upstream. A Bounded Context that every other depends on has one Context Relationship with each of them.
+**Context Relationship**: A statement that one **Bounded Context** depends on another, or on an **External System**, with one or more **Pattern**s and a note of what crosses the boundary. The end that is depended on is called upstream. A Bounded Context that every other depends on has one Context Relationship with each of them.
 - _Avoid_: Dependency, Coupling
-- _has_: exactly one **Pattern**
+- _has_: one or more **Pattern**
 - _has_: one or more **Bounded Context**
 - _has_: at most one **External System**
 
-**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet. A Context Relationship that is known to exist, and whose Pattern nobody has yet decided, is marked unknown and reported as a **Warning** until one is chosen.
+**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. Some Patterns speak for one end only: open host service and published language say what the upstream end offers, and conformist and anticorruption layer say how the downstream end receives it. So a Context Relationship may have one for each end, and the Patterns it has must fit together. Shared kernel and partnership have no upstream end and tie two Bounded Contexts closely, so each is reported as a **Warning** unless the **Domain Model** says it is allowed. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet. A Context Relationship that is known to exist, and whose Pattern nobody has yet decided, is marked unknown and reported as a **Warning** until one is chosen.
 - _Avoid_: Integration style
 
 **External System**: Something outside the **Domain Model** that a **Bounded Context** exchanges information with. It has no **Term**s of its own.

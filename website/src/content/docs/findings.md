@@ -61,6 +61,14 @@ The same pair of contexts has both `separate-ways` and a connecting pattern such
 
 A relationship in the map has the pattern `unknown`: the two contexts are connected and nobody has decided how. Ask a domain owner how they work together and write the pattern in its place, as in `(customer-supplier)`.
 
+### patterns-disagree
+
+A relationship has patterns that do not fit together, as in `(conformist, anticorruption-layer)`: the downstream either takes the upstream's language as it is or translates it. Keep the pattern that is true. See [Context Map patterns](/Clarity/patterns/#one-pattern-for-each-end) for which patterns go together.
+
+### pattern-not-allowed
+
+A relationship has `shared-kernel` or `partnership`, which tie two contexts so closely that neither can change alone. If a domain owner means it, add `allow-patterns: shared-kernel` to the front matter of the map. Otherwise choose a pattern that has an upstream end.
+
 ## Terms and annotations
 
 ### syntax
@@ -148,6 +156,10 @@ A relation in Routing says `**Leg** (Routing)` although Leg is local. Remove the
 ### unrelated-mention
 
 Billing refers to a Handling term with no relationship between the contexts, or the map says they go separate ways. Document what actually crosses the boundary or remove the incorrect reference.
+
+### relation-points-downstream
+
+The map has Booking upstream of Routing, and Cargo in Booking is assigned an Itinerary in Routing. An upstream context should not need a downstream context's words. State the relation from Itinerary in Routing. If each context does depend on the other, change the pattern to `partnership` or `shared-kernel`.
 
 ### is-a-cycle
 

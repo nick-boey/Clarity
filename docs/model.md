@@ -41,10 +41,13 @@ The model is plain JSON.
     {
       "upstream": "booking",
       "downstream": "tracking",
-      "pattern": "customer-supplier",
+      "patterns": ["customer-supplier"],                   // one or more, see below
       "description": "Cargo and its Route Specification"   // what crosses the boundary
     }
   ],
+
+  // The patterns the model allows, of those that must be: shared-kernel, partnership.
+  "allowedPatterns": [],
 
   "terms": [
     {
@@ -111,6 +114,9 @@ For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`, `un
 A relationship always has two ends, each one context or external system. A context that is related to every other in the same way has one relationship with each of them; an Authored Format may give a short way to write that (the Glossary Format has `every other context`), and the Translator writes it out.
 `separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
 `unknown` says that two contexts are connected and that the pattern has not been decided. It relates them, and the `unknown-pattern` rule reports it until one is chosen.
+A relationship has one or more patterns, in `patterns`. Each speaks for one part of it: `open-host-service` and `published-language` for what the upstream end offers, `conformist` and `anticorruption-layer` for how the downstream end receives it, `customer-supplier` for how the two plan, and the symmetric patterns for both ends. The `patterns-disagree` rule reports patterns that do not fit together.
+`shared-kernel` and `partnership` tie two contexts so closely that neither can change alone. The `pattern-not-allowed` rule reports each until the model names it in `allowedPatterns`; an Authored Format gives a way to write that (the Glossary Format has `allow-patterns` in the front matter of its map).
+A relation is stated by the context that needs the other's word, so one that crosses a boundary points upstream. The `relation-points-downstream` rule reports one that points the other way, unless a symmetric pattern joins the two contexts or each is upstream of the other in a relationship of its own.
 Each pattern is spelt one way.
 For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
 `patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
@@ -201,6 +207,9 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
 | `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
 | `unknown-pattern` | warning | A context relationship's pattern is `unknown`: nobody has yet decided how the two work together. |
+| `patterns-disagree` | error or warning | The patterns of one context relationship do not fit together. An Error for two downstream patterns, a symmetric pattern with any other, and `customer-supplier` with `conformist`. A Warning for `customer-supplier` with `open-host-service` or `anticorruption-layer`. |
+| `pattern-not-allowed` | warning | A context relationship has `shared-kernel` or `partnership`, and the model's `allowedPatterns` does not name it. |
+| `relation-points-downstream` | warning | A relation targets a term of a context that the Context Map has only downstream of this one. |
 | `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |

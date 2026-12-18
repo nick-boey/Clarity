@@ -100,10 +100,10 @@ export function contextMapGraph(model: Model, { focus }: { focus?: string } = {}
     edges.push({
       from: r.upstream,
       to: r.downstream,
-      label: r.pattern ?? "?",
-      arrow: !SYMMETRIC_PATTERNS.includes(r.pattern ?? ""),
+      label: r.patterns.join(", ") || "?",
+      arrow: !r.patterns.some((p) => SYMMETRIC_PATTERNS.includes(p)),
       classes: [
-        r.pattern === "anticorruption-layer" || r.pattern === "separate-ways" || r.pattern === "unknown"
+        r.patterns.some((p) => p === "anticorruption-layer" || p === "separate-ways" || p === "unknown")
           ? "dashed"
           : null,
       ],

@@ -64,3 +64,117 @@ test("a context with no relations whose terms all mention one another has no orp
   });
   assert.deepEqual(orphans(diagnostics), []);
 });
+
+/** Two contexts, a relationship between them, and one term in each for relations to join. */
+function twoContexts(patterns: string[], extra: Partial<RawModel> = {}): RawModel {
+  return {
+    name: "Shipping",
+    contexts: [{ name: "Voyages" }, { name: "Routing" }],
+    contextRelationships: [{ upstream: "Voyages", downstream: "Routing", patterns }],
+    terms: [
+      { context: "Voyages", name: "Voyage", definition: "One sailing of a ship." },
+      {
+        context: "Routing",
+        name: "Leg",
+        definition: "One stretch of a route.",
+        relations: [{ type: "verb", label: "is sailed on", target: "Voyages/Voyage" }],
+      },
+    ],
+    ...extra,
+  };
+}
+
+const found = (raw: RawModel, code: string): Finding[] =>
+  check({ model: raw, diagnostics: [] }).diagnostics.filter((d) => d.code === code);
+
+test("a relationship may have one pattern for each end", () => {
+  for (const patterns of [
+    ["open-host-service", "conformist"],
+    ["open-host-service", "published-language", "anticorruption-layer"],
+    ["published-language"],
+    ["customer-supplier", "published-language"],
+  ]) {
+    const { model, diagnostics } = check({ model: twoContexts(patterns), diagnostics: [] });
+    assert.deepEqual(model.contextRelationships[0].patterns, patterns);
+    assert.deepEqual(
+      diagnostics.filter((d) => d.severity !== "info"),
+      [],
+      patterns.join(", "),
+    );
+  }
+});
+
+test("a Translator that gives one pattern is still read", () => {
+  const raw = twoContexts([]);
+  raw.contextRelationships = [{ upstream: "Voyages", downstream: "Routing", pattern: "conformist" }];
+  const { model } = check({ model: raw, diagnostics: [] });
+  assert.deepEqual(model.contextRelationships[0].patterns, ["conformist"]);
+});
+
+test("patterns that do not fit together are reported", () => {
+  const severities = (patterns: string[]): string[] =>
+    found(twoContexts(patterns, { allowedPatterns: ["partnership", "shared-kernel"] }), "patterns-disagree").map(
+      (d) => d.severity,
+    );
+  assert.deepEqual(severities(["conformist", "anticorruption-layer"]), ["error"]);
+  assert.deepEqual(severities(["partnership", "conformist"]), ["error"]);
+  assert.deepEqual(severities(["shared-kernel", "partnership"]), ["error"]);
+  assert.deepEqual(severities(["customer-supplier", "conformist"]), ["error"]);
+  assert.deepEqual(severities(["customer-supplier", "open-host-service"]), ["warning"]);
+  assert.deepEqual(severities(["customer-supplier", "anticorruption-layer"]), ["warning"]);
+  const [finding] = found(twoContexts(["conformist", "anticorruption-layer"]), "patterns-disagree");
+  assert.match(finding.message, /^Voyages and Routing: "conformist" says Routing takes the language of Voyages/);
+});
+
+test("each pattern of a relationship is checked for its spelling", () => {
+  const [finding] = found(twoContexts(["open-host-service", "ACL"]), "invalid-value");
+  assert.match(finding.message, /has pattern "ACL"; write it "anticorruption-layer"/);
+});
+
+test("shared kernel and partnership are reported until the model allows them", () => {
+  for (const pattern of ["shared-kernel", "partnership"]) {
+    const [finding, ...rest] = found(twoContexts([pattern]), "pattern-not-allowed");
+    assert.equal(finding.severity, "warning");
+    assert.match(finding.message, new RegExp(`allow-patterns: ${pattern}`));
+    assert.deepEqual(rest, []);
+    assert.deepEqual(found(twoContexts([pattern], { allowedPatterns: [pattern] }), "pattern-not-allowed"), []);
+  }
+  // Allowing one does not allow the other.
+  assert.equal(
+    found(twoContexts(["partnership"], { allowedPatterns: ["shared-kernel"] }), "pattern-not-allowed").length,
+    1,
+  );
+  assert.deepEqual(found(twoContexts(["customer-supplier"]), "pattern-not-allowed"), []);
+});
+
+test("a relation that crosses a boundary points upstream", () => {
+  const downstream = (patterns: string[], extra: Partial<RawModel> = {}): Finding[] => {
+    const raw = twoContexts(patterns, { allowedPatterns: ["partnership", "shared-kernel"], ...extra });
+    // The upstream term now states a relation to the downstream one.
+    raw.terms![0].relations = [{ type: "verb", label: "carries", target: "Routing/Leg" }];
+    return found(raw, "relation-points-downstream");
+  };
+  // Pointing upstream is what every one-way pattern expects.
+  assert.deepEqual(found(twoContexts(["customer-supplier"]), "relation-points-downstream"), []);
+
+  for (const patterns of [["customer-supplier"], ["conformist"], ["open-host-service", "anticorruption-layer"]]) {
+    const [finding, ...rest] = downstream(patterns);
+    assert.equal(finding.severity, "warning");
+    assert.equal(finding.term, "voyages/voyage");
+    assert.match(finding.message, /the Context Map has Voyages upstream of Routing/);
+    assert.match(finding.message, /State the relation from "Leg"/);
+    assert.deepEqual(rest, []);
+  }
+  // Where neither end is upstream, a relation may point either way.
+  for (const pattern of ["partnership", "shared-kernel", "unknown"]) assert.deepEqual(downstream([pattern]), []);
+  // So it may where each context is upstream of the other, in a relationship of its own.
+  assert.deepEqual(
+    downstream(["customer-supplier"], {
+      contextRelationships: [
+        { upstream: "Voyages", downstream: "Routing", patterns: ["customer-supplier"] },
+        { upstream: "Routing", downstream: "Voyages", patterns: ["customer-supplier"] },
+      ],
+    }),
+    [],
+  );
+});

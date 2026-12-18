@@ -1,7 +1,7 @@
 // Plain-text and Mermaid renderings of the model, shared by the CLI and the local site.
 // The central idea: every relation can be read back as a sentence a domain expert can dispute.
 
-import { SEPARATE_WAYS, SYMMETRIC_PATTERNS, index } from "@clarity/model";
+import { SEPARATE_WAYS, SYMMETRIC_PATTERNS, index, isOneWay } from "@clarity/model";
 import type { ModelChange, RelationRef } from "@clarity/history/changes";
 import type { ContextRelationship, Model, Relation, Term } from "@clarity/model";
 
@@ -87,7 +87,8 @@ export function contextRelationshipSentence(model: Model, r: ContextRelationship
   const what = r.description ? `: ${r.description}` : "";
   const up = name(r.upstream);
   const down = name(r.downstream);
-  switch (r.pattern) {
+  if (r.patterns.length > 1) return severalPatternsSentence(r.patterns, up, down, what);
+  switch (r.patterns[0]) {
     case "customer-supplier":
       return `${up} supplies ${down} (customer-supplier)${what}`;
     case "conformist":
@@ -107,8 +108,30 @@ export function contextRelationshipSentence(model: Model, r: ContextRelationship
     case "unknown":
       return `${up} and ${down} are related in a way not yet decided${what}`;
     default:
-      return `${up} -> ${down} (${r.pattern})${what}`;
+      return `${up} -> ${down} (${r.patterns[0] ?? null})${what}`;
   }
+}
+
+/** "Viewing offers an open host service and publishes a language, and Stewardship conforms to it: …" */
+function severalPatternsSentence(patterns: string[], up: string, down: string, what: string): string {
+  const offered = [
+    patterns.includes("customer-supplier") ? `supplies ${down}` : null,
+    patterns.includes("open-host-service") ? "offers an open host service" : null,
+    patterns.includes("published-language") ? "publishes a language" : null,
+  ].filter((part) => part !== null);
+  const received = [
+    patterns.includes("conformist") ? `${down} conforms to it` : null,
+    patterns.includes("anticorruption-layer") ? `${down} translates what it provides` : null,
+  ].filter((part) => part !== null);
+  // Patterns that do not fit together are a Finding. They are shown as written.
+  const fits =
+    !patterns.some((p) => SYMMETRIC_PATTERNS.includes(p)) &&
+    received.length <= 1 &&
+    offered.length + received.length === patterns.length;
+  if (!fits || !offered.length) return `${up} -> ${down} (${patterns.join(", ")})${what}`;
+  if (received.length) return `${up} ${offered.join(" and ")}, and ${received[0]}${what}`;
+  const used = patterns.includes("customer-supplier") ? "" : ` that ${down} uses`;
+  return `${up} ${offered.join(" and ")}${used}${what}`;
 }
 
 /** Everything known about one term, as text an agent or a person can read in a terminal. */
@@ -162,15 +185,16 @@ export function contextMapMermaid(model: Model): string {
   for (const c of model.contexts) lines.push(`  ${mermaidId(c.id)}["${mermaidText(c.name)}"]:::${c.role ?? "context"}`);
   for (const s of model.externalSystems) lines.push(`  ${mermaidId(s.id)}(["${mermaidText(s.name)}"]):::external`);
   for (const r of model.contextRelationships) {
-    const arrow =
-      r.pattern === SEPARATE_WAYS
-        ? "-.-"
-        : SYMMETRIC_PATTERNS.includes(r.pattern ?? "")
-          ? "<-->"
-          : r.pattern === "anticorruption-layer"
-            ? "-.->"
-            : "-->";
-    lines.push(`  ${mermaidId(r.upstream)} ${arrow}|"${mermaidText(r.pattern)}"| ${mermaidId(r.downstream)}`);
+    const arrow = r.patterns.includes(SEPARATE_WAYS)
+      ? "-.-"
+      : !isOneWay(r)
+        ? "<-->"
+        : r.patterns.includes("anticorruption-layer")
+          ? "-.->"
+          : "-->";
+    lines.push(
+      `  ${mermaidId(r.upstream)} ${arrow}|"${mermaidText(r.patterns.join(", ") || null)}"| ${mermaidId(r.downstream)}`,
+    );
   }
   lines.push("  classDef core stroke-width:3px", "  classDef external stroke-dasharray: 4 3");
   return lines.join("\n");

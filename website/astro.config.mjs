@@ -23,7 +23,7 @@ export default defineConfig({
       sidebar: [
         { label: "Start here", items: ["quick-start", "install", "first-model"] },
         { label: "Guides", items: ["geographic-map-view", "skills", "adopting", "history"] },
-        { label: "Glossary format", items: ["format", "relations", "spec/glossary-format"] },
+        { label: "Glossary format", items: ["format", "relations", "patterns", "spec/glossary-format"] },
         { label: "Reference", items: ["commands", "findings", "spec/model", "spec/history", "spec/checks"] },
         {
           label: "Examples",

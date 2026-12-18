@@ -368,7 +368,7 @@ test("one end of a relationship may be every other context, and is written out a
   assert.deepEqual(codes(shared.diagnostics, "error"), []);
   assert.ok(!codes(shared.diagnostics).includes("unrelated-mention"));
   assert.deepEqual(
-    shared.model.contextRelationships.map((r) => [r.upstream, r.downstream, r.pattern, r.description]),
+    shared.model.contextRelationships.map((r) => [r.upstream, r.downstream, r.patterns.join(", "), r.description]),
     [
       ["money", "routing", "shared-kernel", "Amounts and currencies."],
       ["money", "voyages", "shared-kernel", "Amounts and currencies."],
@@ -404,6 +404,57 @@ test("one end of a relationship may be every other context, and is written out a
     assert.match(error.message, /"every other context"/);
     assert.equal(error.line, 13);
   }
+});
+
+test("a relationship's patterns are separated by commas, one for each end", async () => {
+  const { model: read_, diagnostics } = await read({
+    "GLOSSARY-MAP.md": MAP.replace("(customer-supplier)", "(open-host-service, published-language , conformist)"),
+    "routing/GLOSSARY.md": routing([]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  assert.deepEqual(read_.contextRelationships[0].patterns, ["open-host-service", "published-language", "conformist"]);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.match(contextMapMermaid(read_), /voyages -->\|"open-host-service, published-language, conformist"\| routing/);
+
+  const disagreeing = await read({
+    "GLOSSARY-MAP.md": MAP.replace("(customer-supplier)", "(conformist, anticorruption-layer)"),
+    "routing/GLOSSARY.md": routing([]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  const [finding] = disagreeing.diagnostics.filter((d) => d.code === "patterns-disagree");
+  assert.equal(finding.severity, "error");
+  assert.equal(finding.line, 12);
+});
+
+test("the front matter of the map allows shared kernel and partnership", async () => {
+  const withFrontMatter = async (front: string, pattern = "shared-kernel") =>
+    read({
+      "GLOSSARY-MAP.md": `---\n${front}\n---\n${MAP.replace("→", "↔").replace("(customer-supplier)", `(${pattern})`)}`,
+      "routing/GLOSSARY.md": routing([]),
+      "voyages/GLOSSARY.md": VOYAGES,
+    });
+  const refused = await withFrontMatter("glossary-format: 1");
+  const notAllowed = (diagnostics: Finding[]): number =>
+    diagnostics.filter((d) => d.code === "pattern-not-allowed").length;
+  assert.equal(notAllowed(refused.diagnostics), 1);
+  assert.deepEqual(refused.model.allowedPatterns, []);
+
+  const allowed = await withFrontMatter("glossary-format: 1\nallow-patterns: shared-kernel, partnership");
+  assert.equal(notAllowed(allowed.diagnostics), 0);
+  assert.deepEqual(allowed.model.allowedPatterns, ["shared-kernel", "partnership"]);
+  assert.equal(notAllowed((await withFrontMatter("allow-patterns: partnership")).diagnostics), 1);
+
+  // Only those two can be allowed. Anything else there is told what to write.
+  const message = async (value: string): Promise<string> => {
+    const { diagnostics } = await withFrontMatter(`allow-patterns: ${value}`, "customer-supplier");
+    const [error] = diagnostics.filter((d) => d.severity === "error");
+    assert.equal(error.code, "invalid-value");
+    assert.equal(error.line, 2);
+    return error.message;
+  };
+  assert.match(await message("Shared Kernel"), /write it "shared-kernel"/);
+  assert.match(await message("conformist"), /needs no allowing/);
+  assert.match(await message("everything"), /not a pattern that can be allowed/);
 });
 
 test("a pattern spelt another way is an error that names the accepted spelling", async () => {

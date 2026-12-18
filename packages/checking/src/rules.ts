@@ -3,13 +3,17 @@
 
 import {
   CARDINALITIES,
+  DOWNSTREAM_PATTERNS,
+  GUARDED_PATTERNS,
   KINDS,
   PATTERNS,
   RELATION_TYPES,
   ROLES,
   SEPARATE_WAYS,
   STATUSES,
+  SYMMETRIC_PATTERNS,
   UNKNOWN_PATTERN,
+  isOneWay,
   patternMeant,
 } from "@clarity/model";
 import type { Finding, Model, Relation, Severity, Source, Term } from "@clarity/model";
@@ -50,12 +54,16 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       );
     }
   }
+  const endName = (id: string): string => model.externalSystems.find((x) => x.id === id)?.name ?? contextName(id);
   for (const r of model.contextRelationships) {
+    const has = (pattern: string): boolean => r.patterns.includes(pattern);
+    const up = endName(r.upstream);
+    const down = endName(r.downstream);
     if (
-      r.pattern === SEPARATE_WAYS &&
+      has(SEPARATE_WAYS) &&
       model.contextRelationships.some(
         (o) =>
-          o.pattern !== SEPARATE_WAYS &&
+          !o.patterns.includes(SEPARATE_WAYS) &&
           [o.upstream, o.downstream].includes(r.upstream) &&
           [o.upstream, o.downstream].includes(r.downstream),
       )
@@ -63,22 +71,23 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       report(
         "warning",
         "contradictory-relationship",
-        `${contextName(r.upstream)} and ${contextName(r.downstream)} are said to go separate ways, and another relationship joins them. One of the two is wrong.`,
+        `${up} and ${down} are said to go separate ways, and another relationship joins them. One of the two is wrong.`,
         null,
         r.source,
       );
     }
-    if (r.pattern === UNKNOWN_PATTERN) {
+    if (has(UNKNOWN_PATTERN)) {
       report(
         "warning",
         "unknown-pattern",
-        `${contextName(r.upstream)} and ${contextName(r.downstream)} are related, and how they work together is marked unknown. A Domain Owner has yet to choose the pattern.`,
+        `${up} and ${down} are related, and how they work together is marked unknown. A Domain Owner has yet to choose the pattern.`,
         null,
         r.source,
       );
     }
-    if (!r.pattern || !PATTERNS.includes(r.pattern)) {
-      const meant = r.pattern ? patternMeant(r.pattern) : null;
+    for (const pattern of r.patterns.length ? r.patterns : [null]) {
+      if (pattern && PATTERNS.includes(pattern)) continue;
+      const meant = pattern ? patternMeant(pattern) : null;
       const advice =
         meant?.how === "spelling"
           ? `write it "${meant.pattern}". Each pattern is spelt one way: ${PATTERNS.join(", ")}.`
@@ -88,12 +97,74 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       report(
         "error",
         "invalid-value",
-        `The relationship ${r.upstream} -> ${r.downstream} has pattern "${r.pattern}"; ${advice}`,
+        `The relationship ${r.upstream} -> ${r.downstream} has pattern "${pattern}"; ${advice}`,
+        null,
+        r.source,
+      );
+    }
+
+    // The patterns of one relationship must fit together: each speaks for a different part of it.
+    const disagree = (severity: "error" | "warning", message: string): void => {
+      const text = `${up} and ${down}: ${message}`;
+      if (severity === "error") report("error", "patterns-disagree", text, null, r.source);
+      else report("warning", "patterns-disagree", text, null, r.source);
+    };
+    const symmetric = r.patterns.filter((p) => SYMMETRIC_PATTERNS.includes(p));
+    const receiving = r.patterns.filter((p) => DOWNSTREAM_PATTERNS.includes(p));
+    if (symmetric.length && r.patterns.length > 1) {
+      disagree(
+        "error",
+        `"${symmetric[0]}" speaks for both ends and stands alone, and the relationship also has "${r.patterns.find((p) => p !== symmetric[0])}". Keep one or the other.`,
+      );
+    }
+    if (receiving.length > 1) {
+      disagree(
+        "error",
+        `"conformist" says ${down} takes the language of ${up} as it is, and "anticorruption-layer" says it translates it. Keep the one that is true.`,
+      );
+    }
+    if (has("customer-supplier") && has("conformist")) {
+      disagree(
+        "error",
+        `"customer-supplier" says ${down} has a say in what ${up} provides, and "conformist" says it has none. Keep the one that is true.`,
+      );
+    }
+    if (has("customer-supplier") && has("open-host-service")) {
+      disagree(
+        "warning",
+        `"open-host-service" says ${up} offers the same to everyone, and "customer-supplier" says it plans around what ${down} needs. Check that both are true.`,
+      );
+    }
+    if (has("customer-supplier") && has("anticorruption-layer")) {
+      disagree(
+        "warning",
+        `"customer-supplier" says ${down} has a say in what ${up} provides, and "anticorruption-layer" says it must still translate it. Check that both are true.`,
+      );
+    }
+    for (const pattern of r.patterns) {
+      if (!GUARDED_PATTERNS.includes(pattern) || model.allowedPatterns.includes(pattern)) continue;
+      report(
+        "warning",
+        "pattern-not-allowed",
+        `${up} and ${down} have the pattern "${pattern}", which ties the two so closely that neither can change alone. If that is meant, the model says so once: this format writes "allow-patterns: ${[...model.allowedPatterns, pattern].join(", ")}" in the front matter of its map. Otherwise choose a pattern that has an upstream end.`,
         null,
         r.source,
       );
     }
   }
+
+  // A relation is stated by the context that needs the other's word, so it points upstream.
+  // Contexts joined only one way, with these two the other way round, are listed here.
+  const flows = new Set<string>();
+  const bothWays = new Set<string>();
+  for (const r of model.contextRelationships) {
+    if (r.patterns.includes(SEPARATE_WAYS)) continue;
+    if (isOneWay(r)) flows.add(`${r.upstream}|${r.downstream}`);
+    else bothWays.add(`${r.upstream}|${r.downstream}`).add(`${r.downstream}|${r.upstream}`);
+  }
+  /** Whether the Context Map has `from` only upstream of `to`, so that `from` should not need the words of `to`. */
+  const pointsDownstream = (from: string, to: string): boolean =>
+    flows.has(`${from}|${to}`) && !flows.has(`${to}|${from}`) && !bothWays.has(`${from}|${to}`);
 
   const touched = new Set<string>();
   /** The contexts in which some term states a relation. */
@@ -201,6 +272,15 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
           "warning",
           "unrelated-mention",
           `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but ${unrelated(term.context, target.context)}.`,
+          term,
+          at,
+        );
+      }
+      if (pointsDownstream(term.context, target.context)) {
+        report(
+          "warning",
+          "relation-points-downstream",
+          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but the Context Map has ${contextName(term.context)} upstream of ${contextName(target.context)}, so it should not need that context's words. State the relation from "${target.name}", or change the pattern if each context does depend on the other.`,
           term,
           at,
         );
