@@ -11,7 +11,7 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
-## 0.3.0 (2026-12-18)
+## 0.2.1 (2026-12-18)
 
 Glossary Format: 1
 
