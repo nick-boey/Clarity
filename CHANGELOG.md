@@ -11,6 +11,16 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+## 0.3.0 (2026-12-18)
+
+Glossary Format: 1
+
+- Use keyboard shortcuts to pan and zoom the Geographic Map View, move through selection history, toggle panels, and switch to Page View. Press `?` to see all shortcuts or `Cmd/Ctrl+K` to find terms and map settings.
+- Press `Shift+F` to centre the selection at the current zoom. Use `[` and `]` to move through enclosing levels without changing the selection.
+- Focus keeps the selected term and its direct Neighbourhood prominent. Surrounding terms and Relations appear as non-interactive ghosts.
+- Filter the Navigation tree in place and keep matching branches expanded. The Map/Page switch sits beside the map title, and Back and Forward sit at the top of the information panel.
+- The Geographic Map View defaults to SVG when WebGL 2 uses software rendering or reports a major performance caveat. Map preferences let readers choose a renderer explicitly.
+
 ## 0.2.0 (2026-12-17)
 
 Glossary Format: 1
