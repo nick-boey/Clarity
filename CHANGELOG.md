@@ -11,8 +11,12 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+## 0.3.0 (2026-12-18)
+
+Glossary Format: 1
+
 - A relationship in the Context Map may have several patterns, separated by commas: one for what the upstream end offers and one for how the downstream end receives it, as in `(open-host-service, conformist)`. Maps written with one pattern read as before. `clarity lint` reports `patterns-disagree` when the patterns do not fit together.
-- `shared-kernel` and `partnership` are reported as a `pattern-not-allowed` Warning until the map allows them. Add `allow-patterns: shared-kernel` to the front matter of `GLOSSARY-MAP.md` to keep one.
+- `shared-kernel` and `partnership` are reported as a `pattern-not-allowed` Warning until the map allows them. A model that already uses either gets this Warning. Add `allow-patterns: shared-kernel` to the front matter of `GLOSSARY-MAP.md` to keep one.
 - `clarity lint` reports `relation-points-downstream` as a Warning when a term of an upstream context states a relation to a term of a downstream context. State the relation from the other term, or change the pattern.
 - In the JSON from `clarity export`, a context relationship has `patterns`, a list, in place of `pattern`. The model has `allowedPatterns`.
 - The documentation has a page on [Context Map patterns](https://nick-boey.github.io/Clarity/patterns/).
