@@ -257,6 +257,7 @@ for (const [name, dir] of [
       test("WebGL stays registered with HTML plots and terms through a flight, interruption, zoom and pan", (context) =>
         withPage({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1.25 }, async (watched) => {
           const { page } = watched;
+          await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "webgl"));
           await watched.show(reviewHash, ".node.focus");
           if (!(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))))
             return context.skip("WebGL 2 unavailable on this browser");
@@ -377,6 +378,55 @@ for (const [name, dir] of [
           assert.equal(await choice.inputValue(), "svg");
           assert.equal(await page.locator(".map-surface").count(), 0);
         }));
+
+      for (const renderer of ["software", "performance caveat", "GPU"] as const) {
+        test(`the map chooses its graphics default for ${renderer}`, (context) =>
+          withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+            const { page } = watched;
+            if (!(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))))
+              return context.skip("WebGL 2 unavailable on this browser");
+            await page.addInitScript((implementation) => {
+              const original = Reflect.get(HTMLCanvasElement.prototype, "getContext");
+              HTMLCanvasElement.prototype.getContext = new Proxy(original, {
+                apply(target, self, args) {
+                  if (args[0] !== "webgl2") return Reflect.apply(target, self, args);
+                  if (implementation === "performance caveat" && args[1]?.failIfMajorPerformanceCaveat) return null;
+                  return Reflect.apply(target, self, [args[0], { ...args[1], failIfMajorPerformanceCaveat: false }]);
+                },
+              });
+              const getParameter = Reflect.get(WebGL2RenderingContext.prototype, "getParameter");
+              WebGL2RenderingContext.prototype.getParameter = function (parameter) {
+                if (parameter === this.RENDERER || parameter === 0x9246) {
+                  return implementation === "software"
+                    ? "ANGLE (Google, Vulkan (SwiftShader Device), SwiftShader driver)"
+                    : "ANGLE (Intel, Intel(R) UHD Graphics, OpenGL)";
+                }
+                return getParameter.call(this, parameter);
+              };
+            }, renderer);
+            await watched.show(reviewHash, ".node.focus");
+            const canvas = page.locator(".model-world.webgl .map-surface");
+            assert.equal(await page.evaluate(() => localStorage.getItem("clarity:map-graphics")), null);
+            if (renderer === "GPU") {
+              await canvas.waitFor();
+              assert.equal(await page.getByLabel("Map graphics").inputValue(), "webgl");
+            } else {
+              await page.locator("svg.map-terrain .upland[d]").first().waitFor();
+              assert.equal(await canvas.count(), 0);
+              assert.equal(await page.getByLabel("Map graphics").inputValue(), "svg");
+              if (renderer === "software") {
+                await tipped(page, "Map preferences", { exact: true }).click();
+                await page.getByText("Graphics settings", { exact: true }).click();
+                assert.ok(await page.getByText("WebGL 2 uses software rendering. Using SVG.").isVisible());
+                await page.getByLabel("Map graphics").selectOption("webgl");
+                await canvas.waitFor();
+                await page.reload();
+                await canvas.waitFor();
+                assert.equal(await page.getByLabel("Map graphics").inputValue(), "webgl");
+              }
+            }
+          }));
+      }
 
       test("the map stays usable when WebGL 2 is unavailable", () =>
         withPage({}, async (watched) => {

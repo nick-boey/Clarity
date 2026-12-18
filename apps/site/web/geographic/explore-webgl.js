@@ -193,9 +193,8 @@ function connections(shell, rgba, paths) {
   return new Float32Array(vertices);
 }
 
-export function webglMap(canvas, shell) {
-  const gl = canvas.getContext("webgl2", { alpha: false, depth: false, antialias: false });
-  if (!gl) throw Error("WebGL 2 unavailable");
+export function webglMap(gl, shell) {
+  const { canvas } = gl;
   const terrain = program(gl, terrainVertex, terrainFragment);
   const lines = program(gl, lineVertex, lineFragment);
   const rgba = palette();

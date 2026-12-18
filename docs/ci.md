@@ -44,7 +44,7 @@ Open **Map preferences** or **Map options** on a phone. Expand **Graphics settin
 The counter estimates the browser’s animation callback rate about four times a second. Compare the idle reading with the rate during movement.
 Turning it off stops sampling. The browser remembers the setting when local storage is available.
 
-The map defaults to WebGL 2. Use **Map graphics** under **Graphics settings** to compare SVG and WebGL 2 at the same position and zoom.
+The map defaults to WebGL 2 with GPU acceleration and SVG when the browser reports software rendering or a major WebGL performance caveat. Use **Map graphics** under **Graphics settings** to override the default and compare SVG and WebGL 2 at the same position and zoom. The map remembers an explicit choice.
 WebGL 2 shades the terrain and draws the connections. The map keeps the interactive nodes and boundaries in the document.
 During a fold, the connections temporarily use the same SVG animations as the terms. The terrain and nodes share a single camera transform.
 If WebGL 2 is unavailable or loses its context, the map switches back to SVG.
@@ -55,7 +55,7 @@ With **Extend edges**, the terms settle first. Each line then draws from the ter
 
 Run `npm run perf:map` to measure wheel panning, zooming and dragging with all terms in Clarity’s own model expanded.
 For a high-refresh display, run `npm run perf:map -- --headed` and keep the Chromium window in the foreground.
-Add `--svg` to compare with SVG, for example `npm run perf:map -- --headed --svg`. Use `--webgl` to require WebGL 2 and fail if it is unavailable.
+Add `--svg` to force SVG, for example `npm run perf:map -- --headed --svg`. Use `--webgl` to force WebGL 2 and fail if it is unavailable.
 Use the same machine, display and browser for comparisons.
 
 The idle row shows how often the browser can call `requestAnimationFrame` on that display.
