@@ -388,7 +388,13 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     );
     let bounds = extent([...borders, ...headings, ...world.querySelectorAll(".highway")], 24);
     let max = 1.3;
-    if (typeof where === "object") {
+    if (typeof where === "object" && where.selection) {
+      const plot = contexts.find((b) => b.dataset.context === where.context);
+      const group = plot?.querySelector(`.terrace[data-group="${CSS.escape(where.group ?? "")}"] .group-content`);
+      const term = where.term && world.querySelector(`.node[data-node="${CSS.escape(where.term)}"]`);
+      bounds = extent(term ? [term] : group ? [group] : plot ? [plot] : [], 36);
+      max = where.maxScale;
+    } else if (typeof where === "object") {
       const nodes = Array.from(world.querySelectorAll(".node")).filter((n) => where.terms?.has(n.dataset.node));
       const group = nodes.length && world.querySelector(".terrace.selected .group-content");
       bounds = group
@@ -451,7 +457,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
             };
       }
     }
-    scale = Math.min(max, space.width / bounds.width, space.height / bounds.height);
+    scale = where?.scale ?? Math.min(max, space.width / bounds.width, space.height / bounds.height);
     x = space.left + space.width / 2 - (bounds.left + bounds.width / 2) * scale;
     y = space.top + space.height / 2 - (bounds.top + bounds.height / 2) * scale;
     move(true, 390);
@@ -578,38 +584,6 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   panel.addEventListener("dblclick", (e) => {
     if (e.target instanceof Element && !e.target.closest("a,button")) zoom(1.15, e.clientX, e.clientY);
   });
-  panel.addEventListener("keydown", (e) => {
-    if (e.target !== panel) return;
-    if (e.key.startsWith("Arrow")) interrupt();
-    switch (e.key) {
-      case "ArrowUp":
-        y += 32;
-        break;
-      case "ArrowDown":
-        y -= 32;
-        break;
-      case "ArrowLeft":
-        x += 32;
-        break;
-      case "ArrowRight":
-        x -= 32;
-        break;
-      case "+":
-      case "=":
-        zoom(1.06);
-        break;
-      case "-":
-        zoom(1 / 1.06);
-        break;
-      case "0":
-        fit("all");
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-    if (e.key.startsWith("Arrow")) move(false, 100);
-  });
   return {
     place,
     ready: () => initialized,
@@ -618,6 +592,14 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       restore = p;
     },
     zoomTo: (value) => zoom(value / (target?.scale ?? scale)),
+    zoomBy: zoom,
+    pan(dx, dy) {
+      if (!initialized) return;
+      prepare();
+      target.x += dx;
+      target.y += dy;
+      schedule();
+    },
     fit,
     refit,
     // The islands around the map changed. Keep the map where the reader put it.

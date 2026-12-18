@@ -11,8 +11,8 @@ try {
   try {
     const watched = await openPage(browser, site, { viewport: { width: 1440, height: 900 } });
     const { page } = watched;
-    if (process.argv.includes("--svg"))
-      await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "svg"));
+    const mode = process.argv.includes("--svg") ? "svg" : process.argv.includes("--webgl") ? "webgl" : undefined;
+    if (mode) await page.addInitScript((choice) => localStorage.setItem("clarity:map-graphics", choice), mode);
     const term = site.model.terms.toSorted((a, b) => b.relations.length - a.relations.length)[0];
     await watched.show("#/explore?term=" + term.id, ".node.focus");
     // Keep every term visible at every scale for comparable work across runs.
@@ -24,7 +24,7 @@ try {
       await Promise.allSettled(document.getAnimations().map((a) => a.finished));
     });
     const webgl = !!(await page.locator(".model-world.webgl").count());
-    if (process.argv.includes("--webgl") && !webgl) throw Error("WebGL 2 unavailable");
+    if (mode === "webgl" && !webgl) throw Error("WebGL 2 unavailable");
     const session = await page.context().newCDPSession(page);
     await session.send("Performance.enable");
     async function taskTime() {

@@ -2,12 +2,20 @@ import { h } from "../dom.ts";
 import { webglMap } from "./explore-webgl.js";
 
 const preference = "clarity:map-graphics";
-let mode = "webgl";
+let mode;
 try {
   const saved = localStorage.getItem(preference);
   if (saved === "svg" || saved === "webgl") mode = saved;
 } catch {
   // Standalone files may have no storage.
+}
+
+function softwareRendering(gl) {
+  const debug = gl.getExtension("WEBGL_debug_renderer_info");
+  const renderer = gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+  return /swiftshader|llvmpipe|softpipe|swrast|software (?:renderer|rasterizer)|basic render driver|\bwarp\b/i.test(
+    renderer,
+  );
 }
 
 // Enclose all camera keyframes, including the midpoint of a long journey. With uniform scale and translation,
@@ -31,11 +39,11 @@ function region(view, frames, width, height) {
 
 export function mapGraphics(root, panel) {
   const select = h("select", {}, h("option", { value: "webgl" }, "WebGL 2"), h("option", { value: "svg" }, "SVG"));
-  select.value = mode;
-  const status = h("p", { role: "status", hidden: true }, "WebGL 2 unavailable. Using SVG.");
+  select.value = mode ?? "webgl";
+  const status = h("p", { role: "status", hidden: true });
   const setting = h("div", { class: "graphics-setting" }, h("label", {}, "Map graphics", select), status);
   const scheme = matchMedia("(prefers-color-scheme: dark)");
-  let shell, grid, canvas, draw, view, frames, cached;
+  let shell, grid, canvas, gl, draw, view, frames, cached;
   let folding = false,
     tracing;
   let dirty = true;
@@ -46,23 +54,23 @@ export function mapGraphics(root, panel) {
     styles.disconnect();
     scheme.removeEventListener("change", refresh);
     shell?.classList.remove("webgl");
-    if (canvas) {
-      canvas.removeEventListener("webglcontextlost", fallback);
-      canvas.remove();
-      if (draw) {
-        const gl = canvas.getContext("webgl2");
-        if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
-      }
-    }
-    canvas = draw = cached = undefined;
+    canvas?.removeEventListener("webglcontextlost", contextLost);
+    canvas?.remove();
+    if (gl && !gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
+    canvas = gl = draw = cached = undefined;
     dirty = true;
   }
 
-  function fallback() {
+  function fallback(message = "WebGL 2 unavailable. Using SVG.") {
     release();
     grid?.svg();
     select.value = "svg";
+    status.textContent = message;
     status.hidden = false;
+  }
+
+  function contextLost() {
+    fallback();
   }
 
   function refresh() {
@@ -89,8 +97,16 @@ export function mapGraphics(root, panel) {
 
   function start() {
     canvas = h("canvas", { class: "map-surface", "aria-hidden": "true" });
-    canvas.addEventListener("webglcontextlost", fallback);
-    draw = webglMap(canvas, shell);
+    const options = { alpha: false, depth: false, antialias: false };
+    gl = canvas.getContext("webgl2", { ...options, failIfMajorPerformanceCaveat: !mode });
+    const caveat = !gl && !mode;
+    // If the browser refused the faster context, distinguish a performance caveat from unavailable WebGL.
+    if (caveat) gl = canvas.getContext("webgl2", options);
+    if (!gl) return fallback();
+    if (!mode && softwareRendering(gl)) return fallback("WebGL 2 uses software rendering. Using SVG.");
+    if (caveat) return fallback("WebGL 2 reports reduced performance. Using SVG.");
+    canvas.addEventListener("webglcontextlost", contextLost);
+    draw = webglMap(gl, shell);
     shell.prepend(canvas);
     shell.classList.add("webgl");
     for (const el of [root, panel]) styles.observe(el, { attributeFilter: ["class"], attributeOldValue: true });
@@ -103,7 +119,10 @@ export function mapGraphics(root, panel) {
     if (select.value !== "webgl" || !view || !width || !height || !shell?.isConnected) return;
     if (!grid) return release();
     try {
-      if (!draw) start();
+      if (!draw) {
+        start();
+        if (!draw) return;
+      }
       const [x, y, w, span] = region(view, frames, width, height);
       // Reuse the same surface for short pans and small zoom steps. Always
       // refine at rest. Its CSS transform inverts exactly the shader bounds,

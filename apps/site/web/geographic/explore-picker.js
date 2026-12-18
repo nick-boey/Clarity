@@ -29,6 +29,12 @@ export function picker(name, label, options, initial = options[0]?.value) {
   const list = h("div", { class: "island picker-list", role: "listbox", "aria-label": label, hidden: true });
   const root = h("div", { class: "picker", dataset: { picker: label } }, button, list);
   const items = () => Array.from(list.querySelectorAll("[role=option]"));
+  function choose(next) {
+    if (next === value) return;
+    value = next;
+    draw();
+    root.dispatchEvent(new Event("change", { bubbles: true }));
+  }
   function draw() {
     const chosen = options.find((o) => o.value === value) ?? options[0];
     current.textContent = chosen?.text ?? "";
@@ -45,10 +51,7 @@ export function picker(name, label, options, initial = options[0]?.value) {
             dataset: { value: option.value },
             onclick: () => {
               close(true);
-              if (option.value === value) return;
-              value = option.value;
-              draw();
-              root.dispatchEvent(new Event("change", { bubbles: true }));
+              choose(option.value);
             },
           },
           icon("check"),
@@ -110,6 +113,15 @@ export function picker(name, label, options, initial = options[0]?.value) {
   );
   draw();
   return Object.defineProperties(root, {
+    choices: {
+      value: () =>
+        options.map((option) => ({
+          name: label + " — " + option.text,
+          detail: option.value === value ? "Setting · Current" : "Setting",
+          run: () => choose(option.value),
+        })),
+    },
+    choose: { value: choose },
     value: {
       get: () => value,
       set(next) {

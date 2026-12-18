@@ -20,6 +20,7 @@ import { mapHref, viewSwitch } from "./view-switch.ts";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
 import { exploreView } from "./geographic/explore.js";
+import { isTyping } from "./geographic/explore-shortcuts.ts";
 import { installTermPreview } from "./geographic/term-preview.js";
 import { mountTerrain } from "./geographic/terrain.js";
 import { overview } from "./views/overview.ts";
@@ -722,14 +723,28 @@ searchBox.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") main.querySelector(".explore")?.dispatchEvent(new Event("deselect"));
-  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-  const target = event.target;
-  if (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  )
+  if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+  const explore = main.querySelector(".explore");
+  if (explore) {
+    if (event.key === "Escape") {
+      if (!event.repeat) explore.dispatchEvent(new Event("deselect"));
+    } else explore.dispatchEvent(new CustomEvent("mapshortcut", { detail: event }));
+    if (event.defaultPrevented) return;
+  } else if (
+    event.key.toLowerCase() === "p" &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !isTyping(event.target) &&
+    pageSwitch.link.hasAttribute("href")
+  ) {
+    event.preventDefault();
+    if (!event.repeat) pageSwitch.link.click();
     return;
+  }
+  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (isTyping(event.target)) return;
   event.preventDefault();
   const input = main.querySelector<HTMLInputElement>(".explore-search") ?? searchBox;
   input.closest(".explore")?.dispatchEvent(new Event("findterm"));

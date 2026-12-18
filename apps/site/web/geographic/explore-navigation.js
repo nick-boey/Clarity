@@ -166,6 +166,15 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
   }
   return {
     control,
+    choices: () =>
+      levels.map((label, position) => ({
+        name: "Navigation depth — " + label,
+        detail: position === depth.valueAsNumber ? "Setting · Current" : "Setting",
+        run: () => {
+          depth.valueAsNumber = position;
+          depth.dispatchEvent(new Event("input"));
+        },
+      })),
     openContext,
     reveal,
     showGroup,

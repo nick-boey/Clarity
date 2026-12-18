@@ -330,6 +330,15 @@ export function mapTimeline(app, root, refit) {
   return {
     strip,
     toggle,
+    choices: () =>
+      Array.from(range.options, (option) => ({
+        name: "Timeline range — " + option.text,
+        detail: option.selected ? "Setting · Current" : "Setting",
+        run: () => {
+          range.value = option.value;
+          render();
+        },
+      })),
     select(term) {
       if (selected !== term || source !== app.past) load(term);
     },

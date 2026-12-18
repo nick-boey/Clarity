@@ -68,7 +68,10 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
     opener = null;
   }
   root.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && root.dataset.drawer) close();
+    if (!e.defaultPrevented && e.key === "Escape" && root.dataset.drawer && !root.querySelector("dialog[open]")) {
+      e.preventDefault();
+      close();
+    }
   });
   root.addEventListener("findterm", () => open("browse"));
   nav.addEventListener("click", (e) => {
@@ -156,6 +159,7 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   return {
     compact,
     close,
+    toggleNavigation: () => (root.dataset.drawer === "browse" ? close() : open("browse")),
     expand,
     restore,
     context: (text) => {

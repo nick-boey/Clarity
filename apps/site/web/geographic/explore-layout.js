@@ -340,10 +340,10 @@ export function exploreMap(app, panel, state) {
     const token = ++version;
     const { plots, graph, owner, plan, width, height } = await ready;
     if (token !== version) return;
-    const { level, hidden, open, animation } = state;
+    const { level, contextHidden, groupHidden, termHidden, relationHidden, open, animation } = state;
     const groups = level === "groups";
     const changeLevel = panel.dataset.level !== level;
-    const shown = state.ghosts ? plots : plots.filter((p) => !hidden.has(p.id));
+    const shown = state.ghosts ? plots : plots.filter((p) => !contextHidden(p.id));
     const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
     const owners = new Map();
     const next = new Set();
@@ -375,7 +375,19 @@ export function exploreMap(app, panel, state) {
         : [],
     );
     // Only visible endpoints participate in highlighting, bundling and exit arrows.
-    const edges = graph.edges.filter((e) => !hidden.has(owner.get(e.from)) && !hidden.has(owner.get(e.to)));
+    const relationEndpoints = state.soloingRelations
+      ? new Set(graph.edges.filter((edge) => !relationHidden(edge)).flatMap((edge) => [edge.from, edge.to]))
+      : null;
+    const nodeHidden = (id) => !relationEndpoints?.has(id) && termHidden(id);
+    const edgeVisible = (edge) =>
+      !relationHidden(edge) &&
+      [edge.from, edge.to].every((id) => {
+        const context = owner.get(id);
+        return (
+          !contextHidden(context) && !groupHidden(context, app.ix.termsById.get(id)?.group ?? "") && !nodeHidden(id)
+        );
+      });
+    const edges = graph.edges.filter(edgeVisible);
     const near = new Set();
     const indirect = new Set();
     for (const e of edges) {
@@ -418,7 +430,7 @@ export function exploreMap(app, panel, state) {
         shell.insertBefore(box, drawing);
         boxes.set(p.id, box);
       }
-      const ghost = hidden.has(p.id);
+      const ghost = contextHidden(p.id);
       box.hidden = ghost && !state.ghosts;
       box.inert = ghost;
       box.classList.toggle("ghost", ghost);
@@ -451,6 +463,8 @@ export function exploreMap(app, panel, state) {
       if (!expanded) obstacles.push(region);
       else obstacles.push(contextHeading(p));
       for (const g of p.groups) {
+        const groupGhost = groupHidden(p.id, g.name);
+        if (groupGhost && !state.ghosts) continue;
         const folded = !!g.name && state.collapsed.has(groupKey(p.id, g.name));
         const target = expanded ? (folded ? g.id : "") : p.id;
         for (const n of g.graph.nodes) {
@@ -461,8 +475,9 @@ export function exploreMap(app, panel, state) {
         const cell = p.cells.get(g.id);
         centres.set(g.id, center(cell));
         const terrace = h("div", {
-          class: "terrace",
+          class: ["terrace", groupGhost && "ghost"],
           dataset: { group: g.name },
+          inert: !!groupGhost,
         });
         position(terrace, {
           x: cell.x - p.x,
@@ -512,25 +527,27 @@ export function exploreMap(app, panel, state) {
           y: g.y + 42,
         };
         for (const n of g.graph.nodes) {
+          const nodeGhost = ghost || groupGhost || nodeHidden(n.id);
+          if (nodeGhost && !state.ghosts) continue;
           const pos = {
             ...n,
             ...shift(n, start),
           };
           bounds.set(n.id, pos);
-          obstacles.push(pos);
+          if (!nodeGhost) obstacles.push(pos);
           scene.nodes.push({
             ...pos,
-            href: ghost ? undefined : n.href,
-            title: ghost || n.href ? undefined : n.title,
+            href: nodeGhost ? undefined : n.href,
+            title: nodeGhost || n.href ? undefined : n.title,
             classes: [
               ...(n.classes ?? []),
-              ghost && "ghost",
+              nodeGhost && "ghost",
               n.id === focus ? "focus" : near.has(n.id) ? "adjacent" : indirect.has(n.id) ? "linked" : null,
             ],
           });
         }
-        if (ghost) continue;
         for (const e of g.graph.edges) {
+          if (!edgeVisible(e)) continue;
           const key = pair(e.from, e.to);
           if (!routing.has(key)) routing.set(key, []);
           routing.get(key).push({
