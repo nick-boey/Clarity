@@ -1,5 +1,6 @@
 ---
 glossary-format: 1
+allow-patterns: shared-kernel
 ---
 
 # Cargo Shipping

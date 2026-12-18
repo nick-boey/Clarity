@@ -36,7 +36,7 @@ import type {
   Translated,
   Translator,
 } from "@clarity/model";
-import { slug } from "@clarity/model";
+import { GUARDED_PATTERNS, PATTERNS, patternMeant, slug } from "@clarity/model";
 import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
 import { rename } from "./writer.ts";
@@ -1007,6 +1007,41 @@ function checksAsked(entries: Map<string, { value: string; line: number }>): Che
   });
 }
 
+/** The key in the map's front matter that names the guarded patterns the model allows, separated by commas. */
+export const ALLOW_PATTERNS_KEY = "allow-patterns";
+
+/**
+ * The patterns a map's front matter allows: `allow-patterns: shared-kernel`. Only a guarded
+ * pattern needs allowing, so any other word there is reported.
+ */
+function patternsAllowed(entries: Map<string, { value: string; line: number }>, diagnostics: Finding[]): string[] {
+  const allowed = entries.get(ALLOW_PATTERNS_KEY);
+  if (!allowed) return [];
+  const patterns: string[] = [];
+  for (const written of allowed.value.split(",").map((p) => p.trim())) {
+    if (!written) continue;
+    if (GUARDED_PATTERNS.includes(written)) {
+      patterns.push(written);
+      continue;
+    }
+    const meant = patternMeant(written);
+    const guarded = GUARDED_PATTERNS.map((p) => `"${p}"`).join(" and ");
+    diagnostics.push({
+      severity: "error",
+      code: "invalid-value",
+      message:
+        meant && GUARDED_PATTERNS.includes(meant.pattern)
+          ? `"${ALLOW_PATTERNS_KEY}" names "${written}"; write it "${meant.pattern}".`
+          : PATTERNS.includes(written)
+            ? `"${ALLOW_PATTERNS_KEY}" names "${written}", which needs no allowing. Only ${guarded} do: take it out.`
+            : `"${ALLOW_PATTERNS_KEY}" names "${written}", which is not a pattern that can be allowed. Those are ${guarded}.`,
+      file: MAP_FILE,
+      line: allowed.line,
+    });
+  }
+  return patterns;
+}
+
 /** The directories below the top that have a map of their own, and so hold another model. */
 function nestedModels(paths: string[]): string[] {
   return paths.filter((p) => p !== MAP_FILE && p.endsWith(`/${MAP_FILE}`)).map((p) => p.slice(0, -MAP_FILE.length - 1));
@@ -1058,6 +1093,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
   if (mapText !== null) {
     const front = readFrontMatter(mapText, MAP_FILE);
     checks = checksAsked(front.entries);
+    model.allowedPatterns = patternsAllowed(front.entries, diagnostics);
     const text = front.body;
     const map = parseGlossaryMap(text, MAP_FILE);
     diagnostics.push(...front.diagnostics, ...map.diagnostics);

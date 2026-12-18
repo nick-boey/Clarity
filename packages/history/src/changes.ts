@@ -158,6 +158,7 @@ export const EMPTY_MODEL: Model = {
   contexts: [],
   externalSystems: [],
   contextRelationships: [],
+  allowedPatterns: [],
   terms: [],
 };
 
@@ -346,8 +347,8 @@ function mapChanges(
     "relationship",
     before.contextRelationships,
     after.contextRelationships,
-    (r) => `${r.upstream}|${r.downstream}|${r.pattern ?? ""}`,
-    (r, model) => `${end(r.upstream, model)} → ${end(r.downstream, model)} (${r.pattern ?? "no pattern"})`,
+    (r) => `${r.upstream}|${r.downstream}|${r.patterns.join(",")}`,
+    (r, model) => `${end(r.upstream, model)} → ${end(r.downstream, model)} (${r.patterns.join(", ") || "no pattern"})`,
     (a, b) => [["description", a.description, b.description, [b.upstream, b.downstream]]],
   );
   return changes;

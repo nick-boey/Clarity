@@ -23,6 +23,15 @@ export const PATTERNS: readonly string[] = [
   "unknown",
 ];
 export const SYMMETRIC_PATTERNS: readonly string[] = ["shared-kernel", "partnership", "separate-ways", "unknown"];
+/** The patterns that say what the upstream end offers. A relationship may have either, or both. */
+export const UPSTREAM_PATTERNS: readonly string[] = ["open-host-service", "published-language"];
+/** The patterns that say how the downstream end receives it. A relationship has at most one. */
+export const DOWNSTREAM_PATTERNS: readonly string[] = ["conformist", "anticorruption-layer"];
+/**
+ * The patterns that tie two contexts so closely that neither can change alone. Each is reported
+ * until the model says it is allowed.
+ */
+export const GUARDED_PATTERNS: readonly string[] = ["shared-kernel", "partnership"];
 /** The pattern that says two contexts are connected and nobody has yet decided how. */
 export const UNKNOWN_PATTERN = "unknown";
 /** The pattern that records a decision not to connect two contexts. It relates nothing. */
@@ -141,10 +150,18 @@ export interface ContextRelationship {
   /** The id of a context or an external system. */
   upstream: string;
   downstream: string;
-  pattern: string | null;
+  /**
+   * Each one of PATTERNS, in the order written and without repeats. One pattern may speak for the
+   * upstream end and another for the downstream end. Empty when none was written.
+   */
+  patterns: string[];
   description: string;
   source?: Source;
 }
+
+/** Whether a relationship has an upstream end: it has a pattern, and none of them is symmetric. */
+export const isOneWay = (r: ContextRelationship): boolean =>
+  r.patterns.length > 0 && !r.patterns.some((p) => SYMMETRIC_PATTERNS.includes(p));
 
 export interface Relation {
   /** One of RELATION_TYPES. */
@@ -198,6 +215,8 @@ export interface Model {
   contexts: Context[];
   externalSystems: ExternalSystem[];
   contextRelationships: ContextRelationship[];
+  /** The GUARDED_PATTERNS the model says it allows, as written. */
+  allowedPatterns: string[];
   terms: Term[];
 }
 
@@ -246,6 +265,9 @@ export interface RawExternalSystem {
 export interface RawContextRelationship {
   upstream?: string;
   downstream?: string;
+  /** The patterns, where there may be several. */
+  patterns?: string[];
+  /** The one pattern, where a Translator has only one to give. Read when `patterns` is not given. */
   pattern?: string | null;
   description?: string;
   source?: Source;
@@ -257,6 +279,7 @@ export interface RawModel {
   contexts?: RawContext[];
   externalSystems?: RawExternalSystem[];
   contextRelationships?: RawContextRelationship[];
+  allowedPatterns?: string[];
   terms?: RawTerm[];
 }
 
@@ -470,7 +493,7 @@ export function normalise(raw: RawModel): Normalised {
     const rel: ContextRelationship = {
       upstream: endIds.get(key(r.upstream ?? "")) ?? r.upstream ?? "",
       downstream: endIds.get(key(r.downstream ?? "")) ?? r.downstream ?? "",
-      pattern: r.pattern ?? null,
+      patterns: [...new Set(r.patterns ?? (r.pattern ? [r.pattern] : []))],
       description: (r.description ?? "").trim(),
       ...(r.source ? { source: r.source } : {}),
     };
@@ -492,7 +515,7 @@ export function normalise(raw: RawModel): Normalised {
   const related = new Set<string>();
   const apart = new Set<string>();
   for (const r of contextRelationships) {
-    const pairs = r.pattern === SEPARATE_WAYS ? apart : related;
+    const pairs = r.patterns.includes(SEPARATE_WAYS) ? apart : related;
     pairs.add(`${r.upstream}|${r.downstream}`);
     pairs.add(`${r.downstream}|${r.upstream}`);
   }
@@ -649,6 +672,7 @@ export function normalise(raw: RawModel): Normalised {
     contexts,
     externalSystems,
     contextRelationships,
+    allowedPatterns: [...new Set((raw.allowedPatterns ?? []).map(key).filter(Boolean))],
     terms,
   };
   return { model, diagnostics, areRelated, areApart };

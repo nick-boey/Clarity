@@ -70,6 +70,11 @@ export const RULES: Record<string, string> = {
   "avoid-collides": "A word listed as one to avoid is itself a term in the same context.",
   "orphan-term":
     "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relation yet is listed once, for all such terms.",
+  "relation-points-downstream":
+    "A term of an upstream context states a relation to a term of a downstream one. State it from the other term, or change the pattern.",
+  "patterns-disagree": "A relationship in the Context Map has patterns that do not fit together.",
+  "pattern-not-allowed":
+    "A relationship has shared kernel or partnership, which tie two contexts closely, and the model does not say it is allowed.",
   "is-a-cycle": "“Is a kind of” relations form a loop.",
   "shared-name":
     "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",

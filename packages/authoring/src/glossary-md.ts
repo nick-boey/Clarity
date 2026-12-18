@@ -257,7 +257,10 @@ export function parseGlossary(text: string, file: string): ParsedGlossary {
 //   - **Booking → Routing** (customer-supplier): Cargo and its Route Specification.
 //   - **Locations ↔ Booking** (shared-kernel): Location.
 //
-// The upstream end is written first. Several downstream ends may be listed with commas.
+//   - **Catalogue → Booking** (open-host-service, conformist): Products.
+//
+// The upstream end is written first. Several downstream ends may be listed with commas, and so may
+// several patterns: one for what the upstream end offers, one for how the downstream end receives it.
 
 const CONTEXT_ITEM = /^[-*]\s+\[(.+?)\]\((.+?)\)\s+`([^`]+)`(?:\s+\(([^)]+)\))?\s*(?:[—–-]+\s*(.*))?$/;
 const SYSTEM_ITEM = /^[-*]\s+\*\*(.+?)\*\*\s+`([^`]+)`\s*(?:[—–-]+\s*(.*))?$/;
@@ -288,7 +291,7 @@ export interface MapExternalSystem {
 export interface MapContextRelationship {
   upstream: string;
   downstream: string;
-  pattern: string;
+  patterns: string[];
   description: string;
   source: LineSource;
 }
@@ -379,7 +382,10 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
         result.contextRelationships.push({
           upstream: m[1].trim(),
           downstream,
-          pattern: m[4].trim(),
+          patterns: m[4]
+            .split(",")
+            .map((p) => p.trim())
+            .filter(Boolean),
           description: m[5].trim(),
           source,
         });
