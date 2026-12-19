@@ -120,6 +120,221 @@ for (const [name, dir] of [
         }
       }));
 
+    if (dir === ROOT) {
+      test("Term cards fly between their row and their places in both layouts", () =>
+        withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "no-preference" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/explore?term=history/model-change&focus=1&panel=term", ".node.focus");
+          const control = page.getByRole("button", { name: "Types of Model Change" });
+          for (const option of ["Fold types", "Reclaim space for folded Terms"]) {
+            await tipped(page, "Map preferences").click();
+            if (!(await page.getByLabel(option).isVisible()))
+              await page.getByText("Term cards", { exact: true }).click();
+            await page.getByLabel(option).check();
+            await tipped(page, "Map preferences").click();
+            for (const opening of [true, false]) {
+              await control.dispatchEvent("click");
+              const selector = opening
+                ? '.node[data-node="history/term-added"]'
+                : '.node[aria-hidden="true"]:not([data-node])';
+              await page.waitForFunction((query) => document.querySelector(query)?.getAnimations().length, selector);
+              const distances = await page
+                .locator(selector)
+                .first()
+                .evaluate((node) => {
+                  const row = document.querySelector('[aria-label="Types of Model Change"]')!.getBoundingClientRect();
+                  const [effect] = node.getAnimations();
+                  const distance = (ratio: number) => {
+                    effect.currentTime = Number(effect.effect!.getTiming().duration) * ratio;
+                    const box = node.getBoundingClientRect();
+                    return Math.hypot(
+                      box.x + box.width / 2 - row.x - row.width / 2,
+                      box.y + box.height / 2 - row.y - row.height / 2,
+                    );
+                  };
+                  return [distance(0), distance(0.99)];
+                });
+              if (!opening) distances.reverse();
+              assert.ok(distances[0] < 2 && distances[1] > 20, String(distances));
+              await page.waitForFunction(() => !document.getAnimations().some((a) => a.id === "term-fold"));
+              assert.equal(await page.locator(".node:not([data-node])").count(), 0);
+            }
+          }
+        }));
+
+      test("Term cards can reclaim empty Groups and keep the fold control in place", () =>
+        withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/explore?term=history/model-change&focus=1&panel=term", ".node.focus");
+          const group = page.locator('.terrace[data-group="Changes to a Term"]');
+          const height = () =>
+            page.locator('.model-context[data-context="history"]').evaluate((el) => Number.parseFloat(el.style.height));
+          const control = page.getByRole("button", { name: "Types of Model Change" });
+          const placeholder = page.locator('.folded-term[data-term="history/term-added"]');
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold types").check();
+          await placeholder.waitFor();
+          const original = await height();
+          const compact = page.getByLabel("Reclaim space for folded Terms");
+          await compact.check();
+          await group.waitFor({ state: "detached" });
+          await tipped(page, "Map preferences").click();
+          assert.equal(await page.locator(".folded-term").count(), 0);
+          assert.ok((await height()) < original);
+          const position = (await control.boundingBox())!;
+          await control.click();
+          await group.locator(".group-heading").waitFor();
+          assert.equal(await height(), original);
+          const moved = (await control.boundingBox())!;
+          assert.ok(Math.abs(moved.y - position.y) < 1 && Math.abs(moved.x - position.x) < 1);
+          await control.click();
+          await group.waitFor({ state: "detached" });
+          await tipped(page, "Map preferences").click();
+          await compact.uncheck();
+          await placeholder.waitFor();
+          assert.equal(await height(), original);
+        }));
+
+      test("Term cards fold types in place and reveal a selected child", () =>
+        withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/explore?term=history/model-change&focus=1&panel=term", ".node.focus");
+          const child = page.locator('.node[data-node="history/term-added"]');
+          await child.waitFor();
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold types").check();
+          const control = page.getByRole("button", { name: "Types of Model Change" });
+          await control.waitFor();
+          await tipped(page, "Map preferences").click();
+          assert.equal(await child.count(), 0);
+          const parent = page.locator(".node.focus");
+          const position = await parent.getAttribute("transform");
+          const placeholder = page.locator('.folded-term[data-term="history/term-added"]');
+          const original = await placeholder.getAttribute("transform");
+          assert.ok(original);
+          assert.equal(
+            await page.locator('.edge:is([data-from="history/term-added"],[data-to="history/term-added"])').count(),
+            0,
+          );
+          await placeholder.hover();
+          await page.locator(".node.focus.fold-parent").waitFor();
+          assert.match(await page.locator("#term-preview").innerText(), /Folded into Model Change/);
+          await page.mouse.move(1, 1);
+          await page.locator(".fold-parent").waitFor({ state: "detached" });
+          await placeholder.focus();
+          assert.ok(await parent.evaluate((el) => el.classList.contains("fold-parent")));
+          await control.press("Enter");
+          await child.waitFor();
+          assert.equal(await child.evaluate((el) => el.getAnimations().some((a) => a.id === "term-fold")), false);
+          assert.equal(await parent.getAttribute("transform"), position);
+          assert.equal(await child.getAttribute("transform"), original);
+          assert.equal(await placeholder.count(), 0);
+          await control.click();
+          await child.waitFor({ state: "detached" });
+          await placeholder.press("Enter");
+          await page.locator('.node.focus[data-node="history/term-added"]').waitFor();
+          await watched.show(
+            "#/explore?term=history/term-added&focus=1&panel=term",
+            '.node.focus[data-node="history/term-added"]',
+          );
+          assert.equal(await control.getAttribute("aria-expanded"), "true");
+        }));
+    }
+
+    if (dir === EXAMPLE) {
+      test("Term cards keep the identifier selectable, with its own path and independent state and Value options", () =>
+        withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/explore?term=booking/cargo&focus=1&panel=term", ".node.focus");
+          assert.equal(await page.locator(".term-kind,.inline-value,.term-fold").count(), 0);
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Show Term Kinds").check();
+          await page.locator('.node.focus[data-kind="entity"]').waitFor();
+          await page.getByLabel("Show identifiers on Entities").check();
+          const id = page.locator('.node[data-node="booking/tracking-id"].inline-value');
+          await id.waitFor();
+          await page.getByLabel("Fold states").check();
+          const states = page.getByRole("button", { name: "States of Cargo" });
+          await states.waitFor();
+          await page.getByLabel("Show component Values").check();
+          const specification = page.locator('.node[data-node="booking/route-specification"].inline-value');
+          assert.equal(await specification.count(), 0);
+          await page.getByLabel("Preview single Values", { exact: false }).check();
+          await specification.waitFor();
+          await tipped(page, "Map preferences").click();
+          await states.click();
+          await page.locator('.node[data-node="routing/unrouted"]').waitFor();
+          await states.click();
+          await page.locator('.node[data-node="routing/unrouted"]').waitFor({ state: "detached" });
+          await pick(page, "Level of detail", "terms");
+          const path = page.locator(
+            '.edge.direct[data-from="tracking/tracking-query"][data-to="booking/tracking-id"] .arrow',
+          );
+          await path.waitFor();
+          const tip = await path.evaluate((node) => {
+            if (!(node instanceof SVGPolygonElement)) throw new Error("Missing arrowhead");
+            const arrow = node;
+            const point = arrow.points.getItem(0).matrixTransform(arrow.getScreenCTM()!);
+            return { x: point.x, y: point.y };
+          });
+          const box = (await id.boundingBox())!;
+          assert.ok(
+            tip.x >= box.x - 1 &&
+              tip.x <= box.x + box.width + 1 &&
+              tip.y >= box.y - 1 &&
+              tip.y <= box.y + box.height + 1,
+          );
+          await id.click();
+          await page.locator('.node.focus[data-node="booking/tracking-id"]').waitFor();
+          assert.equal(await page.locator(".info-body h1").textContent(), "Tracking ID");
+          await tipped(page, "Map preferences").click();
+          await page.getByLabel("Show identifiers on Entities").uncheck();
+          await id.waitFor({ state: "detached" });
+          await page.locator('.edge[data-from="booking/cargo"][data-to="booking/tracking-id"]').waitFor();
+        }));
+    }
+    if (dir === ROOT) {
+      test("Focus gives Relations separate paths and clear labels for a Term, Group and Bounded Context", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          for (const selection of ["term=history/model-change", "context=model&group=Relations", "context=model"]) {
+            await watched.show("#/explore?focus=1&panel=term&" + selection, ".explore-map.focused .edge.selectable");
+            await pick(page, "Level of detail", "terms");
+            await page.waitForFunction(() => !document.querySelector(".context-heading.central"));
+            const map = page.locator(".explore-map");
+            const edges = map.locator(".edge:not(.ghost)");
+            assert.ok(await edges.count());
+            assert.equal(await map.locator(".edge-label").count(), await edges.count(), selection);
+            assert.equal(await map.locator(".edge.ghost.selectable").count(), 0);
+            const conflicts = await map.evaluate((root) => {
+              const boxes = (selector: string) =>
+                Array.from(root.querySelectorAll(selector), (node) => node.getBoundingClientRect());
+              const labels = boxes(".edge-label");
+              const obstacles = boxes(".node rect, .map-heading");
+              return labels.filter((a, index) =>
+                [...obstacles, ...labels.slice(index + 1)].some(
+                  (b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+                ),
+              ).length;
+            });
+            assert.equal(conflicts, 0, selection);
+            // A common last stretch would stack the arrowheads at the same point.
+            const tips = await edges
+              .locator(".arrow")
+              .evaluateAll((heads) => heads.map((head) => head.getAttribute("points")?.split(" ")[0]));
+            assert.equal(new Set(tips).size, tips.length, selection);
+            await pick(page, "Level of detail", "groups");
+            await map.locator(".group-heading.central").first().waitFor();
+            assert.ok(await edges.count());
+            assert.equal(await map.locator(".edge-label").count(), await edges.count(), selection);
+            assert.equal(await map.locator(".edge:not(.direct,.area-route,.ghost)").count(), 0);
+          }
+        }));
+    }
+
     if (dir === EXAMPLE) {
       test("the first paint keeps the reading navigation hidden until a reading page opens", () =>
         withPage({}, async (watched) => {

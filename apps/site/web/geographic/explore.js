@@ -4,6 +4,7 @@ import { navigationLevels } from "./explore-navigation.js";
 import { areaDetails } from "./explore-details.js";
 import { mobileMap } from "./explore-mobile.js";
 import { mapTimeline } from "./explore-timeline.js";
+import { termOptions } from "./term-folds.js";
 import { exploreMap, groupKey } from "./explore-layout.js";
 import { changeKind, changesByTerm, impact } from "./explore-changes.js";
 import { changeLine } from "../changes.ts";
@@ -280,7 +281,31 @@ export function exploreView(app, fromPage) {
       (soloSelection.context !== context || (soloSelection.group ?? "") !== name)
     );
   }
+  const optionsKey = "clarity:term-options:" + model.name;
+  const options = new Set();
+  try {
+    for (const key of JSON.parse(sessionStorage.getItem(optionsKey) ?? "[]"))
+      if (Object.hasOwn(termOptions, key)) options.add(key);
+  } catch {}
   const workspace = {
+    options,
+    expandedTerms: new Set(),
+    toggleTerms(row) {
+      if (row.unfolded) {
+        workspace.expandedTerms.delete(row.key);
+        if (row.revealed || row.items.some((item) => item.child.id === currentTerm()?.id)) {
+          choose(row.items[0].parent);
+          return;
+        }
+      } else {
+        workspace.expandedTerms.add(row.key);
+        for (const { child } of row.items) {
+          open.add(child.context);
+          workspace.collapsed.delete(groupKey(child.context, child.group));
+        }
+      }
+      redrawFolds(options.has("compact") ? row.key : undefined);
+    },
     graphics,
     get animation() {
       return animation.value;
@@ -305,7 +330,7 @@ export function exploreView(app, fromPage) {
       return hiddenStyle.value === "ghosts";
     },
     get focused() {
-      return focused && !group && active === selected?.context;
+      return focused && (!!area || (!group && active === selected?.context));
     },
     labels: "focus",
     level: whole || historyOnly ? "domain" : "terms",
@@ -348,12 +373,13 @@ export function exploreView(app, fromPage) {
   }
   const renderMap = exploreMap(app, map, workspace);
   // Folds change only the map. Keep the navigation tree and its scroll position.
-  function redrawFolds() {
-    camera.aim("keep");
+  function redrawFolds(anchor) {
+    camera.aim("keep", anchor);
     renderMap(currentTerm());
   }
   const steps = ["domain", "groups", "terms", "detail"];
   function applyLevel() {
+    workspace.expandedTerms.clear();
     const scale = camera.scale();
     const level = automatic() ? steps[[0.35, 0.7, 1.55].filter((t) => scale >= t).length] : mode.value;
     manualScale = undefined;
@@ -729,12 +755,15 @@ export function exploreView(app, fromPage) {
     }
     active = context;
     group = sub;
-    redraw({
+    redraw(areaBounds(context, sub));
+  }
+  function areaBounds(context, sub) {
+    return {
       context,
       terms: sub
         ? new Set(model.terms.filter((t) => t.context === context && t.group === sub).map((t) => t.id))
         : undefined,
-    });
+    };
   }
   search.addEventListener("input", () => {
     tree.scrollTop = 0;
@@ -777,7 +806,6 @@ export function exploreView(app, fromPage) {
     const detail = workspace.level === "detail" && !area;
     const diff = highlight || detail;
     map.classList.toggle("show-changes", diff);
-    map.classList.toggle("focused", workspace.focused && !!map.querySelector(".node.focus:not(.ghost)"));
     root.dataset.level = workspace.level;
     for (const box of map.querySelectorAll(".model-context")) {
       const id = box.dataset.context;
@@ -1479,6 +1507,22 @@ export function exploreView(app, fromPage) {
   });
   const contextMap = h("a", { href: "#/overview" }, "Context Map");
   const verbs = h("a", { href: "#/verbs" }, "Verbs");
+  const termSettings = Object.entries(termOptions).map(([key, label]) => {
+    const input = h("input", {
+      type: "checkbox",
+      checked: options.has(key),
+      onchange: () => {
+        if (input.checked) options.add(key);
+        else options.delete(key);
+        try {
+          sessionStorage.setItem(optionsKey, JSON.stringify([...options]));
+        } catch {}
+        if (area) redraw(areaBounds(area.context, area.group));
+        else redraw(selected && open.has(selected.context) ? "selection" : "all");
+      },
+    });
+    return { label, input };
+  });
   const settings = h(
     "div",
     {
@@ -1492,6 +1536,22 @@ export function exploreView(app, fromPage) {
     h("div", { class: "hidden-style" }, h("span", {}, "Hidden contexts"), hiddenStyle),
     h("label", {}, "Animate movement and folds", motionSetting),
     h("label", {}, "Fold animation", animation),
+    h(
+      "details",
+      { class: "term-settings" },
+      h("summary", {}, "Term cards", icon("down")),
+      ...termSettings.map(({ label, input }) => h("label", {}, label, input)),
+      h(
+        "p",
+        {},
+        "Reclaiming space rearranges the map and removes empty groups. Leave it off to keep faint outlines in place.",
+      ),
+      h(
+        "p",
+        {},
+        "Component Values use “is composed of” or “is part of”. Preview also groups single Values described by “has”, without declaring ownership.",
+      ),
+    ),
     h("details", {}, h("summary", {}, "Graphics settings", icon("down")), graphics.setting, fpsSetting),
     h("div", { class: "settings-links" }, contextMap, verbs),
   );
@@ -1629,6 +1689,7 @@ export function exploreView(app, fromPage) {
       setting("Show minimap when zoomed in", miniSetting),
       setting("Show context borders", borderSetting),
       setting("Bundled Relations", bundleSetting),
+      ...termSettings.map(({ label, input }) => setting(label, input)),
       setting("Animate movement and folds", motionSetting),
       ...selectChoices("Fold animation", animation),
       ...selectChoices("Map graphics", graphics.setting.querySelector("select")),

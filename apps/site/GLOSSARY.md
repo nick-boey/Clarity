@@ -55,6 +55,10 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 **Fold**: A choice to show a group or bounded context by its name in the space its terms occupy. Its connections meet at the centre until it opens again.
 - _Status_: proposed
 
+**Term Fold**: A choice to show identifiers or other values on a term, or to summarise its types or states there. Each term keeps its own meaning and connections.
+- _Status_: proposed
+- _appears on_: exactly one **Model Map**
+
 **Bundled Relations**: A display state in which **Relation**s between the same pair of bounded contexts share a path between the two boundaries. Each **Relation** keeps its own source term, target term and direction.
 - _Status_: proposed
 - _Renamed from_: Bundled Route
