@@ -210,6 +210,7 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `patterns-disagree` | error or warning | The patterns of one context relationship do not fit together. An Error for two downstream patterns, a symmetric pattern with any other, and `customer-supplier` with `conformist`. A Warning for `customer-supplier` with `open-host-service` or `anticorruption-layer`. |
 | `pattern-not-allowed` | warning | A context relationship has `shared-kernel` or `partnership`, and the model's `allowedPatterns` does not name it. |
 | `relation-points-downstream` | warning | A relation targets a term of a context that the Context Map has only downstream of this one. |
+| `narrative-break` | warning | A term is written before every term of its context it is tied to, by a mention or a relation either way, and the term after it is not one of them. The first term of a group is not tested: the group is, in the same way, against the other groups. A term or a group tied to nothing in its context is not reported. |
 | `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |

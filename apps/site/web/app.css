@@ -2430,3 +2430,77 @@ body:has(.view.term, .view.review) .top :is(.format, .counts, .reload:not(.lost,
     padding-right: 6px;
   }
 }
+
+/* ---------------------------------------------------------------- orders */
+
+.order-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+.order-step {
+  display: flex;
+  flex: 1 1 120px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.order-step.next {
+  align-items: flex-end;
+  text-align: right;
+}
+.order-step small {
+  color: var(--ink-3);
+}
+.order-step strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.order-step:hover {
+  border-color: var(--line-2);
+  text-decoration: none;
+}
+.order-step[aria-disabled] strong {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.order-choice {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.order-choice select {
+  max-width: 180px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.order-place {
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+/* In the narrow pane beside the map, the two steps share a row and the choices sit beneath them. */
+.explore .order-step {
+  flex-basis: 40%;
+}
+.explore .order-choice {
+  flex: 1 1 100%;
+  order: 3;
+  justify-content: flex-start;
+}

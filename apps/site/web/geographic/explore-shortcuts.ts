@@ -6,6 +6,7 @@ const shortcuts = [
   ["− / =", "Zoom out / in"],
   ["[ / ]", "Frame the next level up / down and keep the selection"],
   ["Cmd/Ctrl + [ / ]", "Go to the previous / next selection"],
+  ["K / J", "Step to the previous / next term in the chosen Order"],
   ["D", "Show or hide Details (Shift+D from the map canvas)"],
   ["Shift + H", "Show or hide History"],
   ["H", "Hide or show the selection"],

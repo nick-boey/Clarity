@@ -21,7 +21,8 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | To learn | Run |
 | --- | --- |
 | The Bounded Contexts, and the Context Map | `clarity contexts`, `clarity map` |
-| The terms of a context | `clarity terms <context>` |
+| The terms of a context, as they are written | `clarity terms <context>` |
+| The terms of a context, from the most primitive to the most advanced | `clarity terms <context> --order dependency` |
 | Everything about one term | `clarity term <name>` |
 | Every relation of a context as a sentence | `clarity sentences <context>` |
 | The verbs in use | `clarity verbs` |
@@ -93,6 +94,20 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 - Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - Any other `##` section of a glossary is prose for people and is not read.
 
+### Write in Narrative Order
+
+The groups of a glossary, and the terms of each group, are written in Narrative Order: the order in which a person who reads from top to bottom comes to understand the context. Nothing can work this order out. It is a judgement, and whoever writes the glossary makes it.
+
+- **Start with what the context is about.** The first group holds the terms the context turns on, and its first term is the one a person who works in the domain would name first. In a context about booking, that is the Booking and not the Customer's address.
+- **Then what it is made of.** After a term come the terms that say what it holds or is built from, each near the term it belongs to.
+- **Then what is done with it.** The actions on a term, the events that happen to it and the states it can be in come after the term and its parts.
+- **Give each group one subject.** A group reads as one stretch of the story. The groups run from the heart of the context outwards, so a later group leans on the earlier ones.
+- **Never strand a term.** A term is written after a term it is tied to, by a mention or a relation in either direction, or straight before the term that uses it. A term written before everything it is tied to gives the reader nothing to attach it to, and lint reports it as a `narrative-break`. The same holds for a group.
+
+Narrative Order is not Dependency Order. The term a context is about often leans on terms written after it, and that is as it should be. Dependency Order is worked out from the model, and `clarity terms <context> --order dependency` prints it. Do not rearrange a glossary to match it.
+
+Put a new term at its place in the Narrative Order. Move terms that are already there only to clear a `narrative-break`, or when a Domain Owner asks. Moving a term changes nothing about what it means.
+
 That is the format in brief. `clarity format` prints it in full, with the Context Map, its patterns and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
 
 After each edit run `clarity lint`. It gives the file and line of anything it could not read.
@@ -114,8 +129,9 @@ Gather the items for this context only, in this order. Each item appears once, u
 3. **What has changed since the last Review.** From `clarity comparison <tag>` (or the commit the owner named): terms added, renamed, redefined or moved, relations added, removed or reworded.
 4. **Deprecated terms, and names shared with another context.** From `clarity review`.
 5. **The sentences.** From `clarity sentences <context>`: the relations nobody has changed, to be read through if time allows.
+6. **The Narrative Order.** From `clarity terms <context>`: the groups and the terms of each, by name only, in the order they are written. It is one item, and it comes last because the answers before it may add, move or take out terms.
 
-Keep the sitting short enough to finish. Tell the owner how many items there are under each heading. If headings 1 to 4 hold more than about twenty items, agree with the owner which part to do now, a group of terms at a time, and leave the rest for the next sitting. Heading 5 is done only when the others are finished, and may be left for another day.
+Keep the sitting short enough to finish. Tell the owner how many items there are under each heading. If headings 1 to 4 hold more than about twenty items, agree with the owner which part to do now, a group of terms at a time, and leave the rest for the next sitting. Headings 5 and 6 are done only when the others are finished, and may be left for another day.
 
 ## 3. Ask one question at a time
 
@@ -126,6 +142,7 @@ Show the model's own words, not a summary of them. Ask something that can be ans
 - **A Proposed term.** Show the name, the definition as written, its Avoided Words and its relations as sentences. "Accept it as it stands, reword it, or take it out?"
 - **A finding.** Say what it reports in plain words, show the term it is about, and offer the ways it could be settled. "Dwell Time is related to nothing. Is it still a word you use? If so, what does it belong to?"
 - **A change.** Show before and after. "Leg now reads: … It used to read: … Is the new wording right?"
+- **The Narrative Order.** Show the groups and their terms by name, in the order written. "Read from top to bottom, is this the order in which you would explain the context to someone new? What would you move?"
 - **A sentence.** Read it as `clarity sentences` gives it. "Is this true? A Leg is sailed on exactly one Voyage." The sentences of one term may be put together, a handful at a time.
 
 While you ask:
@@ -148,6 +165,7 @@ Change the glossary straight after each answer, then run `clarity lint`.
 | It is no longer used | Add `- _Status_: deprecated`, and `- _Replaced by_: **Term**` if they name one. |
 | How two contexts work together | Write the pattern they name in the Context Map, in place of `unknown`. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, and `separate-ways` for two contexts that are deliberately not connected. If they do not know the names, describe each in a line and write the one they choose. They may name one for each end, separated by commas, as in `(open-host-service, conformist)`. `shared-kernel` and `partnership` are reported until the map's front matter allows them with `allow-patterns`: add the pattern there only when the Domain Owner says it is meant. |
 | That sentence is false | Remove the relation, or change its verb, quantity or target as they say. |
+| Move this term, or this group | Move it where they say, with every line that belongs to it. Change nothing else about it. |
 | Something is missing | Add the term or relation in their words. A term they dictate and accept in the same breath needs no status line; otherwise it is Proposed. |
 | Open | Change nothing. Add a line to the `## Open questions` section at the end of the glossary: the term, the question, and who can answer it. Create the section if it is not there. It is prose, and Clarity does not read it. |
 

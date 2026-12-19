@@ -1,6 +1,7 @@
 import { changeLine, commitLink, fold, when } from "../changes.ts";
 import { h, frag } from "../dom.ts";
 import { termHref } from "../graphs.ts";
+import { orderSteps } from "../order.ts";
 import { lineageOfTerm, uncommittedOf } from "../past.ts";
 import {
   avoidLine,
@@ -40,6 +41,7 @@ export function termView(app, id) {
   return h(
     "div",
     { class: "view term" },
+    ix.contextsById.has(term.context) ? orderSteps(app, term) : null,
     comparison ?? definition,
     comparison && term.status === "proposed" ? null : statusNotice(app, term),
     avoidLine(term),
