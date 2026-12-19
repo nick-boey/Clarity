@@ -41,7 +41,8 @@ One paragraph that says what this context is about.
 ```
 
 - The `#` heading is the name of the context, and the paragraph under it is its summary.
-- Terms live under `## Language`, in `### Group` sections, in the order they should be read.
+- Terms live under `## Language`, in `### Group` sections.
+- The groups, and the terms of each, are written in Narrative Order: what the context is about first, then what that is made of, then what is done with it. A term is written after a term it is tied to, or straight before the term that uses it.
 - A term is one paragraph: `**Name**: definition`. Other terms are named in **bold** in the definition, in the singular or the plural.
 - Everything else said about a term is a list directly under it, with no blank line between, one fact to an item: `- _Key_: value`.
 

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
 import type { CheckAdapter } from "@clarity/checking";
-import { findTerms, index, verbs } from "@clarity/model";
+import { ORDERS, dependencyOrder, findTerms, index, narrativeOrder, verbs } from "@clarity/model";
 import type { Context, Finding, Model, Severity, Term, Translator } from "@clarity/model";
 import {
   contextMapMermaid,
@@ -31,7 +31,8 @@ export const HELP = `Usage: clarity <command> [options]
   check [--json]             Run the Checks the model asks for against the code. Exits 1 when there are errors.
   contexts                   List the Bounded Contexts and external systems.
   map                        The Context Map, one sentence per relationship.
-  terms [context]            List terms, grouped as the context groups them.
+  terms [context]            List terms in Narrative Order, grouped as the context groups them.
+                             --order dependency lists them from the most primitive to the most advanced.
   term <name> [-c context]   Everything about one term: definition, relations in and out, mentions.
   sentences [context]        Every relation read back as a sentence, to be confirmed or disputed.
   review                     What needs a person: proposed and deprecated terms, and warnings.
@@ -65,7 +66,7 @@ export const HELP = `Usage: clarity <command> [options]
 `;
 
 /** The options that are followed by a value. */
-const VALUE_OPTIONS = new Set(["--port", "--context", "-c", "--model", "--branch", "--limit", "--base"]);
+const VALUE_OPTIONS = new Set(["--port", "--context", "-c", "--model", "--branch", "--limit", "--base", "--order"]);
 
 /**
  * Tell the command from its options, wherever each was typed. The command is the first word that
@@ -305,17 +306,24 @@ export async function runCli({
     case "terms": {
       const only = args[0] ? findContext(args[0]) : null;
       if (args[0] && !only) return fail(`No context "${args[0]}". Try: ${model.contexts.map((c) => c.id).join(", ")}`);
+      const order = option("order") ?? "narrative";
+      if (!ORDERS.includes(order)) return fail(`No order "${order}". Try: ${ORDERS.join(", ")}`);
+      const line = (t: Term, group: string | null): string => {
+        const mark = t.status === "accepted" ? "" : ` [${t.status}]`;
+        return `- ${t.name}${group ? ` (${group})` : ""}${mark}: ${t.definition.replace(/\*\*/g, "")}`;
+      };
       for (const c of only ? [only] : model.contexts) {
         print(`# ${c.name}`);
-        const terms = model.terms.filter((t) => t.context === c.id);
-        for (const group of [...c.groups, null]) {
-          const inGroup = terms.filter((t) => (t.group ?? null) === group);
+        // The Dependency Order runs across the groups, so each term says which group it is in.
+        if (order === "dependency") {
+          print("\n## Dependency Order");
+          for (const t of dependencyOrder(model, { context: c.id })) print(line(t, t.group));
+        }
+        for (const group of order === "narrative" ? [...c.groups, null] : []) {
+          const inGroup = narrativeOrder(model, { context: c.id, group });
           if (!inGroup.length) continue;
           print(`\n## ${group ?? "(ungrouped)"}`);
-          for (const t of inGroup) {
-            const mark = t.status === "accepted" ? "" : ` [${t.status}]`;
-            print(`- ${t.name}${mark}: ${t.definition.replace(/\*\*/g, "")}`);
-          }
+          for (const t of inGroup) print(line(t, null));
         }
         print();
       }

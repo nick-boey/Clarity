@@ -779,3 +779,92 @@ export function verbs(model: Model): VerbUse[] {
   }
   return list.toSorted((a, b) => b.uses - a.uses || a.verb.localeCompare(b.verb));
 }
+
+/** The Orders a reader can step through: the one a model is written in, and the one worked out from it. */
+export const ORDERS: readonly string[] = ["narrative", "dependency"];
+
+/** What an Order arranges: the terms of one context, or of one of its groups. */
+export interface OrderScope {
+  /** The id of the context. */
+  context: string;
+  /** The name of one group, or null for the terms under no group. Left out, the whole context. */
+  group?: string | null;
+}
+
+const inScope = (terms: Term[], scope: OrderScope): Term[] =>
+  scope.group === undefined ? terms : terms.filter((t) => t.group === scope.group);
+
+/**
+ * The Narrative Order: the groups of a context as they are written, and the terms of each as they
+ * are written, with the terms under no group last. It is the authors' judgement and is only read here.
+ */
+export function narrativeOrder(model: Model, scope: OrderScope): Term[] {
+  const terms = model.terms.filter((t) => t.context === scope.context);
+  const groups = model.contexts.find((c) => c.id === scope.context)?.groups ?? [];
+  const place = (t: Term): number => (t.group !== null && groups.includes(t.group) ? groups.indexOf(t.group) : 1e9);
+  // The sort is stable, so the terms of one group stay as they were written.
+  return inScope(
+    terms.toSorted((a, b) => place(a) - place(b)),
+    scope,
+  );
+}
+
+/**
+ * The terms of its own context that a term depends on, by id: those its definition mentions, and
+ * the term it is a kind or a state of. A relation with a verb is a statement about the term and
+ * is not needed to understand it, so it gives no dependency.
+ */
+export function dependencies(term: Term): string[] {
+  const ids = [
+    ...term.mentions.map((m) => m.target),
+    ...term.relations.filter((r) => r.type === "is-a" || r.type === "state-of").map((r) => r.target),
+  ].filter((id): id is string => id !== null && id !== term.id && id.startsWith(`${term.context}/`));
+  return [...new Set(ids)];
+}
+
+/**
+ * The Dependency Order: each term after the terms it depends on, from the most primitive to the
+ * most advanced. The terms are taken in Narrative Order and each is placed once everything it
+ * depends on has been, so terms that do not depend on each other keep the order they were written
+ * in. Where terms depend on one another in a circle, the one written first is placed after the others.
+ * The Order of a group is the Order of its context with the other groups' terms left out.
+ */
+export function dependencyOrder(model: Model, scope: OrderScope): Term[] {
+  const written = narrativeOrder(model, { context: scope.context });
+  const position = new Map(written.map((t, i) => [t.id, i]));
+  const byId = new Map(written.map((t) => [t.id, t]));
+  const state = new Map<string, "open" | "placed">();
+  const placed: Term[] = [];
+  const place = (term: Term): void => {
+    if (state.has(term.id)) return;
+    state.set(term.id, "open");
+    const needed = dependencies(term)
+      .filter((id) => byId.has(id))
+      .toSorted((a, b) => position.get(a)! - position.get(b)!);
+    for (const id of needed) place(byId.get(id)!);
+    state.set(term.id, "placed");
+    placed.push(term);
+  };
+  for (const term of written) place(term);
+  return inScope(placed, scope);
+}
+
+/** The terms of a scope in one of ORDERS. An order that is not one of them is read as the Narrative Order. */
+export function termsInOrder(model: Model, order: string, scope: OrderScope): Term[] {
+  return order === "dependency" ? dependencyOrder(model, scope) : narrativeOrder(model, scope);
+}
+
+/** Where a term stands in an Order: the term before it, the term after it, and its place counted from 1. */
+export interface Step {
+  previous: Term | null;
+  next: Term | null;
+  position: number;
+  of: number;
+}
+
+/** The step either way from one term in an Order, or null when the term is not in it. */
+export function step(ordered: Term[], id: string): Step | null {
+  const i = ordered.findIndex((t) => t.id === id);
+  if (i < 0) return null;
+  return { previous: ordered[i - 1] ?? null, next: ordered[i + 1] ?? null, position: i + 1, of: ordered.length };
+}

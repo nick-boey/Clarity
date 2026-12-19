@@ -1517,6 +1517,66 @@ for (const [name, dir] of [
         assert.match(await watched.page.locator("#timeline").innerText(), /^Timeline/);
       }));
 
+    test("a term steps to the next and the previous in the chosen Order, in the Page View and on the map", () =>
+      withPage({}, async (watched) => {
+        const { page } = watched;
+        // A term in the middle of a context of several, so that there is a step either way.
+        const context = site.model.contexts.find((c) => site.model.terms.filter((t) => t.context === c.id).length > 3);
+        assert.ok(context);
+        const terms = site.model.terms.filter((t) => t.context === context.id);
+        const term = terms.find((t) => t.group === terms[1].group && t !== terms[0]) ?? terms[1];
+        const steps = page.locator(".order-steps");
+        const names = async (): Promise<(string | null)[]> => [
+          await steps
+            .locator('a[rel="prev"] span')
+            .textContent({ timeout: 1000 })
+            .catch(() => null),
+          await steps
+            .locator('a[rel="next"] span')
+            .textContent({ timeout: 1000 })
+            .catch(() => null),
+        ];
+        await watched.show(termHash(term.id), ".view.term .order-steps");
+        const written = await names();
+        assert.ok(written.some(Boolean), "the Narrative Order has a step from a term in the middle");
+
+        const order = steps.locator(".order-switch");
+        await order.click();
+        assert.equal(await order.getAttribute("data-order"), "dependency");
+        assert.match(
+          (await order.getAttribute("aria-label")) ?? "",
+          new RegExp(`^Dependency Order.* of ${terms.length}\\.`),
+        );
+        // The steps and the switch share one row.
+        const tops = await steps.locator("> *").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+        assert.ok(Math.max(...tops) - Math.min(...tops) < 4, "the steps and the switch are on one row");
+        const [, next] = await names();
+        if (next) {
+          await page.locator("h1").click();
+          await page.keyboard.press("j");
+          await page.waitForFunction((heading) => document.querySelector("h1")?.textContent?.startsWith(heading), next);
+          // The choice of Order holds from one term to the next.
+          assert.equal(await order.getAttribute("data-order"), "dependency");
+          await page.keyboard.press("k");
+          await page.waitForFunction(
+            (heading) => document.querySelector("h1")?.textContent?.startsWith(heading),
+            term.name,
+          );
+        }
+
+        // The map's Details pane offers the same steps, and following one selects the term on the map.
+        await watched.show(
+          `#/explore?${new URLSearchParams({ term: term.id, panel: "term" })}`,
+          ".explore .order-steps",
+        );
+        assert.equal(await order.getAttribute("data-order"), "dependency");
+        const onward = steps.locator('a[rel="next"], a[rel="prev"]').first();
+        const stepped = await onward.locator("span").innerText();
+        await onward.click();
+        await page.locator(".explore .info-body h2, .explore .info-body h1", { hasText: stepped }).first().waitFor();
+        assert.ok(page.url().includes("#/explore"), "the reader stays on the map");
+      }));
+
     test("the History lists the Revisions read from Git", () =>
       withPage({}, async (watched) => {
         await watched.show("#/history", ".view.history");
