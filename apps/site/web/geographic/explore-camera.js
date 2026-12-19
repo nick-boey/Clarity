@@ -96,18 +96,14 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       const w = Number(d.plotWidth),
         plotHeight = Number(d.plotHeight);
       overview.append(
-        s(
-          "rect",
-          {
-            x: Number(d.cx) - w / 2,
-            y: Number(d.cy) - plotHeight / 2,
-            width: w,
-            height: plotHeight,
-            rx: 42,
-            class: [box.classList.contains("active-plot") ? "mini-active" : "mini-plot", box.inert && "ghost"],
-          },
-          s("title", {}, box.querySelector(".context-name").textContent),
-        ),
+        s("rect", {
+          x: Number(d.cx) - w / 2,
+          y: Number(d.cy) - plotHeight / 2,
+          width: w,
+          height: plotHeight,
+          rx: 42,
+          class: [box.classList.contains("active-plot") ? "mini-active" : "mini-plot", box.inert && "ghost"],
+        }),
       );
     }
     overview.append(windowBox);
@@ -161,6 +157,10 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     if (scale !== strokeScale) {
       strokeScale = scale;
       world.style.setProperty("--map-scale", String(scale));
+      // Every layer switches together at a scale boundary. The graph stays mounted.
+      world.classList.toggle("overview-scale", scale <= 0.1);
+      world.classList.toggle("term-scale", scale >= 0.5);
+      world.classList.toggle("full-scale", scale >= 1);
       world.style.setProperty("--screen-unit", 1 / scale + "px");
       // Only the boundaries and the relations use the unit. The terrain has far more lines and none of them do.
       for (const layer of world.querySelectorAll(":scope > :is(.context-borders, .model-drawing)")) {
@@ -243,8 +243,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       });
   }
   // Wheel events and slider input accumulate on one target. Interpolate the
-  // camera in screen space, preserving the point under the cursor. Only
-  // recompute folds when the gesture settles, never for intermediate frames.
+  // camera in screen space, preserving the point under the cursor.
   let target, frameId, lastFrame, startScale;
   // Pointer events can outnumber display frames. Accumulate all movement
   // in map coordinates, but draw at most once per frame and persist on release.
@@ -385,13 +384,16 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       };
     }
     const contexts = Array.from(world.querySelectorAll(".model-context:not([hidden])"));
-    // A closed context still occupies its plot. Fit the outer borders, including those surrounding small labels.
+
     const borders = Array.from(world.querySelectorAll(".context-borders > g:not(.ghost) .context-border"));
-    const headings = Array.from(
-      world.querySelectorAll(".model-context:not([hidden], .ghost) .context-heading:not(.central)"),
-    );
+    const headings = Array.from(world.querySelectorAll(".model-context:not([hidden], .ghost) .context-heading"));
     let bounds = extent([...borders, ...headings, ...world.querySelectorAll(".highway")], 24);
-    let max = 1.3;
+    // Leave room above the northernmost border for context names at the destination scale.
+    if (where === "all") {
+      bounds.top -= 150;
+      bounds.height += 150;
+    }
+    let max = where === "domain" ? 0.095 : 1.3;
     if (typeof where === "object" && where.selection) {
       const plot = contexts.find((b) => b.dataset.context === where.context);
       const group = plot?.querySelector(`.terrace[data-group="${CSS.escape(where.group ?? "")}"] .group-content`);
@@ -413,58 +415,18 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
               ? nodes
               : contexts
                   .filter((b) => b.dataset.context === where.context)
-                  .flatMap((b) => [b, ...b.querySelectorAll(".context-heading:not(.central)")]),
+                  .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
             nodes.length ? 70 : 46,
           );
       world.classList.remove("measuring");
       max = nodes.length ? 1.55 : 1.3;
     } else if (where === "selection") {
       const focus = world.querySelector(".node.focus");
-      const plot = contexts.find((b) => b.classList.contains("active-plot") && b.classList.contains("expanded"));
-      if (focus && plot) {
-        const margin = 38;
-        const box = extent([plot, ...plot.querySelectorAll(".context-heading")], margin);
-        const focusBox = extent([focus], 0);
-        const neighbours = Array.from(world.querySelectorAll(".node.focus, .node.adjacent"));
-        const compact = root.classList.contains("compact");
-        const near = extent(neighbours, compact ? 6 : 65);
-        const minimum = compact ? Math.max(0.7, Math.min(0.84, space.width / 420)) : 1;
-        const fitNear = Math.min(space.width / near.width, space.height / near.height);
-        max = compact
-          ? Math.max(minimum, Math.min(fitNear, 1.25))
-          : Math.max(0.85, Math.min(fitNear, space.width / box.width, space.height / box.height, 1.23));
-        // Keep the whole immediate relationship in view, with room for neighbouring terraces.
-        const crop = (lo, size, screen, aim) => {
-          const span = screen / max;
-          // Trim spare padding evenly before letting an island cover the heading.
-          return size - 2 * margin <= span
-            ? lo + (size - span) / 2
-            : Math.max(lo - 50, Math.min(aim - span / 2, lo + size - span + 50));
-        };
-        let aim = fitNear >= minimum ? near : focusBox;
-        // Include the group heading and outline if the terms will still be legible.
-        const group = compact && world.querySelector(".terrace.selected .group-content");
-        if (group) {
-          const framed = extent([group, ...neighbours], 2);
-          const fitGroup = Math.min(space.width / framed.width, space.height / framed.height);
-          if (fitGroup >= Math.max(0.74, max * 0.85)) {
-            max = Math.min(max, fitGroup);
-            aim = framed;
-          }
-        }
-        bounds = compact
-          ? {
-              left: aim.left + aim.width / 2 - space.width / (2 * max),
-              top: aim.top + aim.height / 2 - space.height / (2 * max),
-              width: space.width / max,
-              height: space.height / max,
-            }
-          : {
-              left: crop(box.left, box.width, space.width, aim.left + aim.width / 2),
-              top: crop(box.top, box.height, space.height, aim.top + aim.height / 2),
-              width: space.width / max,
-              height: space.height / max,
-            };
+      if (focus) {
+        // Cross-context paths stay lit, but only local neighbours set the frame.
+        const neighbours = world.querySelectorAll(".local-neighbour");
+        bounds = extent([focus, ...neighbours], root.classList.contains("compact") ? 12 : 36);
+        max = 1.23;
       }
     }
     scale = where?.scale ?? Math.min(max, space.width / bounds.width, space.height / bounds.height);
@@ -616,7 +578,8 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     });
   }
   panel.addEventListener("dblclick", (e) => {
-    if (e.target instanceof Element && !e.target.closest("a,button,.term-fold")) zoom(1.15, e.clientX, e.clientY);
+    if (!e.defaultPrevented && e.target instanceof Element && !e.target.closest("a,button,.term-fold"))
+      zoom(1.15, e.clientX, e.clientY);
   });
   return {
     place,

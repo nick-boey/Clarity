@@ -130,9 +130,6 @@ main:has(.explore) {
   :is(.highways, .junction, .edge:not(.direct, .area-route), .edge-label:not(.direct, .area-route)) {
   display: none;
 }
-.explore-map:not(.relation-focus)[data-labels="hover"] .edge-label:not(.hot, :hover) {
-  opacity: 0;
-}
 .explore-map.group-mode .graph:not(.has-hot) .node:not(.in-group) {
   opacity: 0.33;
 }
@@ -855,8 +852,7 @@ main:has(.explore) {
 .group-border.selected {
   fill: light-dark(#a46a190d, #eabe7514);
 }
-.explore-map .model-context,
-.explore-map .model-context.expanded {
+.explore-map .model-context {
   border: none;
   border-radius: 0;
   overflow: visible;
@@ -891,26 +887,59 @@ main:has(.explore) {
 .explore-map .map-heading.group-heading {
   color: var(--group-colour);
 }
-.explore-map .context-heading:not(.central) {
-  bottom: calc(100% + 44px);
-  left: 0;
-}
 .explore-map .map-heading.context-heading,
 .explore-map .map-heading.group-heading {
   --maximum: 18;
   font-size: min(var(--heading-limit), calc(var(--maximum) * var(--screen-unit, 1px)));
-  gap: 0.35em;
   pointer-events: none;
+  gap: 0;
+}
+.explore-map .context-heading {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  bottom: calc(100% + 44px);
+}
+.explore-map .overview-scale .context-heading {
+  bottom: 50%;
+  transform: translateY(50%);
+  align-items: center;
 }
 .explore-map .map-heading.group-heading {
   --maximum: 16;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
-.explore-map .map-heading.central {
-  --label-size: 1;
-  transform-origin: top left;
-  justify-content: center;
+.explore-map .term-scale .group-heading {
+  left: var(--label-x);
+  top: var(--label-y);
+  transform: none;
+}
+.explore-map .model-world:not(.overview-scale) .context-summary {
+  display: none;
+}
+.explore-map.focused .model-world:not(.term-scale) .model-drawing:has(.node.focus, .edge.chosen) {
+  z-index: 2;
+}
+.explore-map.focused .model-world:not(.term-scale) .graph :is(.edge.ghost, .node.ghost, .highway.ghost path) {
+  opacity: 0.08;
+}
+/* A hidden label must not intercept the pointer on its way to the path. */
+.explore-map[data-labels="hover"] .edge-label:not(.hot, .bundle-current, .chosen, :hover),
+.explore-map[data-labels="focus"] .edge-label:not(.direct, .area-route) {
+  visibility: hidden;
+}
+.explore-map .graph .edge-label.from-highway {
   pointer-events: none;
-  text-align: center;
+}
+.explore-map .graph .edge-label.bundle-current {
+  opacity: 1;
+}
+.explore-map .model-world:not(.full-scale) .edge-label:is(.hot, .bundle-current, .direct) {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--reading-scale, 1));
 }
 .explore-map .map-heading :is(.context-name, .group-name) {
   pointer-events: auto;
@@ -927,40 +956,6 @@ main:has(.explore) {
 .explore-map .map-heading :is(.context-name, .group-name):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.explore-map .map-heading .map-fold {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  position: relative;
-  flex: none;
-  width: 1.35em;
-  height: 1.35em;
-  font-size: inherit;
-  pointer-events: auto;
-  border: var(--screen-unit, 1px) solid var(--line-2);
-  border-radius: 0.3em;
-  background: var(--panel);
-  color: inherit;
-}
-.explore-map .map-fold .atlas-icon {
-  display: block;
-  width: 1em;
-  height: 1em;
-  stroke-width: 2;
-}
-.explore-map .map-heading .map-fold::before {
-  display: none;
-}
-.explore-map .map-heading .map-fold::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  background: none;
-}
-.explore-map .map-heading .map-fold:hover {
-  border-color: currentColor;
-  background: var(--sage);
 }
 .explore-map .has-items .context-name::after,
 .pending-dot {
@@ -1003,9 +998,6 @@ main:has(.explore) {
   fill: var(--accent-soft);
   stroke-width: 2.5;
   filter: drop-shadow(0 2px 4px rgba(92, 48, 23, 0.12));
-}
-.explore-map:not(.relation-focus)[data-labels="hover"] .graph .edge-label:not(:hover, .hot) {
-  opacity: 0 !important;
 }
 .explore-map.show-changes .graph:not(.has-hot) .node:not(.changed, .focus, .adjacent, .ghost) {
   opacity: 0.42;
@@ -1379,9 +1371,6 @@ main:has(.explore) {
   .explore .inspect-actions {
     top: -12px;
   }
-}
-.explore-map[data-level="groups"] .graph .edge:not(.direct) {
-  opacity: 0.78;
 }
 .explore .inspect-actions {
   border-radius: 7px;
@@ -2307,9 +2296,6 @@ main:has(.explore) {
 .compact .map-actions [data-tip="Fit visible contexts"]::after {
   content: "Fit map";
 }
-.compact .map-actions [data-tip="Reset folds"]::after {
-  content: "Reset folds";
-}
 .compact .map-actions [data-tip="Focus"]::after {
   content: "Focus";
 }
@@ -2618,21 +2604,18 @@ main:has(.explore) {
   opacity: 0.5;
   pointer-events: none;
 }
-.explore-map :is(.model-context, .terrace).ghost .map-fold {
-  visibility: hidden;
-}
 .explore-map .model-context.ghost *,
 .explore-map .graph :is(.node, .edge, .edge-label).ghost * {
   pointer-events: none;
 }
-.explore-map.focused
-  :is(.node.ghost, .edge.ghost, .edge-label.ghost, .highway.ghost path, .junction.ghost, .removed-list.ghost) {
+.explore-map.focused .graph :is(.node.ghost, .edge.ghost, .edge-label.ghost, .highway.ghost path, .junction.ghost),
+.explore-map.focused .removed-list.ghost {
   opacity: 0.3;
   pointer-events: none;
 }
 
-.explore-map.focused :is(.edge.ghost, .highway.ghost path, .junction.ghost) {
-  opacity: 0.15;
+.explore-map.focused .graph :is(.edge.ghost, .highway.ghost path, .junction.ghost) {
+  opacity: 0.22;
 }
 .explore-map.focused .graph .edge-label.area-route text {
   fill: var(--ink);
@@ -2645,7 +2628,7 @@ main:has(.explore) {
   stroke-width: calc(16 * var(--path-unit)) !important;
   stroke-dasharray: none !important;
   fill: none;
-  pointer-events: stroke;
+  pointer-events: visibleStroke;
 }
 .explore-map .graph :is(.edge, .edge-label).selectable {
   cursor: pointer;
@@ -2900,18 +2883,7 @@ main:has(.explore) {
   transition: none;
 }
 
-.explore-map .context-heading.introduced {
-  flex-direction: column;
-  gap: 0;
-}
-.fold-title {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  max-width: 100%;
-  flex: none;
-}
-.fold-summary {
+.context-summary {
   font-size: calc(12 * var(--screen-unit, 1px));
   line-height: 1.25;
   font-weight: 450;
@@ -2930,26 +2902,10 @@ main:has(.explore) {
   -webkit-line-clamp: max(1, var(--lines));
 }
 .explore-map .graph .highway.selectable .edge-reach {
-  pointer-events: stroke;
+  pointer-events: visibleStroke;
   cursor: pointer;
   stroke: transparent;
   stroke-width: calc(16 * var(--path-unit));
-}
-.atlas-tip.map-preview .current {
-  background: var(--panel);
-  color: var(--ink);
-  border-radius: 4px;
-}
-.atlas-tip.map-preview small {
-  display: block;
-  margin-top: 6px;
-}
-.atlas-tip.map-preview {
-  max-width: min(340px, 90vw);
-  white-space: pre-line;
-  line-height: 1.5;
-  padding: 10px 12px;
-  overflow-wrap: anywhere;
 }
 .explore-map .graph .bundle-count.edge-label {
   transform-box: fill-box;
@@ -2965,11 +2921,8 @@ main:has(.explore) {
 .explore-map .graph .bundle-count.edge-label text {
   font-weight: 650;
 }
-.explore-map.relation-focus .graph :is(.node, .edge.direct, .edge-label.direct) {
+.explore-map.relation-focus .graph :is(.node:not(.ghost), .edge.direct, .edge-label.direct) {
   opacity: 1 !important;
-}
-.explore-map.focused .graph :is(.node.ghost, .edge.ghost, .edge-label.ghost) {
-  opacity: 0.14;
 }
 .review-progress {
   display: flex;
@@ -3017,13 +2970,13 @@ main:has(.explore) {
 .review-tools [role="status"] {
   margin-left: 6px;
 }
-.explore-map.single-relation .model-world:not(.measuring) .graph :is(.nodes > a, .edge-label.direct) {
+.explore-map.single-relation
+  .model-world:not(.measuring)
+  .graph
+  :is(.nodes > a, .nodes > .node:has(> a), .edge-label.direct) {
   transform-box: fill-box;
   transform-origin: center;
   transform: scale(var(--reading-scale, 1));
-}
-.explore-map.relation-focus :is(.map-heading, .removed-list) {
-  visibility: hidden;
 }
 .review-tools {
   padding: 0 12px 6px;
@@ -3076,42 +3029,31 @@ main:has(.explore) {
   fill: var(--ink);
 }
 .explore-map .term-fold {
-  pointer-events: all;
+  pointer-events: visible;
   cursor: pointer;
 }
-.explore-map .term-fold rect {
+.explore-map .graph .node .term-fold rect {
+  stroke-width: 1;
+  stroke-dasharray: none;
   fill: var(--panel);
   stroke: var(--line);
 }
-.explore-map .term-fold:is(:hover, :focus-visible) rect {
+.explore-map .graph .node .term-fold:is(:hover, :focus-visible) rect {
   stroke: var(--accent);
   stroke-width: 2;
 }
-.term-settings p {
+.term-settings p,
+.atlas-settings .focus-hint {
   font-size: 13px;
   margin: 6px 0;
   color: var(--ink-2);
 }
 .explore-map .term-fold.ghost {
-  opacity: 0.3;
   pointer-events: none;
 }
 
-/* A folded Term leaves a faint outline in the Group it came from. */
 .explore-map .folded-term {
-  opacity: 0.21;
-}
-.explore-map .folded-term rect {
-  fill: var(--node);
-  fill-opacity: 0.35;
-  stroke: var(--node-line);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 4;
-}
-.explore-map .folded-term text {
-  font-size: 14px;
-  font-weight: 600;
-  fill: var(--ink);
+  opacity: 0.3;
 }
 .explore-map .folded-term:is(:hover, :focus) {
   opacity: 1;
@@ -3126,4 +3068,149 @@ main:has(.explore) {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 7px;
+}
+.explore .open-rules,
+.visibility-editor button,
+.visibility-editor select {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 7px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.explore .open-rules {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 12px 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+.open-rules svg {
+  width: 16px;
+  height: 16px;
+}
+.map-dialog.visibility-editor {
+  width: min(1190px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  font-size: 14px;
+}
+.visibility-editor header,
+.visibility-editor footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.visibility-editor p {
+  margin: 0;
+  line-height: 1.45;
+}
+.visibility-editor footer {
+  justify-content: flex-end;
+}
+.visibility-editor footer button:first-child {
+  margin-right: auto;
+}
+.visibility-editor .apply-rules {
+  background: var(--accent);
+  color: var(--panel);
+  font-weight: 650;
+}
+.rule-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rule-scroll table {
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+}
+.rule-scroll :is(th, td) {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.rule-scroll th {
+  padding: 10px 7px;
+  font-weight: 600;
+}
+.rule-scroll tr:first-child th:not(:first-child) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.rule-scroll th:first-child:not([scope="col"]) {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  padding-left: 12px;
+  border-right: 1px solid var(--line);
+  z-index: 1;
+}
+.rule-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.rule-scroll select {
+  font: inherit;
+  width: 100%;
+  padding: 6px 4px;
+  min-width: 94px;
+}
+.rule-scroll [data-rule="Highlight"] {
+  color: var(--group-colour);
+  background: color-mix(in srgb, var(--group-colour) 10%, var(--panel));
+}
+.rule-scroll [data-rule="Show"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.rule-scroll [data-rule="Hide"] {
+  border-color: transparent;
+  color: var(--muted);
+}
+.rule-scroll select:hover,
+.visibility-editor button:hover,
+.explore .open-rules:hover {
+  border-color: var(--accent);
+}
+@media (max-width: 600px) {
+  .map-dialog.visibility-editor {
+    padding: 10px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .visibility-editor footer button {
+    padding: 7px;
+  }
+}
+.rule-scroll .reclaim-singles {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 5px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.map-dialog .reclaim-singles input {
+  margin: 0;
+  padding: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+.rule-scroll .single-rule-description {
+  white-space: normal;
+  text-align: left;
+  padding: 8px 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
 }

@@ -1,5 +1,5 @@
 import { s } from "../dom.ts";
-import { textWidth } from "../diagram.ts";
+import { drawNode, textWidth } from "../diagram.ts";
 
 export const termOptions = {
   kinds: "Show Term Kinds",
@@ -78,23 +78,18 @@ export function termFolds(graph, terms, options) {
 
   // Fold only visible Relations. A selection reached from the tree or a
   // deep link opens the whole chain leading to it.
-  function visible(edges, open, expanded, focus, members) {
+  function visible(edges, expanded, focus, members) {
     const available = new Set(edges);
     const cards = new Map(),
       parentOf = new Map(),
       inline = new Map(),
       internal = new Set();
     for (const [id, list] of rows) {
-      if (!open(id)) continue;
       const active = [];
       for (const row of list) {
-        // A summary can disclose children in other folded regions. A Value
-        // stays in its own Group when that Group is being inspected.
+        // Keep Values in their own Group when that Group is being inspected.
         const items = row.items.filter(
-          ({ edge, child }) =>
-            available.has(edge) &&
-            (summaries[row.type] || open(child.id)) &&
-            (!members.has(child.id) || members.has(id)),
+          ({ edge, child }) => available.has(edge) && (!members.has(child.id) || members.has(id)),
         );
         if (!items.length) continue;
         const summary = summaries[row.type];
@@ -156,7 +151,7 @@ export function decorateCards(nodes, bounds, terms, cards, options, toggle) {
   for (const [id, node] of nodes) {
     const term = terms.get(id);
     if (!term) continue;
-    const { width, height, x, y, inline } = bounds.get(id);
+    const { width, height, inline } = bounds.get(id);
     const name = node.querySelector(".name");
     if (inline) {
       if (options.has("kinds")) node.dataset.kind = term.kind;
@@ -164,7 +159,7 @@ export function decorateCards(nodes, bounds, terms, cards, options, toggle) {
       name.setAttribute("x", String(width / 2 + 9));
       node.append(symbol(inline === "identifiers" ? "identifiers" : "value", 9, 6));
       const title = inline === "identifiers" ? "Identifier" : inline === "preview" ? "Has" : "Component";
-      node.prepend(s("title", {}, title + " · " + term.name));
+
       node.closest("a")?.setAttribute("aria-label", term.name + " · " + title);
       continue;
     }
@@ -182,6 +177,14 @@ export function decorateCards(nodes, bounds, terms, cards, options, toggle) {
       if (term.kind === "state" && !rows.length) node.querySelector("rect").setAttribute("rx", String(head / 2));
     }
     name.setAttribute("y", String(head / 2 + (options.has("kinds") ? 9 : 0)));
+    // Keep the link and its fold buttons as siblings inside the same visual
+    // card so the map can fade, hide and move them together.
+    const link = node.closest("a");
+    if (link && rows.some((row) => row.summary)) {
+      link.replaceWith(node);
+      link.replaceChildren(...node.childNodes);
+      node.append(link);
+    }
     for (const [index, row] of rows.entries()) {
       if (!row.summary) continue;
       const ghost = node.classList.contains("ghost");
@@ -194,16 +197,17 @@ export function decorateCards(nodes, bounds, terms, cards, options, toggle) {
           tabindex: ghost ? null : 0,
           "aria-hidden": ghost ? "true" : null,
           "aria-expanded": String(!!row.unfolded),
+          "aria-description": row.items.map((i) => i.child.name).join(", "),
           "aria-label": row.summary + " of " + term.name,
           dataset: { foldKey: row.key, card: id },
-          transform: `translate(${x + 3},${y + head + index * rowHeight})`,
+          transform: `translate(3,${head + index * rowHeight})`,
         },
-        s("title", {}, row.items.map((i) => i.child.name).join(", ")),
+
         s("rect", { width: width - 6, height: rowHeight - 3, rx: 5 }),
         s("path", { class: "term-symbol", d: row.unfolded ? "M8 10l5 5 5-5" : "M11 7l5 5-5 5" }),
         s("text", { x: 25, y: 17 }, label),
       );
-      node.closest(".nodes").append(control);
+      node.append(control);
       if (ghost) continue;
       control.addEventListener("click", () => toggle(row));
       control.addEventListener("keydown", (event) => {
@@ -235,28 +239,28 @@ export function cardRows(box, rows) {
 
 // Keep the original positions behind the paths, outside the routing obstacles,
 // camera bounds and selectable edges. A path crossing a placeholder wins the hit.
-export function drawFoldedTerms(svg, placeholders, nodes, terms) {
+export function drawFoldedTerms(svg, placeholders, nodes, terms, options) {
   const layer = s("g", { class: "folded-terms" });
   svg.prepend(layer);
-  for (const { id, parent, label, href, x, y, width, height } of placeholders) {
+  for (const pos of placeholders) {
+    const { id, parent, label, href } = pos;
     const card = nodes.get(parent);
     if (!card) continue;
     const description = label + " · Folded into " + terms.get(parent).name;
     const interactive = !card.classList.contains("ghost");
-    const placeholder = s(
-      interactive ? "a" : "g",
-      {
-        class: "folded-term",
-        dataset: { term: id, parent },
-        href: interactive ? href : null,
-        "aria-label": interactive ? description : null,
-        "aria-hidden": interactive ? null : "true",
-        transform: `translate(${x},${y})`,
-      },
-
-      s("rect", { width, height, rx: 7 }),
-      s("text", { x: width / 2, y: height / 2, "text-anchor": "middle", "dominant-baseline": "central" }, label),
-    );
+    const placeholder = s(interactive ? "a" : "g", {
+      class: ["folded-term", pos.localNeighbour && "local-neighbour"],
+      transform: `translate(${pos.x},${pos.y})`,
+      dataset: { term: id, parent },
+      href: interactive ? href : null,
+      "aria-label": interactive ? description : null,
+      "aria-hidden": interactive ? null : "true",
+    });
+    const body = drawNode(pos);
+    body.removeAttribute("data-node");
+    body.removeAttribute("transform");
+    decorateCards(new Map([[id, body]]), new Map([[id, pos]]), terms, new Map(), options);
+    placeholder.append(body);
     layer.append(placeholder);
     if (!interactive) continue;
     const highlight = () =>

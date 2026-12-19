@@ -41,7 +41,7 @@ layout(location=0) in vec4 ends;
 layout(location=1) in vec4 colour;
 layout(location=2) in vec4 pen;
 uniform vec4 bounds;
-uniform float unit, pixelSize;
+uniform float unit, pixelSize, visibility;
 out vec4 ink;
 out vec2 local;
 flat out vec4 shape;
@@ -60,6 +60,7 @@ void main() {
   shape = vec4(len, radius, pen.zw);
   offset = pen.y;
   ink = colour;
+  ink.a *= visibility;
 }`;
 
 const lineFragment = `#version 300 es
@@ -154,11 +155,26 @@ function connections(shell, rgba, paths) {
   const shapes = selectedOnly ? ".edges .edge:is(.direct,.area-route)" : ".edges";
   for (const el of shell.querySelectorAll(shapes + " :is(path:not(.edge-reach,.edge-way,.edge-flow),polygon,circle)")) {
     const style = getComputedStyle(el);
-    const group = el.closest(".edge,.highways");
-    const opacity = Number(style.opacity) * (group ? Number(getComputedStyle(group).opacity) : 1);
+    if (style.visibility === "hidden") continue;
+    const group = el.closest(".edge,.highway");
+    const layer = group ? getComputedStyle(group) : style;
+    const opacity = Number(style.opacity) * (group ? Number(layer.opacity) : 1);
+    // The canvas sits outside the SVG filter applied to highlighted paths.
+    const brightness = layer.filter === "none" ? 1 : 1.12;
     function add(a, b, colour, radius, offset = 0, dash = 0, gap = 0) {
       const [r, g, blue, alpha] = rgba(colour);
-      vertices.push(...a, ...b, r, g, blue, alpha * opacity, radius, offset, dash, gap);
+      vertices.push(
+        ...a,
+        ...b,
+        r * brightness,
+        g * brightness,
+        blue * brightness,
+        alpha * opacity,
+        radius,
+        offset,
+        dash,
+        gap,
+      );
     }
     const half = parseFloat(style.strokeWidth) / (2 * unit);
     if (el instanceof SVGPolygonElement) {
@@ -303,6 +319,7 @@ export function webglMap(gl, shell) {
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       instances = data.length / 12;
     }
+    gl.uniform1f(pen("visibility"), Number(getComputedStyle(graph).opacity));
     gl.uniform1f(pen("unit"), unit);
     gl.uniform1f(pen("pixelSize"), bounds[2] / canvas.width);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, instances);

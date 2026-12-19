@@ -1,6 +1,5 @@
-// The name of a control, shown the moment it is pointed at or reached by keyboard, drawn like
-// the rest of the map. The browser's own tooltip waits a second and cannot be styled, so the
-// map's controls carry their names in data-tip and have no title.
+// Keep control hints for keyboard users. Pointing at a bundle highlights
+// one existing label on the map, with Tab moving along the shared path.
 import { h } from "../dom.ts";
 
 export function installTips(root) {
@@ -8,47 +7,37 @@ export function installTips(root) {
   root.append(tip);
   let shown;
   let cursor = -1;
+  let current;
+  function highlight(end) {
+    current?.classList.remove("bundle-current", "from-highway");
+    current = end?.caption;
+    current?.classList.add("bundle-current");
+    // A label revealed by a shared path must not steal its hover or keyboard cycle.
+    if (shown?.matches(".highway")) current?.classList.add("from-highway");
+  }
   function hide() {
+    highlight();
     shown = undefined;
     cursor = -1;
     tip.hidden = true;
   }
-  function show(target, point) {
-    const text = target.dataset.tip;
-    // A control that already spells its name out needs no second copy of it.
-    if (!text || (!target.bundle && target.textContent.trim() === text)) return hide();
+  function show(target) {
+    hide();
     shown = target;
-    cursor = -1;
+    if (target.bundle) {
+      highlight(target.bundle.ends[0]);
+      return;
+    }
+    const text = target.dataset.tip;
+    if (!text || target.textContent.trim() === text) return hide();
     tip.textContent = text;
-    if (target.bundle) describe(target.bundle.ends);
-    tip.classList.toggle("map-preview", target.matches(".edge,.highway,.edge-label,.context-name,.context-heading"));
     tip.hidden = false;
-    const box =
-      point && target.bundle
-        ? { left: point.clientX, top: point.clientY, bottom: point.clientY, width: 0 }
-        : target.getBoundingClientRect();
+    const box = target.getBoundingClientRect();
     const above = box.top - tip.offsetHeight - 8;
     tip.style.top =
       Math.max(6, Math.min(innerHeight - tip.offsetHeight - 6, above >= 6 ? above : box.bottom + 8)) + "px";
     tip.style.left =
       Math.max(6, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 6)) + "px";
-  }
-  function describe(ends) {
-    const start = Math.max(0, Math.min(cursor - 1, ends.length - 4));
-    tip.replaceChildren(
-      ...ends
-        .slice(start, start + 4)
-        .map((end, i) => h("div", { class: i + start === cursor ? "current" : null }, end.title)),
-    );
-    if (ends.length > 1)
-      tip.append(
-        h(
-          "small",
-          {},
-          (cursor < 0 ? ends.length + " Relations" : cursor + 1 + " of " + ends.length) +
-            " · Tab / Shift+Tab · Enter to select · Esc to exit",
-        ),
-      );
   }
   function cycle(event) {
     if (
@@ -70,7 +59,7 @@ export function installTips(root) {
             ? ends.length - 1
             : 0
           : (cursor + (event.shiftKey ? -1 : 1) + ends.length) % ends.length;
-      describe(ends);
+      highlight(ends[cursor]);
     } else if (event.key === "Enter" && (cursor >= 0 || ends.length === 1)) {
       event.preventDefault();
       const end = ends[Math.max(0, cursor)];
@@ -86,8 +75,8 @@ export function installTips(root) {
   root.addEventListener("pointerover", (event) => {
     if (event.pointerType === "touch") return;
     const target = named(event.target);
-    if (!target) hide();
-    else if (target !== shown) show(target, event);
+    if (!target?.bundle) hide();
+    else if (target !== shown) show(target);
   });
   root.addEventListener("pointerleave", hide);
   root.addEventListener("focusin", (event) => {

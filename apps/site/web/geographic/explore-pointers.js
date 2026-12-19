@@ -93,7 +93,12 @@ export function installPointers(app, panel, world) {
     button.setAttribute("aria-expanded", "true");
     for (const { term, context, name, title } of destinations.values()) {
       menu.append(
-        h("a", { href: termHref(term), title, dataset: { term } }, h("small", {}, context), h("strong", {}, name)),
+        h(
+          "a",
+          { href: termHref(term), "aria-description": title, dataset: { term } },
+          h("small", {}, context),
+          h("strong", {}, name),
+        ),
       );
     }
     menu.hidden = false;
@@ -190,7 +195,8 @@ export function installPointers(app, panel, world) {
     for (const [index, route] of routes.entries()) {
       if (route.ghost) continue;
       const label = route.labelAt;
-      if (label && panel.dataset.labels !== "hover") reserve(label);
+      if (label && groups[index].caption && getComputedStyle(groups[index].caption).visibility === "visible")
+        reserve(label);
       const start = shown.get(route.from),
         end = shown.get(route.to);
       if (start === end) continue;

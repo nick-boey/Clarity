@@ -184,12 +184,8 @@ export function mapTimeline(app, root, refit) {
       popup.style.top = compact ? bounds.bottom + 12 + "px" : "auto";
       popup.style.maxHeight = compact ? Math.max(90, innerHeight - bounds.bottom - 30) + "px" : "";
     }
-    button.addEventListener("pointerenter", () => {
-      if (!pinned) show();
-    });
-    button.addEventListener("focus", show);
-    button.addEventListener("pointerleave", () => {
-      if (!button.matches(":focus-visible")) leave();
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible")) show();
     });
     button.addEventListener("blur", () => {
       pinned = false;
@@ -303,7 +299,7 @@ export function mapTimeline(app, root, refit) {
     source = past;
     selected = term;
     title.textContent = term?.name ?? "Timeline";
-    title.title = title.textContent;
+
     count.textContent = "";
     draft.hidden = true;
     scale.hidden = true;

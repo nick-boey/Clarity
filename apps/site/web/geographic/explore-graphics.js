@@ -110,6 +110,7 @@ export function mapGraphics(root, panel) {
     shell.prepend(canvas);
     shell.classList.add("webgl");
     for (const el of [root, panel]) styles.observe(el, { attributeFilter: ["class"], attributeOldValue: true });
+    styles.observe(shell, { attributeFilter: ["class"] });
     styles.observe(shell.querySelector(".model-drawing"), { attributeFilter: ["class"], subtree: true });
     styles.observe(document.documentElement, { attributeFilter: ["data-theme"] });
     scheme.addEventListener("change", refresh);

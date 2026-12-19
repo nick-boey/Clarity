@@ -69,12 +69,8 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
       close();
     }
   });
-  nav.addEventListener("click", (e) => {
-    if (e.target instanceof Element && e.target.closest(".tree-name,.group-name,.nav-term,.solo")) close();
-  });
   controls.addEventListener("click", (e) => {
-    if (e.target instanceof Element && e.target.closest("[data-tip='Fit visible contexts'],[data-tip='Reset folds']"))
-      close();
+    if (e.target instanceof Element && e.target.closest("[data-tip='Fit visible contexts']")) close();
   });
   // Swiping the handle and using the panel buttons go through the same state changes.
   const handle = tool("down", "Resize details", () => {

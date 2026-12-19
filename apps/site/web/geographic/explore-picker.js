@@ -36,9 +36,9 @@ export function picker(name, label, options, initial = options[0]?.value) {
     root.dispatchEvent(new Event("change", { bubbles: true }));
   }
   function draw() {
-    const chosen = options.find((o) => o.value === value) ?? options[0];
-    current.textContent = chosen?.text ?? "";
-    button.setAttribute("aria-label", label + ": " + (chosen?.text ?? ""));
+    const chosen = options.find((o) => o.value === value);
+    current.textContent = chosen?.text ?? label;
+    button.setAttribute("aria-label", chosen ? label + ": " + chosen.text : label);
     root.dataset.value = value;
     list.replaceChildren(
       ...options.map((option) =>
@@ -125,7 +125,7 @@ export function picker(name, label, options, initial = options[0]?.value) {
     value: {
       get: () => value,
       set(next) {
-        if (!options.some((o) => o.value === next)) return;
+        if (next !== initial && !options.some((o) => o.value === next)) return;
         value = next;
         draw();
       },
