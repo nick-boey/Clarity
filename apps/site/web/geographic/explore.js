@@ -20,6 +20,7 @@ import { picker } from "./explore-picker.js";
 import { animated, setAnimated, foldAnimation, traceEdge, flowEdge } from "./explore-motion.ts";
 import { installTips } from "./explore-tips.js";
 import { isTyping, mapDialogs } from "./explore-shortcuts.ts";
+import { stepFrom } from "../order.ts";
 const panes = {
   review: "Review",
   term: "Details",
@@ -1678,6 +1679,10 @@ export function exploreView(app, fromPage) {
       })),
     ];
   });
+  function stepInOrder(by) {
+    const next = selected && !area && !related ? stepFrom(app, selected, by) : null;
+    if (next && !hidden.has(next.context)) choose(next);
+  }
   const pan = { w: [0, 32], a: [32, 0], s: [0, -32], d: [-32, 0] };
   const arrows = { ArrowUp: pan.w, ArrowLeft: pan.a, ArrowDown: pan.s, ArrowRight: pan.d };
   const commands = {
@@ -1693,6 +1698,8 @@ export function exploreView(app, fromPage) {
     g: toggleHiddenStyle,
     f: () => focusMode.click(),
     p: showPage,
+    j: () => stepInOrder(1),
+    k: () => stepInOrder(-1),
     "?": () => dialogs.showHelp(),
   };
   root.addEventListener("mapshortcut", ({ detail: event }) => {

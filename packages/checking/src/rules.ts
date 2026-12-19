@@ -14,6 +14,7 @@ import {
   SYMMETRIC_PATTERNS,
   UNKNOWN_PATTERN,
   isOneWay,
+  narrativeOrder,
   patternMeant,
 } from "@clarity/model";
 import type { Finding, Model, Relation, Severity, Source, Term } from "@clarity/model";
@@ -354,6 +355,47 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       null,
       model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
     );
+  }
+
+  // Narrative Order cannot be worked out, but a break in it can be seen: a term, or a group, that
+  // is tied to nothing read before it and is not used by what comes straight after it.
+  for (const context of model.contexts) {
+    const written = narrativeOrder(model, { context: context.id });
+    const position = new Map(written.map((t, i) => [t.id, i]));
+    /** For each term, the terms of this context it is tied to, by a mention or a relation either way. */
+    const ties = new Map(written.map((t) => [t.id, new Set<string>()]));
+    for (const term of written) {
+      for (const id of [...term.mentions.map((m) => m.target), ...term.relations.map((r) => r.target)]) {
+        if (!id || id === term.id || !ties.has(id)) continue;
+        ties.get(term.id)!.add(id);
+        ties.get(id)!.add(term.id);
+      }
+    }
+    written.forEach((term, i) => {
+      const tied = [...ties.get(term.id)!].toSorted((a, b) => position.get(a)! - position.get(b)!);
+      // The first term of a group starts the group. The group is tested as a whole below.
+      if (!tied.length || i === 0 || written[i - 1].group !== term.group) return;
+      if (position.get(tied[0])! <= i + 1) return;
+      report(
+        "warning",
+        "narrative-break",
+        `"${term.name}" (${context.name}) is written before every term it is tied to, and the term after it does not use it, so a reader meets it with nothing to attach it to. In Narrative Order it comes after a term it is tied to, or straight before one. The first is "${byId.get(tied[0])?.name}".`,
+        term,
+      );
+    });
+    const groups = [...new Set(written.map((t) => t.group))];
+    groups.forEach((group, g) => {
+      const members = written.filter((t) => t.group === group);
+      const tied = members.flatMap((t) => [...ties.get(t.id)!]).map((id) => groups.indexOf(byId.get(id)!.group));
+      const others = tied.filter((at) => at !== g);
+      if (g === 0 || group === null || !others.length || others.some((at) => at <= g + 1)) return;
+      report(
+        "warning",
+        "narrative-break",
+        `The group "${group}" (${context.name}) is written before every group its terms are tied to, and the group after it does not use it. In Narrative Order it comes after a group it is tied to, or straight before one. The first is "${groups[Math.min(...others)]}".`,
+        members[0],
+      );
+    });
   }
 
   // is-a must not loop.

@@ -61,7 +61,7 @@ Domain Modelling  (model, core, 26 terms)
 
 ## terms
 
-`clarity terms [context]` lists terms in their glossary groups. Omit the context to include them all. The first lines of `clarity terms history` are:
+`clarity terms [context]` lists terms in their glossary groups, in Narrative Order. Omit the context to include them all. Add `--order dependency` to list each context's terms in Dependency Order, from the most primitive to the most advanced, each with its group in brackets. The first lines of `clarity terms history` are:
 
 ```text
 # History

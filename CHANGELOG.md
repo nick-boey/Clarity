@@ -11,6 +11,12 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+- A context's terms can be read in two Orders. The Narrative Order is the order a glossary is written in. The Dependency Order is worked out from the model and runs from the most primitive term to the most advanced.
+- `clarity terms <context> --order dependency` lists a context in Dependency Order, and `clarity term <name>` says where the term stands in each Order.
+- The Site steps from a term to the previous and the next in the chosen Order, through its context, in the Page View and in the Geographic Map View. A button switches the Order, and `K` and `J` take the steps.
+- `clarity lint` reports `narrative-break` as a Warning when a term, or a group, is written before everything in its context that it is tied to and what follows does not use it. A model that has such a term gets this Warning. Move the term after one it is tied to.
+- The Skills say how to write a glossary in Narrative Order, and the Review Skill asks a Domain Owner to read it through.
+
 ## 0.3.0 (2026-12-18)
 
 Glossary Format: 1

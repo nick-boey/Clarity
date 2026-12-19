@@ -178,3 +178,61 @@ test("a relation that crosses a boundary points upstream", () => {
     [],
   );
 });
+
+const breaks = (diagnostics: Finding[]): Finding[] => diagnostics.filter((d) => d.code === "narrative-break");
+
+/** One context whose terms are given as [name, group, definition], in the order they are written. */
+function written(terms: [string, string, string][]): RawModel {
+  return {
+    contexts: [{ name: "Shipping" }],
+    terms: terms.map(([name, group, definition]) => ({ context: "Shipping", name, group, definition })),
+  };
+}
+
+test("a context written from what it is about to what it is made of has no break in its Narrative Order", () => {
+  const { diagnostics } = check({
+    model: written([
+      ["Cargo", "Booking", "The goods a customer books, which travel by an **Itinerary**."],
+      ["Itinerary", "Booking", "An ordered list of **Leg**s."],
+      ["Leg", "Booking", "One voyage between two **Location**s."],
+      ["Location", "Booking", "A place a ship can call at."],
+      ["Handling Event", "Handling", "Something done to a **Cargo** at a **Location**."],
+    ]),
+    diagnostics: [],
+  });
+  assert.deepEqual(breaks(diagnostics), []);
+});
+
+test("a term written before everything it is tied to is a break, unless the term after it uses it", () => {
+  const model = written([
+    ["Cargo", "Booking", "The goods a customer books, which travel by an **Itinerary**."],
+    ["Location", "Booking", "A place a ship can call at."],
+    ["Itinerary", "Booking", "An ordered list of **Leg**s."],
+    ["Leg", "Booking", "One voyage between two **Location**s."],
+  ]);
+  const broken = breaks(check({ model, diagnostics: [] }).diagnostics);
+  assert.equal(broken.length, 1);
+  assert.equal(broken[0].severity, "warning");
+  assert.equal(broken[0].term, "shipping/location");
+  assert.match(broken[0].message, /"Location".*The first is "Leg"/);
+
+  // Written straight before the term that uses it, the same word is introduced and not stranded.
+  const [cargo, location, itinerary, leg] = model.terms!;
+  const mended = check({ model: { ...model, terms: [cargo, itinerary, location, leg] }, diagnostics: [] });
+  assert.deepEqual(breaks(mended.diagnostics), []);
+});
+
+test("a group written before every group its terms are tied to is a break", () => {
+  const { diagnostics } = check({
+    model: written([
+      ["Cargo", "Booking", "The goods a customer books."],
+      ["Tariff", "Billing", "The price list a **Charge** is taken from."],
+      ["Customer", "People", "Whoever books a **Cargo**."],
+      ["Charge", "Money", "An amount owed for a **Cargo**."],
+    ]),
+    diagnostics: [],
+  });
+  const broken = breaks(diagnostics);
+  assert.equal(broken.length, 1);
+  assert.match(broken[0].message, /The group "Billing".*The first is "Money"/);
+});

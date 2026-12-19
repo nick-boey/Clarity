@@ -25,7 +25,8 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | To learn | Run |
 | --- | --- |
 | The Bounded Contexts, and the Context Map | `clarity contexts`, `clarity map` |
-| The terms of a context | `clarity terms <context>` |
+| The terms of a context, as they are written | `clarity terms <context>` |
+| The terms of a context, from the most primitive to the most advanced | `clarity terms <context> --order dependency` |
 | Everything about one term | `clarity term <name>` |
 | Every relation of a context as a sentence | `clarity sentences <context>` |
 | The verbs in use | `clarity verbs` |
@@ -96,6 +97,20 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 - The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
 - Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - Any other `##` section of a glossary is prose for people and is not read.
+
+### Write in Narrative Order
+
+The groups of a glossary, and the terms of each group, are written in Narrative Order: the order in which a person who reads from top to bottom comes to understand the context. Nothing can work this order out. It is a judgement, and whoever writes the glossary makes it.
+
+- **Start with what the context is about.** The first group holds the terms the context turns on, and its first term is the one a person who works in the domain would name first. In a context about booking, that is the Booking and not the Customer's address.
+- **Then what it is made of.** After a term come the terms that say what it holds or is built from, each near the term it belongs to.
+- **Then what is done with it.** The actions on a term, the events that happen to it and the states it can be in come after the term and its parts.
+- **Give each group one subject.** A group reads as one stretch of the story. The groups run from the heart of the context outwards, so a later group leans on the earlier ones.
+- **Never strand a term.** A term is written after a term it is tied to, by a mention or a relation in either direction, or straight before the term that uses it. A term written before everything it is tied to gives the reader nothing to attach it to, and lint reports it as a `narrative-break`. The same holds for a group.
+
+Narrative Order is not Dependency Order. The term a context is about often leans on terms written after it, and that is as it should be. Dependency Order is worked out from the model, and `clarity terms <context> --order dependency` prints it. Do not rearrange a glossary to match it.
+
+Put a new term at its place in the Narrative Order. Move terms that are already there only to clear a `narrative-break`, or when a Domain Owner asks. Moving a term changes nothing about what it means.
 
 That is the format in brief. `clarity format` prints it in full, with the Context Map, its patterns and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
 
@@ -204,7 +219,8 @@ If a person is there, show them the entries you are about to bring in before you
 - **Status.** `- _Status_: proposed` on every term, with no exception.
 - **Avoided Words.** The synonyms the Legacy Glossary gives, and the entries that only pointed at this one.
 - **Kind.** Only where it is plain from the definition. Leave it out when in doubt.
-- **Group.** Put terms under `### Group` headings, in the order they should be read. Use the Legacy Glossary's own headings where it has them. Otherwise group by subject, roughly five to twelve terms to a group.
+- **Group.** Put terms under `### Group` headings. Use the Legacy Glossary's own headings where it has them. Otherwise group by subject, roughly five to twelve terms to a group.
+- **Order.** Write the groups, and the terms of each, in Narrative Order, as the ground rules describe it. A Legacy Glossary is often in alphabetical order, which is no Narrative Order: do not keep it. The order you choose is your own judgement, so say in your report that a Domain Owner has yet to read it through.
 
 An entry that fails the Admission Rule, or has no definition, goes under `## Left behind` with the reason. A Domain Owner can overrule that in the Review.
 

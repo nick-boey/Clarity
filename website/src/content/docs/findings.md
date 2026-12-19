@@ -111,6 +111,10 @@ A term has two status, kind or replacement lines, or repeats the same relation. 
 
 Leg lists Hop under `_Avoid_`, but Hop is also a term in Routing. Remove Hop from the avoid list if it has a distinct meaning. Otherwise merge the definitions and update references.
 
+### narrative-break
+
+A glossary is written in Narrative Order, so that it explains its context to a person who reads from top to bottom. Dwell Time is written before In Port, the only term of Tracking its definition leans on, and the term after Dwell Time does not use it. Move Dwell Time after In Port, or straight before a term that uses it. The same is reported for a group that is written before every group its terms are tied to. Narrative Order is a judgement, so this is the one break in it that can be seen: a term the context is about may well come before the terms it is made of.
+
 ### orphan-term
 
 No relation connects a term and no other definition mentions it. If Leg stands alone, add `- _has_: one or more **Leg**` to Itinerary when that is true. Check whether an unused term still belongs in the glossary.

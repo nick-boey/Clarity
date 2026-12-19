@@ -97,6 +97,17 @@ What a domain model is made of, and the one form of it that everything else in C
 **Quantity**: How many of the **Term** it points at a **Relation** allows: exactly one, at most one, any number, or one or more.
 - _Avoid_: Cardinality, Multiplicity
 
+### Orders
+
+**Order**: A sequence in which the **Term**s of one **Bounded Context**, or of one **Group**, are read one after another. From any Term, a reader steps to the next one or the previous one in an Order.
+- _has_: one or more **Term**
+
+**Narrative Order**: The **Order** in which the **Group**s of a **Bounded Context**, and the **Term**s of each, are written. It is chosen so that reading from top to bottom explains the context: the Term the context is about comes first, then what that Term is made of, then what is done with it. It is a judgement that cannot be worked out from the model.
+- _Is a_: **Order**
+
+**Dependency Order**: The **Order** that runs from the most primitive **Term** to the most advanced. It is worked out from the model: each Term comes after the Terms it depends on, which are those its **Definition** has a **Mention** of and the Term it is a kind or a state of. Where Terms depend on one another in a circle, the one the **Narrative Order** puts first comes after the others.
+- _Is a_: **Order**
+
 ### The Context Map
 
 **Context Map**: The **Bounded Context**s and **External System**s of a **Domain Model**, and the **Context Relationship**s between them.

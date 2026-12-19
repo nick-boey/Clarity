@@ -1,9 +1,9 @@
 // Plain-text and Mermaid renderings of the model, shared by the CLI and the local site.
 // The central idea: every relation can be read back as a sentence a domain expert can dispute.
 
-import { SEPARATE_WAYS, SYMMETRIC_PATTERNS, index, isOneWay } from "@clarity/model";
+import { ORDERS, SEPARATE_WAYS, SYMMETRIC_PATTERNS, index, isOneWay, step, termsInOrder } from "@clarity/model";
 import type { ModelChange, RelationRef } from "@clarity/history/changes";
-import type { ContextRelationship, Model, Relation, Term } from "@clarity/model";
+import type { ContextRelationship, Model, Relation, Step, Term } from "@clarity/model";
 
 /** One piece of a sentence. A piece that names a term or an end of a relationship says which. */
 export interface SentencePart {
@@ -134,6 +134,16 @@ function severalPatternsSentence(patterns: string[], up: string, down: string, w
   return `${up} ${offered.join(" and ")}${used}${what}`;
 }
 
+/** What each of ORDERS is called. */
+export const ORDER_NAMES: Record<string, string> = { narrative: "Narrative Order", dependency: "Dependency Order" };
+
+/** "Narrative Order, 5 of 29 in Domain Modelling: after Role, before Definition." */
+export function orderLine(order: string, at: Step, scope: string): string {
+  const around = [at.previous ? `after ${at.previous.name}` : null, at.next ? `before ${at.next.name}` : null];
+  const where = around.filter(Boolean).join(", ") || "the only term";
+  return `${ORDER_NAMES[order] ?? order}, ${at.position} of ${at.of} in ${scope}: ${where}.`;
+}
+
 /** Everything known about one term, as text an agent or a person can read in a terminal. */
 export function termCard(model: Model, term: Term): string {
   const { termsById, contextsById, incoming, mentionedBy, replaces } = index(model);
@@ -170,6 +180,13 @@ export function termCard(model: Model, term: Term): string {
       "",
       `  Also mentioned by: ${mentioners.map((t) => (t.context === term.context ? t.name : `${t.name} [${contextsById.get(t.context)?.name}]`)).join(", ")}`,
     );
+  }
+  if (context) {
+    lines.push("", "  Orders:");
+    for (const order of ORDERS) {
+      const at = step(termsInOrder(model, order, { context: context.id }), term.id);
+      if (at) lines.push(`    - ${orderLine(order, at, context.name)}`);
+    }
   }
   if (term.source?.file)
     lines.push("", `  Source: ${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`);
