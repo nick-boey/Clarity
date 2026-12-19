@@ -52,6 +52,11 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 - _Status_: proposed
 - _has_: any number of **Fold**
 
+**Visibility Rule**: A choice about whether to hide, ghost, show or highlight part of the **Geographic Map View** at a given **Level of Detail**, for a **Selection** or while pointing at it. The part keeps its place on the map.
+- _Status_: proposed
+- _Kind_: policy
+- _belongs to_: **Geographic Map View**
+
 **Fold**: A choice to show a group or bounded context by its name in the space its terms occupy. Its connections meet at the centre until it opens again.
 - _Status_: proposed
 
