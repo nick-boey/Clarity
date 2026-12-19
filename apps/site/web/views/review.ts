@@ -27,6 +27,7 @@ type Section = [title: string, n: number, tone: string, body: () => Child];
 
 export function reviewView(app: App): HTMLDivElement {
   const { model, data } = app;
+  const unreviewed = model.terms.filter((t) => t.status === "unreviewed");
   const proposed = model.terms.filter((t) => t.status === "proposed");
   const deprecated = model.terms.filter((t) => t.status === "deprecated");
   const errors = data.diagnostics.filter((d) => d.severity === "error");
@@ -39,6 +40,7 @@ export function reviewView(app: App): HTMLDivElement {
 
   const all: Section[] = [
     ["Errors", errors.length, "error", () => byRule(app, errors)],
+    ["Unreviewed terms", unreviewed.length, "proposed", () => proposedSection(app, unreviewed)],
     ["Proposed terms", proposed.length, "proposed", () => proposedSection(app, proposed)],
     ["Deprecated terms", deprecated.length, "deprecated", () => deprecatedSection(app, deprecated)],
     ["Warnings", warnings.length, "warning", () => byRule(app, warnings)],
@@ -51,6 +53,8 @@ export function reviewView(app: App): HTMLDivElement {
   const intro: Record<string, string> = {
     Errors:
       "The model contradicts itself or points at something that is not there. Fix these first: other views may be incomplete until they are.",
+    "Unreviewed terms":
+      "Terms brought in by Migrate in the words of an older glossary. Nobody has considered them yet: a Review takes each through with a person who owns the domain.",
     "Proposed terms":
       "Terms somebody (often an agent) has suggested. Each needs a person to say: yes, we use this word and this is what it means; or no.",
     "Deprecated terms":

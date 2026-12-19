@@ -27,7 +27,7 @@ Two map entries use the same ID, for example `routing`. Give each context its ow
 
 ### unknown-format-version
 
-The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring version 1.
+The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring a version it reads.
 
 ### unknown-check
 
@@ -35,11 +35,11 @@ The map's front matter asks for a Check that does not exist, such as `checks: av
 
 ### format-version-misplaced
 
-The version appears below the map title or inside a glossary. Put `glossary-format: 1` between two lines of `---` at the very top of the map and remove the other declaration.
+The version appears below the map title or inside a glossary. Put `glossary-format: 2` between two lines of `---` at the very top of the map and remove the other declaration.
 
 ### unknown-map-section
 
-A heading such as `## Context` has a list Clarity cannot place. Use `## Contexts`, `## External systems`, `## Relationships` or `## Left out`.
+A heading such as `## Context` has a list Clarity cannot place. Use `## Contexts`, `## To review`, `## External systems`, `## Relationships` or `## Left out`. `## To review` is read from version 2: a map that states `glossary-format: 1` is told to state 2.
 
 ### title-mismatch
 
@@ -60,6 +60,10 @@ The same pair of contexts has both `separate-ways` and a connecting pattern such
 ### unknown-pattern
 
 A relationship in the map has the pattern `unknown`: the two contexts are connected and nobody has decided how. Ask a domain owner how they work together and write the pattern in its place, as in `(customer-supplier)`.
+
+### unrecognised-pattern
+
+A relationship in the map names a word that is no pattern, such as `(translation)`. It is kept as written, because it is what the owners said, and relates the two contexts. Ask a domain owner which pattern they mean; the warning names the nearest one where there is one. A slip in spelling a pattern, such as `customer–supplier` or `shared kernel`, is an `invalid-value` error instead, which names the spelling to write.
 
 ### patterns-disagree
 
@@ -122,6 +126,10 @@ No relation connects a term and no other definition mentions it. If Leg stands a
 ### proposed-term
 
 A term has `- _Status_: proposed`. Ask the owner to confirm, revise or remove it. Leave it proposed while the decision is open.
+
+### unreviewed-term
+
+A term has `- _Status_: unreviewed`, and its context is listed under `## Contexts` rather than `## To review`. Migrate brings terms in Unreviewed, and Review takes each out of that state. If the context's review has not finished, move its line back under `## To review`. Otherwise go through the term with the owner: accept it, reword it, deprecate it or take it out.
 
 ### shared-name
 
@@ -190,3 +198,13 @@ Stop is deprecated but readers have no alternative. When Port Call takes its pla
 ### uses-deprecated
 
 A current definition or relation still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.
+
+## Review
+
+### under-review
+
+A context is listed under `## To review` in the map, and still has Unreviewed terms or Design Warnings. Its Design Warnings, such as `orphan-term` and `narrative-break`, are held back so that `lint` shows only this note for them. `clarity review <context>` lists the terms and the warnings. Work through them with the owner until none is left.
+
+### review-finished
+
+A context listed under `## To review` has no Unreviewed term and no Design Warning left. Move its line from `## To review` to `## Contexts`. From then on its warnings are shown like any other context's.

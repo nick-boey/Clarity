@@ -48,6 +48,8 @@ A Domain Owner is a person who decides what the words of a Bounded Context mean.
 
 On your own you may only Propose. Every term you add is written with `_Status_: proposed`.
 
+A term that is Unreviewed was brought in by Migrate, in the words of a Legacy Glossary, and nobody has yet considered it. Leave its meaning as it is. Only a Review takes it out of that state, on a Domain Owner's direct instruction.
+
 You make a term Accepted, or change or remove a term that is Accepted, only on a Domain Owner's direct instruction. A direct instruction:
 
 - is given to you by a Domain Owner in this conversation;
@@ -90,7 +92,7 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 
 - A term is one paragraph, `**Name**: definition`, under a `### Group` heading inside `## Language`. Other terms are named in **bold** in the definition.
 - Everything else is a list directly under the term, with no blank line between, one fact to an item.
-- The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
+- The reserved keys are `_Avoid_`, `_Status_` (`unreviewed`, `proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
 - Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - Any other `##` section of a glossary is prose for people and is not read.
 
@@ -134,7 +136,7 @@ Take the first case that fits.
 
 **There is a model already.** Change nothing in it. Report what `clarity lint` and `clarity review` show.
 
-**There is a Legacy Glossary.** Start the migration. Tell the person that `clarity-migrate` brings a Legacy Glossary in one step at a time, then follow that Skill for its first step, the map and the split: it writes the `GLOSSARY-MAP.md` and sorts the entries into Bounded Contexts, and writes no terms. Stop where that step stops, so that the person can change the split before any context is migrated.
+**There is a Legacy Glossary.** Migrate it. Tell the person that `clarity-migrate` brings every Legacy Glossary into the Glossary Format in one pass, deciding nothing about what the words mean: every term comes in Unreviewed, and every context is listed under `## To review` for a Domain Owner to go through with `clarity-review`. Then follow that Skill.
 
 **There is neither.** Start an empty model with the person. Ask, one question at a time:
 
@@ -145,7 +147,7 @@ Then write `GLOSSARY-MAP.md` at the root, and one glossary beside each context's
 
 ```markdown
 ---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Name of the domain
@@ -182,7 +184,7 @@ To write them:
 
 1. `clarity skills instructions` prints them, between their two marks.
 2. Fill them in for this repository. Keep every rule as it is written, and keep the block under thirty lines.
-   - **Where the model is.** Give the path of the `GLOSSARY-MAP.md` if it is not at the root, and name the Bounded Contexts if there are only a few. If a migration has just begun, say so, and that `clarity-migrate` takes it further.
+   - **Where the model is.** Give the path of the `GLOSSARY-MAP.md` if it is not at the root, and name the Bounded Contexts if there are only a few. If contexts are still under Review after a migration, say so, and that `clarity-review` takes each one through.
    - **How to run the command.** If `clarity` is run some other way here, write the commands that way.
    - **Where the Skills are.** Name the directory they are installed in.
 3. Put the block in the file.
@@ -197,7 +199,7 @@ To write them:
 2. If you wrote the Standing Instructions, check that every line outside the two marks is as it was.
 3. Commit as the repository's own rules say. Keep the Standing Instructions and the start of the model in separate commits.
 4. Report what is now in place and what comes next:
-   - a migration that has begun: change the split, or ask for the first context, with `clarity-migrate`;
+   - contexts under Review after a migration: go through them one at a time with a Domain Owner, with `clarity-review`;
    - words to add as the work needs them: `clarity-maintain`;
-   - a Domain Owner to confirm what is Proposed: `clarity-review`;
+   - a Domain Owner to confirm what is Unreviewed or Proposed: `clarity-review`;
    - `clarity serve` shows the model as a local site.

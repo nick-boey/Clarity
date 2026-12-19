@@ -48,7 +48,7 @@ Finding a way.
 ${lines.join("\n")}
 `;
 
-async function read(files: Record<string, string>): Promise<{ model: Model; diagnostics: Finding[] }> {
+async function read(files: Record<string, string>): Promise<ReturnType<typeof check>> {
   const dir = mkdtempSync(join(tmpdir(), "clarity-"));
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -474,8 +474,154 @@ test("a pattern spelt another way is an error that names the accepted spelling",
   assert.match(await withPattern("Published Language"), /write it "published-language"/);
   assert.match(await withPattern("ACL"), /write it "anticorruption-layer"/);
   assert.match(await withPattern("conformst"), /write it "conformist"/);
-  // A word that is no pattern at all is told the nearest one, and that it is only the nearest.
-  assert.match(await withPattern("translation"), /not a pattern\. The nearest is "anticorruption-layer"/);
-  // Nothing near: the patterns are listed, as before.
-  assert.match(await withPattern("friendly"), /"friendly"; use one of customer-supplier, /);
+});
+
+test("a word that names no pattern is kept as written and is a Warning, for a Domain Owner to settle", async () => {
+  const withWord = async (word: string) => {
+    const { model: m, diagnostics } = await read({
+      "GLOSSARY-MAP.md": MAP.replace("(customer-supplier)", `(${word})`),
+      "routing/GLOSSARY.md": routing([]),
+      "voyages/GLOSSARY.md": VOYAGES,
+    });
+    assert.deepEqual(codes(diagnostics, "error"), []);
+    assert.deepEqual(m.contextRelationships[0].patterns, [word]);
+    const finding = diagnostics.find((d) => d.code === "unrecognised-pattern");
+    assert.equal(finding?.severity, "warning");
+    assert.equal(finding?.line, 12);
+    return finding?.message ?? "";
+  };
+  // A word near one pattern in meaning is told which, and that it is only the nearest.
+  assert.match(
+    await withWord("translation"),
+    /"translation", which is not a pattern\..*the nearest is "anticorruption-layer"/,
+  );
+  // Nothing near: the patterns are listed.
+  assert.match(
+    await withWord("friendly"),
+    /"friendly", which is not a pattern\. .* The patterns are customer-supplier, /,
+  );
+});
+
+const UNDER_REVIEW_MAP = MAP.replace(
+  "- [Voyages](voyages/GLOSSARY.md) `voyages` (supporting)\n",
+  "\n## To review\n\n- [Voyages](voyages/GLOSSARY.md) `voyages` (supporting)\n",
+);
+
+async function reviewing(voyages: string, leg: string[] = []) {
+  const dir = mkdtempSync(join(tmpdir(), "clarity-"));
+  const files = {
+    "GLOSSARY-MAP.md": UNDER_REVIEW_MAP,
+    "routing/GLOSSARY.md": routing(leg),
+    "voyages/GLOSSARY.md": voyages,
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return check(await load(dir));
+}
+
+test("a context listed under To review is read as a context of the model, under Review", async () => {
+  const { model: m, diagnostics } = await reviewing(VOYAGES);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.equal(m.contexts.find((c) => c.id === "voyages")?.underReview, true);
+  assert.equal(m.contexts.find((c) => c.id === "routing")?.underReview, undefined);
+  assert.equal(term(m, "Voyage").context, "voyages");
+  assert.ok(!codes(diagnostics).includes("unknown-map-section"));
+  assert.ok(!codes(diagnostics).includes("glossary-unlisted"));
+});
+
+test("the Design Warnings of a context under Review are held back, and its form Warnings are not", async () => {
+  const voyages = VOYAGES.replace(
+    "**Voyage**: One sailing of a ship.",
+    "**Voyage**: One sailing of a ship.\n_Avoid_: Trip",
+  );
+  const { diagnostics, heldBack } = await reviewing(voyages);
+  assert.deepEqual(codes(heldBack), ["orphan-term"]);
+  assert.ok(heldBack.every((d) => d.context === "voyages"));
+  assert.ok(codes(diagnostics, "warning").includes("annotation-layout"));
+  assert.ok(!codes(diagnostics).includes("orphan-term"));
+  const note = diagnostics.find((d) => d.code === "under-review");
+  assert.match(note?.message ?? "", /Voyages is under Review: 1 Design Warning is held back/);
+  assert.equal(note?.file, "GLOSSARY-MAP.md");
+});
+
+test("a context under Review counts its Unreviewed Terms, and says when it has none left", async () => {
+  const sailed = ["- _is sailed on_: exactly one **Voyage** (Voyages)"];
+  const left = await reviewing(
+    VOYAGES.replace("**Voyage**: One sailing of a ship.", "**Voyage**: One sailing of a ship.\n- _Status_: unreviewed"),
+    sailed,
+  );
+  assert.equal(term(left.model, "Voyage").status, "unreviewed");
+  assert.ok(!codes(left.diagnostics).includes("unreviewed-term"));
+  assert.match(left.diagnostics.find((d) => d.code === "under-review")?.message ?? "", /1 Unreviewed Term is left/);
+
+  const done = await reviewing(VOYAGES, sailed);
+  assert.deepEqual(done.heldBack, []);
+  assert.ok(codes(done.diagnostics).includes("review-finished"));
+  assert.ok(!codes(done.diagnostics).includes("under-review"));
+});
+
+test("an Unreviewed Term in a context that is not under Review is a Warning", async () => {
+  const { diagnostics, heldBack } = await model(["- _Status_: unreviewed"]);
+  assert.deepEqual(heldBack, []);
+  assert.deepEqual(
+    diagnostics.filter((d) => d.code === "unreviewed-term").map((d) => d.term),
+    ["routing/leg"],
+  );
+});
+
+test("a map that states version 1 is told to state version 2 for To review and the status unreviewed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "clarity-"));
+  const files = {
+    "GLOSSARY-MAP.md": `---\nglossary-format: 1\n---\n\n${UNDER_REVIEW_MAP}`,
+    "routing/GLOSSARY.md": routing(["- _Status_: unreviewed"]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  const { model: m, diagnostics, heldBack } = check(await load(dir));
+  const errors = diagnostics.filter((d) => d.severity === "error");
+  assert.deepEqual(
+    errors.map((d) => d.code),
+    ["unknown-map-section", "invalid-value"],
+  );
+  assert.ok(errors.every((d) => /glossary-format: 2/.test(d.message)));
+  assert.equal(m.contexts.find((c) => c.id === "voyages")?.underReview, undefined);
+  assert.deepEqual(heldBack, []);
+});
+
+test("text under a group's heading, before its first term, describes the group", async () => {
+  const described = (map: string) =>
+    read({
+      "GLOSSARY-MAP.md": map,
+      "routing/GLOSSARY.md": routing([]).replace(
+        "### Routes\n",
+        "### Routes\n\nHow a cargo is to get where it is going.\nEach Route is planned before it is booked.\n",
+      ),
+      "voyages/GLOSSARY.md": VOYAGES,
+    });
+  const { model: m, diagnostics } = await described(MAP);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.ok(!codes(diagnostics).includes("syntax"));
+  assert.deepEqual(m.contexts.find((c) => c.id === "routing")?.groupDescriptions, {
+    Routes: "How a cargo is to get where it is going. Each Route is planned before it is booked.",
+  });
+  assert.equal(m.contexts.find((c) => c.id === "voyages")?.groupDescriptions, undefined);
+
+  const old = await described(`---\nglossary-format: 1\n---\n\n${MAP}`);
+  assert.equal(old.model.contexts.find((c) => c.id === "routing")?.groupDescriptions, undefined);
+  assert.match(
+    old.diagnostics.find((d) => d.code === "syntax")?.message ?? "",
+    /A group may open with a description from version 2/,
+  );
+});
+
+test("text under ## Language before any group belongs to no term, in any version", async () => {
+  const { diagnostics } = await model([], {
+    "voyages/GLOSSARY.md": VOYAGES.replace("## Language\n", "## Language\n\nStray words.\n"),
+  });
+  assert.ok(codes(diagnostics, "warning").includes("syntax"));
 });

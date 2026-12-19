@@ -35,7 +35,7 @@ Showing a domain model back to a person or an agent in a way that lets them ques
 - _Avoid_: Statement, Claim, Fact
 - _shows_: exactly one **Relation** (Domain Modelling)
 
-**Review Queue**: Everything in a **Domain Model** that is waiting for a person's decision: each **Proposed** and each **Deprecated** **Term**, each **Error** and **Warning**, and each name that more than one **Bounded Context** defines.
+**Review Queue**: Everything in a **Domain Model** that is waiting for a person's decision: each **Unreviewed**, each **Proposed** and each **Deprecated** **Term**, each **Error** and **Warning**, the **Design Warning**s held back while a **Bounded Context** is under **Review**, and each name that more than one **Bounded Context** defines.
 - _Avoid_: Backlog, Inbox, To-do list
 
 **Neighbourhood**: One **Term** together with only the Terms it is directly related to. It is the most that a diagram should show at once.

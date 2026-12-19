@@ -11,7 +11,7 @@ In the [cargo example](/Clarity/examples/cargo/), Routing decides how cargo will
 
 ```markdown title="GLOSSARY-MAP.md"
 ---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Shipping

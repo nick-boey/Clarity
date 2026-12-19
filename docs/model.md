@@ -28,7 +28,8 @@ The model is plain JSON.
       "name": "Booking",
       "summary": "What this Bounded Context holds.",
       "role": "core",                  // core | supporting | generic (the kind of subdomain)
-      "groups": ["Cargo", "Customers"] // headings its terms are listed under, in reading order
+      "groups": ["Cargo", "Customers"], // headings its terms are listed under, in reading order
+      "underReview": true              // optional: still under Review, so its Design Warnings are held back
     }
   ],
 
@@ -56,7 +57,7 @@ The model is plain JSON.
       "name": "Cargo",
       "group": "Cargo",                // one of the context's groups, or null
       "kind": "entity",                // optional, see below
-      "status": "accepted",            // accepted | proposed | deprecated
+      "status": "accepted",            // accepted | proposed | deprecated | unreviewed
       "definition": "Markdown. Other terms are written in **bold**.",
       "avoid": ["Shipment", "Consignment"],   // words that must not be used for this term
       "replacedBy": null,              // for a deprecated term: the id of the term to use instead
@@ -118,7 +119,7 @@ A relationship has one or more patterns, in `patterns`. Each speaks for one part
 `shared-kernel` and `partnership` tie two contexts so closely that neither can change alone. The `pattern-not-allowed` rule reports each until the model names it in `allowedPatterns`; an Authored Format gives a way to write that (the Glossary Format has `allow-patterns` in the front matter of its map).
 A relation is stated by the context that needs the other's word, so one that crosses a boundary points upstream. The `relation-points-downstream` rule reports one that points the other way, unless a symmetric pattern joins the two contexts or each is upstream of the other in a relationship of its own.
 Each pattern is spelt one way.
-For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
+For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write. A word that is no pattern ("translation") is kept as it was written, and the `unrecognised-pattern` Warning names the nearest pattern where there is one, until a Domain Owner chooses.
 `patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
 
 ## What a Translator hands over
@@ -207,6 +208,7 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
 | `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
 | `unknown-pattern` | warning | A context relationship's pattern is `unknown`: nobody has yet decided how the two work together. |
+| `unrecognised-pattern` | warning | A context relationship names a word that is no pattern, such as "translation". It is kept as written until a Domain Owner chooses the pattern it stands for. |
 | `patterns-disagree` | error or warning | The patterns of one context relationship do not fit together. An Error for two downstream patterns, a symmetric pattern with any other, and `customer-supplier` with `conformist`. A Warning for `customer-supplier` with `open-host-service` or `anticorruption-layer`. |
 | `pattern-not-allowed` | warning | A context relationship has `shared-kernel` or `partnership`, and the model's `allowedPatterns` does not name it. |
 | `relation-points-downstream` | warning | A relation targets a term of a context that the Context Map has only downstream of this one. |
@@ -214,7 +216,22 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
+| `unreviewed-term` | warning | A term is `unreviewed`, and its context is not under Review. |
 | `proposed-term` | info | A term is still `proposed`. |
+
+### A context under Review
+
+Migrate brings every term in `unreviewed`, and leaves each context it brings in under Review (`underReview`).
+While a context is under Review its Design Warnings are held back: the Warnings about how the model is designed, rather than how its files are written, which are settling for a Domain Owner in a Review.
+They are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relation-points-downstream` and `renamed-from-current`.
+In their place `check` gives one Note for the context, and returns them apart from the other Findings, for `clarity review` to list:
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `under-review` | info | A context under Review still has `unreviewed` terms or Design Warnings. It says how many of each. |
+| `review-finished` | info | A context under Review has none of either left, and can stop being under Review. |
+
+Errors, and the Warnings about the form of the files, are never held back.
 
 ### A model that has no relations yet
 

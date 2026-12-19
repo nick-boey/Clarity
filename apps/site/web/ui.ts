@@ -100,6 +100,7 @@ export function kindBadge(kind: string): HTMLSpanElement {
 export function statusBadge(status: string): HTMLSpanElement | null {
   if (status === "accepted") return null;
   const help: Record<string, string> = {
+    unreviewed: "Unreviewed: brought in by Migrate, and not yet considered by a person.",
     proposed: "Proposed: not yet accepted by a person.",
     deprecated: "Deprecated: no longer to be used.",
   };

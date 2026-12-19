@@ -5,7 +5,9 @@
 // The values below are what a model may use. A model read from files can hold others, which is
 // why the fields that take them are plain strings: the Rules report a value that is not listed.
 export const KINDS: readonly string[] = ["entity", "value", "event", "action", "state", "role", "policy", "concept"];
-export const STATUSES: readonly string[] = ["accepted", "proposed", "deprecated"];
+export const STATUSES: readonly string[] = ["accepted", "proposed", "deprecated", "unreviewed"];
+/** The Status of a Term brought in by Migrate and not yet considered by a Domain Owner. */
+export const UNREVIEWED = "unreviewed";
 // A relation says one of three things: a term is a kind of another, is a state of another, or is
 // related to another in the way a verb says. The verb is the model's own and any verb may be used.
 export const RELATION_TYPES: readonly string[] = ["is-a", "state-of", "verb"];
@@ -128,6 +130,8 @@ export interface Finding {
   line?: number;
   /** The id of the term it is about. */
   term?: string;
+  /** The id of the context it is about, where it is about one. */
+  context?: string;
 }
 
 export interface Context {
@@ -136,6 +140,10 @@ export interface Context {
   summary: string;
   role: string | null;
   groups: string[];
+  /** What a group's heading says of it, by the group's name, for the groups that open with a description. */
+  groupDescriptions?: Record<string, string>;
+  /** Listed under "To review": its Design Warnings are held back until Review has finished with it. */
+  underReview?: true;
   source?: Source;
 }
 
@@ -252,6 +260,8 @@ export interface RawContext {
   summary?: string;
   role?: string | null;
   groups?: string[];
+  groupDescriptions?: Record<string, string>;
+  underReview?: boolean;
   source?: Source;
 }
 
@@ -468,6 +478,10 @@ export function normalise(raw: RawModel): Normalised {
     summary: (c.summary ?? "").trim(),
     role: c.role ?? null,
     groups: [...(c.groups ?? [])],
+    ...(c.groupDescriptions && Object.keys(c.groupDescriptions).length
+      ? { groupDescriptions: { ...c.groupDescriptions } }
+      : {}),
+    ...(c.underReview ? { underReview: true as const } : {}),
     ...(c.source ? { source: c.source } : {}),
   }));
   const externalSystems: ExternalSystem[] = (raw.externalSystems ?? []).map((s) => ({

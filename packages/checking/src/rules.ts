@@ -13,6 +13,7 @@ import {
   STATUSES,
   SYMMETRIC_PATTERNS,
   UNKNOWN_PATTERN,
+  UNREVIEWED,
   isOneWay,
   narrativeOrder,
   patternMeant,
@@ -25,8 +26,16 @@ const says = (relation: Relation): string => (relation.type === "verb" ? relatio
 
 export function applyRules(model: Model, areRelated: Between, areApart: Between = () => false): Finding[] {
   const diagnostics: Finding[] = [];
-  const report = (severity: Severity, code: string, message: string, term?: Term | null, at?: Source | null): void => {
+  const report = (
+    severity: Severity,
+    code: string,
+    message: string,
+    term?: Term | null,
+    at?: Source | null,
+    context?: string,
+  ): void => {
     const where = at ?? term?.source;
+    const about = context ?? term?.context;
     diagnostics.push({
       severity,
       code,
@@ -34,6 +43,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       ...(where?.file ? { file: where.file } : {}),
       ...(where?.line ? { line: where.line } : {}),
       ...(term?.id ? { term: term.id } : {}),
+      ...(about ? { context: about } : {}),
     });
   };
 
@@ -89,6 +99,18 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
     for (const pattern of r.patterns.length ? r.patterns : [null]) {
       if (pattern && PATTERNS.includes(pattern)) continue;
       const meant = pattern ? patternMeant(pattern) : null;
+      // A word that names no pattern is kept as the owners wrote it, for a Domain Owner to settle in a
+      // Review. Only a slip in spelling, or a pattern left out, is an Error.
+      if (pattern && meant?.how !== "spelling") {
+        report(
+          "warning",
+          "unrecognised-pattern",
+          `${up} and ${down} work together by "${pattern}", which is not a pattern. A Domain Owner has yet to choose the one it stands for${meant ? `: the nearest is "${meant.pattern}"` : ""}. The patterns are ${PATTERNS.join(", ")}.`,
+          null,
+          r.source,
+        );
+        continue;
+      }
       const advice =
         meant?.how === "spelling"
           ? `write it "${meant.pattern}". Each pattern is spelt one way: ${PATTERNS.join(", ")}.`
@@ -218,6 +240,14 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
           term,
         );
       }
+    }
+    if (term.status === UNREVIEWED && !model.contexts.find((c) => c.id === term.context)?.underReview) {
+      report(
+        "warning",
+        "unreviewed-term",
+        `"${term.name}" is unreviewed, and ${contextName(term.context)} is not under Review. Review it with a Domain Owner, or list ${contextName(term.context)} under "To review" in the map until it has been.`,
+        term,
+      );
     }
     if (term.status === "proposed") {
       report(
@@ -354,6 +384,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       `${contextName(context)} states no relation yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
       null,
       model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
+      context,
     );
   }
 

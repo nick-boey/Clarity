@@ -160,6 +160,14 @@ function mentionedBy(app: App, term: Term, mentioners: Term[]): HTMLDListElement
 }
 
 function statusNotice(app: App, term: Term): HTMLParagraphElement | null {
+  if (term.status === "unreviewed") {
+    return h(
+      "p",
+      { class: "notice proposed" },
+      h("strong", {}, "Unreviewed."),
+      " Brought in from an older glossary as it was written. Nobody who owns the domain has considered it yet.",
+    );
+  }
   if (term.status === "proposed") {
     return h(
       "p",

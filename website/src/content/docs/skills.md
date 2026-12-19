@@ -18,7 +18,7 @@ That copies them into `.agents/skills/` and `.claude/skills/`. Commit them. Then
 | You say | The Skill | What changes |
 | --- | --- | --- |
 | “Set Clarity up in this repository.” | Set up | The standing instructions, and an empty model if there is none. |
-| “Migrate our glossary into Clarity.” | Migrate | The model. Every term comes in proposed. |
+| “Migrate our glossary into Clarity.” | Migrate | The model's files. Every term comes in unreviewed, every context under review. |
 | “We call a Stop a Port Call now.” | Maintain | The model first. The code follows. |
 | “Bring the code into line with the glossary.” | Synchronise | The code, never the model. |
 | “Take me through the Routing context.” | Review | The model, on the owner’s word. |
@@ -35,7 +35,9 @@ What follows is each Skill in brief.
 
 ## Migrate
 
-Migrate takes one step each time it is asked: first the map and the split into contexts, then one context at a time, so that you can combine, rename or delete glossaries in between. Keep words that a person working in the domain would use. Leave out class names that describe only the implementation. Give each term one meaning, mark it `proposed` and ask the owner about it before moving to the next one.
+Migrate brings every existing glossary into the Glossary Format in one pass, so that Clarity can read and check it. It decides nothing about what the words mean: it keeps the owners' definitions, groups, order and split into contexts, marks every term `unreviewed`, and lists every context under `## To review` in the map. While a context is there, its [Design Warnings](/Clarity/findings/#under-review), such as orphan terms and breaks in the reading order, are held back, and `clarity lint` gives one note for the context instead.
+
+The design work is the Review's. An owner goes through one context at a time: each unreviewed term is accepted, reworded or taken out, and each held-back warning settled. When none of either is left, `clarity lint` says so, and the context's line moves to `## Contexts`.
 
 ## Maintain
 
@@ -53,6 +55,6 @@ Look up the accepted term with `clarity term "Port Call"`. Find uses of Stop in 
 
 ## Review
 
-Run `clarity review` and `clarity sentences routing`. Take one proposed term or doubtful sentence at a time. For example, “Can an itinerary have no legs?” Record the answer in the glossary. An owner can reword a proposal, accept it or remove it.
+Run `clarity review routing` and `clarity sentences routing`. Take one unreviewed or proposed term, held-back warning or doubtful sentence at a time. For example, “Can an itinerary have no legs?” Record the answer in the glossary. An owner can reword a proposal, accept it or remove it.
 
 Finish each task with `clarity lint`. Resolve the errors and warnings introduced by the change. Check `clarity comparison` before committing and use [History](/Clarity/history/) to see who recorded a decision.
