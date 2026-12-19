@@ -142,9 +142,7 @@ for (const [name, dir] of [
                 .locator(selector)
                 .first()
                 .evaluate((node) => {
-                  const row = document
-                    .querySelector('[aria-label="Types of Model Change"]')!
-                    .getBoundingClientRect();
+                  const row = document.querySelector('[aria-label="Types of Model Change"]')!.getBoundingClientRect();
                   const [effect] = node.getAnimations();
                   const distance = (ratio: number) => {
                     effect.currentTime = Number(effect.effect!.getTiming().duration) * ratio;
