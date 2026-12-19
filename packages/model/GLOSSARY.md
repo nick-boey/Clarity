@@ -49,7 +49,7 @@ What a domain model is made of, and the one form of it that everything else in C
 **Former Name**: A name that a **Term** used to go by, written on the Term so that it can be followed across the change of name. A Former Name is no longer a Term. It differs from an **Avoided Word**, which was never the Term's name, and from a **Replacement**, where the old Term stays in the model.
 - _Avoid_: Alias, Old name, Previous name
 
-**Group**: A heading under which related **Term**s of one **Bounded Context** are listed, in the order they should be read.
+**Group**: A heading under which related **Term**s of one **Bounded Context** are listed, in the order they should be read. It may open with a description that says what its Terms are about.
 - _Avoid_: Section, Category
 
 **Kind**: What sort of word a **Term** is, such as a thing, an event, an action or a state. It is optional, and a Term without one is simply a concept.
@@ -125,7 +125,7 @@ What a domain model is made of, and the one form of it that everything else in C
 - _has_: one or more **Bounded Context**
 - _has_: at most one **External System**
 
-**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. Some Patterns speak for one end only: open host service and published language say what the upstream end offers, and conformist and anticorruption layer say how the downstream end receives it. So a Context Relationship may have one for each end, and the Patterns it has must fit together. Shared kernel and partnership have no upstream end and tie two Bounded Contexts closely, so each is reported as a **Warning** unless the **Domain Model** says it is allowed. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet. A Context Relationship that is known to exist, and whose Pattern nobody has yet decided, is marked unknown and reported as a **Warning** until one is chosen.
+**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. Some Patterns speak for one end only: open host service and published language say what the upstream end offers, and conformist and anticorruption layer say how the downstream end receives it. So a Context Relationship may have one for each end, and the Patterns it has must fit together. Shared kernel and partnership have no upstream end and tie two Bounded Contexts closely, so each is reported as a **Warning** unless the **Domain Model** says it is allowed. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet. A Context Relationship that is known to exist, and whose Pattern nobody has yet decided, is marked unknown and reported as a **Warning** until one is chosen. A word written in place of a Pattern that names none, such as translation, is kept as it was written and reported as a **Warning** in the same way, until a **Domain Owner** chooses the Pattern it stands for.
 - _Avoid_: Integration style
 
 **External System**: Something outside the **Domain Model** that a **Bounded Context** exchanges information with. It has no **Term**s of its own.
