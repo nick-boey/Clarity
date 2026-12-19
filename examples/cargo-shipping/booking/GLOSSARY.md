@@ -77,3 +77,19 @@ What a customer has asked the line to move, from where, to where and by when. Bo
 - _Status_: proposed
 - _Kind_: role
 - _is entitled to collect_: **Cargo**
+
+## From other contexts
+
+### Routing
+
+- **Itinerary**
+- **Reroute**
+- **Misrouted**
+
+### Handling
+
+- **Receive**
+
+### Locations
+
+- **Location**

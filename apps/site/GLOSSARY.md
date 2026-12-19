@@ -75,3 +75,32 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 The local Site and published examples currently open in the Geographic Map View. Other map views and tree views can present the same model. No one view has priority in the language of the model. Start with the whole model or follow a link straight to a proposal. Keep the definition and the map together so a reader can check the meaning of a change before deciding on it.
 
 The Model Map traces actual term relationships. The Context Map records the declared context relationships and the external systems. A term relationship that crosses a boundary is not drawn across it: it is counted at the Crossing, and the term it points at is shown there. An external system that has terms is drawn as an island of its own, apart from the bounded contexts.
+
+## From other contexts
+
+### Domain Modelling
+
+- **Bounded Context**
+- **Term**
+- **Group**
+- **Term Relationship**
+- **Context Relationship**
+- **Crossing Relationship**
+- **Crossing Mention**
+- **Outside Term**
+
+### History
+
+- **Model Change**
+
+### Checking
+
+- **Finding**
+
+### Viewing
+
+- **View**
+- **Sentence**
+- **Review Queue**
+- **Neighbourhood**
+- **Timeline**

@@ -22,8 +22,8 @@ export function check({ model: raw, diagnostics: fromTranslator }: Translated): 
   model: Model;
   diagnostics: Finding[];
 } {
-  const { model, diagnostics, areRelated, areApart } = normalise(raw);
-  const all = [...fromTranslator, ...diagnostics, ...applyRules(model, areRelated, areApart)];
+  const { model, diagnostics, areRelated } = normalise(raw);
+  const all = [...fromTranslator, ...diagnostics, ...applyRules(model, areRelated)];
   all.sort(
     (a, b) =>
       SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||

@@ -27,7 +27,11 @@ Two map entries use the same ID, for example `routing`. Give each context its ow
 
 ### unknown-format-version
 
-The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring version 1.
+The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring version 2.
+
+### old-format-version
+
+The model is written in format version 1, which this CLI still reads. Version 2 writes a relationship from the context that needs to the one that is needed, with no pattern, and has each glossary declare the terms it takes from other contexts. Run `clarity upgrade` to rewrite the files, and read the result before you commit it.
 
 ### unknown-check
 
@@ -51,23 +55,11 @@ The map says “Planning voyages” while the glossary says “Planning routes�
 
 ### unknown-context
 
-The map, a relation or a former name points to an unknown context. Change `**Voyage** (Schedules)` to `**Voyage** (Voyage Scheduling)` if that’s its name in the map. Add a missing context or external system before referring to it.
+The map, a relationship, a former name or a heading under `## From other contexts` points to an unknown context. Change `**Voyage** (Schedules)` to `**Voyage** (Voyage Scheduling)` if that’s its name in the map. Add a missing context or external system before referring to it.
 
-### contradictory-relationship
+### pattern-written
 
-The same pair of contexts has both `separate-ways` and a connecting pattern such as `partnership`. Check whether they exchange anything and remove the relationship that contradicts the answer.
-
-### unknown-pattern
-
-A relationship in the map has the pattern `unknown`: the two contexts are connected and nobody has decided how. Ask a domain owner how they work together and write the pattern in its place, as in `(customer-supplier)`.
-
-### patterns-disagree
-
-A relationship has patterns that do not fit together, as in `(conformist, anticorruption-layer)`: the downstream either takes the upstream's language as it is or translates it. Keep the pattern that is true. See [Context Map patterns](/Clarity/patterns/#one-pattern-for-each-end) for which patterns go together.
-
-### pattern-not-allowed
-
-A relationship has `shared-kernel` or `partnership`, which tie two contexts so closely that neither can change alone. If a domain owner means it, add `allow-patterns: shared-kernel` to the front matter of the map. Otherwise choose a pattern that has an upstream end.
+A relationship in the map has a pattern in brackets, as in `- **Booking → Routing** (customer-supplier): Cargo.`, or the front matter has `allow-patterns`. Format version 2 writes no pattern. Take the brackets out and write the relationship from the context that needs to the one that is needed: `- **Routing -> Booking**: Cargo.` That is the other way round from version 1, so check each line. `clarity upgrade` rewrites a whole version 1 map.
 
 ## Terms and annotations
 
@@ -159,11 +151,39 @@ A relation in Routing says `**Leg** (Routing)` although Leg is local. Remove the
 
 ### unrelated-mention
 
-Billing refers to a Handling term with no relationship between the contexts, or the map says they go separate ways. Document what actually crosses the boundary or remove the incorrect reference.
+Billing refers to a Handling term with no relationship between the contexts. Write the relationship in the map, with a note of what crosses the boundary, or remove the incorrect reference.
 
-### relation-points-downstream
+### relationship-points-downstream
 
-The map has Booking upstream of Routing, and Cargo in Booking is assigned an Itinerary in Routing. An upstream context should not need a downstream context's words. State the relation from Itinerary in Routing. If each context does depend on the other, change the pattern to `partnership` or `shared-kernel`.
+The map says Routing needs Booking, and Cargo in Booking is assigned an Itinerary in Routing. A context that is needed should not need the words of the one that needs it. State the relationship from Itinerary in Routing. If each context does need the other, write the map's line with `<->`.
+
+### undeclared-outside-term
+
+A term of Routing relates to Voyage in Voyage Scheduling, or its definition mentions `**Voyage**`, and Routing does not declare Voyage under `## From other contexts`. A mention of a name that is not declared points at nothing. Add `- **Voyage**` under `### Voyage Scheduling` in that section, or run `clarity declare` to write every missing line.
+
+### unused-outside-term
+
+A glossary declares `- **Voyage**` under `## From other contexts`, and none of its terms relates to Voyage or mentions it. Take the line out, or run `clarity declare`.
+
+### dangling-outside-term
+
+A glossary declares `- **Sailing**` under `### Voyage Scheduling`, and Voyage Scheduling has no term of that name. Check for a recent rename, and write the name as it is defined there.
+
+### ambiguous-outside-term
+
+A glossary declares the same name from two contexts, such as Customer from Booking and from Billing. A definition that mentions `**Customer**` cannot say which is meant. Declare one, and give the other meaning a term of the glossary's own.
+
+### duplicate-outside-term
+
+A glossary declares the same term from the same context twice. Keep one line.
+
+### redundant-outside-term
+
+A glossary declares a term under a heading that names its own context. An Outside Term comes from another context. Take the line out.
+
+### unused-external-term
+
+The glossary of an external system defines a term that no bounded context relates to or mentions. An external system holds only the words the model takes from it. Take the term out, or state the relationship or mention that uses it.
 
 ### is-a-cycle
 

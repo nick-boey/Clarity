@@ -132,3 +132,31 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Avoid_: Repository, Persistence layer, Backend
 - _Is a_: **Adapter** (Domain Modelling)
 - _holds_: exactly one **History Store**
+
+## From other contexts
+
+### Domain Modelling
+
+- **Domain Model**
+- **Clarity Domain Model**
+- **Bounded Context**
+- **Term**
+- **Definition**
+- **Avoided Word**
+- **Former Name**
+- **Group**
+- **Kind**
+- **Status**
+- **Replacement**
+- **Term Relationship**
+- **Verb**
+- **Quantity**
+- **Context Relationship**
+- **External System**
+- **Port**
+- **Adapter**
+
+### Authoring
+
+- **Repository**
+- **Translator**

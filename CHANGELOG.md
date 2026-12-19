@@ -2,14 +2,26 @@
 
 What changed in each release of Clarity, newest first.
 
-Every entry states the versions of [the Glossary Format](docs/glossary-format.md) that release reads, on a line of its own: `Glossary Format: 1`.
+Every entry states the versions of [the Glossary Format](docs/glossary-format.md) that release reads, on a line of its own: `Glossary Format: 2, 1`.
 A repository that keeps its model in the format needs to know when that changes, so the release workflow refuses a release whose entry does not say, and the notes of each release open with whether it changed.
 
 How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 ## Unreleased
 
-Glossary Format: 1
+Glossary Format: 2, 1
+
+Version 2 of the Glossary Format. Run `clarity upgrade` to rewrite a model as version 2. Version 1 is still read, so the History reaches back past the change, and is reported as an `old-format-version` Warning.
+
+- A Context Relationship has no pattern. It is written from the context that needs to the context that is needed, with a note: `- **Routing -> Voyages**: Voyages and their schedules.` `<->` joins two contexts that each need the other. `→` and `↔` are read too.
+- `shared-kernel`, `partnership` and `unknown` in a version 1 map become `<->`, and `separate-ways` becomes no relationship. `allow-patterns` is gone. The findings `unknown-pattern`, `patterns-disagree`, `pattern-not-allowed` and `contradictory-relationship` are gone, and `pattern-written` reports a pattern in a version 2 map.
+- A glossary declares the terms it uses from other contexts under `## From other contexts`, by name, under the context each comes from, with an optional note. A name is looked for among a context's own terms and the terms it declares, and nowhere else. `clarity declare` writes the list from what the glossaries use.
+- `clarity lint` reports `undeclared-outside-term`, `dangling-outside-term` and `ambiguous-outside-term` as Errors, and `unused-outside-term`, `duplicate-outside-term` and `redundant-outside-term` as Warnings.
+- An external system may have terms: list it in the map as a link to a glossary. Contexts declare and use its terms as they do another context's. `unused-external-term` reports a term of an external system that nothing uses.
+- `clarity crossing <context> <other>` lists the relationships and the mentions that cross between two contexts, each way. `clarity map` counts them under each Context Relationship, and `clarity terms <context>` lists the context's Outside Terms with their definitions.
+- `relation-points-downstream` is now `relationship-points-downstream`.
+- In the JSON from `clarity export`, a context relationship has `mutual` in place of `patterns`, the model has `outsideTerms` in place of `allowedPatterns`, an external system has `groups`, and a mention that points at a term the context does not declare has `undeclared`.
+- In Clarity's own model, a Relation is now a Term Relationship, and it and a Context Relationship are each a Relationship. Pattern and Bundled Relations are gone. Crossing Relationship, Crossing Mention, Outside Term and Crossing are new.
 
 ## 0.4.1 (2026-12-19)
 

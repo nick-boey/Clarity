@@ -252,15 +252,20 @@ export function parseGlossary(text: string, file: string): ParsedGlossary {
 //
 //   ## External systems
 //   - **Port Terminal System** `port-terminal-system` — what it is.
+//   - [Customs](external/customs/GLOSSARY.md) `customs` — one that has terms, and the glossary that holds them.
 //
 //   ## Relationships
-//   - **Booking → Routing** (customer-supplier): Cargo and its Route Specification.
-//   - **Locations ↔ Booking** (shared-kernel): Location.
+//   - **Routing -> Booking**: Cargo and its Route Specification.
+//   - **Locations <-> Booking**: Location.
 //
-//   - **Catalogue → Booking** (open-host-service, conformist): Products.
+// A relationship is written from the end that needs to the end that is needed, so it points the way
+// a term's relationships do. Several needed ends may be listed with commas. "<->" says each end
+// needs the other.
 //
-// The upstream end is written first. Several downstream ends may be listed with commas, and so may
-// several patterns: one for what the upstream end offers, one for how the downstream end receives it.
+// Format version 1 wrote the needed end first, with one or more patterns in brackets after the two
+// ends: "- **Booking → Routing** (customer-supplier): …". It is still read, so that the History of
+// a model reaches back past the change. The patterns are no longer part of the model: one that tied
+// both ends is read as "<->", and "separate-ways", which related nothing, is read as no relationship.
 
 const CONTEXT_ITEM = /^[-*]\s+\[(.+?)\]\((.+?)\)\s+`([^`]+)`(?:\s+\(([^)]+)\))?\s*(?:[—–-]+\s*(.*))?$/;
 const SYSTEM_ITEM = /^[-*]\s+\*\*(.+?)\*\*\s+`([^`]+)`\s*(?:[—–-]+\s*(.*))?$/;
@@ -269,7 +274,43 @@ const FORMAT_VERSION_LINE = /^(?:[-*+]\s+)?_Format version_\s*:\s*(.*)$/i;
 export const EVERY_OTHER_CONTEXT = "every other context";
 // What people write when they mean those words.
 const EVERY_OTHER_SLIP = /^(\*|everything|everyone|(all|every|each|any)( (the|of the))?( other)? contexts?)$/i;
-const RELATIONSHIP_ITEM = /^[-*]\s+\*\*(.+?)\s*(→|->|↔|<->)\s*(.+?)\*\*\s+\(([^)]+)\)\s*:?\s*(.*)$/;
+const SYSTEM_WITH_TERMS = /^[-*]\s+\[(.+?)\]\((.+?)\)\s+`([^`]+)`\s*(?:[—–-]+\s*(.*))?$/;
+const RELATIONSHIP_ITEM = /^[-*]\s+\*\*(.+?)\s*(→|->|↔|<->)\s*(.+?)\*\*\s*(?:\(([^)]*)\))?\s*:?\s*(.*)$/;
+/** The patterns of format version 1 that had no upstream end, and so tied both ends. */
+const V1_BOTH_ENDS: readonly string[] = ["shared-kernel", "partnership", "unknown"];
+/** The pattern of format version 1 that recorded a decision not to connect two contexts. */
+const V1_SEPARATE_WAYS = "separate-ways";
+const plain = (text: string): string =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/**
+ * A relationship line of format version 1, written as the newest version writes it: from the end
+ * that needs to the end that is needed, with no pattern. Several lines where it listed several ends
+ * that need the one, none where it said the two go separate ways, and null when the line is not a
+ * relationship of version 1.
+ */
+export function upgradeRelationshipLine(text: string): string[] | null {
+  const m = RELATIONSHIP_ITEM.exec(text.trim());
+  if (!m || m[4] === undefined) return null;
+  const lead = /^\s*[-*]\s+/.exec(text)?.[0] ?? "- ";
+  const patterns = m[4].split(",").map(plain).filter(Boolean);
+  if (patterns.includes(V1_SEPARATE_WAYS)) return [];
+  const note = m[5].trim();
+  const both = patterns.some((p) => V1_BOTH_ENDS.includes(p));
+  const downstream = m[3]
+    .split(",")
+    .map((d) => d.trim())
+    .filter(Boolean);
+  return downstream.map((down) =>
+    both
+      ? `${lead}**${m[1].trim()} <-> ${down}**${note ? `: ${note}` : ""}`
+      : `${lead}**${down} -> ${m[1].trim()}**${note ? `: ${note}` : ""}`,
+  );
+}
 
 /** A context as the map lists it, with the path of its glossary. */
 export interface MapContext {
@@ -285,18 +326,25 @@ export interface MapExternalSystem {
   name: string;
   id: string;
   summary: string;
+  /** The path of its glossary, where it has terms. */
+  path?: string;
   source: LineSource;
 }
 
 export interface MapContextRelationship {
+  /** The end that is needed. */
   upstream: string;
+  /** The end that needs it. */
   downstream: string;
-  patterns: string[];
+  /** True when each end needs the other. */
+  mutual: boolean;
   description: string;
   source: LineSource;
 }
 
 export interface ParsedGlossaryMap {
+  /** The format version the relationships were read as: the one stated, or the one their lines are written in. */
+  version: string;
   name: string | null;
   summary: string;
   /** A format version written as a line of the map and not in its front matter, where it belongs. */
@@ -307,9 +355,23 @@ export interface ParsedGlossaryMap {
   diagnostics: Finding[];
 }
 
-export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap {
+/**
+ * Takes the map's text, its path, and the format version it states, if it states one. A map that
+ * states none is read as the newest version, unless a relationship has patterns in brackets, which
+ * only version 1 wrote.
+ */
+export function parseGlossaryMap(text: string, file: string, stated?: string): ParsedGlossaryMap {
   const diagnostics: Finding[] = [];
+  const lines = text.split(/\r?\n/);
+  let inRelationships = false;
+  const hasPatterns = lines.some((raw) => {
+    const heading = /^#{2,6}\s+(.*)$/.exec(raw.trim());
+    if (heading) inRelationships = heading[1].trim().toLowerCase() === "relationships";
+    return inRelationships && RELATIONSHIP_ITEM.exec(raw.trim())?.[4] !== undefined;
+  });
+  const version = stated ?? (hasPatterns ? "1" : "2");
   const result: ParsedGlossaryMap = {
+    version,
     name: null,
     summary: "",
     contexts: [],
@@ -319,7 +381,7 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
   };
   const summary: string[] = [];
   let section: string | null = null;
-  text.split(/\r?\n/).forEach((raw, i) => {
+  lines.forEach((raw, i) => {
     const line = i + 1;
     const trimmed = raw.trim();
     if (!trimmed) return;
@@ -330,8 +392,8 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
       return;
     }
     if (!section) {
-      const version = FORMAT_VERSION_LINE.exec(trimmed);
-      if (version) result.versionInBody = { value: version[1].trim(), line };
+      const written = FORMAT_VERSION_LINE.exec(trimmed);
+      if (written) result.versionInBody = { value: written[1].trim(), line };
       else summary.push(trimmed);
       return;
     }
@@ -351,12 +413,24 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
       }
       result.contexts.push({ name: m[1], path: m[2], id: m[3], role: m[4] ?? null, summary: m[5] ?? "", source });
     } else if (section === "external systems") {
+      const withTerms = SYSTEM_WITH_TERMS.exec(trimmed);
+      if (withTerms) {
+        result.externalSystems.push({
+          name: withTerms[1],
+          path: withTerms[2],
+          id: withTerms[3],
+          summary: withTerms[4] ?? "",
+          source,
+        });
+        return;
+      }
       const m = SYSTEM_ITEM.exec(trimmed);
       if (!m) {
         diagnostics.push({
           severity: "error",
           code: "syntax",
-          message: "An external system is written: - **Name** `id` — summary.",
+          message:
+            "An external system is written: - **Name** `id` — summary. One that has terms names its glossary: - [Name](path/GLOSSARY.md) `id`.",
           file,
           line,
         });
@@ -365,27 +439,63 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
       result.externalSystems.push({ name: m[1], id: m[2], summary: m[3] ?? "", source });
     } else if (section === "relationships") {
       const m = RELATIONSHIP_ITEM.exec(trimmed);
+      const several = (ends: string): string[] =>
+        ends
+          .split(",")
+          .map((d) => d.trim())
+          .filter(Boolean);
+      if (version === "1") {
+        // The needed end first, then the ends that need it, then the patterns.
+        if (!m || m[4] === undefined) {
+          diagnostics.push({
+            severity: "error",
+            code: "syntax",
+            message:
+              "In format version 1 a relationship is written: - **Upstream → Downstream** (pattern): what crosses the boundary.",
+            file,
+            line,
+          });
+          return;
+        }
+        const patterns = several(m[4]).map(plain);
+        if (patterns.includes(V1_SEPARATE_WAYS)) return;
+        for (const downstream of several(m[3])) {
+          result.contextRelationships.push({
+            upstream: m[1].trim(),
+            downstream,
+            mutual: patterns.some((p) => V1_BOTH_ENDS.includes(p)),
+            description: m[5].trim(),
+            source,
+          });
+        }
+        return;
+      }
       if (!m) {
         diagnostics.push({
           severity: "error",
           code: "syntax",
-          message: "A relationship is written: - **Upstream → Downstream** (pattern): what crosses the boundary.",
+          message:
+            "A relationship is written: - **Needs -> Needed**: what crosses the boundary. Where each needs the other: - **One <-> Other**: what crosses.",
           file,
           line,
         });
         return;
       }
-      for (const downstream of m[3]
-        .split(",")
-        .map((d) => d.trim())
-        .filter(Boolean)) {
+      if (m[4] !== undefined) {
+        diagnostics.push({
+          severity: "error",
+          code: "pattern-written",
+          message: `A relationship has no pattern: take "(${m[4]})" out. It is written from the end that needs to the end that is needed, as in "- **Needs -> Needed**: what crosses the boundary", which is the other way round from format version 1.`,
+          file,
+          line,
+        });
+        return;
+      }
+      for (const upstream of several(m[3])) {
         result.contextRelationships.push({
-          upstream: m[1].trim(),
-          downstream,
-          patterns: m[4]
-            .split(",")
-            .map((p) => p.trim())
-            .filter(Boolean),
+          upstream,
+          downstream: m[1].trim(),
+          mutual: m[2] === "↔" || m[2] === "<->",
           description: m[5].trim(),
           source,
         });

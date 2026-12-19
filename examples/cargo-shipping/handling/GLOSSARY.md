@@ -76,3 +76,25 @@ What has actually been done to each Cargo on the quay. Handling turns the report
 - _Kind_: action
 - _checks_: exactly one **Handling Report**
 - _produces_: **Handling Event**
+
+## From other contexts
+
+### Booking
+
+- **Cargo**
+- **Tracking ID**
+- **Origin**
+- **Destination**
+- **Customer**
+
+### Voyage Scheduling
+
+- **Voyage**
+- **Voyage Number**
+- **Vessel**
+
+### Locations
+
+- **Location**
+- **Port**
+- **Terminal**

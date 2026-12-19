@@ -10,7 +10,7 @@ import { memoryStore, openHistory } from "@clarity/history";
 import { renameCommand } from "../src/rename.ts";
 
 const MAP = `---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Shipping
@@ -24,7 +24,7 @@ Moving cargo.
 
 ## Relationships
 
-- **Routing → Voyages** (customer-supplier): Legs.
+- **Voyages -> Routing**: Legs.
 `;
 const ROUTING = `# Routing
 
@@ -55,6 +55,12 @@ Sailings.
 
 **Ship**: What sails a **Voyage**.
 - _makes_: any number of **Voyage**
+
+## From other contexts
+
+### Routing
+
+- **Leg**
 `;
 
 /** A repository with the model committed once, and what a test needs to run the command in it. */
@@ -107,7 +113,7 @@ test("clarity rename leaves a model that lints clean and a History with one Term
   const repo = repository();
   const { code, printed } = await repo.run(["Leg", "Passage"]);
   assert.equal(code, 0);
-  assert.match(printed, /Renamed "Leg" to "Passage" in Routing: 6 lines in 2 files\./);
+  assert.match(printed, /Renamed "Leg" to "Passage" in Routing: 7 lines in 2 files\./);
   assert.match(printed, /routing\/GLOSSARY\.md\n +9 {2}the definition of "Itinerary"/);
   assert.match(printed, /voyages\/GLOSSARY\.md\n +9 {2}the definition of "Voyage"\n +10 {2}a relation of "Voyage"/);
   // The map's note of what crosses the boundary is plain words, and is left for a person.

@@ -49,3 +49,28 @@ Showing a domain model back to a person or an agent in a way that lets them ques
 **Timeline**: The **Model Change**s of one **Lineage**, in order, each with who made it and when. It is where a person sees how often a **Term** has changed, when it was accepted, and when each of its **Term Relationship**s was introduced.
 - _Avoid_: Changelog, Activity feed
 - _shows_: exactly one **Lineage** (History)
+
+## From other contexts
+
+### Domain Modelling
+
+- **Domain Model**
+- **Clarity Domain Model**
+- **Bounded Context**
+- **Term**
+- **Proposed**
+- **Deprecated**
+- **Term Relationship**
+- **Verb**
+- **Adapter**
+
+### History
+
+- **Model Change**
+- **Lineage**
+
+### Checking
+
+- **Finding**
+- **Error**
+- **Warning**

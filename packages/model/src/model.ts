@@ -11,106 +11,6 @@ export const STATUSES: readonly string[] = ["accepted", "proposed", "deprecated"
 export const RELATION_TYPES: readonly string[] = ["is-a", "state-of", "verb"];
 export const CARDINALITIES: readonly string[] = ["1", "0..1", "0..*", "1..*"];
 export const ROLES: readonly string[] = ["core", "supporting", "generic"];
-export const PATTERNS: readonly string[] = [
-  "customer-supplier",
-  "conformist",
-  "anticorruption-layer",
-  "open-host-service",
-  "published-language",
-  "shared-kernel",
-  "partnership",
-  "separate-ways",
-  "unknown",
-];
-export const SYMMETRIC_PATTERNS: readonly string[] = ["shared-kernel", "partnership", "separate-ways", "unknown"];
-/** The patterns that say what the upstream end offers. A relationship may have either, or both. */
-export const UPSTREAM_PATTERNS: readonly string[] = ["open-host-service", "published-language"];
-/** The patterns that say how the downstream end receives it. A relationship has at most one. */
-export const DOWNSTREAM_PATTERNS: readonly string[] = ["conformist", "anticorruption-layer"];
-/**
- * The patterns that tie two contexts so closely that neither can change alone. Each is reported
- * until the model says it is allowed.
- */
-export const GUARDED_PATTERNS: readonly string[] = ["shared-kernel", "partnership"];
-/** The pattern that says two contexts are connected and nobody has yet decided how. */
-export const UNKNOWN_PATTERN = "unknown";
-/** The pattern that records a decision not to connect two contexts. It relates nothing. */
-export const SEPARATE_WAYS = "separate-ways";
-
-// What people write when they mean one of the patterns, once case and punctuation are set aside.
-const PATTERN_SPELLINGS: Record<string, string> = {
-  acl: "anticorruption-layer",
-  "anti-corruption-layer": "anticorruption-layer",
-  "anti-corruption": "anticorruption-layer",
-  anticorruption: "anticorruption-layer",
-  ohs: "open-host-service",
-  "open-host": "open-host-service",
-  pl: "published-language",
-  "customer-and-supplier": "customer-supplier",
-  "supplier-customer": "customer-supplier",
-  "separate-way": "separate-ways",
-};
-// Words that name no pattern, and the pattern nearest to what each usually means.
-const PATTERN_NEAR: Record<string, string> = {
-  translation: "anticorruption-layer",
-  translator: "anticorruption-layer",
-  translating: "anticorruption-layer",
-  adapter: "anticorruption-layer",
-  mapping: "anticorruption-layer",
-  api: "open-host-service",
-  "public-api": "open-host-service",
-  "shared-model": "shared-kernel",
-  "shared-code": "shared-kernel",
-  independent: "separate-ways",
-  none: "separate-ways",
-};
-
-function editDistance(a: string, b: string): number {
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let previous = row[0];
-    row[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const current = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
-      previous = current;
-    }
-  }
-  return row[b.length];
-}
-
-/** The pattern a word that is not one of PATTERNS probably stands for. */
-export interface PatternMeant {
-  /** One of PATTERNS. */
-  pattern: string;
-  /** "spelling": the same pattern written another way. "meaning": another word, and the nearest pattern to it. */
-  how: "spelling" | "meaning";
-}
-
-/**
- * The pattern probably meant by a word that is not one of PATTERNS: "Customer–Supplier", "shared
- * kernel" and "ACL" are spellings of a pattern; "translation" is no pattern, and the nearest is an
- * anticorruption layer. Null when nothing is near.
- */
-export function patternMeant(written: string): PatternMeant | null {
-  const plain = slug(written);
-  if (!plain) return null;
-  const spelt = PATTERNS.includes(plain)
-    ? plain
-    : Object.hasOwn(PATTERN_SPELLINGS, plain)
-      ? PATTERN_SPELLINGS[plain]
-      : null;
-  if (spelt) return { pattern: spelt, how: "spelling" };
-  if (Object.hasOwn(PATTERN_NEAR, plain)) return { pattern: PATTERN_NEAR[plain], how: "meaning" };
-  // A slip of the hand: a letter or two out, with or without the hyphen.
-  let best: { pattern: string; d: number } | null = null;
-  for (const pattern of PATTERNS) {
-    const d = editDistance(plain.replaceAll("-", ""), pattern.replaceAll("-", ""));
-    if (d <= 2 && (!best || d < best.d)) best = { pattern, d };
-  }
-  return best ? { pattern: best.pattern, how: "spelling" } : null;
-}
-
 /** Where one part of a model was read from. */
 export interface Source {
   file: string;
@@ -143,25 +43,38 @@ export interface ExternalSystem {
   id: string;
   name: string;
   summary: string;
+  /** The groups its terms are written under. Empty for an external system that has no terms. */
+  groups: string[];
   source?: Source;
 }
 
+/** A statement that one context needs words of another, or of an external system. */
 export interface ContextRelationship {
-  /** The id of a context or an external system. */
+  /** The end that is needed: the id of a context or an external system. */
   upstream: string;
+  /** The end that needs it, which is the end that states the relationship. */
   downstream: string;
-  /**
-   * Each one of PATTERNS, in the order written and without repeats. One pattern may speak for the
-   * upstream end and another for the downstream end. Empty when none was written.
-   */
-  patterns: string[];
+  /** Present when each end needs the other. */
+  mutual?: true;
+  /** The note of what crosses the boundary. */
   description: string;
   source?: Source;
 }
 
-/** Whether a relationship has an upstream end: it has a pattern, and none of them is symmetric. */
-export const isOneWay = (r: ContextRelationship): boolean =>
-  r.patterns.length > 0 && !r.patterns.some((p) => SYMMETRIC_PATTERNS.includes(p));
+/** A term of another context, or of an external system, that a context declares it uses. */
+export interface OutsideTerm {
+  /** The id of the context that declares it. */
+  context: string;
+  /** The id of the context or external system it is said to come from, or what was written when that names neither. */
+  from: string;
+  /** The name as it was written. */
+  name: string;
+  /** The id of the term, or null when the context it comes from has no such term. */
+  target: string | null;
+  /** How the word is narrowed in the context that declares it, where that is said. */
+  note?: string;
+  source?: Source;
+}
 
 export interface Relation {
   /** One of RELATION_TYPES. */
@@ -184,6 +97,11 @@ export interface Mention {
   text: string;
   target: string | null;
   ambiguous?: true;
+  /**
+   * The ids of the terms of other contexts that go by this name, where the context declares its
+   * Outside Terms and has not declared this one. Such a mention points at nothing.
+   */
+  undeclared?: string[];
 }
 
 /** A name a term used to go by, and the context it was in then. */
@@ -215,8 +133,8 @@ export interface Model {
   contexts: Context[];
   externalSystems: ExternalSystem[];
   contextRelationships: ContextRelationship[];
-  /** The GUARDED_PATTERNS the model says it allows, as written. */
-  allowedPatterns: string[];
+  /** The Outside Terms each context declares, in the order written. Empty where the Authored Format declares none. */
+  outsideTerms: OutsideTerm[];
   terms: Term[];
 }
 
@@ -259,17 +177,28 @@ export interface RawExternalSystem {
   id?: string;
   name?: string;
   summary?: string;
+  groups?: string[];
   source?: Source;
 }
 
 export interface RawContextRelationship {
+  /** The end that is needed. */
   upstream?: string;
+  /** The end that needs it. */
   downstream?: string;
-  /** The patterns, where there may be several. */
-  patterns?: string[];
-  /** The one pattern, where a Translator has only one to give. Read when `patterns` is not given. */
-  pattern?: string | null;
+  /** True when each end needs the other. */
+  mutual?: boolean;
   description?: string;
+  source?: Source;
+}
+
+export interface RawOutsideTerm {
+  /** The id or the name of the context that declares it. */
+  context?: string;
+  /** The id or the name of the context or external system it comes from. */
+  from?: string;
+  name?: string;
+  note?: string;
   source?: Source;
 }
 
@@ -279,7 +208,12 @@ export interface RawModel {
   contexts?: RawContext[];
   externalSystems?: RawExternalSystem[];
   contextRelationships?: RawContextRelationship[];
-  allowedPatterns?: string[];
+  /**
+   * The Outside Terms each context declares. Given, even when empty, a name resolves in its own
+   * context and then among the Outside Terms its context declares, and nowhere else. Left out, as by
+   * an Authored Format that declares none, a name is looked for in every context.
+   */
+  outsideTerms?: RawOutsideTerm[];
   terms?: RawTerm[];
 }
 
@@ -408,6 +342,14 @@ export interface Writer {
    * at it, the mentions of it in definitions, and a Former Name so that History follows it.
    */
   rename: (files: ModelFiles, rename: Rename) => Promise<Written>;
+  /** Rewrites files written in an older Format Version as the newest one. A Writer need not have it. */
+  upgrade?: (files: ModelFiles) => Promise<Written>;
+  /**
+   * Writes into the files the Outside Terms each context uses: those it relates to or mentions and
+   * has not declared are added, and those it declares and no longer uses are taken out. What a
+   * context says of an Outside Term is kept. A Writer need not have it.
+   */
+  declareOutsideTerms?: (files: ModelFiles) => Promise<Written>;
 }
 
 export interface Normalised {
@@ -415,8 +357,6 @@ export interface Normalised {
   diagnostics: Finding[];
   /** Whether the Context Map joins two contexts directly, in either direction. */
   areRelated: (a: string, b: string) => boolean;
-  /** Whether the Context Map says two contexts go separate ways. */
-  areApart: (a: string, b: string) => boolean;
 }
 
 /** "Route Specification" -> "route-specification"; "UN/LOCODE" -> "un-locode". */
@@ -474,6 +414,7 @@ export function normalise(raw: RawModel): Normalised {
     id: s.id ?? slug(s.name ?? ""),
     name: s.name ?? s.id ?? "",
     summary: (s.summary ?? "").trim(),
+    groups: [...(s.groups ?? [])],
     ...(s.source ? { source: s.source } : {}),
   }));
 
@@ -493,7 +434,7 @@ export function normalise(raw: RawModel): Normalised {
     const rel: ContextRelationship = {
       upstream: endIds.get(key(r.upstream ?? "")) ?? r.upstream ?? "",
       downstream: endIds.get(key(r.downstream ?? "")) ?? r.downstream ?? "",
-      patterns: [...new Set(r.patterns ?? (r.pattern ? [r.pattern] : []))],
+      ...(r.mutual ? { mutual: true as const } : {}),
       description: (r.description ?? "").trim(),
       ...(r.source ? { source: r.source } : {}),
     };
@@ -511,21 +452,20 @@ export function normalise(raw: RawModel): Normalised {
   });
 
   // Two contexts are related when the Context Map joins them directly, in either direction.
-  // Two that go separate ways are recorded as deliberately unconnected, which relates nothing.
   const related = new Set<string>();
-  const apart = new Set<string>();
   for (const r of contextRelationships) {
-    const pairs = r.patterns.includes(SEPARATE_WAYS) ? apart : related;
-    pairs.add(`${r.upstream}|${r.downstream}`);
-    pairs.add(`${r.downstream}|${r.upstream}`);
+    related.add(`${r.upstream}|${r.downstream}`);
+    related.add(`${r.downstream}|${r.upstream}`);
   }
   const areRelated = (a: string, b: string): boolean => a === b || related.has(`${a}|${b}`);
-  const areApart = (a: string, b: string): boolean => apart.has(`${a}|${b}`);
+  const nameOfHome = (id: string): string =>
+    contexts.find((c) => c.id === id)?.name ?? externalSystems.find((s) => s.id === id)?.name ?? id;
 
+  // An external system may have terms too, and for a name it then stands as a context does.
   const terms: Term[] = [];
-  const byContext = new Map<string, Map<string, Term>>(contexts.map((c) => [c.id, new Map()]));
+  const byContext = new Map<string, Map<string, Term>>([...contexts, ...externalSystems].map((c) => [c.id, new Map()]));
   for (const t of raw.terms ?? []) {
-    const contextId = contextIds.get(key(t.context ?? ""));
+    const contextId = endIds.get(key(t.context ?? ""));
     const term: Term = {
       id: `${contextId ?? slug(t.context ?? "unknown")}/${slug(t.name ?? "")}`,
       context: contextId ?? t.context ?? "",
@@ -540,7 +480,7 @@ export function normalise(raw: RawModel): Normalised {
       renamedFrom: (t.renamedFrom ?? []).map((r) =>
         typeof r === "string"
           ? { name: r, context: contextId ?? null }
-          : { name: r.name, context: contextIds.get(key(r.context ?? "")) ?? contextId ?? null },
+          : { name: r.name, context: endIds.get(key(r.context ?? "")) ?? contextId ?? null },
       ),
       relations: (t.relations ?? []).map((r) => ({
         type: r.type,
@@ -570,8 +510,80 @@ export function normalise(raw: RawModel): Normalised {
     } else {
       names.set(key(term.name), term);
     }
-    const context = contexts.find((c) => c.id === contextId)!;
-    if (term.group && !context.groups.includes(term.group)) context.groups.push(term.group);
+    const home = contexts.find((c) => c.id === contextId) ?? externalSystems.find((s) => s.id === contextId)!;
+    if (term.group && !home.groups.includes(term.group)) home.groups.push(term.group);
+  }
+
+  // The Outside Terms each context declares. Where an Authored Format declares them, a name that is
+  // neither a term of its own context nor declared there points at nothing.
+  const declares = raw.outsideTerms !== undefined;
+  const outsideTerms: OutsideTerm[] = [];
+  const declared = new Map<string, Map<string, Term[]>>();
+  const isDeclared = (context: string, term: Term): boolean =>
+    declared.get(context)?.get(key(term.name))?.includes(term) ?? false;
+  for (const o of raw.outsideTerms ?? []) {
+    const context = endIds.get(key(o.context ?? "")) ?? o.context ?? "";
+    const from = endIds.get(key(o.from ?? ""));
+    const name = (o.name ?? "").trim();
+    const entry: OutsideTerm = {
+      context,
+      from: from ?? o.from ?? "",
+      name,
+      target: null,
+      ...(o.note?.trim() ? { note: o.note.trim() } : {}),
+      ...(o.source ? { source: o.source } : {}),
+    };
+    outsideTerms.push(entry);
+    if (!from) {
+      report(
+        "error",
+        "unknown-context",
+        `${nameOfHome(context)} declares "${name}" from "${o.from}", which is neither a context nor an external system.`,
+        entry,
+      );
+      continue;
+    }
+    if (from === context) {
+      report(
+        "warning",
+        "redundant-outside-term",
+        `${nameOfHome(context)} declares "${name}" from itself. An Outside Term comes from another context: take the line out.`,
+        entry,
+      );
+      continue;
+    }
+    const found = byContext.get(from)?.get(key(name));
+    if (!found) {
+      report(
+        "error",
+        "dangling-outside-term",
+        `${nameOfHome(context)} declares "${name}" from ${nameOfHome(from)}, which has no term of that name.`,
+        entry,
+      );
+      continue;
+    }
+    entry.target = found.id;
+    const names = declared.get(context) ?? new Map<string, Term[]>();
+    declared.set(context, names);
+    const had = names.get(key(name)) ?? [];
+    if (had.includes(found)) {
+      report(
+        "warning",
+        "duplicate-outside-term",
+        `${nameOfHome(context)} declares "${name}" from ${nameOfHome(from)} twice.`,
+        entry,
+      );
+      continue;
+    }
+    if (had.length) {
+      report(
+        "error",
+        "ambiguous-outside-term",
+        `${nameOfHome(context)} declares "${name}" from ${nameOfHome(had[0].context)} and from ${nameOfHome(from)}, so a definition that mentions it cannot say which is meant. Declare one of them, and give the other meaning a term of ${nameOfHome(context)}'s own.`,
+        entry,
+      );
+    }
+    names.set(key(name), [...had, found]);
   }
 
   /** Resolve a loosely written target from a term's point of view. */
@@ -579,12 +591,14 @@ export function normalise(raw: RawModel): Normalised {
     const whole = key(text);
     const slash = text.indexOf("/");
     if (slash > 0) {
-      const contextId = contextIds.get(key(text.slice(0, slash)));
+      const contextId = endIds.get(key(text.slice(0, slash)));
       const found = contextId && byContext.get(contextId)?.get(key(text.slice(slash + 1)));
       if (found) return { term: found };
     }
     const own = byContext.get(from.context)?.get(whole);
     if (own) return { term: own };
+    const listed = declared.get(from.context)?.get(whole);
+    if (listed?.length === 1) return { term: listed[0] };
     const elsewhere: Term[] = [];
     for (const names of byContext.values()) {
       const found = names.get(whole);
@@ -601,6 +615,14 @@ export function normalise(raw: RawModel): Normalised {
       const { term: target, ambiguous } = resolve(relation.targetText, term);
       if (target) {
         relation.target = target.id;
+        if (declares && target.context !== term.context && !isDeclared(term.context, target)) {
+          report(
+            "warning",
+            "undeclared-outside-term",
+            `"${term.name}" (${nameOfHome(term.context)}) ${relation.type === "verb" ? relation.verb : relation.type} "${target.name}" (${nameOfHome(target.context)}), which ${nameOfHome(term.context)} does not declare. Declare "${target.name}" among its Outside Terms, under ${nameOfHome(target.context)}.`,
+            at,
+          );
+        }
       } else {
         const says = relation.type === "verb" ? relation.verb : relation.type;
         if (ambiguous) {
@@ -628,7 +650,8 @@ export function normalise(raw: RawModel): Normalised {
         report("error", "dangling-relation", `"${term.name}" is replaced by "${text}", which is not a term.`, term);
     }
 
-    // The terms a definition mentions in bold: own context first, then related contexts, then any.
+    // The terms a definition mentions in bold: its own context first, then the Outside Terms its
+    // context declares. Where none are declared by the format: related contexts, then any.
     const seen = new Set<string>();
     for (const match of term.definition.matchAll(/\*\*([^*]+)\*\*/g)) {
       const text = match[1].trim();
@@ -636,11 +659,29 @@ export function normalise(raw: RawModel): Normalised {
       seen.add(key(text));
       let target: Term | null = null;
       let ambiguous = false;
+      let undeclared: Term[] = [];
       for (const form of singulars(text)) {
         const own = byContext.get(term.context)?.get(key(form));
         if (own) {
           target = own;
           break;
+        }
+        if (declares) {
+          const listed = declared.get(term.context)?.get(key(form));
+          if (listed?.length) {
+            target = listed[0];
+            ambiguous = listed.length > 1;
+            break;
+          }
+          if (!undeclared.length) {
+            undeclared = terms.filter(
+              (o) =>
+                o.context !== term.context &&
+                key(o.name) === key(form) &&
+                byContext.get(o.context)?.get(key(form)) === o,
+            );
+          }
+          continue;
         }
         const others = terms.filter(
           (o) =>
@@ -658,12 +699,53 @@ export function normalise(raw: RawModel): Normalised {
         }
       }
       if (target === term) continue;
+      if (!target && undeclared.length) {
+        const homes = undeclared.map((o) => nameOfHome(o.context));
+        report(
+          "warning",
+          "undeclared-outside-term",
+          `The definition of "${term.name}" (${nameOfHome(term.context)}) mentions **${text}**, which ${homes.join(" and ")} ${homes.length === 1 ? "defines" : "each define"} and ${nameOfHome(term.context)} does not declare, so the mention points at nothing. Declare "${undeclared[0].name}" among its Outside Terms, under ${homes.length === 1 ? homes[0] : "the context that is meant"}.`,
+          term,
+        );
+      }
       term.mentions.push({
         text,
         target: target ? target.id : null,
         ...(ambiguous ? { ambiguous: true as const } : {}),
+        ...(!target && undeclared.length ? { undeclared: undeclared.map((o) => o.id) } : {}),
       });
     }
+  }
+
+  // What each context uses of the others: the terms its own terms relate to or mention.
+  const used = new Map<string, Set<string>>();
+  for (const term of terms) {
+    const ids = used.get(term.context) ?? new Set<string>();
+    used.set(term.context, ids);
+    for (const relation of term.relations) if (relation.target) ids.add(relation.target);
+    for (const mention of term.mentions) if (mention.target) ids.add(mention.target);
+    if (term.replacedBy) ids.add(term.replacedBy);
+  }
+  for (const entry of outsideTerms) {
+    if (!entry.target || used.get(entry.context)?.has(entry.target)) continue;
+    report(
+      "warning",
+      "unused-outside-term",
+      `${nameOfHome(entry.context)} declares "${entry.name}" from ${nameOfHome(entry.from)}, and none of its terms relates to it or mentions it. Take the line out.`,
+      entry,
+    );
+  }
+  // An external system holds only the words the model takes from it.
+  const systems = new Set(externalSystems.map((s) => s.id));
+  const taken = new Set(contexts.flatMap((c) => [...(used.get(c.id) ?? [])]));
+  for (const term of terms) {
+    if (!systems.has(term.context) || taken.has(term.id)) continue;
+    report(
+      "warning",
+      "unused-external-term",
+      `"${term.name}" is a term of the external system ${nameOfHome(term.context)}, and no term of a Bounded Context relates to it or mentions it. An external system holds only the words the model takes from it: take the term out, or say what uses it.`,
+      term,
+    );
   }
 
   const model: Model = {
@@ -672,16 +754,113 @@ export function normalise(raw: RawModel): Normalised {
     contexts,
     externalSystems,
     contextRelationships,
-    allowedPatterns: [...new Set((raw.allowedPatterns ?? []).map(key).filter(Boolean))],
+    outsideTerms,
     terms,
   };
-  return { model, diagnostics, areRelated, areApart };
+  return { model, diagnostics, areRelated };
+}
+
+/** The Bounded Context or the External System that has an id, or undefined. */
+export function homeOf(model: Model, id: string): Context | ExternalSystem | undefined {
+  return model.contexts.find((c) => c.id === id) ?? model.externalSystems.find((s) => s.id === id);
+}
+
+/** The name of the Bounded Context or External System that has an id, or the id where there is none. */
+export function homeName(model: Model, id: string): string {
+  return homeOf(model, id)?.name ?? id;
+}
+
+/** What crosses from one context to another: the Crossing Relationships and Crossing Mentions its terms state. */
+export interface Crossings {
+  /** The id of the context whose terms state them: the one that needs the other's words. */
+  from: string;
+  /** The id of the context or external system whose terms they point at. */
+  to: string;
+  relationships: { from: Term; relation: Relation; target: Term }[];
+  /** Each mention by a term that states no relationship to the term it mentions. */
+  mentions: { from: Term; target: Term }[];
+}
+
+/**
+ * Everything that crosses a boundary, gathered by the two contexts it runs between and the way it
+ * points. A pair that nothing crosses is not listed.
+ */
+export function crossings(model: Model): Crossings[] {
+  const byId = new Map(model.terms.map((t) => [t.id, t]));
+  const found = new Map<string, Crossings>();
+  const between = (from: string, to: string): Crossings => {
+    const k = `${from}|${to}`;
+    let entry = found.get(k);
+    if (!entry) {
+      entry = { from, to, relationships: [], mentions: [] };
+      found.set(k, entry);
+    }
+    return entry;
+  };
+  for (const term of model.terms) {
+    const related = new Set<string>();
+    for (const relation of term.relations) {
+      const target = relation.target ? byId.get(relation.target) : undefined;
+      if (!target) continue;
+      related.add(target.id);
+      if (target.context !== term.context)
+        between(term.context, target.context).relationships.push({ from: term, relation, target });
+    }
+    for (const mention of term.mentions) {
+      const target = mention.target ? byId.get(mention.target) : undefined;
+      if (!target || target.context === term.context || related.has(target.id)) continue;
+      between(term.context, target.context).mentions.push({ from: term, target });
+    }
+  }
+  const order = [...model.contexts, ...model.externalSystems].map((c) => c.id);
+  const place = (id: string): number => (order.includes(id) ? order.indexOf(id) : order.length);
+  return [...found.values()].toSorted((a, b) => place(a.from) - place(b.from) || place(a.to) - place(b.to));
+}
+
+/** One term a context takes from another, with whether the context declares it and what it says of it. */
+export interface OutsideUse {
+  term: Term;
+  /** True when the context declares it as an Outside Term. */
+  declared: boolean;
+  /** How the word is narrowed in the context that uses it, where that is said. */
+  note?: string;
+}
+
+/**
+ * The terms of other contexts that one context relates to or mentions, in the order the Context
+ * Map lists the contexts they come from, and then as they are written there.
+ */
+export function outsideTermsOf(model: Model, context: string): OutsideUse[] {
+  const byId = new Map(model.terms.map((t) => [t.id, t]));
+  const ids = new Set<string>();
+  for (const term of model.terms) {
+    if (term.context !== context) continue;
+    for (const id of [...term.relations.map((r) => r.target), ...term.mentions.map((m) => m.target)]) {
+      if (id && byId.get(id)?.context !== context) ids.add(id);
+    }
+  }
+  const notes = new Map(
+    model.outsideTerms.filter((o) => o.context === context && o.target).map((o) => [o.target!, o] as const),
+  );
+  const order = [...model.contexts, ...model.externalSystems].map((c) => c.id);
+  const place = (id: string): number => (order.includes(id) ? order.indexOf(id) : order.length);
+  return model.terms
+    .filter((t) => ids.has(t.id))
+    .map((term, i) => ({ term, i }))
+    .toSorted((a, b) => place(a.term.context) - place(b.term.context) || a.i - b.i)
+    .map(({ term }) => ({
+      term,
+      declared: notes.has(term.id),
+      ...(notes.get(term.id)?.note ? { note: notes.get(term.id)!.note } : {}),
+    }));
 }
 
 /** Look-ups the views share. */
 export interface Index {
   termsById: Map<string, Term>;
   contextsById: Map<string, Context>;
+  /** Every Bounded Context and External System, by id: whatever a term may belong to. */
+  homesById: Map<string, Context | ExternalSystem>;
   /** For each term id, the relations that point at it and the terms they start from. */
   incoming: Map<string, { from: Term; relation: Relation }[]>;
   /** For each term id, the terms whose definitions mention it. */
@@ -693,6 +872,7 @@ export interface Index {
 export function index(model: Model): Index {
   const termsById = new Map(model.terms.map((t) => [t.id, t]));
   const contextsById = new Map(model.contexts.map((c) => [c.id, c]));
+  const homesById = new Map([...model.contexts, ...model.externalSystems].map((c) => [c.id, c] as const));
   const incoming: Index["incoming"] = new Map(model.terms.map((t) => [t.id, []]));
   const mentionedBy: Index["mentionedBy"] = new Map(model.terms.map((t) => [t.id, []]));
   const replaces: Index["replaces"] = new Map(model.terms.map((t) => [t.id, []]));
@@ -705,7 +885,7 @@ export function index(model: Model): Index {
     }
     if (term.replacedBy) replaces.get(term.replacedBy)?.push(term);
   }
-  return { termsById, contextsById, incoming, mentionedBy, replaces };
+  return { termsById, contextsById, homesById, incoming, mentionedBy, replaces };
 }
 
 /** Find terms by name ("Cargo"), by id ("booking/cargo") or by "context/Name". */
@@ -718,7 +898,7 @@ export function findTerms(model: Model, query: string, contextQuery?: string): T
     );
   if (contextQuery) {
     const c = key(contextQuery);
-    const context = model.contexts.find((x) => key(x.id) === c || key(x.name) === c);
+    const context = [...model.contexts, ...model.externalSystems].find((x) => key(x.id) === c || key(x.name) === c);
     found = found.filter((t) => t.context === context?.id);
   }
   return found;
@@ -800,7 +980,7 @@ const inScope = (terms: Term[], scope: OrderScope): Term[] =>
  */
 export function narrativeOrder(model: Model, scope: OrderScope): Term[] {
   const terms = model.terms.filter((t) => t.context === scope.context);
-  const groups = model.contexts.find((c) => c.id === scope.context)?.groups ?? [];
+  const groups = homeOf(model, scope.context)?.groups ?? [];
   const place = (t: Term): number => (t.group !== null && groups.includes(t.group) ? groups.indexOf(t.group) : 1e9);
   // The sort is stable, so the terms of one group stay as they were written.
   return inScope(

@@ -20,7 +20,7 @@ Moving cargo.
 
 ## Relationships
 
-- **Voyages → Routing** (customer-supplier): Voyages.
+- **Routing -> Voyages**: Voyages.
 `;
 const VOYAGES = `# Voyages
 
@@ -46,6 +46,14 @@ Finding a way.
 
 **Leg**: One stretch of an **Itinerary**.
 ${lines.join("\n")}
+${lines.some((line) => line.includes("**Voyage**")) ? OUTSIDE : ""}`;
+// What Routing declares when a line of it points at a Voyage.
+const OUTSIDE = `
+## From other contexts
+
+### Voyages
+
+- **Voyage**
 `;
 
 async function read(files: Record<string, string>): Promise<{ model: Model; diagnostics: Finding[] }> {
@@ -65,6 +73,8 @@ const model = (lines: string[], extra: Record<string, string> = {}) =>
   });
 const codes = (diagnostics: Finding[], severity?: Severity): string[] =>
   diagnostics.filter((d) => !severity || d.severity === severity).map((d) => d.code);
+/** The findings but for a term that nothing uses, which a small model made for one test often has. */
+const used = (diagnostics: Finding[]): Finding[] => diagnostics.filter((d) => d.code !== "orphan-term");
 const term = (m: Model, name: string): Term => {
   const found = m.terms.find((t) => t.name === name);
   assert.ok(found, `there is no term "${name}"`);
@@ -249,8 +259,8 @@ test("the map states the format version, and an unknown one is reported", async 
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
-  const known = await read(files("1"));
-  assert.deepEqual(codes(known.diagnostics, "error"), []);
+  const known = await read(files("2"));
+  assert.deepEqual(codes(used(known.diagnostics)), []);
   assert.equal(known.model.summary, "Moving cargo.");
   const unknown = await read(files("9"));
   assert.deepEqual(codes(unknown.diagnostics, "error"), ["unknown-format-version"]);
@@ -260,8 +270,8 @@ test("the map states the format version, and an unknown one is reported", async 
 test("front matter keeps every line's number, and the version is reported where it does not belong", async () => {
   const plain = await model(["- _has_: one or more **Nothing**"]);
   const fronted = await read({
-    "GLOSSARY-MAP.md": `---\ntitle: Shipping\nglossary-format: "1"\ntags:\n  - domain\n---\n${MAP}`,
-    "routing/GLOSSARY.md": `---\nglossary-format: 1\n---\n${routing(["- _has_: one or more **Nothing**"])}`,
+    "GLOSSARY-MAP.md": `---\ntitle: Shipping\nglossary-format: "2"\ntags:\n  - domain\n---\n${MAP}`,
+    "routing/GLOSSARY.md": `---\nglossary-format: 2\n---\n${routing(["- _has_: one or more **Nothing**"])}`,
     "voyages/GLOSSARY.md": VOYAGES,
   });
   assert.equal(fronted.model.name, "Shipping");
@@ -274,56 +284,237 @@ test("front matter keeps every line's number, and the version is reported where 
     [["routing/GLOSSARY.md", 2]],
   );
   const inBody = await read({
-    "GLOSSARY-MAP.md": MAP.replace("## Contexts", "- _Format version_: 1\n\n## Contexts"),
+    "GLOSSARY-MAP.md": MAP.replace("## Contexts", "- _Format version_: 2\n\n## Contexts"),
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
   assert.match(
     inBody.diagnostics.find((d) => d.code === "format-version-misplaced")?.message ?? "",
-    /glossary-format: 1/,
+    /glossary-format: 2/,
   );
   const open = await read({
-    "GLOSSARY-MAP.md": `---\nglossary-format: 1\n${MAP}`,
+    "GLOSSARY-MAP.md": `---\nglossary-format: 2\n${MAP}`,
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
   assert.ok(codes(open.diagnostics, "error").includes("syntax"));
 });
 
-test("a relationship whose pattern is unknown relates the two contexts, and is reported until one is chosen", async () => {
-  const { diagnostics } = await read({
-    "GLOSSARY-MAP.md": MAP.replace(
-      "- **Voyages → Routing** (customer-supplier): Voyages.",
-      "- **Voyages ↔ Routing** (unknown): Voyages.",
-    ),
+test("a relationship is written from the end that needs to the end that is needed", async () => {
+  const { model: m, diagnostics } = await model(["- _is sailed on_: exactly one **Voyage** (Voyages)"]);
+  assert.deepEqual(codes(diagnostics), []);
+  assert.deepEqual(m.contextRelationships, [
+    {
+      upstream: "voyages",
+      downstream: "routing",
+      description: "Voyages.",
+      source: { file: "GLOSSARY-MAP.md", line: 12 },
+    },
+  ]);
+  assert.deepEqual(contextMapMermaid(m).split("\n")[3], "  routing --> voyages");
+
+  // The other way round, the same line of Routing points at a context that needs Routing.
+  const flipped = await read({
+    "GLOSSARY-MAP.md": MAP.replace("**Routing -> Voyages**", "**Voyages -> Routing**"),
     "routing/GLOSSARY.md": routing(["- _is sailed on_: exactly one **Voyage** (Voyages)"]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
-  assert.deepEqual(codes(diagnostics, "error"), []);
-  assert.deepEqual(codes(diagnostics, "warning"), ["unknown-pattern"]);
+  assert.deepEqual(codes(flipped.diagnostics, "warning"), ["relationship-points-downstream"]);
+
+  // Where each needs the other, one relationship says so for both. Either arrow is read.
+  for (const arrow of ["<->", "↔"]) {
+    const both = await read({
+      "GLOSSARY-MAP.md": MAP.replace("**Routing -> Voyages**", `**Voyages ${arrow} Routing**`),
+      "routing/GLOSSARY.md": routing(["- _is sailed on_: exactly one **Voyage** (Voyages)"]),
+      "voyages/GLOSSARY.md": VOYAGES,
+    });
+    assert.deepEqual(codes(both.diagnostics), []);
+    assert.equal(both.model.contextRelationships[0].mutual, true);
+    assert.deepEqual(contextMapMermaid(both.model).split("\n")[3], "  voyages <--> routing");
+  }
+  const unicode = await read({
+    "GLOSSARY-MAP.md": MAP.replace("**Routing -> Voyages**", "**Routing → Voyages**"),
+    "routing/GLOSSARY.md": routing([]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  assert.deepEqual(unicode.model.contextRelationships[0].upstream, "voyages");
 });
 
-test("contexts that go separate ways are not related, and a relation across them says so", async () => {
-  const map = MAP.replace(
-    "- **Voyages → Routing** (customer-supplier): Voyages.",
-    "- **Voyages ↔ Routing** (separate-ways): Routing plans without live schedules.",
-  );
-  const files = {
-    "GLOSSARY-MAP.md": map,
-    "routing/GLOSSARY.md": routing(["- _is sailed on_: exactly one **Voyage** (Voyages)"]),
+test("a relationship has no pattern, and one written in brackets is an error that says what to write", async () => {
+  const { model: m, diagnostics } = await read({
+    "GLOSSARY-MAP.md": `---\nglossary-format: 2\n---\n${MAP.replace("**Routing -> Voyages**:", "**Voyages → Routing** (customer-supplier):")}`,
+    "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
-  };
-  const { diagnostics } = await read(files);
-  const [finding] = diagnostics.filter((d) => d.code === "unrelated-mention");
-  assert.match(finding.message, /go separate ways/);
-  const both = await read({
-    ...files,
-    "GLOSSARY-MAP.md": map.replace(
-      "## Relationships\n",
-      "## Relationships\n\n- **Voyages → Routing** (customer-supplier): Voyages.",
-    ),
   });
-  assert.ok(codes(both.diagnostics, "warning").includes("contradictory-relationship"));
+  const [error] = diagnostics.filter((d) => d.severity === "error");
+  assert.equal(error.code, "pattern-written");
+  assert.equal(error.line, 15);
+  assert.match(error.message, /take "\(customer-supplier\)" out/);
+  assert.deepEqual(m.contextRelationships, []);
+
+  const allowing = await read({
+    "GLOSSARY-MAP.md": `---\nglossary-format: 2\nallow-patterns: shared-kernel\n---\n${MAP}`,
+    "routing/GLOSSARY.md": routing([]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  assert.deepEqual(
+    used(allowing.diagnostics).map((d) => [d.severity, d.code, d.line]),
+    [["warning", "pattern-written", 3]],
+  );
+});
+
+test("format version 1 is still read: the needed end first, and its patterns are not kept", async () => {
+  const v1 = (line: string, front = "---\nglossary-format: 1\n---\n"): Record<string, string> => ({
+    "GLOSSARY-MAP.md": front + MAP.replace("- **Routing -> Voyages**: Voyages.", line),
+    // Version 1 declared no Outside Terms, and a name was looked for in every context.
+    "routing/GLOSSARY.md": routing(["- _is sailed on_: exactly one **Voyage** (Voyages)"]).replace(OUTSIDE, ""),
+    "voyages/GLOSSARY.md": VOYAGES,
+  });
+  const supplied = await read(v1("- **Voyages → Routing** (customer-supplier, open-host-service): Voyages."));
+  assert.deepEqual(codes(supplied.diagnostics), ["old-format-version"]);
+  assert.match(supplied.diagnostics[0].message, /"clarity upgrade" rewrites the files/);
+  assert.deepEqual(
+    supplied.model.contextRelationships.map((r) => [r.upstream, r.downstream, r.mutual, r.description]),
+    [["voyages", "routing", undefined, "Voyages."]],
+  );
+  assert.equal(term(supplied.model, "Leg").relations[0].target, "voyages/voyage");
+
+  // A pattern that spoke for both ends is read as each needing the other, however it was spelt.
+  for (const pattern of ["shared-kernel", "Partnership", "unknown"]) {
+    const both = await read(v1(`- **Voyages ↔ Routing** (${pattern}): Voyages.`));
+    assert.equal(both.model.contextRelationships[0].mutual, true, pattern);
+  }
+  // Separate ways related nothing, so it is read as no relationship.
+  const apart = await read(v1("- **Voyages ↔ Routing** (separate-ways): Routing plans without live schedules."));
+  assert.deepEqual(apart.model.contextRelationships, []);
+  assert.ok(codes(apart.diagnostics, "warning").includes("unrelated-mention"));
+
+  // A map that states no version is read as version 1 where a relationship has patterns.
+  const unstated = await read(v1("- **Voyages → Routing** (conformist): Voyages.", ""));
+  assert.deepEqual(codes(unstated.diagnostics), ["old-format-version"]);
+  assert.equal(unstated.model.contextRelationships[0].upstream, "voyages");
+});
+
+test("a glossary declares the Outside Terms it takes from other contexts, and a name resolves nowhere else", async () => {
+  const money =
+    "# Money\n\nAmounts.\n\n## Language\n\n### Amounts\n\n**Voyage**: A trip that is paid for.\n\n**Currency**: What a price is in.\n";
+  const map = MAP.replace("(supporting)\n", "(supporting)\n- [Money](money/GLOSSARY.md) `money` (generic)\n").replace(
+    "- **Routing -> Voyages**: Voyages.",
+    "- **Routing -> Voyages, Money**: Voyages and prices.",
+  );
+  const files = (
+    declared: string,
+    definition = "One stretch of an **Itinerary** on one **Voyage**.",
+  ): Record<string, string> => ({
+    "GLOSSARY-MAP.md": map,
+    "routing/GLOSSARY.md":
+      routing([]).replace("One stretch of an **Itinerary**.", definition) +
+      (declared ? `\n## From other contexts\n${declared}` : ""),
+    "voyages/GLOSSARY.md": VOYAGES,
+    "money/GLOSSARY.md": money,
+  });
+  const mention = (m: Model): Term["mentions"][number] | undefined =>
+    term(m, "Leg").mentions.find((x) => x.text === "Voyage");
+
+  // Two contexts define Voyage. The one Routing declares is the one its definitions mean.
+  const declared = await read(files("\n### Voyages\n\n- **Voyage**: Here, only one that carries cargo.\n"));
+  assert.deepEqual(codes(declared.diagnostics, "error"), []);
+  assert.deepEqual(codes(used(declared.diagnostics), "warning"), []);
+  assert.equal(mention(declared.model)?.target, "voyages/voyage");
+  assert.deepEqual(declared.model.outsideTerms, [
+    {
+      context: "routing",
+      from: "voyages",
+      name: "Voyage",
+      target: "voyages/voyage",
+      note: "Here, only one that carries cargo.",
+      source: { file: "routing/GLOSSARY.md", line: 20 },
+    },
+  ]);
+  const other = await read(files("\n### Money\n\n- **Voyage**\n"));
+  assert.equal(mention(other.model)?.target, "money/voyage");
+
+  // Declared nowhere, the mention points at nothing, and is told which contexts define the name.
+  const none = await read(files(""));
+  assert.deepEqual(codes(used(none.diagnostics), "warning"), ["undeclared-outside-term"]);
+  assert.equal(mention(none.model)?.target, null);
+  assert.deepEqual(mention(none.model)?.undeclared, ["money/voyage", "voyages/voyage"]);
+  assert.match(
+    none.diagnostics.find((d) => d.code === "undeclared-outside-term")?.message ?? "",
+    /Money and Voyages each define/,
+  );
+
+  // A relationship says which context it crosses to, and its target is to be declared too.
+  const related = await read({
+    ...files(""),
+    "routing/GLOSSARY.md": routing(["- _is sailed on_: exactly one **Voyage** (Voyages)"]).replace(OUTSIDE, ""),
+  });
+  assert.deepEqual(codes(used(related.diagnostics), "warning"), ["undeclared-outside-term"]);
+  assert.equal(term(related.model, "Leg").relations[0].target, "voyages/voyage");
+
+  // What is declared must be there, be used, come from one context, and sit under a context.
+  const found = async (declaredLines: string): Promise<string[]> =>
+    used((await read(files(declaredLines))).diagnostics)
+      .filter((d) => d.severity !== "info")
+      .map((d) => d.code);
+  assert.deepEqual(await found("\n### Voyages\n\n- **Voyage**\n- **Currency**\n"), ["dangling-outside-term"]);
+  assert.deepEqual(await found("\n### Voyages\n\n- **Voyage**\n\n### Money\n\n- **Currency**\n"), [
+    "unused-outside-term",
+  ]);
+  assert.deepEqual(await found("\n### Voyages\n\n- **Voyage**\n\n### Money\n\n- **Voyage**\n"), [
+    "ambiguous-outside-term",
+    "unused-outside-term",
+  ]);
+  assert.deepEqual(await found("\n### Voyages\n\n- **Voyage**\n\n### Billing\n\n- **Invoice**\n"), ["unknown-context"]);
+  assert.deepEqual(await found("\n- **Voyage**\n"), ["syntax", "undeclared-outside-term"]);
+  assert.deepEqual(await found("\n### Voyages\n\n- Voyage\n"), ["syntax", "undeclared-outside-term"]);
+  assert.deepEqual(await found("\n### Routing\n\n- **Itinerary**\n\n### Voyages\n\n- **Voyage**\n"), [
+    "redundant-outside-term",
+  ]);
+});
+
+test("an external system that names a glossary has terms, and stands as a context does for a name", async () => {
+  const map = `${MAP.replace("- **Routing -> Voyages**: Voyages.", "- **Routing -> Voyages**: Voyages.\n- **Routing -> Customs**: Holds.")}
+## External systems
+
+- [Customs](external/customs/GLOSSARY.md) \`customs\`
+- **Weather Feed** \`weather\` — Forecasts.
+`;
+  const customs = (terms: string): string =>
+    `# Customs\n\nThe authority that may hold cargo.\n\n## Language\n\n### Notices\n\n${terms}`;
+  const files = (terms: string): Record<string, string> => ({
+    "GLOSSARY-MAP.md": map,
+    "routing/GLOSSARY.md": `${routing(["- _may be stopped by_: any number of **Hold** (Customs)"])}\n## From other contexts\n\n### Customs\n\n- **Hold**\n`,
+    "voyages/GLOSSARY.md": VOYAGES,
+    "external/customs/GLOSSARY.md": customs(terms),
+  });
+  const { model: m, diagnostics } = await read(files("**Hold**: An order that cargo may not move.\n"));
+  assert.deepEqual(codes(used(diagnostics)), []);
+  assert.deepEqual(
+    m.externalSystems.map((s) => [s.id, s.summary, s.groups]),
+    [
+      ["customs", "The authority that may hold cargo.", ["Notices"]],
+      ["weather", "Forecasts.", []],
+    ],
+  );
+  assert.equal(term(m, "Hold").id, "customs/hold");
+  assert.equal(term(m, "Leg").relations[0].target, "customs/hold");
+  assert.deepEqual(
+    m.contexts.map((c) => c.id),
+    ["routing", "voyages"],
+  );
+
+  // It holds only the words the model takes from it.
+  const more = await read(files("**Hold**: An order that cargo may not move.\n\n**Tariff**: A duty on goods.\n"));
+  assert.deepEqual(
+    used(more.diagnostics)
+      .filter((d) => d.severity !== "info")
+      .map((d) => [d.code, d.term]),
+    [["unused-external-term", "customs/tariff"]],
+  );
+  const { "external/customs/GLOSSARY.md": _gone, ...rest } = files("");
+  const missing = await read(rest);
+  assert.ok(codes(missing.diagnostics, "error").includes("glossary-missing"));
 });
 
 test("starting a model lists every glossary found, gives each its own id, and leaves another model alone", () => {
@@ -353,49 +544,47 @@ test("starting a model lists every glossary found, gives each its own id, and le
 test("one end of a relationship may be every other context, and is written out as one relationship for each", async () => {
   const map = (line: string): string =>
     MAP.replace("(supporting)\n", "(supporting)\n- [Money](money/GLOSSARY.md) `money` (generic)\n").replace(
-      "- **Voyages → Routing** (customer-supplier): Voyages.",
+      "- **Routing -> Voyages**: Voyages.",
       line,
     );
   const files = (line: string): Record<string, string> => ({
     "GLOSSARY-MAP.md": map(line),
-    "routing/GLOSSARY.md": routing(["- _is priced in_: exactly one **Currency** (Money)"]),
+    "routing/GLOSSARY.md": `${routing(["- _is priced in_: exactly one **Currency** (Money)"])}\n## From other contexts\n\n### Money\n\n- **Currency**\n`,
     "voyages/GLOSSARY.md": VOYAGES,
-    "money/GLOSSARY.md":
-      "# Money\n\nAmounts.\n\n## Language\n\n### Amounts\n\n**Currency**: What a **Voyage** is priced in.\n",
+    "money/GLOSSARY.md": "# Money\n\nAmounts.\n\n## Language\n\n### Amounts\n\n**Currency**: What a price is in.\n",
   });
 
-  const shared = await read(files("- **Money ↔ Every other context** (shared-kernel): Amounts and currencies."));
+  const shared = await read(files("- **Money <-> Every other context**: Amounts and currencies."));
   assert.deepEqual(codes(shared.diagnostics, "error"), []);
   assert.ok(!codes(shared.diagnostics).includes("unrelated-mention"));
   assert.deepEqual(
-    shared.model.contextRelationships.map((r) => [r.upstream, r.downstream, r.patterns.join(", "), r.description]),
+    shared.model.contextRelationships.map((r) => [r.upstream, r.downstream, r.mutual, r.description]),
     [
-      ["money", "routing", "shared-kernel", "Amounts and currencies."],
-      ["money", "voyages", "shared-kernel", "Amounts and currencies."],
+      ["routing", "money", true, "Amounts and currencies."],
+      ["voyages", "money", true, "Amounts and currencies."],
     ],
   );
   const edges = contextMapMermaid(shared.model)
     .split("\n")
     .filter((l) => l.includes("<-->"));
-  assert.deepEqual(edges, ['  money <-->|"shared-kernel"| routing', '  money <-->|"shared-kernel"| voyages']);
+  assert.deepEqual(edges, ["  money <--> routing", "  money <--> voyages"]);
 
-  // It may be the upstream end, and it relates nothing where the pattern is separate ways.
-  const upstream = await read(files("- **every other context → Money** (conformist): Prices."));
+  // It may be the end that needs: every other context needs Money.
+  const needing = await read(files("- **every other context -> Money**: Prices."));
   assert.deepEqual(
-    upstream.model.contextRelationships.map((r) => [r.upstream, r.downstream]),
+    needing.model.contextRelationships.map((r) => [r.downstream, r.upstream]),
     [
       ["routing", "money"],
       ["voyages", "money"],
     ],
   );
-  const apart = await read(files("- **Money ↔ every other context** (separate-ways): Nothing is priced yet."));
-  assert.equal(apart.diagnostics.filter((d) => /go separate ways/.test(d.message)).length, 2);
+  assert.deepEqual(codes(used(needing.diagnostics), "warning"), []);
 
   // Other words for it are not read, and the Error names the words that are.
   for (const line of [
-    "- **Money ↔ all contexts** (shared-kernel): Amounts.",
-    "- **Money ↔ every context** (shared-kernel): Amounts.",
-    "- **every other context ↔ every other context** (shared-kernel): Amounts.",
+    "- **Money <-> all contexts**: Amounts.",
+    "- **Money <-> every context**: Amounts.",
+    "- **every other context <-> every other context**: Amounts.",
   ]) {
     const { model: read_, diagnostics } = await read(files(line));
     assert.deepEqual(read_.contextRelationships, []);
@@ -404,78 +593,4 @@ test("one end of a relationship may be every other context, and is written out a
     assert.match(error.message, /"every other context"/);
     assert.equal(error.line, 13);
   }
-});
-
-test("a relationship's patterns are separated by commas, one for each end", async () => {
-  const { model: read_, diagnostics } = await read({
-    "GLOSSARY-MAP.md": MAP.replace("(customer-supplier)", "(open-host-service, published-language , conformist)"),
-    "routing/GLOSSARY.md": routing([]),
-    "voyages/GLOSSARY.md": VOYAGES,
-  });
-  assert.deepEqual(read_.contextRelationships[0].patterns, ["open-host-service", "published-language", "conformist"]);
-  assert.deepEqual(codes(diagnostics, "error"), []);
-  assert.match(contextMapMermaid(read_), /voyages -->\|"open-host-service, published-language, conformist"\| routing/);
-
-  const disagreeing = await read({
-    "GLOSSARY-MAP.md": MAP.replace("(customer-supplier)", "(conformist, anticorruption-layer)"),
-    "routing/GLOSSARY.md": routing([]),
-    "voyages/GLOSSARY.md": VOYAGES,
-  });
-  const [finding] = disagreeing.diagnostics.filter((d) => d.code === "patterns-disagree");
-  assert.equal(finding.severity, "error");
-  assert.equal(finding.line, 12);
-});
-
-test("the front matter of the map allows shared kernel and partnership", async () => {
-  const withFrontMatter = async (front: string, pattern = "shared-kernel") =>
-    read({
-      "GLOSSARY-MAP.md": `---\n${front}\n---\n${MAP.replace("→", "↔").replace("(customer-supplier)", `(${pattern})`)}`,
-      "routing/GLOSSARY.md": routing([]),
-      "voyages/GLOSSARY.md": VOYAGES,
-    });
-  const refused = await withFrontMatter("glossary-format: 1");
-  const notAllowed = (diagnostics: Finding[]): number =>
-    diagnostics.filter((d) => d.code === "pattern-not-allowed").length;
-  assert.equal(notAllowed(refused.diagnostics), 1);
-  assert.deepEqual(refused.model.allowedPatterns, []);
-
-  const allowed = await withFrontMatter("glossary-format: 1\nallow-patterns: shared-kernel, partnership");
-  assert.equal(notAllowed(allowed.diagnostics), 0);
-  assert.deepEqual(allowed.model.allowedPatterns, ["shared-kernel", "partnership"]);
-  assert.equal(notAllowed((await withFrontMatter("allow-patterns: partnership")).diagnostics), 1);
-
-  // Only those two can be allowed. Anything else there is told what to write.
-  const message = async (value: string): Promise<string> => {
-    const { diagnostics } = await withFrontMatter(`allow-patterns: ${value}`, "customer-supplier");
-    const [error] = diagnostics.filter((d) => d.severity === "error");
-    assert.equal(error.code, "invalid-value");
-    assert.equal(error.line, 2);
-    return error.message;
-  };
-  assert.match(await message("Shared Kernel"), /write it "shared-kernel"/);
-  assert.match(await message("conformist"), /needs no allowing/);
-  assert.match(await message("everything"), /not a pattern that can be allowed/);
-});
-
-test("a pattern spelt another way is an error that names the accepted spelling", async () => {
-  const withPattern = async (pattern: string): Promise<string> => {
-    const { diagnostics } = await read({
-      "GLOSSARY-MAP.md": MAP.replace("(customer-supplier)", `(${pattern})`),
-      "routing/GLOSSARY.md": routing([]),
-      "voyages/GLOSSARY.md": VOYAGES,
-    });
-    const [finding] = diagnostics.filter((d) => d.code === "invalid-value");
-    assert.equal(finding.severity, "error");
-    assert.equal(finding.line, 12);
-    return finding.message;
-  };
-  assert.match(await withPattern("Customer–Supplier"), /write it "customer-supplier"/);
-  assert.match(await withPattern("shared kernel"), /write it "shared-kernel"/);
-  assert.match(await withPattern("Published Language"), /write it "published-language"/);
-  assert.match(await withPattern("ACL"), /write it "anticorruption-layer"/);
-  assert.match(await withPattern("conformst"), /write it "conformist"/);
-  // A word that is no pattern at all is told the nearest one, and that it is only the nearest.
-  assert.match(await withPattern("translation"), /not a pattern\. The nearest is "anticorruption-layer"/);
-  // Nothing near: the patterns are listed, as before.
-  assert.match(await withPattern("friendly"), /"friendly"; use one of customer-supplier, /);
 });

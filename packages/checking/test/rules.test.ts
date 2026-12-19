@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Finding, RawModel, RawTerm } from "@clarity/model";
+import { crossings, outsideTermsOf } from "@clarity/model";
 import { check } from "../src/check.ts";
 
 const CONTEXTS = ["Billing", "Booking", "Handling", "Routing", "Tracking"];
@@ -66,11 +67,12 @@ test("a context with no relations whose terms all mention one another has no orp
 });
 
 /** Two contexts, a relationship between them, and one term in each for relations to join. */
-function twoContexts(patterns: string[], extra: Partial<RawModel> = {}): RawModel {
+function twoContexts(extra: Partial<RawModel> = {}): RawModel {
   return {
     name: "Shipping",
     contexts: [{ name: "Voyages" }, { name: "Routing" }],
-    contextRelationships: [{ upstream: "Voyages", downstream: "Routing", patterns }],
+    // Routing needs Voyages.
+    contextRelationships: [{ upstream: "Voyages", downstream: "Routing" }],
     terms: [
       { context: "Voyages", name: "Voyage", definition: "One sailing of a ship." },
       {
@@ -87,95 +89,111 @@ function twoContexts(patterns: string[], extra: Partial<RawModel> = {}): RawMode
 const found = (raw: RawModel, code: string): Finding[] =>
   check({ model: raw, diagnostics: [] }).diagnostics.filter((d) => d.code === code);
 
-test("a relationship may have one pattern for each end", () => {
-  for (const patterns of [
-    ["open-host-service", "conformist"],
-    ["open-host-service", "published-language", "anticorruption-layer"],
-    ["published-language"],
-    ["customer-supplier", "published-language"],
-  ]) {
-    const { model, diagnostics } = check({ model: twoContexts(patterns), diagnostics: [] });
-    assert.deepEqual(model.contextRelationships[0].patterns, patterns);
-    assert.deepEqual(
-      diagnostics.filter((d) => d.severity !== "info"),
-      [],
-      patterns.join(", "),
-    );
-  }
-});
-
-test("a Translator that gives one pattern is still read", () => {
-  const raw = twoContexts([]);
-  raw.contextRelationships = [{ upstream: "Voyages", downstream: "Routing", pattern: "conformist" }];
-  const { model } = check({ model: raw, diagnostics: [] });
-  assert.deepEqual(model.contextRelationships[0].patterns, ["conformist"]);
-});
-
-test("patterns that do not fit together are reported", () => {
-  const severities = (patterns: string[]): string[] =>
-    found(twoContexts(patterns, { allowedPatterns: ["partnership", "shared-kernel"] }), "patterns-disagree").map(
-      (d) => d.severity,
-    );
-  assert.deepEqual(severities(["conformist", "anticorruption-layer"]), ["error"]);
-  assert.deepEqual(severities(["partnership", "conformist"]), ["error"]);
-  assert.deepEqual(severities(["shared-kernel", "partnership"]), ["error"]);
-  assert.deepEqual(severities(["customer-supplier", "conformist"]), ["error"]);
-  assert.deepEqual(severities(["customer-supplier", "open-host-service"]), ["warning"]);
-  assert.deepEqual(severities(["customer-supplier", "anticorruption-layer"]), ["warning"]);
-  const [finding] = found(twoContexts(["conformist", "anticorruption-layer"]), "patterns-disagree");
-  assert.match(finding.message, /^Voyages and Routing: "conformist" says Routing takes the language of Voyages/);
-});
-
-test("each pattern of a relationship is checked for its spelling", () => {
-  const [finding] = found(twoContexts(["open-host-service", "ACL"]), "invalid-value");
-  assert.match(finding.message, /has pattern "ACL"; write it "anticorruption-layer"/);
-});
-
-test("shared kernel and partnership are reported until the model allows them", () => {
-  for (const pattern of ["shared-kernel", "partnership"]) {
-    const [finding, ...rest] = found(twoContexts([pattern]), "pattern-not-allowed");
-    assert.equal(finding.severity, "warning");
-    assert.match(finding.message, new RegExp(`allow-patterns: ${pattern}`));
-    assert.deepEqual(rest, []);
-    assert.deepEqual(found(twoContexts([pattern], { allowedPatterns: [pattern] }), "pattern-not-allowed"), []);
-  }
-  // Allowing one does not allow the other.
-  assert.equal(
-    found(twoContexts(["partnership"], { allowedPatterns: ["shared-kernel"] }), "pattern-not-allowed").length,
-    1,
-  );
-  assert.deepEqual(found(twoContexts(["customer-supplier"]), "pattern-not-allowed"), []);
-});
-
-test("a relation that crosses a boundary points upstream", () => {
-  const downstream = (patterns: string[], extra: Partial<RawModel> = {}): Finding[] => {
-    const raw = twoContexts(patterns, { allowedPatterns: ["partnership", "shared-kernel"], ...extra });
-    // The upstream term now states a relation to the downstream one.
+test("a relationship that crosses a boundary points at the context that is needed", () => {
+  const downstream = (extra: Partial<RawModel> = {}): Finding[] => {
+    const raw = twoContexts(extra);
+    // The term of the needed context now states a relationship to a term of the one that needs it.
     raw.terms![0].relations = [{ type: "verb", label: "carries", target: "Routing/Leg" }];
-    return found(raw, "relation-points-downstream");
+    return found(raw, "relationship-points-downstream");
   };
-  // Pointing upstream is what every one-way pattern expects.
-  assert.deepEqual(found(twoContexts(["customer-supplier"]), "relation-points-downstream"), []);
+  // Pointing at what is needed is what the Context Map expects.
+  assert.deepEqual(found(twoContexts(), "relationship-points-downstream"), []);
 
-  for (const patterns of [["customer-supplier"], ["conformist"], ["open-host-service", "anticorruption-layer"]]) {
-    const [finding, ...rest] = downstream(patterns);
-    assert.equal(finding.severity, "warning");
-    assert.equal(finding.term, "voyages/voyage");
-    assert.match(finding.message, /the Context Map has Voyages upstream of Routing/);
-    assert.match(finding.message, /State the relation from "Leg"/);
-    assert.deepEqual(rest, []);
-  }
-  // Where neither end is upstream, a relation may point either way.
-  for (const pattern of ["partnership", "shared-kernel", "unknown"]) assert.deepEqual(downstream([pattern]), []);
-  // So it may where each context is upstream of the other, in a relationship of its own.
+  const [finding, ...rest] = downstream();
+  assert.equal(finding.severity, "warning");
+  assert.equal(finding.term, "voyages/voyage");
+  assert.match(finding.message, /the Context Map says Routing needs Voyages and not the other way round/);
+  assert.match(finding.message, /State the relationship from "Leg"/);
+  assert.deepEqual(rest, []);
+
+  // Where each needs the other, a relationship may point either way.
   assert.deepEqual(
-    downstream(["customer-supplier"], {
+    downstream({ contextRelationships: [{ upstream: "Voyages", downstream: "Routing", mutual: true }] }),
+    [],
+  );
+  // So it may where each context needs the other in a relationship of its own.
+  assert.deepEqual(
+    downstream({
       contextRelationships: [
-        { upstream: "Voyages", downstream: "Routing", patterns: ["customer-supplier"] },
-        { upstream: "Routing", downstream: "Voyages", patterns: ["customer-supplier"] },
+        { upstream: "Voyages", downstream: "Routing" },
+        { upstream: "Routing", downstream: "Voyages" },
       ],
     }),
     [],
+  );
+});
+
+test("where a model declares its Outside Terms, a name resolves in its own context and among those, and nowhere else", () => {
+  const model = (
+    outsideTerms: RawModel["outsideTerms"],
+    definition = "One stretch of a route, on one **Voyage**.",
+  ): RawModel =>
+    twoContexts({
+      outsideTerms,
+      terms: [
+        { context: "Voyages", name: "Voyage", definition: "One sailing of a ship." },
+        { context: "Routing", name: "Leg", definition },
+      ],
+    });
+  const told = (raw: RawModel): string[] =>
+    check({ model: raw, diagnostics: [] })
+      .diagnostics.filter((d) => d.severity !== "info" && d.code !== "orphan-term")
+      .map((d) => d.code);
+  const target = (raw: RawModel): string | null | undefined =>
+    check({ model: raw, diagnostics: [] }).model.terms.find((t) => t.name === "Leg")?.mentions[0]?.target;
+
+  // An Authored Format that declares none: the name is looked for in every context.
+  assert.equal(target(model(undefined)), "voyages/voyage");
+  assert.deepEqual(told(model(undefined)), []);
+
+  // One that declares them, and has declared this one.
+  const declared = model([{ context: "Routing", from: "Voyages", name: "Voyage", note: "Only one with cargo." }]);
+  assert.equal(target(declared), "voyages/voyage");
+  assert.deepEqual(told(declared), []);
+  assert.deepEqual(check({ model: declared, diagnostics: [] }).model.outsideTerms, [
+    { context: "routing", from: "voyages", name: "Voyage", target: "voyages/voyage", note: "Only one with cargo." },
+  ]);
+
+  // One that declares them, and has not: the mention points at nothing, and no second finding says so again.
+  assert.equal(target(model([])), null);
+  assert.deepEqual(told(model([])), ["undeclared-outside-term"]);
+
+  // Declared and not used.
+  assert.deepEqual(told(model([{ context: "Routing", from: "Voyages", name: "Voyage" }], "One stretch of a route.")), [
+    "unused-outside-term",
+  ]);
+});
+
+test("what crosses a boundary is gathered by the two contexts and the way it points", () => {
+  const raw = twoContexts({
+    terms: [
+      { context: "Voyages", name: "Voyage", definition: "One sailing of a ship." },
+      { context: "Voyages", name: "Port Call", definition: "A stop on a **Voyage**." },
+      {
+        context: "Routing",
+        name: "Leg",
+        definition: "One stretch of a route, on one **Voyage** between two **Port Call**s.",
+        relations: [{ type: "verb", label: "is sailed on", target: "Voyages/Voyage" }],
+      },
+    ],
+  });
+  const { model } = check({ model: raw, diagnostics: [] });
+  assert.deepEqual(
+    crossings(model).map((c) => [
+      c.from,
+      c.to,
+      c.relationships.map((r) => `${r.from.name} ${r.relation.verb} ${r.target.name}`),
+      // A mention of a term the same term states a relationship to is not counted twice.
+      c.mentions.map((m) => `${m.from.name} mentions ${m.target.name}`),
+    ]),
+    [["routing", "voyages", ["Leg is sailed on Voyage"], ["Leg mentions Port Call"]]],
+  );
+  assert.deepEqual(
+    outsideTermsOf(model, "routing").map((o) => [o.term.name, o.declared]),
+    [
+      ["Voyage", false],
+      ["Port Call", false],
+    ],
   );
 });
 

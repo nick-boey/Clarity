@@ -53,15 +53,27 @@ Domain Modelling  (model, core, 26 terms)
 
 ## map
 
-`clarity map` prints one sentence per relationship between contexts or external systems.
+`clarity map` prints one sentence per relationship between contexts or external systems. Under each it counts what crosses the boundary each way: the relationships between terms, and the mentions in definitions that no relationship states.
 
 ```text wrap
-- Authoring conforms to Domain Modelling (conformist): The Clarity Domain Model, which every Translator must produce exactly as Domain Modelling defines it, and the Port a Translator plugs into.
+- Authoring needs Domain Modelling: The Clarity Domain Model, which every Translator must produce exactly as Domain Modelling defines it, and the Port a Translator plugs into.
+    Authoring to Domain Modelling: 5 relationships, 24 mentions; Domain Modelling to Authoring: 0 relationships, 2 mentions
+```
+
+## crossing
+
+`clarity crossing checking model` shows what crosses between two contexts. It prints the map's sentence for the pair, then each way in turn: every relationship as a sentence, and every mention.
+
+```text
+# Checking to Domain Modelling: 4 relationships, 11 mentions
+
+## Relationships
+- A Rule works on a Clarity Domain Model (Domain Modelling).
 ```
 
 ## terms
 
-`clarity terms [context]` lists terms in their glossary groups, in Narrative Order. Omit the context to include them all. Add `--order dependency` to list each context's terms in Dependency Order, from the most primitive to the most advanced, each with its group in brackets. The first lines of `clarity terms history` are:
+`clarity terms [context]` lists terms in their glossary groups, in Narrative Order. Omit the context to include them all. After a context's own terms it lists the Outside Terms the context takes from others, each with its definition, so you can read the context without leaving it. Add `--order dependency` to list each context's terms in Dependency Order, from the most primitive to the most advanced, each with its group in brackets. The first lines of `clarity terms history` are:
 
 ```text
 # History
@@ -164,6 +176,22 @@ Nothing in the model changed.
 
 ```text
 Renamed "Leg" to "Passage" in Routing: 12 lines in 2 files.
+```
+
+## declare
+
+`clarity declare` writes into each glossary the Outside Terms its context uses, under `## From other contexts`. It adds the terms the context relates to or mentions and has not declared, and takes out those it no longer uses. A note you wrote after a term is kept. Use `--dry-run` to see what would change.
+
+```text
+Declared the Outside Terms each context uses: 1 file.
+```
+
+## upgrade
+
+`clarity upgrade` rewrites a model written in format version 1 as version 2. The map states the new version and writes each relationship from the context that needs to the one that is needed, with no pattern. Each glossary declares the Outside Terms it uses. Use `--dry-run` first, and read the result before you commit it.
+
+```text
+Upgraded the model to the newest format version: 8 files.
 ```
 
 ## serve

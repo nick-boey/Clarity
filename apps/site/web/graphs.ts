@@ -2,7 +2,6 @@
 // and draws it. The scoping follows contextMapMermaid and termGraphMermaid in the Viewing package,
 // so the picture in the browser and the Mermaid text from the CLI show the same things.
 
-import { SYMMETRIC_PATTERNS } from "@clarity/model";
 import type { Index, Model, Term } from "@clarity/model";
 import { contextRelationshipSentence, relationSentence, relationSentenceParts } from "@clarity/viewing";
 
@@ -97,16 +96,13 @@ export function contextMapGraph(model: Model, { focus }: { focus?: string } = {}
         });
       }
     }
+    // The arrow points at what is needed, as a term's relationships do.
     edges.push({
-      from: r.upstream,
-      to: r.downstream,
-      label: r.patterns.join(", ") || "?",
-      arrow: !r.patterns.some((p) => SYMMETRIC_PATTERNS.includes(p)),
-      classes: [
-        r.patterns.some((p) => p === "anticorruption-layer" || p === "separate-ways" || p === "unknown")
-          ? "dashed"
-          : null,
-      ],
+      from: r.downstream,
+      to: r.upstream,
+      label: r.mutual ? "need each other" : "needs",
+      arrow: !r.mutual,
+      classes: [],
       title: contextRelationshipSentence(model, r),
     });
   }

@@ -81,3 +81,30 @@ How a domain model is written down in files, and how those files become the one 
 **Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what lets a rename be made everywhere at once, and what would let a model be moved from one format to another. A Translator need not have one.
 - _Avoid_: Generator, Exporter, Serialiser
 - _works on_: exactly one **Authored Format**
+
+## From other contexts
+
+### Domain Modelling
+
+- **Domain Model**
+- **Clarity Domain Model**
+- **Bounded Context**
+- **Term**
+- **Definition**
+- **Term Relationship**
+- **Verb**
+- **Context Map**
+- **Context Relationship**
+- **External System**
+- **Adapter**
+
+### History
+
+- **Revision**
+- **Unreadable**
+
+### Checking
+
+- **Finding**
+- **Error**
+- **Warning**

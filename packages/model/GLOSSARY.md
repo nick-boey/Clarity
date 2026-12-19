@@ -156,3 +156,30 @@ What a domain model is made of, and the one form of it that everything else in C
 What was considered and deliberately left out. Each can be taken up later.
 
 - **Aggregate**: Evans's boundary around things that are changed together and reached only through one of them. Clarity has no word for it. A Term Relationship with the Verb "has" says that one Term has another, and says nothing about which owns which. It will be taken up when a model needs to say that.
+
+## From other contexts
+
+### Authoring
+
+- **Authored Format**
+- **Translator**
+
+### History
+
+- **History**
+- **Store Adapter**
+
+### Checking
+
+- **Finding**
+- **Rule**
+- **Check Adapter**
+
+### Viewing
+
+- **View**
+- **View Adapter**
+
+### Stewardship
+
+- **Domain Owner**
