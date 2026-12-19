@@ -1,6 +1,6 @@
 ---
 title: Your first model
-description: Write two terms in Markdown, fix a broken relation and browse the result in a local site.
+description: Write two terms in Markdown, fix a broken relationship and browse the result in a local site.
 ---
 
 This guide takes about ten minutes. You’ll describe a shipping itinerary, fix a mistake and see the result in a browser. It’s the quickest way to learn the format.
@@ -26,7 +26,7 @@ Clarity uses two kinds of Markdown file. The map at the top of `shipping` lists 
 
 ```markdown title="GLOSSARY-MAP.md"
 ---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Shipping
@@ -61,9 +61,9 @@ How cargo travels from one port to another.
 
 ## Fix the first finding
 
-Run `npx clarity-ddd lint`. The first finding is [dangling-relation](/Clarity/findings/#dangling-relation). The glossary defines **Leg**, but the relation points to **Legs**. With no link between them, both terms also get an orphan warning.
+Run `npx clarity-ddd lint`. The first finding is [dangling-relation](/Clarity/findings/#dangling-relation). The glossary defines **Leg**, but the relationship points to **Legs**. With nothing joining them, both terms also get an orphan warning.
 
-Change just the relation line.
+Change just the relationship line.
 
 ```diff
 -- _has_: one or more **Legs**

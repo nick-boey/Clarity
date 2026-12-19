@@ -83,7 +83,7 @@ What the list gets wrong is reported:
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
-| `undeclared-outside-term` | error | A term relates to, or a definition mentions, a term of another context that the glossary does not declare. |
+| `undeclared-outside-term` | warning | A term relates to, or a definition mentions, a term of another context that the glossary does not declare. |
 | `unused-outside-term` | warning | A declared term is used by no relationship and no definition of the context. |
 | `dangling-outside-term` | error | A declared term is not a term of the context it is declared from, or that context is not in the map. |
 | `ambiguous-outside-term` | error | The same name is declared from two contexts. |

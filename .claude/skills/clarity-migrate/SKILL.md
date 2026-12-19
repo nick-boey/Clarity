@@ -1,6 +1,6 @@
 ---
 name: clarity-migrate
-description: Migrate a Legacy Glossary into the Clarity Glossary Format, one step at a time. Use it when a repository has a glossary, a list of domain terms or a ubiquitous-language document written before Clarity was used. Use it also while a migration is under way, which a To migrate section in a GLOSSARY.md shows, both to carry on with the next context and when a person asks to combine, split, rename or delete contexts or to move entries between them. Each run does one step and stops. It keeps the owners' words, proposes relations, and accepts nothing.
+description: Migrate a Legacy Glossary into the Clarity Glossary Format, one step at a time. Use it when a repository has a glossary, a list of domain terms or a ubiquitous-language document written before Clarity was used. Use it also while a migration is under way, which a To migrate section in a GLOSSARY.md shows, both to carry on with the next context and when a person asks to combine, split, rename or delete contexts or to move entries between them. Each run does one step and stops. It keeps the owners' words, proposes relationships, and accepts nothing.
 ---
 
 # Migrate
@@ -25,10 +25,11 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | To learn | Run |
 | --- | --- |
 | The Bounded Contexts, and the Context Map | `clarity contexts`, `clarity map` |
-| The terms of a context, as they are written | `clarity terms <context>` |
+| The terms of a context, as they are written, and its Outside Terms with their definitions | `clarity terms <context>` |
 | The terms of a context, from the most primitive to the most advanced | `clarity terms <context> --order dependency` |
 | Everything about one term | `clarity term <name>` |
-| Every relation of a context as a sentence | `clarity sentences <context>` |
+| Every relationship of a context's terms as a sentence | `clarity sentences <context>` |
+| What crosses between two contexts, each way | `clarity crossing <context> <other>` |
 | The verbs in use | `clarity verbs` |
 | What is waiting for a person | `clarity review` |
 | The findings about the model | `clarity lint` |
@@ -42,7 +43,7 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 
 Before you change anything, run `clarity lint` and keep what it prints. That is the baseline. An Error or a Warning that is there at the end and was not in the baseline is one you caused.
 
-You have not finished while the model has an Error or a Warning that you caused. Fix what causes it. Never make a finding go away by writing something that is not true, such as a relation made up so that a term is no longer an orphan.
+You have not finished while the model has an Error or a Warning that you caused. Fix what causes it. Never make a finding go away by writing something that is not true, such as a relationship made up so that a term is no longer an orphan.
 
 Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
 
@@ -90,12 +91,20 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 - _Kind_: value
 - _Is a_: **Planned Movement**
 - _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
+
+## From other contexts
+
+### Voyage Scheduling
+
+- **Voyage**: Here, only one that is still to sail.
 ```
 
 - A term is one paragraph, `**Name**: definition`, under a `### Group` heading inside `## Language`. Other terms are named in **bold** in the definition.
 - Everything else is a list directly under the term, with no blank line between, one fact to an item.
 - The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
-- Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
+- Any other key is a verb, and the item is a relationship between two terms: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
+- `## From other contexts`, at the end of a glossary, declares its Outside Terms: every term of another context that a relationship of the glossary points at or a definition mentions. Each is `- **Name**` under a `### ` heading that names the context it comes from. A note may follow the name after a colon, to say what the term means here; the definition stays in the context that owns the term. A name that is neither a term of the context nor declared there points at nothing, and lint reports it as an `undeclared-outside-term`.
+- After you state a relationship or write a mention that crosses a boundary, declare the term, or run `clarity declare`, which writes every missing line, takes out those no longer used and keeps each note. Write a note only in a Domain Owner's words.
 - Any other `##` section of a glossary is prose for people and is not read.
 
 ### Write in Narrative Order
@@ -106,13 +115,13 @@ The groups of a glossary, and the terms of each group, are written in Narrative 
 - **Then what it is made of.** After a term come the terms that say what it holds or is built from, each near the term it belongs to.
 - **Then what is done with it.** The actions on a term, the events that happen to it and the states it can be in come after the term and its parts.
 - **Give each group one subject.** A group reads as one stretch of the story. The groups run from the heart of the context outwards, so a later group leans on the earlier ones.
-- **Never strand a term.** A term is written after a term it is tied to, by a mention or a relation in either direction, or straight before the term that uses it. A term written before everything it is tied to gives the reader nothing to attach it to, and lint reports it as a `narrative-break`. The same holds for a group.
+- **Never strand a term.** A term is written after a term it is tied to, by a mention or a relationship in either direction, or straight before the term that uses it. A term written before everything it is tied to gives the reader nothing to attach it to, and lint reports it as a `narrative-break`. The same holds for a group.
 
 Narrative Order is not Dependency Order. The term a context is about often leans on terms written after it, and that is as it should be. Dependency Order is worked out from the model, and `clarity terms <context> --order dependency` prints it. Do not rearrange a glossary to match it.
 
 Put a new term at its place in the Narrative Order. Move terms that are already there only to clear a `narrative-break`, or when a Domain Owner asks. Moving a term changes nothing about what it means.
 
-That is the format in brief. `clarity format` prints it in full, with the Context Map, its patterns and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
+That is the format in brief. `clarity format` prints it in full, with the Context Map, external systems that have terms, and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
 
 After each edit run `clarity lint`. It gives the file and line of anything it could not read.
 <!-- clarity:ground-rules:end -->
@@ -167,7 +176,7 @@ This step sorts every entry into a Bounded Context. It writes no terms.
 
    ```markdown
    ---
-   glossary-format: 1
+   glossary-format: 2
    ---
 
    # Name of the domain
@@ -197,10 +206,10 @@ Do it without asking who they are. Nothing in a migration is Accepted yet, so ch
 
 | The person says | Do |
 | --- | --- |
-| Combine two contexts | Move the terms, the `## To migrate` entries and the `## Left behind` lines of one into the other. Remove the emptied glossary and its line in the map. Take the context's name out of the brackets of any relation that pointed across. If the same word is now there twice, show both and ask. |
+| Combine two contexts | Move the terms, the `## To migrate` entries and the `## Left behind` lines of one into the other. Remove the emptied glossary and its line in the map. Take the context's name out of the brackets of any relationship that pointed across, take its line out of `## Relationships` in the map, and run `clarity declare`. If the same word is now there twice, show both and ask. |
 | Split a context | Add the new context to the map and write its shell. Move the entries and terms the person names. |
-| Rename a context | Change the glossary's heading, and the name in the map. Change the id and the directory only if asked. Change the name in the brackets of every relation that points into it. |
-| Move an entry or a term | Take it out of one glossary and put it in the other, in the same section it was in. |
+| Rename a context | Change the glossary's heading, and the name in the map. Change the id and the directory only if asked. Change the name in the brackets of every relationship that points into it, in the map's `## Relationships`, and in each heading under `## From other contexts` that names it. |
+| Move an entry or a term | Take it out of one glossary and put it in the other, in the same section it was in. For a term, then settle what lint reports and run `clarity declare`. |
 | Delete a context | Ask where its entries go: to another context, or to `## Left behind` there. Then remove the glossary and its line in the map. Nothing from the Legacy Glossary is dropped without a line saying why. |
 | Delete or combine entries | Move the entry to `## Left behind` with the person's reason. When two entries are one thing, keep the one they choose and note the other as an Avoided Word to add when it becomes a term. |
 
@@ -226,21 +235,23 @@ An entry that fails the Admission Rule, or has no definition, goes under `## Lef
 
 Take each entry out of `## To migrate` as you bring it in or leave it behind.
 
-### Propose the relations
+### Propose the relationships
 
-A Legacy Glossary seldom states a relation, so this is most of the work. Go through the new terms one at a time.
+A Legacy Glossary seldom states a relationship, so this is most of the work. Go through the new terms one at a time.
 
-1. **Mentions first.** Wherever a definition names another term, make the name bold. That is already a link Clarity can follow and check. A name that is still only an entry in a `## To migrate` section is not a term yet: leave it plain, and make it bold in the step that brings it in.
-2. **Then relations.** Write a relation where the definition, or another entry, says or plainly implies it:
+1. **Mentions first.** Wherever a definition names another term, make the name bold. Clarity can already follow and check that. A name that is still only an entry in a `## To migrate` section is not a term yet: leave it plain, and make it bold in the step that brings it in.
+2. **Then relationships.** Write a relationship where the definition, or another entry, says or plainly implies it:
    - "A Loan is for one Copy" gives `- _is for_: exactly one **Copy**`.
    - "A Reference Copy is a Copy that may not leave the branch" gives `- _Is a_: **Copy**`.
    - "Overdue: said of a Loan that …" gives `- _State of_: **Loan**`.
 3. **State it from the term whose definition says it.**
 4. **Use few verbs.** Start from the ones the definitions use most: `has`, `belongs to`, `is for`. Then run `clarity verbs`. It shows each verb that is used only once or twice: for each, use a verb the model already has if one says the same thing, and keep the new one only if none does.
 5. **Give a quantity** only when the words give one: "one", "each", "one or more", "any number".
-6. **Do not invent.** Never write a relation because a term would otherwise be reported as an orphan. If you believe a relation holds and nothing written says so, put it in your report as a question.
-7. **Across a boundary.** A relation can point only at a term that is already in the model. If the target is still waiting in another context's `## To migrate`, leave the relation out and note it there, on the entry's line, so that the step for that context adds it. When the target is a term of another context, its context's name follows in brackets, and the Context Map must relate the two contexts. Add the relationship to `## Relationships` in the map, saying what crosses the boundary. A Legacy Glossary almost never says how two contexts work together, so write the pattern as unknown: `- **Collection ↔ Lending** (unknown): Copy and Title, which every Loan names.` Clarity reports each as an `unknown-pattern` Warning until a Domain Owner chooses the pattern. Write a named pattern only if the person told you which it is.
-8. **Go back for what earlier steps left.** Look at the notes left for this context, and at the definitions of terms already migrated that name a term you have just brought in. Make those names bold and add the relations that were waiting.
+6. **Do not invent.** Never write a relationship because a term would otherwise be reported as an orphan. If you believe a relationship holds and nothing written says so, put it in your report as a question.
+7. **Across a boundary.** A relationship can point only at a term that is already in the model. If the target is still waiting in another context's `## To migrate`, leave the relationship out and note it there, on the entry's line, so that the step for that context adds it. When the target is a term of another context, its context's name follows in brackets. A bold name of another context's term in a definition crosses the boundary in the same way. Two more things must then hold.
+   - **The glossary declares the term.** Run `clarity declare` once the relationships and mentions are written. It writes each term the glossary uses from another context under `## From other contexts`. Write no note there: a note is a Domain Owner's words.
+   - **The Context Map says this context needs the other.** Add a line to `## Relationships` in the map, from the context whose terms point across to the context that defines what they point at, with a note of what crosses: `- **Lending -> Collection**: Copy and Title, which every Loan names.` If the map already has the two the other way round, the Legacy Glossary has each context using the other's words: write the one line with `<->`. List every line you add or change in your report.
+8. **Go back for what earlier steps left.** Look at the notes left for this context, and at the definitions of terms already migrated that name a term you have just brought in. Make those names bold and add the relationships that were waiting.
 
 Read the result back as sentences: `clarity sentences <context>`. Take out any sentence you could not defend from the Legacy Glossary's words.
 
@@ -249,11 +260,11 @@ Read the result back as sentences: `clarity sentences <context>`. Take out any s
 Run `clarity lint`.
 
 - **Errors:** none may remain.
-- **Warnings you caused by a slip:** fix them. An `undefined-mention` means a word is bold that is not a term yet: take the bold off.
-- **`orphan-term`:** a term with no relation and no mention. First look again: does its definition, or another, truly say nothing about how it stands to the rest? If it names something that is not migrated yet, say so in your report: a later step will clear it. If nothing does, leave it unrelated. While a context states no relation at all, Clarity reports its orphan terms once for the context, with how many there are. Once the context has its first relation, each remaining orphan is reported on its own. List the orphan terms in your report. Do not silence them in any other way.
-- **`unknown-pattern`:** a relationship you added to the Context Map. It is meant to stand until a Domain Owner chooses the pattern. List each in your report.
+- **Warnings you caused by a slip:** fix them. An `undefined-mention` means a word is bold that is not a term yet: take the bold off. An `undeclared-outside-term` or an `unused-outside-term` means the glossary's `## From other contexts` is behind: run `clarity declare`.
+- **`orphan-term`:** a term with no relationship and no mention. First look again: does its definition, or another, truly say nothing about how it stands to the rest? If it names something that is not migrated yet, say so in your report: a later step will clear it. If nothing does, leave it unrelated. While a context states no relationship at all, Clarity reports its orphan terms once for the context, with how many there are. Once the context has its first relationship, each remaining orphan is reported on its own. List the orphan terms in your report. Do not silence them in any other way.
+- **`unrelated-mention`, `relationship-points-downstream`:** a term points across a boundary and the Context Map does not say its context needs the other. Add or change the line in the map as "Across a boundary" says, and list it in your report.
 
-The step is finished when lint shows no Error, and no Warning that you caused other than the unknown patterns and the orphan terms you have reported.
+The step is finished when lint shows no Error, and no Warning that you caused other than the orphan terms you have reported.
 
 ## Step D: close
 
@@ -271,9 +282,9 @@ Report, briefly:
 
 - what this step did: the terms that came in, by group, with the count, or how the split changed;
 - what was left behind, and why;
-- the relations proposed, with the count, and the command that reads them back: `clarity sentences <context>`;
-- the orphan terms, the relations waiting on a later step, and your questions;
-- any relationship you added to the Context Map, each with its pattern still unknown;
+- the relationships proposed, with the count, and the command that reads them back: `clarity sentences <context>`;
+- the orphan terms, the relationships waiting on a later step, and your questions;
+- any relationship you added to the Context Map or changed there, each with its note, for a Domain Owner to confirm in the Review;
 - where the migration stands: each context with the number of terms in it and the number of entries still to migrate;
 - what the person can do now: change the split, ask for the next context by name, or hold a Review of a context that is done with the `clarity-review` Skill.
 

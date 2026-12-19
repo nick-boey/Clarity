@@ -1,9 +1,9 @@
 ---
 title: Files and terms
-description: Organise glossaries, define a term and link two contexts.
+description: Organise glossaries, define a term and relate two contexts.
 ---
 
-A glossary belongs beside the code that uses its words. The map at the root of the repository lists the glossaries and explains how the contexts work together.
+A glossary belongs beside the code that uses its words. The map at the root of the repository lists the glossaries and says which context needs which.
 
 ## Choose a boundary
 
@@ -11,7 +11,7 @@ In the [cargo example](/Clarity/examples/cargo/), Routing decides how cargo will
 
 ```markdown title="GLOSSARY-MAP.md"
 ---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Shipping
@@ -23,10 +23,12 @@ glossary-format: 1
 
 ## Relationships
 
-- **Voyage Scheduling → Routing** (customer-supplier): Voyages and their schedules.
+- **Routing -> Voyage Scheduling**: Voyages and their schedules.
 ```
 
 Each link gives the name and file path. The short name in backticks is the ID you can pass to `clarity terms voyages`. Keep it stable when you move a file. The optional role tells readers which parts are central to the business.
+
+A relationship is written from the context that needs to the one that is needed, with a note of what crosses. Here Routing needs Voyage Scheduling.
 
 ## Define a term
 
@@ -57,4 +59,14 @@ In Routing, add this line immediately below the definition of Leg, without a bla
 - _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
 ```
 
-Run `clarity map` to check the boundary and `clarity sentences routing` to check the wording. See [Relations](/Clarity/relations/) for quantities and [the specification](/Clarity/spec/glossary-format/) for every key and relationship pattern.
+Then declare Voyage at the end of Routing's glossary, under the context it comes from. `clarity declare` writes these lines for you.
+
+```markdown title="routing/GLOSSARY.md"
+## From other contexts
+
+### Voyage Scheduling
+
+- **Voyage**
+```
+
+Run `clarity map` to check the boundary and `clarity sentences routing` to check the wording. See [Relationships between terms](/Clarity/relations/) for quantities, [Across a boundary](/Clarity/boundaries/) for what crosses between contexts and [the specification](/Clarity/spec/glossary-format/) for every key.

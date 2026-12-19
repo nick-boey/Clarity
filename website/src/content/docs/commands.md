@@ -214,7 +214,7 @@ added     .agents/skills/clarity-maintain/SKILL.md
 
 ## format
 
-`clarity format` prints the Glossary Format in full: how a glossary and a map are written, the patterns of the Context Map, and what the Translator reports. It is what an agent reads before it writes a model.
+`clarity format` prints the Glossary Format in full: how a glossary and a map are written, and what the Translator reports. It is what an agent reads before it writes a model.
 
 ```text
 # The Glossary Format

@@ -16,8 +16,9 @@ It answers four questions:
 
 - A model is the `GLOSSARY-MAP.md` in one directory and the `GLOSSARY.md` files it lists. Every path in the map is below the map's directory.
 - A directory below the map that has a map of its own is another model, and is left alone.
-- A relation that crosses a boundary names the other context in brackets: `- _is sailed on_: exactly one **Voyage** (Voyage Scheduling)`. The name is resolved against the contexts the map lists. A name the map does not list is an Error (`unknown-context`).
-- The Rules test the whole model at once: a dangling relation, a mention of a Deprecated Term, two contexts the Context Map does not relate.
+- A term relationship that crosses a boundary names the other context in brackets: `- _is sailed on_: exactly one **Voyage** (Voyage Scheduling)`. The name is resolved against the contexts the map lists. A name the map does not list is an Error (`unknown-context`).
+- A Glossary declares each Term it uses from another context under `## From other contexts`, by name, under the name of that context. A name is looked for among the context's own Terms and those it declares.
+- The Rules test the whole model at once: a term relationship that points at nothing, a mention of a Deprecated Term, two contexts the Context Map does not relate.
 - History follows one Mainline in one Repository and reads the model's files from its Commits.
 - A Context Scope is the directory a Glossary sits in, and everything below it.
 
@@ -77,7 +78,7 @@ One new section in the map, and nothing new in a glossary.
 
 ```markdown
 ---
-glossary-format: 2
+glossary-format: 3
 ---
 
 # Shipping
@@ -92,27 +93,27 @@ glossary-format: 2
 
 ## Relationships
 
-- **Voyage Scheduling → Routing** (customer-supplier): Voyages and their schedules.
+- **Routing -> Voyage Scheduling**: Voyages and their schedules.
 ```
 
-- An item under `## Held elsewhere` is a name in bold, an id in backticks, optionally a role, and after the dash the Repository that holds the context, in backticks. It is written like an external system, because that is how it is used: as an end of a relationship and as a name in brackets.
+- An item under `## Held elsewhere` is a name in bold, an id in backticks, optionally a role, and after the dash the Repository that holds the context, in backticks. It is written like an external system, because that is how it is used: as an end of a relationship, as a name in brackets and as a heading under `## From other contexts`.
 - The location names a Repository, not a file. That Repository's own map says where the Glossary is, so a Glossary can move within its Repository without any neighbour changing.
-- A Neighbouring Context differs from an External System. An External System has no Terms. A Neighbouring Context has Terms, kept somewhere else.
+- A Neighbouring Context differs from an External System. An External System is outside the model, and has only the words the model takes from it. A Neighbouring Context is a context of the model, with all its Terms, kept somewhere else.
 - The parts of one model give the same name in the `#` title of their maps. That, and naming each other, is what makes them parts of one model.
 - A context id is unique across the whole model, as it is today within one map.
-- An older Clarity would report the new section as `unknown-map-section`, so this is format version 2. Version 1 files read unchanged.
+- An older Clarity would report the new section as `unknown-map-section`, so this is a new format version, written here as 3. Version 2 files read unchanged.
 
 ### Where a relationship is written
 
 A Context Relationship is written in the map of every part that holds one of its ends.
 One between two contexts in different Repositories is therefore written twice.
 
-When the parts are assembled, the two must agree on the ends, their order and the Pattern.
+When the parts are assembled, the two must agree on the ends and on which end needs which.
 Where they disagree, or where only one side states it, a Rule reports a Warning against both maps.
 The descriptions may differ: each side may say what crosses the boundary in its own words.
 
-The alternative is to write it once, in the map of the downstream end.
-That is less to keep in step, but the upstream Repository then does not say who depends on it, and its own Rules would report `unrelated-mention` for a Term that mentions a downstream one.
+The alternative is to write it once, in the map of the end that needs the other.
+That is less to keep in step, but the Repository of the needed end then does not say who needs it, and its own Rules would report `unrelated-mention` for a Term that mentions one of the other end's.
 Writing it twice keeps each part readable alone.
 
 ## 2. How a Term refers to a Term elsewhere
@@ -125,6 +126,7 @@ Writing it twice keeps each part readable alone.
 
 The name in brackets is resolved against the map, as now.
 The map now knows two sorts of context: one it holds, and one held elsewhere.
+The Term is declared under `## From other contexts`, under the name of the Neighbouring Context, as an Outside Term of any other context is.
 A bold Mention in a Definition works the same way.
 
 A Glossary never names a Repository. Only the map does.
@@ -134,7 +136,7 @@ So moving a context to another Repository changes one line in each neighbour's m
 
 **Options**
 
-- **Check nothing across the boundary.** A relation into a Neighbouring Context is taken as written.
+- **Check nothing across the boundary.** A term relationship into a Neighbouring Context is taken as written.
 - **Fetch the neighbour when linting.** Always complete, but lint then needs a network and credentials, and gives different answers on different days for the same Commit.
 - **Keep a copy.** A committed file lists the neighbour's Term names and their Status as of some Commit, and a command refreshes it. Lint is complete and repeatable, at the price of a file that goes stale and a second place the words are written down.
 - **Check when the neighbour is to hand.** The neighbour's checkout is named on the command line. Without it, lint checks what it can and says what it did not.
@@ -146,8 +148,8 @@ On its own, a Model Part is checked as follows.
 | What | On its own | Assembled |
 | --- | --- | --- |
 | A name in brackets that the map lists nowhere | Error, as now | Error |
-| A relation to a Term of a Neighbouring Context | Not checked. One Note for each Neighbouring Context says how many relations and Mentions point into it. | `dangling-relation`, `uses-deprecated` as now |
-| A bold word that is not a Term here | `undefined-mention`, unless a Neighbouring Context is related to this one, in which case it is counted in the Note | `undefined-mention` as now |
+| An Outside Term declared from a Neighbouring Context, and each term relationship and Mention that uses it | Not checked. One Note for each Neighbouring Context says how many term relationships and Mentions point into it. | `dangling-outside-term`, `uses-deprecated` as now |
+| A bold word that is neither a Term here nor a declared Outside Term | `undefined-mention`, as now | `undefined-mention` or `undeclared-outside-term`, as now |
 | `unrelated-mention` | Applied, from this part's own map | Applied |
 | `orphan-term` | A Term is not an orphan here if this part mentions it. A Term only a neighbour uses is reported. | Applied to the whole |
 | Two maps that disagree | Cannot be seen | Warning |
@@ -158,6 +160,7 @@ A build pipeline that wants the whole model checked checks out the neighbours an
 The Note matters. Without it a clean lint on one part would look like a clean model.
 
 A kept copy can be added later without changing anything above. It should wait until a team asks for it, because it is a second copy of words that the format says are kept in one place.
+The Outside Terms a Glossary declares already give the names it takes from a neighbour, and what it says of each. They do not give the neighbour's Definitions or the Status of its Terms.
 
 ## 3. History
 
@@ -175,7 +178,7 @@ There is no order between the Commits of two Repositories except their times, an
 - **History is of a Model Part.** `clarity history` in a Repository tells that Repository's part, exactly as now. A Revision is the part at one Commit. Nothing about the History Store changes.
 - **A Revision Comparison is within one Repository.** Its two sides are Commits of the same Repository, or a Commit and the Working Copy. Reviewing a branch stays what it is.
 - **A Lineage stays within one Repository at first.** A Term moved to a context in another Repository is a Term Removed in one History and a Term Added in the other. The `_Renamed from_` line already takes a context in brackets, so `- _Renamed from_: Sailing (Voyage Scheduling)` can name a Neighbouring Context. That is enough for a later, merged reading to join the two Lineages.
-- **A relation into a Neighbouring Context** is the same relation for as long as it names the same Term and context. A rename made by the neighbour does not show in this part's History until this part's own line is changed to match.
+- **A term relationship into a Neighbouring Context** is the same one for as long as it names the same Term and context. A rename made by the neighbour does not show in this part's History until this part's own line is changed to match.
 
 A merged reading can come later: `clarity history --with ../voyages` puts the Revisions of several parts in one list by time, each marked with its Repository.
 It would be a View, worked out when asked and never stored, and it would say that the order between Repositories is by time and is not exact.
@@ -195,7 +198,7 @@ So a Context Scope is always in the Repository where its Glossary is, and never 
 - **A Neighbouring Context has no Context Scope here.** Its words are not enforced on this Repository's code.
 - **Code outside every Context Scope is not checked**, as now.
 
-The alternative is to hold code here to a neighbour's words wherever it speaks them, such as in an anticorruption layer.
+The alternative is to hold code here to a neighbour's words wherever it speaks them, such as where it translates them into its own.
 That needs the neighbour to hand, and a way to say which code speaks which language beyond "the directory the Glossary is in".
 It is a second kind of Context Scope and should be its own decision.
 
@@ -204,8 +207,8 @@ That is a matter for the Rules, not for a Check, and is found when the parts are
 
 ## What stays the same
 
-- A model in one Repository. It has no `## Held elsewhere` section and reads as version 1.
-- The Glossary. No new key and no new syntax.
+- A model in one Repository. It has no `## Held elsewhere` section and reads as version 2.
+- The Glossary. No new key and no new syntax. A Neighbouring Context is a heading under `## From other contexts` like any other.
 - The Clarity Domain Model. An assembled model is an ordinary one. A Model Part read on its own is an ordinary one too, with a context that has no Terms for each Neighbouring Context and a mark on it that says so.
 - The Translator contract. `read(files)` already takes any set of files, so assembling is reading the files of several directories.
 - History, the History Store and Revision Comparison, within a Repository.
@@ -223,7 +226,7 @@ None is changed by this proposal. If it is accepted, these accepted definitions 
 ## The smallest first step
 
 1. Read `## Held elsewhere` in the map. A context named there can be an end of a relationship and can be named in brackets after a target.
-2. Do not report relations and Mentions that point into a Neighbouring Context. Report one Note for each Neighbouring Context with the count.
+2. Do not report Outside Terms declared from a Neighbouring Context, or the term relationships and Mentions that use them. Report one Note for each Neighbouring Context with the count.
 3. Draw a Neighbouring Context in the context map diagram, marked as held elsewhere.
 
 That is a change to the Translator's Parser, to `normalise` and to two Rules.
@@ -232,7 +235,7 @@ It lets a split model lint in each Repository, which is what blocks adoption.
 
 ## Open questions for the owner
 
-1. **Is a relationship written on both sides?** This proposal says yes, with a Warning when they disagree. Writing it once, downstream, is the alternative.
+1. **Is a relationship written on both sides?** This proposal says yes, with a Warning when they disagree. Writing it once, at the end that needs the other, is the alternative.
 2. **What names a Repository?** A URL is proposed. A short name that each machine maps to a checkout would also work, and would not tie the files to a host.
 3. **Is "Neighbouring Context" the right word?** It was chosen over "Remote Context" and "Foreign Context", which say something about distance or ownership that is not meant.
 4. **Should a kept copy of a neighbour's Term names exist at all?** It makes a lone lint complete. It also writes the words down twice.

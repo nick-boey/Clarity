@@ -1,6 +1,6 @@
 ---
 name: clarity-synchronise
-description: Synchronise code with a Clarity domain model. Use it after the model has changed (a term renamed, deprecated or added, a relation changed), or when asked to bring a context's code into line with its glossary. It changes the code, refactorings included, and never the model.
+description: Synchronise code with a Clarity domain model. Use it after the model has changed (a term renamed, deprecated or added, a relationship changed), or when asked to bring a context's code into line with its glossary. It changes the code, refactorings included, and never the model.
 ---
 
 # Synchronise
@@ -9,7 +9,7 @@ Synchronise is the Skill of bringing the code into line with the Domain Model. Y
 
 **Synchronise changes the code and never the model.** If the code shows that the model is wrong, you stop on that point and report it. That is a Domain Owner's question.
 
-`clarity check` runs the Checks a model asks for. The first of them finds Avoided Words and Deprecated terms in the names the code uses. It is a start and not the whole job: it runs only where the map's front matter turns it on, and it does not read comments, text shown to people or documents, former names, or relations. Use it where it is on, and search the code yourself for the rest.
+`clarity check` runs the Checks a model asks for. The first of them finds Avoided Words and Deprecated terms in the names the code uses. It is a start and not the whole job: it runs only where the map's front matter turns it on, and it does not read comments, text shown to people or documents, former names, or relationships. Use it where it is on, and search the code yourself for the rest.
 
 <!-- clarity:ground-rules:begin -->
 ## Ground rules
@@ -23,10 +23,11 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | To learn | Run |
 | --- | --- |
 | The Bounded Contexts, and the Context Map | `clarity contexts`, `clarity map` |
-| The terms of a context, as they are written | `clarity terms <context>` |
+| The terms of a context, as they are written, and its Outside Terms with their definitions | `clarity terms <context>` |
 | The terms of a context, from the most primitive to the most advanced | `clarity terms <context> --order dependency` |
 | Everything about one term | `clarity term <name>` |
-| Every relation of a context as a sentence | `clarity sentences <context>` |
+| Every relationship of a context's terms as a sentence | `clarity sentences <context>` |
+| What crosses between two contexts, each way | `clarity crossing <context> <other>` |
 | The verbs in use | `clarity verbs` |
 | What is waiting for a person | `clarity review` |
 | The findings about the model | `clarity lint` |
@@ -40,7 +41,7 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 
 Before you change anything, run `clarity lint` and keep what it prints. That is the baseline. An Error or a Warning that is there at the end and was not in the baseline is one you caused.
 
-You have not finished while the model has an Error or a Warning that you caused. Fix what causes it. Never make a finding go away by writing something that is not true, such as a relation made up so that a term is no longer an orphan.
+You have not finished while the model has an Error or a Warning that you caused. Fix what causes it. Never make a finding go away by writing something that is not true, such as a relationship made up so that a term is no longer an orphan.
 
 Leave the findings that were there before you, unless the Skill says otherwise. Name them in your report.
 
@@ -88,12 +89,20 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 - _Kind_: value
 - _Is a_: **Planned Movement**
 - _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
+
+## From other contexts
+
+### Voyage Scheduling
+
+- **Voyage**: Here, only one that is still to sail.
 ```
 
 - A term is one paragraph, `**Name**: definition`, under a `### Group` heading inside `## Language`. Other terms are named in **bold** in the definition.
 - Everything else is a list directly under the term, with no blank line between, one fact to an item.
 - The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
-- Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
+- Any other key is a verb, and the item is a relationship between two terms: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
+- `## From other contexts`, at the end of a glossary, declares its Outside Terms: every term of another context that a relationship of the glossary points at or a definition mentions. Each is `- **Name**` under a `### ` heading that names the context it comes from. A note may follow the name after a colon, to say what the term means here; the definition stays in the context that owns the term. A name that is neither a term of the context nor declared there points at nothing, and lint reports it as an `undeclared-outside-term`.
+- After you state a relationship or write a mention that crosses a boundary, declare the term, or run `clarity declare`, which writes every missing line, takes out those no longer used and keeps each note. Write a note only in a Domain Owner's words.
 - Any other `##` section of a glossary is prose for people and is not read.
 
 ### Write in Narrative Order
@@ -104,13 +113,13 @@ The groups of a glossary, and the terms of each group, are written in Narrative 
 - **Then what it is made of.** After a term come the terms that say what it holds or is built from, each near the term it belongs to.
 - **Then what is done with it.** The actions on a term, the events that happen to it and the states it can be in come after the term and its parts.
 - **Give each group one subject.** A group reads as one stretch of the story. The groups run from the heart of the context outwards, so a later group leans on the earlier ones.
-- **Never strand a term.** A term is written after a term it is tied to, by a mention or a relation in either direction, or straight before the term that uses it. A term written before everything it is tied to gives the reader nothing to attach it to, and lint reports it as a `narrative-break`. The same holds for a group.
+- **Never strand a term.** A term is written after a term it is tied to, by a mention or a relationship in either direction, or straight before the term that uses it. A term written before everything it is tied to gives the reader nothing to attach it to, and lint reports it as a `narrative-break`. The same holds for a group.
 
 Narrative Order is not Dependency Order. The term a context is about often leans on terms written after it, and that is as it should be. Dependency Order is worked out from the model, and `clarity terms <context> --order dependency` prints it. Do not rearrange a glossary to match it.
 
 Put a new term at its place in the Narrative Order. Move terms that are already there only to clear a `narrative-break`, or when a Domain Owner asks. Moving a term changes nothing about what it means.
 
-That is the format in brief. `clarity format` prints it in full, with the Context Map, its patterns and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
+That is the format in brief. `clarity format` prints it in full, with the Context Map, external systems that have terms, and every finding the format can give. Read it before you write a `GLOSSARY-MAP.md`, or a kind of line you have not written before.
 
 After each edit run `clarity lint`. It gives the file and line of anything it could not read.
 <!-- clarity:ground-rules:end -->
@@ -155,7 +164,7 @@ Judge each match by its meaning, not its spelling:
 - A name that comes from outside (a library, a file format, a protocol, another team's interface) is not yours to change. Leave it and say so.
 - If you cannot tell, do not guess. List the match as a question.
 
-Then check the relations. Write a second table from `clarity sentences <context>`, one row to a sentence: the sentence, where the code holds the same two things, and whether the code agrees. Look at each quantity ("exactly one" in the model, a list in the code), each direction, and each "is a kind of". A sentence with nothing written against it has not been checked. Note also any relation the code has and the model does not.
+Then check the relationships. Write a second table from `clarity sentences <context>`, one row to a sentence: the sentence, where the code holds the same two things, and whether the code agrees. Look at each quantity ("exactly one" in the model, a list in the code), each direction, and each "is a kind of". A sentence with nothing written against it has not been checked. Note also any relationship the code has and the model does not.
 
 Last, look for domain words the code uses that the model has no term for and no Avoided Word for. List them. Do not add them to the model: that is `clarity-maintain`.
 
@@ -166,7 +175,7 @@ Write every finding down before you change anything: where it is (file and line)
 Sort the findings into steps small enough for a person to review one at a time:
 
 1. One term to a step: every use of one old word, across the scope, in one change.
-2. Names first, structure after. A rename that changes no behaviour comes before a refactoring that makes a relation true.
+2. Names first, structure after. A rename that changes no behaviour comes before a refactoring that makes a relationship true.
 3. Each step leaves the build and the tests passing.
 
 Mark any step that changes what others depend on: a public interface, a stored field or column, a message or file format, a URL, a configuration key. Renaming these can break things outside the scope. Do not make such a change silently. If a person is there, show them the plan and ask about the marked steps. If not, do the unmarked steps and report the marked ones as owed.

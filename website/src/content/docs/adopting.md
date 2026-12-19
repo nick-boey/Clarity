@@ -27,26 +27,26 @@ clarity lint --json > /tmp/clarity-before.json
 
 Without a map, Clarity reports `map-missing` and tries each `GLOSSARY.md` as a separate context. If the glossary lives in a wiki or another file, copy a small section into the [glossary format](/Clarity/format/) first. Check the term count. A long list under the wrong heading can give you zero terms.
 
-If a context has no relations yet, Clarity groups its [orphan terms](/Clarity/findings/#orphan-term) into one warning. Once you add a relation, it reports each remaining orphan separately. Fix errors that prevent reading a file first. To see just those errors with `jq`, run `clarity lint --json | jq '.[] | select(.severity == "error")'`. This filters the display. Keep the unfiltered check in CI.
+If a context has no relationships between its terms yet, Clarity groups its [orphan terms](/Clarity/findings/#orphan-term) into one warning. Once you add one, it reports each remaining orphan separately. Fix errors that prevent reading a file first. To see just those errors with `jq`, run `clarity lint --json | jq '.[] | select(.severity == "error")'`. This filters the display. Keep the unfiltered check in CI.
 
 ## Decide where words change meaning
 
 Ask two people who use the same word to give an example. A Customer in Booking requests a shipment. A Customer in Billing pays an invoice. If the payer can be someone else, keep both definitions.
 
-List the contexts in `GLOSSARY-MAP.md` and describe what crosses each boundary. Keep fixtures and archived copies under [Left out](/Clarity/spec/glossary-format/#the-map). Use a separate branch for each group of definitions if different owners review them.
+List the contexts in `GLOSSARY-MAP.md`. For each pair that share words, say which context needs which and [what crosses the boundary](/Clarity/boundaries/). Keep fixtures and archived copies under [Left out](/Clarity/spec/glossary-format/#the-map). Use a separate branch for each group of definitions if different owners review them.
 
 ## Migrate one context
 
-Follow [Migrate](/Clarity/skills/#migrate). Start with proposed terms, add links where you can explain them, and read `clarity sentences` with the owner. Run `clarity review` before committing. Leave an unresolved decision proposed.
+Follow [Migrate](/Clarity/skills/#migrate). Start with proposed terms, add relationships where you can explain them, and read `clarity sentences` with the owner. Run `clarity review` before committing. Leave an unresolved decision proposed.
 
-For example, the [archived shipping glossary](https://github.com/nick-boey/Clarity/tree/main/archive/prototypes/02-glossary-md/model) puts the verb inside the value of some relations.
+For example, the [archived shipping glossary](https://github.com/nick-boey/Clarity/tree/main/archive/prototypes/02-glossary-md/model) puts the verb inside the value of some relationships.
 
 ```diff
 -- _Refers to_: is sailed on exactly one **Voyage** (Voyage Scheduling)
 +- _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
 ```
 
-Moving those verbs into the keys, making each `_Avoid_` line a list item and declaring format version 1 took a test copy from 42 errors to zero. The count stayed at 86 terms. The number of readable relations rose from 67 to 109. Five warnings remained for review, including whether Billing should refer to a handling event.
+Moving those verbs into the keys, making each `_Avoid_` line a list item and declaring the format version took a test copy from 42 errors to zero. The count stayed at 86 terms. The number of readable relationships rose from 67 to 109. Five warnings remained for review, including whether Billing should refer to a handling event.
 
 ## Give agents standing instructions
 

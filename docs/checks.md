@@ -12,7 +12,7 @@ In the Glossary Format a model asks in the front matter of its map, by name:
 
 ```markdown
 ---
-glossary-format: 1
+glossary-format: 2
 checks: avoided-words
 ---
 ```

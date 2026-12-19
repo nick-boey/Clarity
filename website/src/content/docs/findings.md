@@ -85,7 +85,7 @@ An entry such as `**Leg**:` has no explanation. Add a definition after the colon
 
 ### invalid-value
 
-A value falls outside the allowed set. For example, change `- _Status_: draft` to `- _Status_: proposed`. Check [the allowed keys and patterns](/Clarity/spec/glossary-format/) for other values.
+A value falls outside the allowed set. For example, change `- _Status_: draft` to `- _Status_: proposed`. Check [the allowed keys and values](/Clarity/spec/glossary-format/) for other values.
 
 ### annotation-layout
 
@@ -147,7 +147,7 @@ Only one other context defines the target, but the line omits its name. In Routi
 
 ### redundant-qualifier
 
-A relation in Routing says `**Leg** (Routing)` although Leg is local. Remove the parentheses and context name.
+A relationship in Routing says `**Leg** (Routing)` although Leg is local. Remove the parentheses and context name.
 
 ### unrelated-mention
 

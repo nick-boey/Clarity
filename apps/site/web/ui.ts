@@ -58,26 +58,40 @@ export const RULES: Record<string, string> = {
   "duplicate-term": "A context defines the same term twice. Keep one definition.",
   "unknown-context": "A term or a context relationship names a context that does not exist.",
   "dangling-relation":
-    "A relation points at something that is not a term: the target was renamed, removed or never defined.",
-  "ambiguous-target": "A relation names a term that several contexts define, without saying which one it means.",
+    "A relationship points at something that is not a term: the target was renamed, removed or never defined.",
+  "ambiguous-target": "A relationship names a term that several contexts define, without saying which one it means.",
   "missing-definition": "A term has no definition, so nobody can check what it means.",
-  "invalid-value": "A kind, status, relation type, cardinality or pattern is not one of the allowed values.",
+  "invalid-value": "A kind, a status, the type of a relationship or a cardinality is not one of the allowed values.",
   "deprecated-without-replacement": "A term is deprecated but does not say which term to use instead.",
-  "uses-deprecated": "A current term still leans on a deprecated one, in a relation or in its definition.",
+  "uses-deprecated": "A current term still leans on a deprecated one, in a relationship or in its definition.",
   "undefined-mention": "A definition writes a word in bold, as a term, that is not defined anywhere in the model.",
   "unrelated-mention":
-    "A term refers to a term of another context, but the Context Map shows no relationship between the two contexts.",
+    "A term relates to or mentions a term of another context, but the Context Map shows no relationship between the two contexts.",
+  "undeclared-outside-term":
+    "A term relates to or mentions a term of another context that its own context does not declare among its Outside Terms. A mention of it points at nothing until it is declared.",
+  "unused-outside-term":
+    "A context declares an Outside Term that none of its terms relates to or mentions. Take the line out.",
+  "dangling-outside-term":
+    "A context declares an Outside Term that the context it is said to come from does not have: it was renamed, removed or never defined there.",
+  "ambiguous-outside-term":
+    "A context declares the same name from two contexts, so a definition that mentions it cannot say which is meant.",
+  "duplicate-outside-term": "A context declares the same Outside Term twice. Keep one line.",
+  "redundant-outside-term":
+    "A context declares one of its own terms as an Outside Term. An Outside Term comes from another context.",
+  "unused-external-term":
+    "An external system has a term that no term of a context relates to or mentions. An external system holds only the words the model takes from it.",
   "avoid-collides": "A word listed as one to avoid is itself a term in the same context.",
   "narrative-break":
     "A term, or a group, is written before everything in its context that it is tied to, and what comes straight after does not use it. A reader going from top to bottom has nothing to attach it to.",
   "orphan-term":
-    "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relation yet is listed once, for all such terms.",
-  "relation-points-downstream":
-    "A term of an upstream context states a relation to a term of a downstream one. State it from the other term, or change the pattern.",
-  "patterns-disagree": "A relationship in the Context Map has patterns that do not fit together.",
-  "pattern-not-allowed":
-    "A relationship has shared kernel or partnership, which tie two contexts closely, and the model does not say it is allowed.",
-  "is-a-cycle": "“Is a kind of” relations form a loop.",
+    "A term takes part in no relationship and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relationship yet is listed once, for all such terms.",
+  "relationship-points-downstream":
+    "A term states a relationship to a term of a context that needs its own, and that its own is not said to need. State it from the other term, or say in the Context Map that each context needs the other.",
+  "old-format-version":
+    "The model is written in an older version of its format, which is still read. Run clarity upgrade to rewrite it.",
+  "pattern-written":
+    "A relationship in the Context Map has a pattern, which this version of the format does not read. Take it out.",
+  "is-a-cycle": "“Is a kind of” relationships form a loop.",
   "shared-name":
     "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",
   "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
