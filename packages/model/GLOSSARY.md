@@ -49,14 +49,19 @@ What a domain model is made of, and the one form of it that everything else in C
 **Former Name**: A name that a **Term** used to go by, written on the Term so that it can be followed across the change of name. A Former Name is no longer a Term. It differs from an **Avoided Word**, which was never the Term's name, and from a **Replacement**, where the old Term stays in the model.
 - _Avoid_: Alias, Old name, Previous name
 
-**Group**: A heading under which related **Term**s of one **Bounded Context** are listed, in the order they should be read.
+**Group**: A heading under which related **Term**s of one **Bounded Context** are listed, in the order they should be read. It may open with a description that says what its Terms are about.
 - _Avoid_: Section, Category
 
 **Kind**: What sort of word a **Term** is, such as a thing, an event, an action or a state. It is optional, and a Term without one is simply a concept.
 - _Avoid_: Stereotype, Classification
 
-**Status**: Where a **Term** stands: **Proposed**, **Accepted** or **Deprecated**. It records what the people who own the domain have agreed, and says nothing about whether any code follows it. It is the only such record kept on the Term itself; who changed it, and when, is read from the **History**.
+**Status**: Where a **Term** stands: **Unreviewed**, **Proposed**, **Accepted** or **Deprecated**. It records what the people who own the domain have agreed, and says nothing about whether any code follows it. It is the only such record kept on the Term itself; who changed it, and when, is read from the **History**.
 - _Avoid_: Lifecycle, Stage, Approval
+
+**Unreviewed**: Brought in from a **Legacy Glossary** by **Migrate**, as it was written there, and not yet considered by a **Domain Owner**. **Review** takes every Term out of this state.
+- _Avoid_: Pending, Unconfirmed
+- _Kind_: state
+- _State of_: **Term**
 
 **Proposed**: Put forward, and not yet confirmed by a **Domain Owner**.
 - _Avoid_: Draft, Candidate
@@ -183,3 +188,6 @@ What was considered and deliberately left out. Each can be taken up later.
 ### Stewardship
 
 - **Domain Owner**
+- **Legacy Glossary**
+- **Migrate**
+- **Review**

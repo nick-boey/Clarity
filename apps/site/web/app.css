@@ -501,6 +501,7 @@ section section {
   cursor: default;
 }
 .badge.status.proposed,
+.badge.status.unreviewed,
 .badge.uncommitted {
   color: var(--warning);
   background: var(--warning-soft);
@@ -1229,6 +1230,12 @@ table.contexts {
 }
 .group-title .tally {
   letter-spacing: 0;
+}
+.group-description {
+  margin: -4px 0 14px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  line-height: 1.5;
 }
 
 .entries {

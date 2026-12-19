@@ -10,7 +10,7 @@ import { memoryStore, openHistory } from "@clarity/history";
 import { renameCommand } from "../src/rename.ts";
 
 const MAP = `---
-glossary-format: 2
+glossary-format: 3
 ---
 
 # Shipping

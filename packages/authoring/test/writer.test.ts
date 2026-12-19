@@ -18,7 +18,7 @@ import {
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 const MAP = `---
-glossary-format: 2
+glossary-format: 3
 ---
 
 # Shipping
@@ -343,7 +343,7 @@ test("upgrade rewrites a model of format version 1 as the newest, and it then re
   // The map: the version, no patterns, each relationship from the end that needs to the end that is needed.
   assert.equal(
     written.files["GLOSSARY-MAP.md"],
-    `---\nglossary-format: 2\nchecks: avoided-words\n---\n\n${V1_MAP.slice(0, V1_MAP.indexOf("- **Routing"))}- **Voyages -> Routing**: Each Leg.
+    `---\nglossary-format: 3\nchecks: avoided-words\n---\n\n${V1_MAP.slice(0, V1_MAP.indexOf("- **Routing"))}- **Voyages -> Routing**: Each Leg.
 - **Billing -> Routing**: Each Leg.
 - **Places <-> every other context**: Port.
 `,
@@ -390,12 +390,50 @@ test("upgrade rewrites a model of format version 1 as the newest, and it then re
 
   // A model already written in the newest version is left alone.
   const again = await upgrade(inMemory(files));
-  assert.match(again.refused ?? "", /already written in format version 2/);
+  assert.match(again.refused ?? "", /already written in format version 3/);
   assert.deepEqual(again.files, {});
 
   // A map with no front matter is given one.
   const bare = await upgrade(inMemory({ ...V1_FILES, "GLOSSARY-MAP.md": V1_MAP }));
-  assert.ok(bare.files["GLOSSARY-MAP.md"].startsWith("---\nglossary-format: 2\n---\n\n# Shipping\n"));
+  assert.ok(bare.files["GLOSSARY-MAP.md"].startsWith("---\nglossary-format: 3\n---\n\n# Shipping\n"));
+});
+
+test("upgrade rewrites format version 2 as well, and keeps To review, Unreviewed terms and what a group says of itself", async () => {
+  const underReview = "\n## To review\n\n- [Billing](billing/GLOSSARY.md) `billing` (generic)\n";
+  const v2: Record<string, string> = {
+    ...V1_FILES,
+    "GLOSSARY-MAP.md": V1_FILES["GLOSSARY-MAP.md"]
+      .replace("glossary-format: 1", "glossary-format: 2")
+      .replace("- [Billing](billing/GLOSSARY.md) `billing` (generic)\n", "")
+      .replace("\n## Relationships\n", `${underReview}\n## Relationships\n`),
+    "billing/GLOSSARY.md": `${V1_FILES["billing/GLOSSARY.md"]}- _Status_: unreviewed\n`,
+    "places/GLOSSARY.md": V1_FILES["places/GLOSSARY.md"].replace("### Places\n", "### Places\n\nWhere ships call.\n"),
+  };
+  const before = await checked(v2);
+  assert.deepEqual(
+    before.diagnostics.filter((d) => d.severity === "error"),
+    [],
+  );
+  assert.match(
+    before.diagnostics.find((d) => d.code === "old-format-version")?.message ?? "",
+    /written in format version 2/,
+  );
+  const written = await upgrade(inMemory(v2));
+  assert.equal(written.refused, undefined);
+  const map = written.files["GLOSSARY-MAP.md"];
+  assert.ok(map.startsWith("---\nglossary-format: 3\n"));
+  assert.ok(map.includes(underReview));
+  assert.ok(map.includes("- **Voyages -> Routing**: Each Leg."));
+  const after = await checked({ ...v2, ...written.files });
+  assert.deepEqual(
+    after.diagnostics.filter((d) => d.severity === "error" || d.code === "old-format-version"),
+    [],
+  );
+  assert.equal(after.model.contexts.find((c) => c.id === "billing")?.underReview, true);
+  assert.equal(after.model.terms.find((t) => t.id === "billing/route-fee")?.status, "unreviewed");
+  assert.deepEqual(after.model.contexts.find((c) => c.id === "places")?.groupDescriptions, {
+    Places: "Where ships call.",
+  });
 });
 
 test("declaring Outside Terms adds those a context uses, takes out those it does not, and keeps what it says of each", async () => {

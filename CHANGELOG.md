@@ -9,12 +9,20 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 ## Unreleased
 
-Glossary Format: 2, 1
+Glossary Format: 3, 2, 1
 
-Version 2 of the Glossary Format. Run `clarity upgrade` to rewrite a model as version 2. Version 1 is still read, so the History reaches back past the change, and is reported as an `old-format-version` Warning.
+Versions 2 and 3 of the Glossary Format. Version 3 changes how a Context Relationship is written, so run `clarity upgrade` to rewrite a version 1 or version 2 model as version 3. Versions 1 and 2 are still read, so the History reaches back past the change, and each is reported as an `old-format-version` Warning. `clarity init` writes version 3.
 
+- Version 2 of the Glossary Format adds the map's `## To review` section and the status `unreviewed`. A map that states `glossary-format: 1` and uses either is told to state 2 or later. Models in version 1 are read as before.
+- A group may open with a description, from version 2: a paragraph under its `###` heading, before its first term. The local site shows it under the group's heading, with the terms it names in bold linked.
+- In a version 1 or version 2 map, a word in place of a pattern that names none, such as `(translation)`, is reported as an `unrecognised-pattern` Warning.
+- The Migrate Skill reviews the diff of every file it changed before it finishes, and accounts for every removed line. It may script the mechanical part, or hand each glossary to a subagent.
+- A term may be `_Status_: unreviewed`: brought in by Migrate and not yet considered by a Domain Owner. A Review takes each out of that state. An Unreviewed term in a context that is not under review is an `unreviewed-term` Warning.
+- The map has a `## To review` section, written like `## Contexts`, for the contexts still under Review after a migration. They are read like any other. Their Design Warnings (`orphan-term`, `narrative-break`, `unrelated-mention` and the rest about how the model is designed rather than how its files are written) are held back, and `clarity lint` gives one `under-review` Note for each context instead. When a context has no Unreviewed term and no Design Warning left, a `review-finished` Note says its line can move to `## Contexts`.
+- `clarity review [context]` lists Unreviewed terms, counted by context or listed for the one named, and the Design Warnings held back for each context under review.
+- The Migrate Skill brings every Legacy Glossary in at once and decides nothing about what the words mean: it keeps the owners' words, groups, order and split into contexts, marks every term `unreviewed` and lists every context under `## To review`. Applying the Admission Rule, relating terms and choosing the Narrative Order move to the Review Skill, which now moves a finished context out of `## To review`.
 - A Context Relationship has no pattern. It is written from the context that needs to the context that is needed, with a note: `- **Routing -> Voyages**: Voyages and their schedules.` `<->` joins two contexts that each need the other. `→` and `↔` are read too.
-- `shared-kernel`, `partnership` and `unknown` in a version 1 map become `<->`, and `separate-ways` becomes no relationship. `allow-patterns` is gone. The findings `unknown-pattern`, `patterns-disagree`, `pattern-not-allowed` and `contradictory-relationship` are gone, and `pattern-written` reports a pattern in a version 2 map.
+- `shared-kernel`, `partnership` and `unknown` in a version 1 or version 2 map become `<->`, and `separate-ways` becomes no relationship. `allow-patterns` is gone. The findings `unknown-pattern`, `patterns-disagree`, `pattern-not-allowed` and `contradictory-relationship` are gone, and `pattern-written` reports a pattern in a version 3 map.
 - A glossary declares the terms it uses from other contexts under `## From other contexts`, by name, under the context each comes from, with an optional note. A name is looked for among a context's own terms and the terms it declares, and nowhere else. `clarity declare` writes the list from what the glossaries use.
 - `clarity lint` reports `dangling-outside-term` and `ambiguous-outside-term` as Errors, and `undeclared-outside-term`, `unused-outside-term`, `duplicate-outside-term` and `redundant-outside-term` as Warnings.
 - An external system may have terms: list it in the map as a link to a glossary. Contexts declare and use its terms as they do another context's. `unused-external-term` reports a term of an external system that nothing uses.

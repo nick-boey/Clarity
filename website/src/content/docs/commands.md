@@ -188,7 +188,7 @@ Declared the Outside Terms each context uses: 1 file.
 
 ## upgrade
 
-`clarity upgrade` rewrites a model written in format version 1 as version 2. The map states the new version and writes each relationship from the context that needs to the one that is needed, with no pattern. Each glossary declares the Outside Terms it uses. Use `--dry-run` first, and read the result before you commit it.
+`clarity upgrade` rewrites a model written in format version 1 or 2 as version 3. The map states the new version and writes each relationship from the context that needs to the one that is needed, with no pattern. Each glossary declares the Outside Terms it uses. Use `--dry-run` first, and read the result before you commit it.
 
 ```text
 Upgraded the model to the newest format version: 8 files.

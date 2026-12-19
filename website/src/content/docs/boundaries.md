@@ -123,8 +123,8 @@ An external system is something outside the model that the domain deals with: an
 
 Write only the words the model takes from it, each as the external system defines it. A context then declares and uses them as it does another context's terms. [`unused-external-term`](/Clarity/findings/#unused-external-term) reports a term of an external system that nothing uses.
 
-## Upgrade from version 1
+## Upgrade from version 1 or 2
 
-Version 1 of the format wrote the needed context first and a pattern in brackets: `- **Voyage Scheduling → Routing** (customer-supplier): Voyages.` It had no `## From other contexts` section.
+Versions 1 and 2 of the format wrote the needed context first and a pattern in brackets: `- **Voyage Scheduling → Routing** (customer-supplier): Voyages.` They had no `## From other contexts` section.
 
 Run `clarity upgrade --dry-run` to see what would change, then `clarity upgrade`. It turns each relationship round, drops the patterns and declares each glossary's Outside Terms. `shared-kernel`, `partnership` and `unknown` become `<->`. `separate-ways` becomes no relationship. Read the result before you commit it.

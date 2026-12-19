@@ -30,6 +30,8 @@ One paragraph that says what this context is about.
 
 ### Routes
 
+How a **Cargo** is to get where it is going.
+
 **Itinerary**: The way a **Cargo** is to travel, as an ordered list of **Leg**s.
 - _Avoid_: Route plan, Path
 - _Kind_: value
@@ -48,6 +50,7 @@ One paragraph that says what this context is about.
 
 - The `#` heading is the name of the context, and the paragraph under it is its summary.
 - Terms live under `## Language`, in `### Group` sections.
+- A group may open with a description: a paragraph under its heading, before its first term, that says what its terms are about. Other terms may be named in **bold** in it. It is read from version 2; in version 1 it is reported as text that belongs to no term.
 - The groups, and the terms of each, are written in Narrative Order: what the context is about first, then what that is made of, then what is done with it. A term is written after a term it is tied to, or straight before the term that uses it.
 - A term is one paragraph: `**Name**: definition`. Other terms are named in **bold** in the definition, in the singular or the plural.
 - Everything else said about a term is a list directly under it, with no blank line between, one fact to an item: `- _Key_: value`.
@@ -100,7 +103,7 @@ Seven keys are reserved.
 | Key | Value | Meaning |
 | --- | --- | --- |
 | `_Avoid_` | Words, separated by commas | Words that must not be used in place of this term. |
-| `_Status_` | `proposed`, `accepted` or `deprecated` | Where the term stands. A term with no status is accepted. |
+| `_Status_` | `unreviewed`, `proposed`, `accepted` or `deprecated` | Where the term stands. A term with no status is accepted. A term brought in by Migrate is `unreviewed` until Review takes it out of that state. |
 | `_Replaced by_` | `**Term**` | For a deprecated term, the term to use instead. The deprecated term stays in the model. |
 | `_Renamed from_` | Old names, separated by commas | Names this term used to go by. An old name is plain words, with the context it was in after it in brackets if that was another one: `Stretch` or `Sailing (Voyage Scheduling)`. It is what lets a term's history be followed across a rename. |
 | `_Kind_` | `entity`, `value`, `event`, `action`, `state`, `role`, `policy` or `concept` | What sort of word the term is. Optional; a term with no kind is a concept. |
@@ -135,7 +138,7 @@ Every term relationship reads back as a sentence (`clarity sentences`): "An Itin
 
 ```markdown
 ---
-glossary-format: 2
+glossary-format: 3
 ---
 
 # Shipping
@@ -146,6 +149,10 @@ One paragraph that says what the domain is.
 
 - [Routing](routing/GLOSSARY.md) `routing` (core)
 - [Voyage Scheduling](voyages/GLOSSARY.md) `voyages` (supporting)
+
+## To review
+
+- [Booking](booking/GLOSSARY.md) `booking` (core)
 
 ## External systems
 
@@ -162,10 +169,12 @@ One paragraph that says what the domain is.
 - `fixtures/` — Glossaries used as test data.
 ```
 
-- `glossary-format` says which edition of this format the model's files are written in. It is written in the front matter: the lines between two lines of `---` at the very top of the map, above its title. It is stated there once, for the whole model, and never in a glossary. This document describes version 2. `clarity --version` prints the versions the installed Clarity reads; the version of the Clarity package is counted apart from it. Where it is missing, the files are read as the newest version that reads them without an error.
+- `glossary-format` says which edition of this format the model's files are written in. It is written in the front matter: the lines between two lines of `---` at the very top of the map, above its title. It is stated there once, for the whole model, and never in a glossary. This document describes version 3. Version 2 added the map's `## To review` section, the status `unreviewed` and a group's description; a map that states version 1 and uses any of them is told to state a later one. Version 3 turned the relationships of the map round, took their patterns away, and added `## From other contexts` and external systems that have terms: see [Versions 1 and 2](#versions-1-and-2). `clarity --version` prints the versions the installed Clarity reads; the version of the Clarity package is counted apart from it. Where it is missing, the files are read as the newest version that reads them without an error.
 - Only plain `key: value` lines of the front matter are read. Any line there that Clarity gives no meaning is left for other tools. A glossary may have front matter too; it is skipped.
 - `checks` in the front matter names the [Checks](checks.md) to run against the code, separated by commas: `checks: avoided-words`. A key that begins with the name of a Check and a hyphen is an option of that Check: `avoided-words-skip: Path`. Without `checks`, no Check is run.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
+- A context under `## To review` is written as one under `## Contexts`, and is a context of the model like any other: its glossary is read, its terms are in the model, and relationships may name it. It is a context still under Review, as Migrate leaves every context it brings in. Its Design Warnings, the Warnings about how the model is designed rather than how its files are written, are held back: `clarity lint` shows one `under-review` Note for it instead, and `clarity review <context>` lists them. Its Errors, and the Warnings about the form of its files, are shown as usual. When it has no `unreviewed` term and no Design Warning left, lint says so with a `review-finished` Note, and its line moves to `## Contexts`. A term with `_Status_: unreviewed` in a context that is not under review is reported as an `unreviewed-term` Warning. The section is optional.
+- The Design Warnings are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relationship-points-downstream` and `renamed-from-current`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash. One whose words the model uses is written as a context is, as a link to a glossary and an id: see [External systems that have terms](#external-systems-that-have-terms).
 - A relationship names the context that needs, then `->`, then the context that is needed, then a note of what crosses the boundary: `- **Routing -> Voyage Scheduling**: Voyages and their schedules.` It points the way a term relationship does, from the end that states it at what it needs.
 - `<->` joins two contexts that each need the other. It is one relationship, and its ends may be written in either order.
@@ -194,19 +203,22 @@ A context that uses one of them declares it under `## From other contexts` and r
 An external system is not one of the model's Bounded Contexts: its directory holds none of the model's code, `every other context` does not count it, and a term of it that nothing in the model uses is reported as `unused-external-term`.
 The Geographic Map View draws each one as an island of its own, apart from the contexts.
 
-## Version 1
+## Versions 1 and 2
 
-Version 1 of the format wrote a relationship with the needed end first and one or more patterns in brackets: `- **Voyage Scheduling → Routing** (customer-supplier): Voyages.`
-It had no `## From other contexts` section, and found a name that the context did not define in any other context that defined it.
+Versions 1 and 2 of the format wrote a relationship with the needed end first and one or more patterns in brackets: `- **Voyage Scheduling → Routing** (customer-supplier): Voyages.`
+They had no `## From other contexts` section, and found a name that the context did not define in any other context that defined it.
+An external system had no terms.
+Version 2 differs from version 1 only in what it added: the map's `## To review` section, the status `unreviewed` and a group's description, all of which version 3 keeps.
 
-Clarity still reads version 1, so that the History reaches back past the change. It reads it as follows.
+Clarity still reads both, so that the History reaches back past the change. It reads them as follows.
 
 - The direction is turned round: the first context named is the needed one.
 - The patterns are dropped. `shared-kernel`, `partnership` and `unknown` are read as `<->`. `separate-ways` is read as no relationship.
+- A word in the brackets that names no pattern, such as "translation", is reported as an `unrecognised-pattern` Warning.
 - Outside Terms are not asked for, and a name is looked for as it was.
-- A model on disk in version 1 is reported as an `old-format-version` Warning.
+- A model on disk in version 1 or 2 is reported as an `old-format-version` Warning.
 
-`clarity upgrade` rewrites a version 1 model as version 2: it changes the front matter, rewrites each relationship, and writes each glossary's Outside Terms from what it uses. `clarity upgrade --dry-run` shows what would change. Every other line comes back as it was.
+`clarity upgrade` rewrites a version 1 or version 2 model as version 3: it changes the front matter, rewrites each relationship, and writes each glossary's Outside Terms from what it uses. `clarity upgrade --dry-run` shows what would change. Every other line comes back as it was.
 
 ## What the Translator reports
 
@@ -219,10 +231,10 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `glossary-unlisted` | warning | A `GLOSSARY.md` is not listed in the map. |
 | `duplicate-context` | error | The map lists the same context id twice. |
 | `unknown-format-version` | error | The map states a format version this Clarity does not read. |
-| `old-format-version` | warning | The map states version 1. Run `clarity upgrade`. |
-| `pattern-written` | warning | A relationship of a version 2 map has a pattern in brackets, or the front matter has `allow-patterns`. The pattern is not read. |
+| `old-format-version` | warning | The map states version 1 or 2. Run `clarity upgrade`. |
+| `pattern-written` | error | A relationship of a version 3 map has a pattern in brackets. The relationship is not read, because the line may have been written the other way round. It is a warning where the front matter has `allow-patterns`, which is not read. |
 | `format-version-misplaced` | warning | The format version is written as a line of the map, or in a glossary, and not in the front matter of the map. |
-| `unknown-map-section` | error | The map has a list under a heading that is not Contexts, External systems, Relationships or Left out. |
+| `unknown-map-section` | error | The map has a list under a heading that is not Contexts, To review, External systems, Relationships or Left out. |
 | `title-mismatch`, `summary-mismatch` | warning | The map and a glossary disagree about a context's name or summary. |
 | `no-language-section` | error | A glossary has no `## Language` heading. |
 | `ungrouped-term` | warning | A term is under no `### Group` heading. |

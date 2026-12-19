@@ -50,7 +50,7 @@ Options go before or after the command: `clarity --model docs lint` and `clarity
 
 The package has a version and so does the Glossary Format, and they are counted apart.
 `clarity --version` prints both: the version of the package, and each format version it reads.
-The format version is a whole number that a model states in its map (`glossary-format: 2`); it changes only when files written for the old one would be read differently.
+The format version is a whole number that a model states in its map (`glossary-format: 3`); it changes only when files written for the old one would be read differently.
 The package follows semantic versioning.
 A release that reads a new format version still reads the older ones, and is a minor release.
 A release that stops reading a format version is a major one.

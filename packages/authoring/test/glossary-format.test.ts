@@ -56,7 +56,7 @@ const OUTSIDE = `
 - **Voyage**
 `;
 
-async function read(files: Record<string, string>): Promise<{ model: Model; diagnostics: Finding[] }> {
+async function read(files: Record<string, string>): Promise<ReturnType<typeof check>> {
   const dir = mkdtempSync(join(tmpdir(), "clarity-"));
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -259,7 +259,7 @@ test("the map states the format version, and an unknown one is reported", async 
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
-  const known = await read(files("2"));
+  const known = await read(files("3"));
   assert.deepEqual(codes(used(known.diagnostics)), []);
   assert.equal(known.model.summary, "Moving cargo.");
   const unknown = await read(files("9"));
@@ -270,8 +270,8 @@ test("the map states the format version, and an unknown one is reported", async 
 test("front matter keeps every line's number, and the version is reported where it does not belong", async () => {
   const plain = await model(["- _has_: one or more **Nothing**"]);
   const fronted = await read({
-    "GLOSSARY-MAP.md": `---\ntitle: Shipping\nglossary-format: "2"\ntags:\n  - domain\n---\n${MAP}`,
-    "routing/GLOSSARY.md": `---\nglossary-format: 2\n---\n${routing(["- _has_: one or more **Nothing**"])}`,
+    "GLOSSARY-MAP.md": `---\ntitle: Shipping\nglossary-format: "3"\ntags:\n  - domain\n---\n${MAP}`,
+    "routing/GLOSSARY.md": `---\nglossary-format: 3\n---\n${routing(["- _has_: one or more **Nothing**"])}`,
     "voyages/GLOSSARY.md": VOYAGES,
   });
   assert.equal(fronted.model.name, "Shipping");
@@ -284,16 +284,16 @@ test("front matter keeps every line's number, and the version is reported where 
     [["routing/GLOSSARY.md", 2]],
   );
   const inBody = await read({
-    "GLOSSARY-MAP.md": MAP.replace("## Contexts", "- _Format version_: 2\n\n## Contexts"),
+    "GLOSSARY-MAP.md": MAP.replace("## Contexts", "- _Format version_: 3\n\n## Contexts"),
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
   assert.match(
     inBody.diagnostics.find((d) => d.code === "format-version-misplaced")?.message ?? "",
-    /glossary-format: 2/,
+    /glossary-format: 3/,
   );
   const open = await read({
-    "GLOSSARY-MAP.md": `---\nglossary-format: 2\n${MAP}`,
+    "GLOSSARY-MAP.md": `---\nglossary-format: 3\n${MAP}`,
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
@@ -342,7 +342,7 @@ test("a relationship is written from the end that needs to the end that is neede
 
 test("a relationship has no pattern, and one written in brackets is an error that says what to write", async () => {
   const { model: m, diagnostics } = await read({
-    "GLOSSARY-MAP.md": `---\nglossary-format: 2\n---\n${MAP.replace("**Routing -> Voyages**:", "**Voyages → Routing** (customer-supplier):")}`,
+    "GLOSSARY-MAP.md": `---\nglossary-format: 3\n---\n${MAP.replace("**Routing -> Voyages**:", "**Voyages → Routing** (customer-supplier):")}`,
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
@@ -353,7 +353,7 @@ test("a relationship has no pattern, and one written in brackets is an error tha
   assert.deepEqual(m.contextRelationships, []);
 
   const allowing = await read({
-    "GLOSSARY-MAP.md": `---\nglossary-format: 2\nallow-patterns: shared-kernel\n---\n${MAP}`,
+    "GLOSSARY-MAP.md": `---\nglossary-format: 3\nallow-patterns: shared-kernel\n---\n${MAP}`,
     "routing/GLOSSARY.md": routing([]),
     "voyages/GLOSSARY.md": VOYAGES,
   });
@@ -593,4 +593,154 @@ test("one end of a relationship may be every other context, and is written out a
     assert.match(error.message, /"every other context"/);
     assert.equal(error.line, 13);
   }
+});
+
+const OLD_MAP = MAP.replace(
+  "- **Routing -> Voyages**: Voyages.",
+  "- **Voyages → Routing** (customer-supplier): Voyages.",
+);
+
+test("in a version 1 or 2 map, a word that names no pattern is a Warning and the relationship is read by its ends", async () => {
+  for (const version of ["1", "2"]) {
+    const { model: m, diagnostics } = await read({
+      "GLOSSARY-MAP.md": `---\nglossary-format: ${version}\n---\n\n${OLD_MAP.replace("(customer-supplier)", "(translation)")}`,
+      "routing/GLOSSARY.md": routing([]),
+      "voyages/GLOSSARY.md": VOYAGES,
+    });
+    assert.deepEqual(codes(diagnostics, "error"), []);
+    const [relationship] = m.contextRelationships;
+    assert.deepEqual(
+      [relationship.downstream, relationship.upstream, relationship.mutual],
+      ["routing", "voyages", undefined],
+    );
+    const finding = diagnostics.find((d) => d.code === "unrecognised-pattern");
+    assert.equal(finding?.severity, "warning");
+    assert.equal(finding?.line, 16);
+    assert.match(finding?.message ?? "", /"translation" is not a pattern of format version \d, and no pattern is read/);
+    assert.ok(codes(diagnostics, "warning").includes("old-format-version"));
+  }
+});
+
+const UNDER_REVIEW_MAP = MAP.replace(
+  "- [Voyages](voyages/GLOSSARY.md) `voyages` (supporting)\n",
+  "\n## To review\n\n- [Voyages](voyages/GLOSSARY.md) `voyages` (supporting)\n",
+);
+
+async function reviewing(voyages: string, leg: string[] = []) {
+  const dir = mkdtempSync(join(tmpdir(), "clarity-"));
+  const files = {
+    "GLOSSARY-MAP.md": UNDER_REVIEW_MAP,
+    "routing/GLOSSARY.md": routing(leg),
+    "voyages/GLOSSARY.md": voyages,
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return check(await load(dir));
+}
+
+test("a context listed under To review is read as a context of the model, under Review", async () => {
+  const { model: m, diagnostics } = await reviewing(VOYAGES);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.equal(m.contexts.find((c) => c.id === "voyages")?.underReview, true);
+  assert.equal(m.contexts.find((c) => c.id === "routing")?.underReview, undefined);
+  assert.equal(term(m, "Voyage").context, "voyages");
+  assert.ok(!codes(diagnostics).includes("unknown-map-section"));
+  assert.ok(!codes(diagnostics).includes("glossary-unlisted"));
+});
+
+test("the Design Warnings of a context under Review are held back, and its form Warnings are not", async () => {
+  const voyages = VOYAGES.replace(
+    "**Voyage**: One sailing of a ship.",
+    "**Voyage**: One sailing of a ship.\n_Avoid_: Trip",
+  );
+  const { diagnostics, heldBack } = await reviewing(voyages);
+  assert.deepEqual(codes(heldBack), ["orphan-term"]);
+  assert.ok(heldBack.every((d) => d.context === "voyages"));
+  assert.ok(codes(diagnostics, "warning").includes("annotation-layout"));
+  assert.ok(!codes(diagnostics).includes("orphan-term"));
+  const note = diagnostics.find((d) => d.code === "under-review");
+  assert.match(note?.message ?? "", /Voyages is under Review: 1 Design Warning is held back/);
+  assert.equal(note?.file, "GLOSSARY-MAP.md");
+});
+
+test("a context under Review counts its Unreviewed Terms, and says when it has none left", async () => {
+  const sailed = ["- _is sailed on_: exactly one **Voyage** (Voyages)"];
+  const left = await reviewing(
+    VOYAGES.replace("**Voyage**: One sailing of a ship.", "**Voyage**: One sailing of a ship.\n- _Status_: unreviewed"),
+    sailed,
+  );
+  assert.equal(term(left.model, "Voyage").status, "unreviewed");
+  assert.ok(!codes(left.diagnostics).includes("unreviewed-term"));
+  assert.match(left.diagnostics.find((d) => d.code === "under-review")?.message ?? "", /1 Unreviewed Term is left/);
+
+  const done = await reviewing(VOYAGES, sailed);
+  assert.deepEqual(done.heldBack, []);
+  assert.ok(codes(done.diagnostics).includes("review-finished"));
+  assert.ok(!codes(done.diagnostics).includes("under-review"));
+});
+
+test("an Unreviewed Term in a context that is not under Review is a Warning", async () => {
+  const { diagnostics, heldBack } = await model(["- _Status_: unreviewed"]);
+  assert.deepEqual(heldBack, []);
+  assert.deepEqual(
+    diagnostics.filter((d) => d.code === "unreviewed-term").map((d) => d.term),
+    ["routing/leg"],
+  );
+});
+
+test("a map that states version 1 is told to state version 2 for To review and the status unreviewed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "clarity-"));
+  const files = {
+    "GLOSSARY-MAP.md": `---\nglossary-format: 1\n---\n\n${UNDER_REVIEW_MAP.replace("- **Routing -> Voyages**: Voyages.", "- **Voyages → Routing** (customer-supplier): Voyages.")}`,
+    "routing/GLOSSARY.md": routing(["- _Status_: unreviewed"]),
+    "voyages/GLOSSARY.md": VOYAGES,
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  const { model: m, diagnostics, heldBack } = check(await load(dir));
+  const errors = diagnostics.filter((d) => d.severity === "error");
+  assert.deepEqual(
+    errors.map((d) => d.code),
+    ["unknown-map-section", "invalid-value"],
+  );
+  assert.ok(errors.every((d) => /glossary-format: 2/.test(d.message)));
+  assert.equal(m.contexts.find((c) => c.id === "voyages")?.underReview, undefined);
+  assert.deepEqual(heldBack, []);
+});
+
+test("text under a group's heading, before its first term, describes the group", async () => {
+  const described = (map: string) =>
+    read({
+      "GLOSSARY-MAP.md": map,
+      "routing/GLOSSARY.md": routing([]).replace(
+        "### Routes\n",
+        "### Routes\n\nHow a cargo is to get where it is going.\nEach Route is planned before it is booked.\n",
+      ),
+      "voyages/GLOSSARY.md": VOYAGES,
+    });
+  const { model: m, diagnostics } = await described(MAP);
+  assert.deepEqual(codes(diagnostics, "error"), []);
+  assert.ok(!codes(diagnostics).includes("syntax"));
+  assert.deepEqual(m.contexts.find((c) => c.id === "routing")?.groupDescriptions, {
+    Routes: "How a cargo is to get where it is going. Each Route is planned before it is booked.",
+  });
+  assert.equal(m.contexts.find((c) => c.id === "voyages")?.groupDescriptions, undefined);
+
+  const old = await described(`---\nglossary-format: 1\n---\n\n${OLD_MAP}`);
+  assert.equal(old.model.contexts.find((c) => c.id === "routing")?.groupDescriptions, undefined);
+  assert.match(
+    old.diagnostics.find((d) => d.code === "syntax" && d.file === "routing/GLOSSARY.md")?.message ?? "",
+    /A group may open with a description from version 2/,
+  );
+});
+
+test("text under ## Language before any group belongs to no term, in any version", async () => {
+  const { diagnostics } = await model([], {
+    "voyages/GLOSSARY.md": VOYAGES.replace("## Language\n", "## Language\n\nStray words.\n"),
+  });
+  assert.ok(codes(diagnostics, "warning").includes("syntax"));
 });

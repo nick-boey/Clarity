@@ -8,6 +8,7 @@ import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
 import type { CheckAdapter } from "@clarity/checking";
 import {
   ORDERS,
+  UNREVIEWED,
   crossings,
   dependencyOrder,
   findTerms,
@@ -48,7 +49,8 @@ export const HELP = `Usage: clarity <command> [options]
                              --order dependency lists them from the most primitive to the most advanced.
   term <name> [-c context]   Everything about one term: definition, relations in and out, mentions.
   sentences [context]        Every relation read back as a sentence, to be confirmed or disputed.
-  review                     What needs a person: proposed and deprecated terms, and warnings.
+  review [context]           What needs a person: unreviewed, proposed and deprecated terms, and warnings,
+                             with the Design Warnings held back while a context is under Review.
   verbs [verb] [--json]      The verbs the relations use, most used first, to be merged over time.
   mermaid [context|map]      A Mermaid diagram drawn from the model.
   stats                      Sizes: files, lines, terms, relations.
@@ -246,7 +248,7 @@ export async function runCli({
 
   const read = await load(modelDir);
   const filesRead = read.files ?? null;
-  const { model, diagnostics } = check(read);
+  const { model, diagnostics, heldBack } = check(read);
   const { homesById: contextsById, termsById } = index(model);
   // Whatever has terms: every Bounded Context, and each external system that has a glossary.
   const homes: (Context | ExternalSystem)[] = [
@@ -436,6 +438,13 @@ export async function runCli({
       return 0;
     }
     case "review": {
+      const only = args[0] ? findContext(args.join(" ")) : null;
+      if (args[0] && !only) return fail(`No context "${args.join(" ")}". Try: clarity contexts`);
+      const inScope = (context: string | undefined): boolean => !only || context === only.id;
+      const terms = model.terms.filter((t) => inScope(t.context));
+      const findings = diagnostics.filter(
+        (d) => !only || d.context === only.id || termsById.get(d.term ?? "")?.context === only.id,
+      );
       const section = (title: string, items: string[]): void => {
         if (!items.length) return;
         print(`${title} (${items.length})`);
@@ -443,29 +452,48 @@ export async function runCli({
         print();
       };
       const name = (t: Term): string => `${t.name} [${contextsById.get(t.context)?.name}]`;
+      const unreviewed = terms.filter((t) => t.status === UNREVIEWED);
+      // Across the whole model there can be hundreds, so they are counted by context until one is asked for.
+      if (only)
+        section(
+          "Unreviewed",
+          unreviewed.map((t) => `${t.name}: ${t.definition.replace(/\*\*/g, "")}`),
+        );
+      else
+        section(
+          "Unreviewed, by context",
+          model.contexts.flatMap((c) => {
+            const n = unreviewed.filter((t) => t.context === c.id).length;
+            return n ? [`${c.name}: ${n} (clarity review ${c.id})`] : [];
+          }),
+        );
       section(
         "Proposed, awaiting confirmation",
-        model.terms
-          .filter((t) => t.status === "proposed")
-          .map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`),
+        terms.filter((t) => t.status === "proposed").map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`),
       );
       section(
         "Deprecated",
-        model.terms
+        terms
           .filter((t) => t.status === "deprecated")
           .map((t) => `${name(t)} -> ${t.replacedBy ?? "no replacement named"}`),
       );
       section(
         "Errors",
-        errors.map((d) => `${d.code}: ${d.message}`),
+        findings.filter((d) => d.severity === "error").map((d) => `${d.code}: ${d.message}`),
       );
       section(
         "Warnings",
-        diagnostics.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`),
+        findings.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`),
+      );
+      section(
+        "Design Warnings held back while under Review",
+        heldBack
+          .filter((d) => inScope(d.context))
+          .map((d) => `${d.code}: ${d.message}${location(d) ? `  (${location(d)})` : ""}`),
       );
       section(
         "Same name, different contexts",
-        diagnostics.filter((d) => d.code === "shared-name").map((d) => d.message),
+        findings.filter((d) => d.code === "shared-name").map((d) => d.message),
       );
       return 0;
     }

@@ -28,7 +28,8 @@ The model is plain JSON.
       "name": "Booking",
       "summary": "What this Bounded Context holds.",
       "role": "core",                  // core | supporting | generic (the kind of subdomain)
-      "groups": ["Cargo", "Customers"] // headings its terms are listed under, in reading order
+      "groups": ["Cargo", "Customers"], // headings its terms are listed under, in reading order
+      "underReview": true              // optional: still under Review, so its Design Warnings are held back
     }
   ],
 
@@ -69,7 +70,7 @@ The model is plain JSON.
       "name": "Cargo",
       "group": "Cargo",                // one of the context's groups, or null
       "kind": "entity",                // optional, see below
-      "status": "accepted",            // accepted | proposed | deprecated
+      "status": "accepted",            // accepted | proposed | deprecated | unreviewed
       "definition": "Markdown. Other terms are written in **bold**.",
       "avoid": ["Shipment", "Consignment"],   // words that must not be used for this term
       "replacedBy": null,              // for a deprecated term: the id of the term to use instead
@@ -189,7 +190,7 @@ The raw model is the shape above with three relaxations, so that a Translator st
 
 - `id` on a term is omitted. It is assigned when the model is normalised.
 - A `target` of a term relationship, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name) or `"routing/Itinerary"` (context id or name, a slash, then the term name). A bare name is resolved in the context of the term that states it first, and then among the Outside Terms that context declares.
-- `outsideTerms` may be left out, by an Authored Format that has no way to declare them. A bare name is then looked for in any other context, and resolves if exactly one defines it. Version 1 of the Glossary Format is read so.
+- `outsideTerms` may be left out, by an Authored Format that has no way to declare them. A bare name is then looked for in any other context, and resolves if exactly one defines it. Versions 1 and 2 of the Glossary Format are read so.
 - An Outside Term names its `context` and the context it comes `from` by id or by name, and has no `target`: that is worked out.
 - `status` defaults to `accepted`, `kind` to `concept`, `avoid` and `relations` to empty.
 
@@ -253,7 +254,22 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `orphan-term` | warning | A term takes part in no term relationship and no definition mentions it. In a context that states no term relationship yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` term relationships form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
+| `unreviewed-term` | warning | A term is `unreviewed`, and its context is not under Review. |
 | `proposed-term` | info | A term is still `proposed`. |
+
+### A context under Review
+
+Migrate brings every term in `unreviewed`, and leaves each context it brings in under Review (`underReview`).
+While a context is under Review its Design Warnings are held back: the Warnings about how the model is designed, rather than how its files are written, which are for a Domain Owner to settle in a Review.
+They are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relationship-points-downstream` and `renamed-from-current`.
+In their place `check` gives one Note for the context, and returns them apart from the other Findings, for `clarity review` to list:
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `under-review` | info | A context under Review still has `unreviewed` terms or Design Warnings. It says how many of each. |
+| `review-finished` | info | A context under Review has none of either left, and can stop being under Review. |
+
+Errors, and the Warnings about the form of the files, are never held back.
 
 ### A model that has no term relationships yet
 

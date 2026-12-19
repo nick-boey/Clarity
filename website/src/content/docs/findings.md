@@ -27,11 +27,11 @@ Two map entries use the same ID, for example `routing`. Give each context its ow
 
 ### unknown-format-version
 
-The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring version 2.
+The map declares a version this CLI cannot read, such as `glossary-format: 99`. Use a compatible CLI or convert the files to the [supported format](/Clarity/spec/glossary-format/) before declaring a version it reads.
 
 ### old-format-version
 
-The model is written in format version 1, which this CLI still reads. Version 2 writes a relationship from the context that needs to the one that is needed, with no pattern, and has each glossary declare the terms it takes from other contexts. Run `clarity upgrade` to rewrite the files, and read the result before you commit it.
+The model is written in format version 1 or 2, which this CLI still reads. Version 3 writes a relationship from the context that needs to the one that is needed, with no pattern, and has each glossary declare the terms it takes from other contexts. Run `clarity upgrade` to rewrite the files, and read the result before you commit it.
 
 ### unknown-check
 
@@ -39,11 +39,11 @@ The map's front matter asks for a Check that does not exist, such as `checks: av
 
 ### format-version-misplaced
 
-The version appears below the map title or inside a glossary. Put `glossary-format: 1` between two lines of `---` at the very top of the map and remove the other declaration.
+The version appears below the map title or inside a glossary. Put `glossary-format: 3` between two lines of `---` at the very top of the map and remove the other declaration.
 
 ### unknown-map-section
 
-A heading such as `## Context` has a list Clarity cannot place. Use `## Contexts`, `## External systems`, `## Relationships` or `## Left out`.
+A heading such as `## Context` has a list Clarity cannot place. Use `## Contexts`, `## To review`, `## External systems`, `## Relationships` or `## Left out`. `## To review` is read from version 2: a map that states `glossary-format: 1` is told to state version 2, which keeps the way version 1 writes its relationships.
 
 ### title-mismatch
 
@@ -59,7 +59,11 @@ The map, a relationship, a former name or a heading under `## From other context
 
 ### pattern-written
 
-A relationship in the map has a pattern in brackets, as in `- **Booking → Routing** (customer-supplier): Cargo.`, or the front matter has `allow-patterns`. Format version 2 writes no pattern. Take the brackets out and write the relationship from the context that needs to the one that is needed: `- **Routing -> Booking**: Cargo.` That is the other way round from version 1, so check each line. `clarity upgrade` rewrites a whole version 1 map.
+A relationship in the map has a pattern in brackets, as in `- **Booking → Routing** (customer-supplier): Cargo.`, or the front matter has `allow-patterns`. Format version 3 writes no pattern. Take the brackets out and write the relationship from the context that needs to the one that is needed: `- **Routing -> Booking**: Cargo.` That is the other way round from versions 1 and 2, so check each line. `clarity upgrade` rewrites a whole version 1 or version 2 map.
+
+### unrecognised-pattern
+
+A relationship in a version 1 or version 2 map names a word that is no pattern, such as `(translation)`. It is what the owners said, so say it in the relationship's note before `clarity upgrade` takes the brackets away. Then ask a domain owner which of the two contexts needs the other.
 
 ## Terms and annotations
 
@@ -93,7 +97,7 @@ A line such as `_Avoid_: Hop` is plain text. Make it a list item by writing `- _
 
 ### unknown-annotation
 
-A key is a slip in a reserved key. Change `- _Staus_: proposed` to `- _Status_: proposed`, and `- _is a kind of_: **Copy**` to `- _Is a_: **Copy**`. A word such as `extends` is a verb when the line reads as a relation: write the target in bold, as in `- _extends_: exactly one **Loan**`, and it is not reported. Another spelling of a reserved key, such as `is-a` or `state-of`, is reported even with a target in bold.
+A key is a slip in a reserved key. Change `- _Staus_: proposed` to `- _Status_: proposed`, and `- _is a kind of_: **Copy**` to `- _Is a_: **Copy**`. A word such as `extends` is a verb when the line reads as a term relationship: write the target in bold, as in `- _extends_: exactly one **Loan**`, and it is not reported. Another spelling of a reserved key, such as `is-a` or `state-of`, is reported even with a target in bold.
 
 ### duplicate-annotation
 
@@ -114,6 +118,10 @@ No term relationship connects a term and no other definition mentions it. If Leg
 ### proposed-term
 
 A term has `- _Status_: proposed`. Ask the owner to confirm, revise or remove it. Leave it proposed while the decision is open.
+
+### unreviewed-term
+
+A term has `- _Status_: unreviewed`, and its context is listed under `## Contexts` rather than `## To review`. Migrate brings terms in Unreviewed, and Review takes each out of that state. If the context's review has not finished, move its line back under `## To review`. Otherwise go through the term with the owner: accept it, reword it, deprecate it or take it out.
 
 ### shared-name
 
@@ -191,7 +199,7 @@ Leg is a kind of Stage and Stage is a kind of Leg. Remove the incorrect directio
 
 ### prose-relationship
 
-A glossary’s Relationships section says “An Itinerary has one or more Legs.” Put `- _has_: one or more **Leg**` under Itinerary. If the sentence already repeats a relation, delete the duplicate prose and use `clarity sentences`.
+A glossary’s Relationships section says “An Itinerary has one or more Legs.” Put `- _has_: one or more **Leg**` under Itinerary. If the sentence already repeats a term relationship, delete the duplicate prose and use `clarity sentences`.
 
 ## Renaming and retirement
 
@@ -210,3 +218,13 @@ Stop is deprecated but readers have no alternative. When Port Call takes its pla
 ### uses-deprecated
 
 A current definition or term relationship still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.
+
+## Review
+
+### under-review
+
+A context is listed under `## To review` in the map, and still has Unreviewed terms or Design Warnings. Its Design Warnings, such as `orphan-term` and `narrative-break`, are held back so that `lint` shows only this note for them. `clarity review <context>` lists the terms and the warnings. Work through them with the owner until none is left.
+
+### review-finished
+
+A context listed under `## To review` has no Unreviewed term and no Design Warning left. Move its line from `## To review` to `## Contexts`. From then on its warnings are shown like any other context's.

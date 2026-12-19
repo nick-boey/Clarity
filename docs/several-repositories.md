@@ -78,7 +78,7 @@ One new section in the map, and nothing new in a glossary.
 
 ```markdown
 ---
-glossary-format: 3
+glossary-format: 4
 ---
 
 # Shipping
@@ -101,7 +101,7 @@ glossary-format: 3
 - A Neighbouring Context differs from an External System. An External System is outside the model, and has only the words the model takes from it. A Neighbouring Context is a context of the model, with all its Terms, kept somewhere else.
 - The parts of one model give the same name in the `#` title of their maps. That, and naming each other, is what makes them parts of one model.
 - A context id is unique across the whole model, as it is today within one map.
-- An older Clarity would report the new section as `unknown-map-section`, so this is a new format version, written here as 3. Version 2 files read unchanged.
+- An older Clarity would report the new section as `unknown-map-section`, so this is a new format version: 4, since version 2 added `## To review` and version 3 turned the relationships round and added `## From other contexts`. Version 3 files read unchanged.
 
 ### Where a relationship is written
 
@@ -207,7 +207,7 @@ That is a matter for the Rules, not for a Check, and is found when the parts are
 
 ## What stays the same
 
-- A model in one Repository. It has no `## Held elsewhere` section and reads as version 2.
+- A model in one Repository. It has no `## Held elsewhere` section and reads as version 3.
 - The Glossary. No new key and no new syntax. A Neighbouring Context is a heading under `## From other contexts` like any other.
 - The Clarity Domain Model. An assembled model is an ordinary one. A Model Part read on its own is an ordinary one too, with a context that has no Terms for each Neighbouring Context and a mark on it that says so.
 - The Translator contract. `read(files)` already takes any set of files, so assembling is reading the files of several directories.

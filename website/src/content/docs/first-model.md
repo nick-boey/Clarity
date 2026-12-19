@@ -26,7 +26,7 @@ Clarity uses two kinds of Markdown file. The map at the top of `shipping` lists 
 
 ```markdown title="GLOSSARY-MAP.md"
 ---
-glossary-format: 2
+glossary-format: 3
 ---
 
 # Shipping

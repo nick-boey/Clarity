@@ -65,6 +65,8 @@ export interface ParsedGlossary {
   title: string | null;
   summary: string;
   groups: string[];
+  /** The text written under a group's heading, before its first term, and the line it starts on. */
+  groupDescriptions: Record<string, { text: string; line: number }>;
   terms: ParsedTerm[];
   sections: Section[];
   diagnostics: Finding[];
@@ -120,7 +122,15 @@ export function readFrontMatter(text: string, file: string): FrontMatter {
 /** Takes the file's contents and its path, for diagnostics and sources. */
 export function parseGlossary(text: string, file: string): ParsedGlossary {
   const diagnostics: Finding[] = [];
-  const result: ParsedGlossary = { title: null, summary: "", groups: [], terms: [], sections: [], diagnostics };
+  const result: ParsedGlossary = {
+    title: null,
+    summary: "",
+    groups: [],
+    groupDescriptions: {},
+    terms: [],
+    sections: [],
+    diagnostics,
+  };
   const summary: string[] = [];
   let section: Section | null = null; // the current `##` section; "Language" is the one that holds terms
   let group: string | null = null;
@@ -227,6 +237,10 @@ export function parseGlossary(text: string, file: string): ParsedGlossary {
         file,
         line,
       });
+    } else if (group !== null) {
+      // Text under a group's heading, before its first term, describes the group.
+      const held = result.groupDescriptions[group];
+      result.groupDescriptions[group] = held ? { ...held, text: `${held.text} ${trimmed}` } : { text: trimmed, line };
     } else {
       diagnostics.push({
         severity: "warning",
@@ -249,6 +263,9 @@ export function parseGlossary(text: string, file: string): ParsedGlossary {
 //
 //   ## Contexts
 //   - [Booking](booking/GLOSSARY.md) `booking` (core) — what the context holds.
+//
+//   ## To review
+//   - [Billing](billing/GLOSSARY.md) `billing` — a context brought in by Migrate, still under Review.
 //
 //   ## External systems
 //   - **Port Terminal System** `port-terminal-system` — what it is.
@@ -280,6 +297,16 @@ const RELATIONSHIP_ITEM = /^[-*]\s+\*\*(.+?)\s*(→|->|↔|<->)\s*(.+?)\*\*\s*(?
 const V1_BOTH_ENDS: readonly string[] = ["shared-kernel", "partnership", "unknown"];
 /** The pattern of format version 1 that recorded a decision not to connect two contexts. */
 const V1_SEPARATE_WAYS = "separate-ways";
+/** Every pattern versions 1 and 2 had a meaning for. */
+const V1_PATTERNS: readonly string[] = [
+  "customer-supplier",
+  "conformist",
+  "anticorruption-layer",
+  "open-host-service",
+  "published-language",
+  ...V1_BOTH_ENDS,
+  V1_SEPARATE_WAYS,
+];
 const plain = (text: string): string =>
   text
     .trim()
@@ -319,6 +346,8 @@ export interface MapContext {
   id: string;
   role: string | null;
   summary: string;
+  /** Listed under "To review" and not under "Contexts". */
+  underReview?: true;
   source: LineSource;
 }
 
@@ -358,8 +387,11 @@ export interface ParsedGlossaryMap {
 /**
  * Takes the map's text, its path, and the format version it states, if it states one. A map that
  * states none is read as the newest version, unless a relationship has patterns in brackets, which
- * only version 1 wrote.
+ * only versions 1 and 2 wrote: it is then read as version 1.
  */
+/** Versions 1 and 2 wrote a relationship with the needed end first and its patterns in brackets. */
+export const writesPatterns = (version: string): boolean => version === "1" || version === "2";
+
 export function parseGlossaryMap(text: string, file: string, stated?: string): ParsedGlossaryMap {
   const diagnostics: Finding[] = [];
   const lines = text.split(/\r?\n/);
@@ -369,7 +401,7 @@ export function parseGlossaryMap(text: string, file: string, stated?: string): P
     if (heading) inRelationships = heading[1].trim().toLowerCase() === "relationships";
     return inRelationships && RELATIONSHIP_ITEM.exec(raw.trim())?.[4] !== undefined;
   });
-  const version = stated ?? (hasPatterns ? "1" : "2");
+  const version = stated ?? (hasPatterns ? "1" : "3");
   const result: ParsedGlossaryMap = {
     version,
     name: null,
@@ -399,7 +431,7 @@ export function parseGlossaryMap(text: string, file: string, stated?: string): P
     }
     if (!/^[-*]\s/.test(trimmed)) return; // prose between lists is allowed
     const source: LineSource = { file, line };
-    if (section === "contexts") {
+    if (section === "contexts" || section === "to review") {
       const m = CONTEXT_ITEM.exec(trimmed);
       if (!m) {
         diagnostics.push({
@@ -411,7 +443,15 @@ export function parseGlossaryMap(text: string, file: string, stated?: string): P
         });
         return;
       }
-      result.contexts.push({ name: m[1], path: m[2], id: m[3], role: m[4] ?? null, summary: m[5] ?? "", source });
+      result.contexts.push({
+        name: m[1],
+        path: m[2],
+        id: m[3],
+        role: m[4] ?? null,
+        summary: m[5] ?? "",
+        ...(section === "to review" ? { underReview: true as const } : {}),
+        source,
+      });
     } else if (section === "external systems") {
       const withTerms = SYSTEM_WITH_TERMS.exec(trimmed);
       if (withTerms) {
@@ -444,20 +484,32 @@ export function parseGlossaryMap(text: string, file: string, stated?: string): P
           .split(",")
           .map((d) => d.trim())
           .filter(Boolean);
-      if (version === "1") {
+      if (writesPatterns(version)) {
         // The needed end first, then the ends that need it, then the patterns.
         if (!m || m[4] === undefined) {
           diagnostics.push({
             severity: "error",
             code: "syntax",
             message:
-              "In format version 1 a relationship is written: - **Upstream → Downstream** (pattern): what crosses the boundary.",
+              "In format versions 1 and 2 a relationship is written: - **Upstream → Downstream** (pattern): what crosses the boundary.",
             file,
             line,
           });
           return;
         }
         const patterns = several(m[4]).map(plain);
+        // A word that names no pattern was kept for a Domain Owner to settle. No pattern is read
+        // any more, so it is said once and the relationship is read by its ends alone.
+        for (const word of several(m[4])) {
+          if (V1_PATTERNS.includes(plain(word))) continue;
+          diagnostics.push({
+            severity: "warning",
+            code: "unrecognised-pattern",
+            message: `"${word}" is not a pattern of format version ${version}, and no pattern is read. The relationship is taken to say that ${several(m[3]).join(", ")} ${several(m[3]).length === 1 ? "needs" : "need"} ${m[1].trim()}. If each needs the other, say so with "<->" when the map is rewritten as version 3.`,
+            file,
+            line,
+          });
+        }
         if (patterns.includes(V1_SEPARATE_WAYS)) return;
         for (const downstream of several(m[3])) {
           result.contextRelationships.push({

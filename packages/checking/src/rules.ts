@@ -1,7 +1,16 @@
 // The Rules: the tests that hold for any Authored Format, because they are about the model and
 // not its files. Each is listed in docs/model.md.
 
-import { CARDINALITIES, KINDS, RELATION_TYPES, ROLES, STATUSES, homeName, narrativeOrder } from "@clarity/model";
+import {
+  CARDINALITIES,
+  KINDS,
+  RELATION_TYPES,
+  ROLES,
+  STATUSES,
+  UNREVIEWED,
+  homeName,
+  narrativeOrder,
+} from "@clarity/model";
 import type { Finding, Model, Relation, Severity, Source, Term } from "@clarity/model";
 
 type Between = (a: string, b: string) => boolean;
@@ -10,8 +19,16 @@ const says = (relation: Relation): string => (relation.type === "verb" ? relatio
 
 export function applyRules(model: Model, areRelated: Between): Finding[] {
   const diagnostics: Finding[] = [];
-  const report = (severity: Severity, code: string, message: string, term?: Term | null, at?: Source | null): void => {
+  const report = (
+    severity: Severity,
+    code: string,
+    message: string,
+    term?: Term | null,
+    at?: Source | null,
+    context?: string,
+  ): void => {
     const where = at ?? term?.source;
+    const about = context ?? term?.context;
     diagnostics.push({
       severity,
       code,
@@ -19,6 +36,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
       ...(where?.file ? { file: where.file } : {}),
       ...(where?.line ? { line: where.line } : {}),
       ...(term?.id ? { term: term.id } : {}),
+      ...(about ? { context: about } : {}),
     });
   };
 
@@ -100,6 +118,14 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
           term,
         );
       }
+    }
+    if (term.status === UNREVIEWED && !model.contexts.find((c) => c.id === term.context)?.underReview) {
+      report(
+        "warning",
+        "unreviewed-term",
+        `"${term.name}" is unreviewed, and ${contextName(term.context)} is not under Review. Review it with a Domain Owner, or list ${contextName(term.context)} under "To review" in the map until it has been.`,
+        term,
+      );
     }
     if (term.status === "proposed") {
       report(
@@ -238,6 +264,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
       `${contextName(context)} states no term relationship yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
       null,
       model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
+      context,
     );
   }
 
