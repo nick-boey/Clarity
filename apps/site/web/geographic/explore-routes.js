@@ -212,13 +212,17 @@ function gates(p, count) {
   }
   return options;
 }
-export function planHighways(plots, headings, owners, edges) {
+/**
+ * One path for each pair of contexts that the Context Map relates or that anything crosses between.
+ * Each path ends at a Crossing on the outline of either context.
+ */
+export function planHighways(plots, headings, joined) {
   const byId = new Map(plots.map((p) => [p.id, p]));
   const pairs = new Map();
   const degree = new Map();
-  for (const edge of edges) {
-    const a = byId.get(owners.get(edge.from));
-    const b = byId.get(owners.get(edge.to));
+  for (const [from, to] of joined) {
+    const a = byId.get(from);
+    const b = byId.get(to);
     if (!a || !b || a === b) continue;
     const key = pairKey(a.id, b.id);
     if (pairs.has(key)) continue;
@@ -398,41 +402,4 @@ export function planHighways(plots, headings, owners, edges) {
     }
   }
   return paths;
-}
-export function highways(plan, owners, connect) {
-  const trunks = new Map();
-  const approaches = new Map();
-  function approach(id, box, gate) {
-    // A folded context's line ends at its border, leaving its name clear.
-    if (id === owners.get(id))
-      return [
-        {
-          x: gate.x - gate.dx * 36,
-          y: gate.y - gate.dy * 36,
-        },
-        gate,
-      ];
-    if (!approaches.has(gate)) approaches.set(gate, new Map());
-    const cache = approaches.get(gate);
-    if (!cache.has(box)) cache.set(box, connect(box, gate));
-    return cache.get(box);
-  }
-  function route(from, to, a, b, ghost) {
-    const start = owners.get(from),
-      end = owners.get(to);
-    if (start === end) return undefined;
-    const trunk = plan.get(pairKey(start, end));
-    if (!trunk) return undefined;
-    const reverse = trunk.from !== start;
-    const first = approach(from, a, reverse ? trunk.end : trunk.start);
-    const last = approach(to, b, reverse ? trunk.start : trunk.end);
-    if (!first.length || !last.length) return undefined;
-    // A shared trunk stays prominent if it carries any Relation in the Neighbourhood.
-    trunks.set(trunk, (trunks.get(trunk) ?? true) && ghost);
-    return [...first, ...(reverse ? trunk.points.toReversed() : trunk.points).slice(1, -1), ...last.toReversed()];
-  }
-  return {
-    route,
-    trunks,
-  };
 }

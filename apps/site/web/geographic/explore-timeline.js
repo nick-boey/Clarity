@@ -118,7 +118,7 @@ export function mapTimeline(app, root, refit) {
   root.addEventListener("pointerdown", (event) => {
     if (event.target instanceof Element && !event.target.closest(".time-card,.time-point")) dismiss();
   });
-  const contextName = (id) => app.ix.contextsById.get(id)?.name ?? id;
+  const contextName = (id) => app.ix.homesById.get(id)?.name ?? id;
   function overview(moment) {
     const added = moment.changes.find((c) => c.kind === "term-added");
     if (added) return (moment.commit ? "First recorded in " : "New in ") + contextName(added.context);

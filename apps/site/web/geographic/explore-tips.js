@@ -31,6 +31,8 @@ export function installTips(root) {
     const text = target.dataset.tip;
     if (!text || target.textContent.trim() === text) return hide();
     tip.textContent = text;
+    // A path between two contexts and an Outside Term say more than a name.
+    tip.classList.toggle("wide", text.includes("\n"));
     tip.hidden = false;
     const box = target.getBoundingClientRect();
     const above = box.top - tip.offsetHeight - 8;
@@ -75,7 +77,7 @@ export function installTips(root) {
   root.addEventListener("pointerover", (event) => {
     if (event.pointerType === "touch") return;
     const target = named(event.target);
-    if (!target?.bundle) hide();
+    if (!target?.bundle && !target?.matches(".highway, .outside-tip")) hide();
     else if (target !== shown) show(target);
   });
   root.addEventListener("pointerleave", hide);

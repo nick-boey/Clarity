@@ -65,15 +65,16 @@ const rows = [
     ".node.single-relation-term.outside",
     ".node.single-relation-term.hot",
   ],
+  ["relations", "Relations", ".edge", ".edge.direct", ".edge.direct", ".edge.area-route", ".edge.outside", ".edge.hot"],
   [
-    "relations",
-    "Relations",
-    ":is(.edge,.highway,.junction)",
-    ".edge.direct",
-    ".edge.direct",
-    ".edge.area-route",
-    ":is(.edge.outside,.highway.ghost,.junction.ghost)",
-    ".edge.hot",
+    "crossings",
+    "Paths between BCs",
+    ":is(.highway,.junction)",
+    ".highway.open",
+    ".highway.open",
+    ".highway.open",
+    ":is(.highway.ghost,.junction.ghost)",
+    ".highway:is(:hover,:focus-visible)",
   ],
   [
     "labels",
@@ -95,11 +96,12 @@ const defaults = {
   divisions: ["Hide", "Show", "Show", "Show", "Highlight", null, "Highlight", "Ghost", null],
   terms: ["Ghost", "Ghost", "Show", "Show", "Highlight", "Highlight", "Show", "Ghost", "Highlight"],
   relations: ["Ghost", "Ghost", "Show", "Show", "Highlight", "Highlight", "Show", "Ghost", "Highlight"],
+  crossings: ["Show", "Show", "Show", "Show", "Show", "Show", "Show", "Ghost", "Highlight"],
   labels: ["Hide", "Hide", "Hide", "Show", "Show", "Show", null, "Hide", "Show"],
 };
 function choices(id, i) {
   if (id === "singles") return ["Inherit", ...choices("terms", i)];
-  if (i === 7 && (id === "terms" || id === "relations")) return ["Ghost", "Hide"];
+  if (i === 7 && (id === "terms" || id === "relations" || id === "crossings")) return ["Ghost", "Hide"];
   if (i === 7 && id === "labels") return ["Hide", "Ghost"];
   if (i === 8 && id !== "labels") return ["Show", "Highlight"];
   return ["Hide", "Ghost", "Show", "Highlight"];

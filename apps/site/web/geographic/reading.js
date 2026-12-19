@@ -19,7 +19,7 @@ import {
   termLink,
 } from "../ui.ts";
 
-export function termView(app, id) {
+export function termView(app, id, outside) {
   const { ix } = app;
   const term = ix.termsById.get(id);
   if (!term) return null;
@@ -53,6 +53,7 @@ export function termView(app, id) {
         )
       : null,
     namesakes.length ? polysemy(app, term, namesakes) : null,
+    outside,
     h(
       "div",
       { class: "reference" },
