@@ -3,7 +3,9 @@
 export function focusRoutes(routes, bounds, obstacles, labels, selected) {
   const blocks = [...obstacles];
   const lanes = [];
+  const tips = [];
   function reserve(route) {
+    if (route.points.length) tips.push(route.points[0], route.points.at(-1));
     if (route.labelAt) blocks.push(route.labelAt);
     for (let i = 1; i < route.points.length; i++) {
       const a = route.points[i - 1],
@@ -29,7 +31,11 @@ export function focusRoutes(routes, bounds, obstacles, labels, selected) {
   }
   for (const { route, a, b } of pending.toSorted((first, second) => first.length - second.length)) {
     const bias = Number(selected.has(route.ends[0].to)) - Number(selected.has(route.ends[0].from));
-    const path = search(a, b, blocks, lanes, labels ? route.labelWidth : 0, bias);
+    const width = labels ? route.labelWidth : 0;
+    // A row of labels can close a narrow gap at one grid alignment. Try
+    // a finer grid before falling back to the shared streets.
+    const path =
+      search(a, b, blocks, lanes, tips, width, bias, 10) ?? search(a, b, blocks, lanes, tips, width, bias, 5);
     if (path) Object.assign(route, path);
     reserve(route);
   }
@@ -37,12 +43,11 @@ export function focusRoutes(routes, bounds, obstacles, labels, selected) {
 
 // A local orthogonal grid gives each side of a Term several possible
 // attachment points. A crossing is cheaper than following an occupied lane.
-function search(a, b, blocks, lanes, width, bias) {
+function search(a, b, blocks, lanes, tips, width, bias, step) {
   const horizontal = 1,
     vertical = 2,
     obstacle = 4;
-  const step = 10,
-    clearance = 6;
+  const clearance = 6;
   // Leave enough room to go around a whole row of Page View labels.
   const margin = 500;
   const left = Math.floor((Math.min(a.x, b.x) - margin) / step) * step;
@@ -93,6 +98,11 @@ function search(a, b, blocks, lanes, width, bias) {
         const i = row * cols + j;
         result.set(i, { x: x(i), y: edge, axis: vertical, cost: Math.round(Math.abs(x(i) - cx) / 4) });
       }
+    }
+    // A short shared lane is sometimes cheaper than going around a label.
+    // Price the arrowhead separately, including tips on Page View paths.
+    for (const port of result.values()) {
+      if (tips.some((tip) => Math.abs(tip.x - port.x) < 8 && Math.abs(tip.y - port.y) < 8)) port.cost += 5000;
     }
     return result;
   }
