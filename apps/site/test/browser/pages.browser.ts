@@ -1311,11 +1311,11 @@ for (const [name, dir] of [
         const steps = page.locator(".order-steps");
         const names = async (): Promise<(string | null)[]> => [
           await steps
-            .locator('a[rel="prev"] strong')
+            .locator('a[rel="prev"] span')
             .textContent({ timeout: 1000 })
             .catch(() => null),
           await steps
-            .locator('a[rel="next"] strong')
+            .locator('a[rel="next"] span')
             .textContent({ timeout: 1000 })
             .catch(() => null),
         ];
@@ -1323,15 +1323,23 @@ for (const [name, dir] of [
         const written = await names();
         assert.ok(written.some(Boolean), "the Narrative Order has a step from a term in the middle");
 
-        await steps.locator('select[aria-label="Order"]').selectOption("dependency");
-        assert.match(await steps.locator(".order-place").innerText(), new RegExp(`^\\d+ of ${terms.length}$`));
+        const order = steps.locator(".order-switch");
+        await order.click();
+        assert.equal(await order.getAttribute("data-order"), "dependency");
+        assert.match(
+          (await order.getAttribute("aria-label")) ?? "",
+          new RegExp(`^Dependency Order.* of ${terms.length}\\.`),
+        );
+        // The steps and the switch share one row.
+        const tops = await steps.locator("> *").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+        assert.ok(Math.max(...tops) - Math.min(...tops) < 4, "the steps and the switch are on one row");
         const [, next] = await names();
         if (next) {
           await page.locator("h1").click();
           await page.keyboard.press("j");
           await page.waitForFunction((heading) => document.querySelector("h1")?.textContent?.startsWith(heading), next);
           // The choice of Order holds from one term to the next.
-          assert.equal(await steps.locator('select[aria-label="Order"]').inputValue(), "dependency");
+          assert.equal(await order.getAttribute("data-order"), "dependency");
           await page.keyboard.press("k");
           await page.waitForFunction(
             (heading) => document.querySelector("h1")?.textContent?.startsWith(heading),
@@ -1344,9 +1352,9 @@ for (const [name, dir] of [
           `#/explore?${new URLSearchParams({ term: term.id, panel: "term" })}`,
           ".explore .order-steps",
         );
-        assert.equal(await steps.locator('select[aria-label="Order"]').inputValue(), "dependency");
+        assert.equal(await order.getAttribute("data-order"), "dependency");
         const onward = steps.locator('a[rel="next"], a[rel="prev"]').first();
-        const stepped = await onward.locator("strong").innerText();
+        const stepped = await onward.locator("span").innerText();
         await onward.click();
         await page.locator(".explore .info-body h2, .explore .info-body h1", { hasText: stepped }).first().waitFor();
         assert.ok(page.url().includes("#/explore"), "the reader stays on the map");
