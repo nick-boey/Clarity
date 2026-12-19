@@ -139,7 +139,6 @@ What a domain model is made of, and the one form of it that everything else in C
 - _Is a_: **Mention**
 
 **Context Relationship Metrics**: The numbers that say how much crosses between two **Bounded Context**s: how many **Crossing Relationship**s and how many **Crossing Mention**s there are, in each direction. They are counted from what the **Term**s of the two state, so they are there whether or not the **Context Map** has a **Context Relationship** between the two.
-- _Status_: proposed
 - _counts_: any number of **Crossing Relationship**
 - _counts_: any number of **Crossing Mention**
 
