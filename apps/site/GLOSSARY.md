@@ -43,10 +43,11 @@ How a person finds a proposed term, sees where it fits and follows its connectio
 **Bounded Context Boundaries**: The fixed outer outlines of the **Bounded Context**s on a **Geographic Map View**. Each outline encloses the space where that context’s terms have their meaning. It stays in place when the context folds.
 - _Status_: proposed
 
-**Crossing**: The place on a **Bounded Context Boundaries** outline where a **Context Relationship** meets it. One path joins the Crossings of two bounded contexts, and stands for every **Crossing Relationship** and **Crossing Mention** between them. Choosing that path brings the note of the Context Relationship into reach, with the Crossing Relationships and Crossing Mentions counted and listed in each direction. When a term is chosen, the Crossing opens to show the **Outside Term**s that term uses, each with its definition in reach, so the reader need not leave the bounded context.
+**Crossing**: The place on a **Bounded Context Boundaries** outline where a **Context Relationship** meets it. One path joins the Crossings of two bounded contexts, and stands for every **Crossing Relationship** and **Crossing Mention** between them. The path carries the **Context Relationship Metrics**, with an arrow for each direction, and is drawn wider the more Crossing Relationships there are between the two. Choosing that path brings the note of the Context Relationship into reach, with the Crossing Relationships and Crossing Mentions listed in each direction. When a term is chosen, the Crossing opens to show the **Outside Term**s that term uses, each with its definition in reach, so the reader need not leave the bounded context.
 - _Status_: proposed
 - _shows_: at most one **Context Relationship** (Domain Modelling)
 - _shows_: any number of **Outside Term** (Domain Modelling)
+- _shows_: **Context Relationship Metrics** (Domain Modelling)
 
 **Group Boundaries**: The fixed internal divisions between **Group**s in one **Bounded Context**. They separate related sets of terms that share the same context. Where a group reaches the edge of its context, it shares that outer boundary.
 - _Status_: proposed
@@ -87,6 +88,7 @@ The Model Map traces actual term relationships. The Context Map records the decl
 - **Context Relationship**
 - **Crossing Relationship**
 - **Crossing Mention**
+- **Context Relationship Metrics**
 - **Outside Term**
 
 ### History

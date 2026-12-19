@@ -138,6 +138,11 @@ What a domain model is made of, and the one form of it that everything else in C
 - _Status_: proposed
 - _Is a_: **Mention**
 
+**Context Relationship Metrics**: The numbers that say how much crosses between two **Bounded Context**s: how many **Crossing Relationship**s and how many **Crossing Mention**s there are, in each direction. They are counted from what the **Term**s of the two state, so they are there whether or not the **Context Map** has a **Context Relationship** between the two.
+- _Status_: proposed
+- _counts_: any number of **Crossing Relationship**
+- _counts_: any number of **Crossing Mention**
+
 **Outside Term**: A **Term** of another **Bounded Context**, or of an **External System**, that a Bounded Context uses in a **Crossing Relationship** or a **Crossing Mention**. A Bounded Context declares each of its Outside Terms by name, under the context it comes from, and may add a note that says how the word is narrowed there. What the Term means is read from the context that defines it, so nothing is copied. A name that is neither a Term of the Bounded Context nor one of its declared Outside Terms points at nothing.
 - _Status_: proposed
 - _Kind_: role
