@@ -56,7 +56,7 @@ Seven keys are reserved.
 | Key | Value | Meaning |
 | --- | --- | --- |
 | `_Avoid_` | Words, separated by commas | Words that must not be used in place of this term. |
-| `_Status_` | `proposed`, `accepted` or `deprecated` | Where the term stands. A term with no status is accepted. |
+| `_Status_` | `unreviewed`, `proposed`, `accepted` or `deprecated` | Where the term stands. A term with no status is accepted. A term brought in by Migrate is `unreviewed` until Review takes it out of that state. |
 | `_Replaced by_` | `**Term**` | For a deprecated term, the term to use instead. The deprecated term stays in the model. |
 | `_Renamed from_` | Old names, separated by commas | Names this term used to go by. An old name is plain words, with the context it was in after it in brackets if that was another one: `Stretch` or `Sailing (Voyage Scheduling)`. It is what lets a term's history be followed across a rename. |
 | `_Kind_` | `entity`, `value`, `event`, `action`, `state`, `role`, `policy` or `concept` | What sort of word the term is. Optional; a term with no kind is a concept. |
@@ -103,6 +103,10 @@ One paragraph that says what the domain is.
 - [Routing](routing/GLOSSARY.md) `routing` (core)
 - [Voyage Scheduling](voyages/GLOSSARY.md) `voyages` (supporting)
 
+## To review
+
+- [Booking](booking/GLOSSARY.md) `booking` (core)
+
 ## External systems
 
 - **Customs** `customs` — The authority that clears cargo for import.
@@ -121,6 +125,8 @@ One paragraph that says what the domain is.
 - Only plain `key: value` lines of the front matter are read. Any line there that Clarity gives no meaning is left for other tools. A glossary may have front matter too; it is skipped.
 - `checks` in the front matter names the [Checks](checks.md) to run against the code, separated by commas: `checks: avoided-words`. A key that begins with the name of a Check and a hyphen is an option of that Check: `avoided-words-skip: Path`. Without `checks`, no Check is run.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
+- A context under `## To review` is written as one under `## Contexts`, and is a context of the model like any other: its glossary is read, its terms are in the model, and relationships may name it. It is a context still under Review, as Migrate leaves every context it brings in. Its Design Warnings, the Warnings about how the model is designed rather than how its files are written, are held back: `clarity lint` shows one `under-review` Note for it instead, and `clarity review <context>` lists them. Its Errors, and the Warnings about the form of its files, are shown as usual. When it has no `unreviewed` term and no Design Warning left, lint says so with a `review-finished` Note, and its line moves to `## Contexts`. A term with `_Status_: unreviewed` in a context that is not under review is reported as an `unreviewed-term` Warning. The section is optional.
+- The Design Warnings are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relation-points-downstream` and `renamed-from-current`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash.
 - A relationship names its upstream end, then its downstream end, then one or more patterns in brackets, then what crosses the boundary. `↔` joins the two ends of a symmetric pattern. The patterns are `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways` and `unknown`. Each is spelt one way, in lower case with hyphens. Any other spelling is an Error that names the one to write: "Customer–Supplier" is told `customer-supplier`, "shared kernel" `shared-kernel`, "ACL" `anticorruption-layer`. A word that is no pattern, such as "translation", is told the nearest one.
 - Several patterns are separated by commas: `- **Catalogue → Booking** (open-host-service, anticorruption-layer): Products.` Each speaks for one part of the relationship: `open-host-service` and `published-language` for what the upstream end offers, `conformist` and `anticorruption-layer` for how the downstream end receives it, `customer-supplier` for how the two plan, and the patterns written with `↔` for both ends. Patterns that do not fit together are reported as `patterns-disagree`: two for the downstream end, a pattern for both ends with any other, and `customer-supplier` with `conformist` are each an Error.
@@ -143,7 +149,7 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `duplicate-context` | error | The map lists the same context id twice. |
 | `unknown-format-version` | error | The map states a format version this Clarity does not read. |
 | `format-version-misplaced` | warning | The format version is written as a line of the map, or in a glossary, and not in the front matter of the map. |
-| `unknown-map-section` | error | The map has a list under a heading that is not Contexts, External systems, Relationships or Left out. |
+| `unknown-map-section` | error | The map has a list under a heading that is not Contexts, To review, External systems, Relationships or Left out. |
 | `title-mismatch`, `summary-mismatch` | warning | The map and a glossary disagree about a context's name or summary. |
 | `no-language-section` | error | A glossary has no `## Language` heading. |
 | `ungrouped-term` | warning | A term is under no `### Group` heading. |

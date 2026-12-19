@@ -35,9 +35,9 @@ Ask two people who use the same word to give an example. A Customer in Booking r
 
 List the contexts in `GLOSSARY-MAP.md` and describe what crosses each boundary. Keep fixtures and archived copies under [Left out](/Clarity/spec/glossary-format/#the-map). Use a separate branch for each group of definitions if different owners review them.
 
-## Migrate one context
+## Migrate, then review one context at a time
 
-Follow [Migrate](/Clarity/skills/#migrate). Start with proposed terms, add links where you can explain them, and read `clarity sentences` with the owner. Run `clarity review` before committing. Leave an unresolved decision proposed.
+Follow [Migrate](/Clarity/skills/#migrate) to bring every glossary in at once, each term `unreviewed` and each context under `## To review`. Then follow [Review](/Clarity/skills/#review) with the owner of one context: `clarity review <context>` lists its unreviewed terms and the warnings held back for it. Add links where the owner can explain them, and read `clarity sentences` with them. When `clarity lint` says the context's review is finished, move its line to `## Contexts`, and go on to the next.
 
 For example, the [archived shipping glossary](https://github.com/nick-boey/Clarity/tree/main/archive/prototypes/02-glossary-md/model) puts the verb inside the value of some relations.
 

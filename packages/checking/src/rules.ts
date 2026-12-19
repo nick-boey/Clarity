@@ -13,6 +13,7 @@ import {
   STATUSES,
   SYMMETRIC_PATTERNS,
   UNKNOWN_PATTERN,
+  UNREVIEWED,
   isOneWay,
   narrativeOrder,
   patternMeant,
@@ -25,8 +26,16 @@ const says = (relation: Relation): string => (relation.type === "verb" ? relatio
 
 export function applyRules(model: Model, areRelated: Between, areApart: Between = () => false): Finding[] {
   const diagnostics: Finding[] = [];
-  const report = (severity: Severity, code: string, message: string, term?: Term | null, at?: Source | null): void => {
+  const report = (
+    severity: Severity,
+    code: string,
+    message: string,
+    term?: Term | null,
+    at?: Source | null,
+    context?: string,
+  ): void => {
     const where = at ?? term?.source;
+    const about = context ?? term?.context;
     diagnostics.push({
       severity,
       code,
@@ -34,6 +43,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       ...(where?.file ? { file: where.file } : {}),
       ...(where?.line ? { line: where.line } : {}),
       ...(term?.id ? { term: term.id } : {}),
+      ...(about ? { context: about } : {}),
     });
   };
 
@@ -219,6 +229,14 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         );
       }
     }
+    if (term.status === UNREVIEWED && !model.contexts.find((c) => c.id === term.context)?.underReview) {
+      report(
+        "warning",
+        "unreviewed-term",
+        `"${term.name}" is unreviewed, and ${contextName(term.context)} is not under Review. Review it with a Domain Owner, or list ${contextName(term.context)} under "To review" in the map until it has been.`,
+        term,
+      );
+    }
     if (term.status === "proposed") {
       report(
         "info",
@@ -354,6 +372,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       `${contextName(context)} states no relation yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
       null,
       model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
+      context,
     );
   }
 

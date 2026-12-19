@@ -1,11 +1,15 @@
 ---
 name: clarity-review
-description: Review one Bounded Context of a Clarity domain model with a Domain Owner. Use it when a Domain Owner wants to confirm or correct a context, after a migration, or when Proposed terms and findings have built up. It asks one question at a time, starting with what most needs a person, and records each decision in the glossary.
+description: Review one Bounded Context of a Clarity domain model with a Domain Owner. Use it when a Domain Owner wants to confirm or correct a context, to take a context listed under To review through its Unreviewed terms and held-back Design Warnings after a migration, or when Proposed terms and findings have built up. It asks one question at a time, starting with what most needs a person, records each decision in the glossary, and moves a context out of To review when it is done.
 ---
 
 # Review
 
 Review is the Skill of taking a Domain Owner through one Bounded Context in an Interview: first what is waiting for a decision, then the sentences of the context. Each decision is written into the glossary as it is given.
+
+**Review is where the model is designed.** Migrate brings words in as they were written, Unreviewed, and decides nothing. Review decides: whether each word passes the Admission Rule, what it means, how it relates to the others, and in what order the context tells its story.
+
+**A context under Review** is one listed under `## To review` in the map. Its Design Warnings are held back from `clarity lint`, which gives one `under-review` Note for it instead. `clarity review <context>` lists them, with its Unreviewed terms. Sitting by sitting, the Review works through both. When none of either is left, lint gives a `review-finished` Note, and the context moves to `## Contexts` (section 5).
 
 **A Review needs a Domain Owner in the conversation.** If there is none, do not hold one. Print what a Review would cover (section 2) and stop.
 
@@ -47,6 +51,8 @@ Leave the findings that were there before you, unless the Skill says otherwise. 
 A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
 
 On your own you may only Propose. Every term you add is written with `_Status_: proposed`.
+
+A term that is Unreviewed was brought in by Migrate, in the words of a Legacy Glossary, and nobody has yet considered it. Leave its meaning as it is. Only a Review takes it out of that state, on a Domain Owner's direct instruction.
 
 You make a term Accepted, or change or remove a term that is Accepted, only on a Domain Owner's direct instruction. A direct instruction:
 
@@ -90,7 +96,7 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 
 - A term is one paragraph, `**Name**: definition`, under a `### Group` heading inside `## Language`. Other terms are named in **bold** in the definition.
 - Everything else is a list directly under the term, with no blank line between, one fact to an item.
-- The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
+- The reserved keys are `_Avoid_`, `_Status_` (`unreviewed`, `proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
 - Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - Any other `##` section of a glossary is prose for people and is not read.
 
@@ -124,8 +130,8 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 
 Gather the items for this context only, in this order. Each item appears once, under the first heading it fits.
 
-1. **Errors and Warnings.** From `clarity lint`, those whose file is this context's glossary, and those about a relationship of this context in the Context Map, such as a pattern that is still unknown.
-2. **Proposed terms.** From `clarity review`, those of this context.
+1. **Errors and Warnings.** From `clarity lint`, those whose file is this context's glossary, and those about a relationship of this context in the Context Map, such as a pattern that is still unknown. For a context under Review, add the Design Warnings held back for it, from `clarity review <context>`.
+2. **Unreviewed and Proposed terms.** From `clarity review <context>`. Take the Unreviewed terms a group at a time, in the order they are written.
 3. **What has changed since the last Review.** From `clarity comparison <tag>` (or the commit the owner named): terms added, renamed, redefined or moved, relations added, removed or reworded.
 4. **Deprecated terms, and names shared with another context.** From `clarity review`.
 5. **The sentences.** From `clarity sentences <context>`: the relations nobody has changed, to be read through if time allows.
@@ -140,6 +146,7 @@ Put one item to the owner, wait for the answer, record it (section 4), then go o
 Show the model's own words, not a summary of them. Ask something that can be answered with yes, no, or a correction.
 
 - **A Proposed term.** Show the name, the definition as written, its Avoided Words and its relations as sentences. "Accept it as it stands, reword it, or take it out?"
+- **An Unreviewed term.** Show it as for a Proposed term. Nobody has considered it yet, so ask first whether it is a word the people who work here use, and whether it means one thing here; then whether the definition is right. Where its definition names another term, or plainly implies a relation ("A Loan is for one Copy"), propose the relation as a sentence and ask: "Is this true? A Loan is for exactly one Copy." Write a relation only when the owner says it is.
 - **A finding.** Say what it reports in plain words, show the term it is about, and offer the ways it could be settled. "Dwell Time is related to nothing. Is it still a word you use? If so, what does it belong to?"
 - **A change.** Show before and after. "Leg now reads: … It used to read: … Is the new wording right?"
 - **The Narrative Order.** Show the groups and their terms by name, in the order written. "Read from top to bottom, is this the order in which you would explain the context to someone new? What would you move?"
@@ -158,8 +165,9 @@ Change the glossary straight after each answer, then run `clarity lint`.
 
 | The owner says | Do |
 | --- | --- |
-| Accept it | Remove the `- _Status_: proposed` line. |
-| Reword it | Write their words. Read the new definition back. Remove the status line only if they then accept it. |
+| Accept it | Remove the `- _Status_: proposed` or `- _Status_: unreviewed` line. |
+| Reword it | Write their words. Read the new definition back. Remove the status line only if they then accept it; an Unreviewed term they reword and do not yet accept becomes `proposed`. |
+| It is not a word we use | Take it out, or move it under `## Left behind` with their reason if they want it kept in view. |
 | Call it something else | `clarity rename "Old Name" "New Name"`. It changes the name everywhere the model uses it and notes the old one. Then check the plain-word uses it lists. |
 | Take it out | Remove the term, then every relation and mention that lint reports. |
 | It is no longer used | Add `- _Status_: deprecated`, and `- _Replaced by_: **Term**` if they name one. |
@@ -179,12 +187,14 @@ Stop when the agenda agreed for this sitting is done, or when the owner has had 
 
 1. `clarity lint`. Nothing new against the baseline may remain. A Warning the owner chose to leave is recorded under `## Open questions`.
 2. `clarity comparison` lists what the sitting changed. Read it to the owner as the outcome: accepted, reworded, renamed, taken out, deprecated, and left open. Correct anything they say is not what they decided.
-3. Commit the glossary, with a message that names the context and the Domain Owners: "Review Routing with Ana Lima". The History then shows when each term was accepted, and the message shows who decided.
-4. Mark the commit: `git tag -a "reviewed/<context id>/<date>" -m "Reviewed with <names>"`, with the date as `YYYY-MM-DD`. Push the tag when you push the commit, if pushing is yours to do.
+3. If the context is under Review and lint now gives its `review-finished` Note, show the owner that no Unreviewed term and no Design Warning is left, and ask whether it is finished. If they say so, move its line from `## To review` to `## Contexts` in the map. From then on its Warnings are shown like any other context's.
+4. Commit the glossary, with a message that names the context and the Domain Owners: "Review Routing with Ana Lima". The History then shows when each term was accepted, and the message shows who decided.
+5. Mark the commit: `git tag -a "reviewed/<context id>/<date>" -m "Reviewed with <names>"`, with the date as `YYYY-MM-DD`. Push the tag when you push the commit, if pushing is yours to do.
 
 ## 6. Report
 
 - What was decided, as read back in section 5.
-- What is still Proposed, and what was left open.
+- What is still Unreviewed or Proposed, and what was left open.
+- For a context under Review: how many Unreviewed terms and Design Warnings are left, or that it has moved to `## Contexts`.
 - What was not reached, for the next sitting.
 - What the code now owes: every rename, removal and deprecation is work for `clarity-synchronise`.

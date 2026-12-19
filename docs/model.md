@@ -28,7 +28,8 @@ The model is plain JSON.
       "name": "Booking",
       "summary": "What this Bounded Context holds.",
       "role": "core",                  // core | supporting | generic (the kind of subdomain)
-      "groups": ["Cargo", "Customers"] // headings its terms are listed under, in reading order
+      "groups": ["Cargo", "Customers"], // headings its terms are listed under, in reading order
+      "underReview": true              // optional: still under Review, so its Design Warnings are held back
     }
   ],
 
@@ -56,7 +57,7 @@ The model is plain JSON.
       "name": "Cargo",
       "group": "Cargo",                // one of the context's groups, or null
       "kind": "entity",                // optional, see below
-      "status": "accepted",            // accepted | proposed | deprecated
+      "status": "accepted",            // accepted | proposed | deprecated | unreviewed
       "definition": "Markdown. Other terms are written in **bold**.",
       "avoid": ["Shipment", "Consignment"],   // words that must not be used for this term
       "replacedBy": null,              // for a deprecated term: the id of the term to use instead
@@ -214,7 +215,22 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
 | `is-a-cycle` | error | `is-a` relations form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
+| `unreviewed-term` | warning | A term is `unreviewed`, and its context is not under Review. |
 | `proposed-term` | info | A term is still `proposed`. |
+
+### A context under Review
+
+Migrate brings every term in `unreviewed`, and leaves each context it brings in under Review (`underReview`).
+While a context is under Review its Design Warnings are held back: the Warnings about how the model is designed, rather than how its files are written, which are settling for a Domain Owner in a Review.
+They are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relation-points-downstream` and `renamed-from-current`.
+In their place `check` gives one Note for the context, and returns them apart from the other Findings, for `clarity review` to list:
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `under-review` | info | A context under Review still has `unreviewed` terms or Design Warnings. It says how many of each. |
+| `review-finished` | info | A context under Review has none of either left, and can stop being under Review. |
+
+Errors, and the Warnings about the form of the files, are never held back.
 
 ### A model that has no relations yet
 

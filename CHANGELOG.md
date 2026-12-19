@@ -11,6 +11,11 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+- A term may be `_Status_: unreviewed`: brought in by Migrate and not yet considered by a Domain Owner. A Review takes each out of that state. An Unreviewed term in a context that is not under review is an `unreviewed-term` Warning.
+- The map has a `## To review` section, written like `## Contexts`, for the contexts still under Review after a migration. They are read like any other. Their Design Warnings (`orphan-term`, `narrative-break`, `unrelated-mention` and the rest about how the model is designed rather than how its files are written) are held back, and `clarity lint` gives one `under-review` Note for each context instead. When a context has no Unreviewed term and no Design Warning left, a `review-finished` Note says its line can move to `## Contexts`.
+- `clarity review [context]` lists Unreviewed terms, counted by context or listed for the one named, and the Design Warnings held back for each context under review.
+- The Migrate Skill brings every Legacy Glossary in at once and decides nothing about what the words mean: it keeps the owners' words, groups, order and split into contexts, marks every term `unreviewed` and lists every context under `## To review`. Applying the Admission Rule, relating terms and choosing the Narrative Order move to the Review Skill, which now moves a finished context out of `## To review`.
+
 ## 0.4.1 (2026-12-19)
 
 Glossary Format: 1

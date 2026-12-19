@@ -501,6 +501,7 @@ section section {
   cursor: default;
 }
 .badge.status.proposed,
+.badge.status.unreviewed,
 .badge.uncommitted {
   color: var(--warning);
   background: var(--warning-soft);

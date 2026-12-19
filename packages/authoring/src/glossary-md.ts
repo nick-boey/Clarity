@@ -250,6 +250,9 @@ export function parseGlossary(text: string, file: string): ParsedGlossary {
 //   ## Contexts
 //   - [Booking](booking/GLOSSARY.md) `booking` (core) — what the context holds.
 //
+//   ## To review
+//   - [Billing](billing/GLOSSARY.md) `billing` — a context brought in by Migrate, still under Review.
+//
 //   ## External systems
 //   - **Port Terminal System** `port-terminal-system` — what it is.
 //
@@ -278,6 +281,8 @@ export interface MapContext {
   id: string;
   role: string | null;
   summary: string;
+  /** Listed under "To review" and not under "Contexts". */
+  underReview?: true;
   source: LineSource;
 }
 
@@ -337,7 +342,7 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
     }
     if (!/^[-*]\s/.test(trimmed)) return; // prose between lists is allowed
     const source: LineSource = { file, line };
-    if (section === "contexts") {
+    if (section === "contexts" || section === "to review") {
       const m = CONTEXT_ITEM.exec(trimmed);
       if (!m) {
         diagnostics.push({
@@ -349,7 +354,15 @@ export function parseGlossaryMap(text: string, file: string): ParsedGlossaryMap 
         });
         return;
       }
-      result.contexts.push({ name: m[1], path: m[2], id: m[3], role: m[4] ?? null, summary: m[5] ?? "", source });
+      result.contexts.push({
+        name: m[1],
+        path: m[2],
+        id: m[3],
+        role: m[4] ?? null,
+        summary: m[5] ?? "",
+        ...(section === "to review" ? { underReview: true as const } : {}),
+        source,
+      });
     } else if (section === "external systems") {
       const m = SYSTEM_ITEM.exec(trimmed);
       if (!m) {

@@ -48,6 +48,8 @@ A Domain Owner is a person who decides what the words of a Bounded Context mean.
 
 On your own you may only Propose. Every term you add is written with `_Status_: proposed`.
 
+A term that is Unreviewed was brought in by Migrate, in the words of a Legacy Glossary, and nobody has yet considered it. Leave its meaning as it is. Only a Review takes it out of that state, on a Domain Owner's direct instruction.
+
 You make a term Accepted, or change or remove a term that is Accepted, only on a Domain Owner's direct instruction. A direct instruction:
 
 - is given to you by a Domain Owner in this conversation;
@@ -90,7 +92,7 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 
 - A term is one paragraph, `**Name**: definition`, under a `### Group` heading inside `## Language`. Other terms are named in **bold** in the definition.
 - Everything else is a list directly under the term, with no blank line between, one fact to an item.
-- The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
+- The reserved keys are `_Avoid_`, `_Status_` (`unreviewed`, `proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
 - Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - Any other `##` section of a glossary is prose for people and is not read.
 
@@ -117,7 +119,7 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 
 1. Take the baseline: `clarity lint`.
 2. Find the Bounded Context the work belongs to: `clarity contexts`. A context's words apply to the directory its `GLOSSARY.md` is in, and everything below.
-3. Check whether a migration is under way: a glossary with a `## To migrate` section is still being brought in from a Legacy Glossary. Combining, splitting or renaming such contexts, and moving their entries, is done with the `clarity-migrate` Skill and not this one.
+3. Check whether the context is under Review: listed under `## To review` in the map, with Unreviewed terms. Leave an Unreviewed term's meaning as it is: the Review settles it with a Domain Owner. A change a Domain Owner asks for to such a context is made as to any other.
 4. Read that context: `clarity terms <context>`. Look up each term the work touches with `clarity term <name>`. It shows the definition, the Avoided Words, the relations in and out, and which definitions mention the term.
 
 ## 2. Decide which case you are in

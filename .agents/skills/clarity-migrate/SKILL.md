@@ -1,17 +1,17 @@
 ---
 name: clarity-migrate
-description: Migrate a Legacy Glossary into the Clarity Glossary Format, one step at a time. Use it when a repository has a glossary, a list of domain terms or a ubiquitous-language document written before Clarity was used. Use it also while a migration is under way, which a To migrate section in a GLOSSARY.md shows, both to carry on with the next context and when a person asks to combine, split, rename or delete contexts or to move entries between them. Each run does one step and stops. It keeps the owners' words, proposes relations, and accepts nothing.
+description: Migrate every Legacy Glossary of a repository into the Clarity Glossary Format in one pass, so that Clarity can read and check it, without deciding what any word means. Use it when a repository has glossaries, lists of domain terms or ubiquitous-language documents written before Clarity was used, including glossaries already close to the Glossary Format that state no Status. Every term comes in Unreviewed and every context is listed under To review in the map, for the clarity-review Skill to take further. It keeps the owners' words, writes no relation they did not state, and accepts nothing.
 ---
 
 # Migrate
 
-Migrate is the Skill of bringing a Legacy Glossary into the Glossary Format, one Bounded Context at a time.
+Migrate is the Skill of bringing every Legacy Glossary of a repository into the Glossary Format at once, so that Clarity can read and check it, without deciding what any word means.
 
-**Migrate is a ratchet.** Each time you are asked, you do one step and stop. You never do the whole migration in one go, even when nobody is there and even when asked to hurry. The steps are small so that a person can look at each one, and combine, rename or delete glossaries and terms before the next.
+**Migrate converts; it does not design.** It changes how the words are written, never what they say. It keeps the Legacy Glossary's own split into contexts, its own groups, its own order and its own definitions. Every question of design (whether a word passes the Admission Rule, how the terms relate, which context a word belongs to, what order tells the story) is left for a Domain Owner in a Review.
 
-**Every term comes in as Proposed**, because nobody who now owns the domain has confirmed the Legacy Glossary's words. It stays so until a Domain Owner Confirms it in a Review. Migrate never accepts a term, even when asked to accept them all: point the person to the `clarity-review` Skill.
+**Every term comes in Unreviewed**, because nobody who now owns the domain has considered the Legacy Glossary's words. Every context comes in under `## To review` in the map. Migrate never accepts a term, even when asked to accept them all: point the person to the `clarity-review` Skill.
 
-A word that fails the Admission Rule is left behind.
+**Migrate is done in one pass**, because nothing in it needs a person's decision. Commit each glossary on its own, so that the change to each can be read apart, and finish them all in the same run.
 
 <!-- clarity:ground-rules:begin -->
 ## Ground rules
@@ -51,6 +51,8 @@ Leave the findings that were there before you, unless the Skill says otherwise. 
 A Domain Owner is a person who decides what the words of a Bounded Context mean. Clarity keeps no list of them. If the person you are working with has not said that they decide for this context, ask them once, and take their word.
 
 On your own you may only Propose. Every term you add is written with `_Status_: proposed`.
+
+A term that is Unreviewed was brought in by Migrate, in the words of a Legacy Glossary, and nobody has yet considered it. Leave its meaning as it is. Only a Review takes it out of that state, on a Domain Owner's direct instruction.
 
 You make a term Accepted, or change or remove a term that is Accepted, only on a Domain Owner's direct instruction. A direct instruction:
 
@@ -94,7 +96,7 @@ The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context,
 
 - A term is one paragraph, `**Name**: definition`, under a `### Group` heading inside `## Language`. Other terms are named in **bold** in the definition.
 - Everything else is a list directly under the term, with no blank line between, one fact to an item.
-- The reserved keys are `_Avoid_`, `_Status_` (`proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
+- The reserved keys are `_Avoid_`, `_Status_` (`unreviewed`, `proposed`, `accepted`, `deprecated`; none written means accepted), `_Replaced by_`, `_Renamed from_`, `_Kind_` (`entity`, `value`, `event`, `action`, `state`, `role`, `policy`, `concept`), `_Is a_` and `_State of_`.
 - Any other key is a verb, and the item is a relation: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - Any other `##` section of a glossary is prose for people and is not read.
 
@@ -117,164 +119,82 @@ That is the format in brief. `clarity format` prints it in full, with the Contex
 After each edit run `clarity lint`. It gives the file and line of anything it could not read.
 <!-- clarity:ground-rules:end -->
 
-## Where the migration stands is written in the repository
+## 1. Find the Legacy Glossaries
 
-Do not rely on what you remember of an earlier run. Read where things stand from the files, every time.
+1. Run `clarity lint` and keep it: that is the baseline.
+2. Look for files and headings named glossary, terminology, terms, definitions, vocabulary, ubiquitous language, domain language or dictionary, in the root, in `docs/` and beside the code. Look in the README and in any design documents kept in the repository. Ask the person whether there are others outside it.
+3. Count the entries of each.
+4. A `GLOSSARY.md` that is already listed in a `GLOSSARY-MAP.md`, and whose terms state no Status, is a Legacy Glossary too: nobody has confirmed its words through Clarity. It is migrated like any other, which for it mostly means writing the status line.
 
-While a migration is under way, each glossary has a `## To migrate` section after its `## Language`. It holds the entries of the Legacy Glossary that belong to that context and are not yet terms, one to a line, in the owners' words:
+## 2. One context to each Legacy Glossary
+
+Take the split the Legacy Glossaries already have, and do not make one of your own.
+
+- A Legacy Glossary kept beside the code of one part of the system is one Bounded Context, and its `GLOSSARY.md` is written beside that code.
+- A single Legacy Glossary for the whole repository is one Bounded Context, with its headings as groups, and its `GLOSSARY.md` beside it. Whether it holds several contexts is a question for a Domain Owner. List the signs you saw, such as a word defined twice or with two meanings, in your report.
+- A map that already exists keeps the contexts it lists.
+
+## 3. The map
+
+Write `GLOSSARY-MAP.md` at the root of the model, or bring the one there into the format. Read `clarity format` first.
 
 ```markdown
-## To migrate
+---
+glossary-format: 1
+---
 
-- Loan: The lending of one Copy to one Member from the moment it is issued until it is returned.
-- Due Date: The day by which a Loan must be returned.
+# Name of the domain
+
+One paragraph that says what the domain is. Take it from the Legacy Glossary's own introduction if it has one.
+
+## To review
+
+- [Lending](src/lending/GLOSSARY.md) `lending`
 ```
 
-The section is prose, and Clarity does not read it, so the model lints clean at every step. Write the names plainly, not in bold.
+- **Every context goes under `## To review`**, none under `## Contexts`. That is what holds back its Design Warnings until a Review has finished with it.
+- Give each context a name, an id (lower case, with hyphens) and the path of its glossary. Give a role (`core`, `supporting` or `generic`) only if the person, or the Legacy Glossary, said which it is.
+- **Relationships.** Write only those the Legacy Glossary, or the map that was there, states. Keep what it says crosses the boundary. Correct how they are written so that they read: a pattern spelt another way is spelt as the format spells it, `every context` is `every other context`, and a line that names several contexts at one end becomes one line for each. A pattern that must be allowed (`shared-kernel`, `partnership`) and that the owners already wrote is allowed with `allow-patterns` in the front matter, because they chose it. Where two contexts are said to be connected and nothing says how, write `unknown`. Write no relationship nobody stated.
+- **Summaries.** Where the map's line and the glossary's opening paragraph both describe a context, keep the glossary's paragraph and take the description off the map's line.
 
-A step takes entries out of `## To migrate` and puts them in as terms, or under `## Left behind`. The section only ever shrinks. When it is empty, remove it: that context is migrated.
+## 4. Each glossary
 
-## Find the next step
-
-1. Run `clarity lint` and `clarity contexts`, and take the baseline.
-2. Decide which step is next:
-
-| What you find | The step |
-| --- | --- |
-| No `GLOSSARY-MAP.md`, or a Legacy Glossary whose entries are in no glossary | **Step A: the map and the split** |
-| The person asks to combine, split, rename, move or delete | **Step B: change the split** |
-| A glossary with a `## To migrate` section | **Step C: one context** |
-| No `## To migrate` section anywhere | **Step D: close** |
-
-3. Say which step you are about to do, and for step C which context. If the person named one, do that one.
-
-Do one step. Then report (see "After every step") and stop.
-
-## Step A: the map and the split
-
-This step sorts every entry into a Bounded Context. It writes no terms.
-
-1. **Find the Legacy Glossaries.** Look for files and headings named glossary, terminology, terms, definitions, vocabulary, ubiquitous language, domain language or dictionary, in the root, in `docs/` and beside the code. Look in the README and in any design documents kept in the repository. Ask the person whether there are others outside it.
-2. **Read every entry** and count them.
-3. **Propose the Bounded Contexts.** A Bounded Context is a part of the domain inside which every term has one meaning. One large glossary usually holds several. Signs of a boundary:
-   - one word defined twice, or with two meanings in one entry ("Hold: 1. … 2. …");
-   - entries that fall into groups about different activities, done by different people;
-   - the directories the code is already split into;
-   - headings the Legacy Glossary already has.
-
-   Prefer fewer contexts when in doubt. Two are easier to split later than five are to combine.
-4. **Write the map**, `GLOSSARY-MAP.md`, at the root of the model:
-
-   ```markdown
-   ---
-   glossary-format: 1
-   ---
-
-   # Name of the domain
-
-   One paragraph that says what the domain is. Take it from the Legacy Glossary's own introduction if it has one.
-
-   ## Contexts
-
-   - [Lending](src/lending/GLOSSARY.md) `lending`
-   ```
-
-   Give each context a name, an id (lower case, with hyphens) and a glossary beside that context's code. If the code has no such directory, choose one and say so. Give a role (`core`, `supporting` or `generic`) only if the person said which it is. Write no relationships yet.
-5. **Write each glossary as a shell:** the name, one paragraph on what the context is about, an empty `## Language`, and a `## To migrate` section holding its entries, copied word for word.
-   - An entry with two meanings goes into each context it belongs to, with the meaning that belongs there, and a note that it was split.
-   - An entry that only points at another ("Borrower: see Member") goes with the entry it points at.
-   - An entry that plainly fails the Admission Rule, or has no definition, goes under a `## Left behind` section at the end of the glossary it would have belonged to, with the reason. Where you are not sure, leave it in `## To migrate`.
-6. **Check.** `clarity lint` shows no Error and no Warning. Every entry of the Legacy Glossary is in exactly one `## To migrate` or `## Left behind`, or in two because it was split. Count them.
-7. **Leave the Legacy Glossary as it is.**
-
-Report the split as a table: each context, its directory, how many entries, and a few of them by name. List the entries left behind, the words that were split, and the entries you were least sure where to put. Then tell the person plainly that this is the moment to change the split: combine two contexts, split one, rename one, move entries, delete one.
-
-## Step B: change the split
-
-Do what the person asks, and only that. It is their decision how the domain divides.
-
-Do it without asking who they are. Nothing in a migration is Accepted yet, so changing the split Confirms nothing and needs no Domain Owner's instruction. If what they ask has a snag, such as a context's new name being also the name of one of its entries, make the change and say so in your report. Ask first only when you cannot tell what they mean.
-
-| The person says | Do |
-| --- | --- |
-| Combine two contexts | Move the terms, the `## To migrate` entries and the `## Left behind` lines of one into the other. Remove the emptied glossary and its line in the map. Take the context's name out of the brackets of any relation that pointed across. If the same word is now there twice, show both and ask. |
-| Split a context | Add the new context to the map and write its shell. Move the entries and terms the person names. |
-| Rename a context | Change the glossary's heading, and the name in the map. Change the id and the directory only if asked. Change the name in the brackets of every relation that points into it. |
-| Move an entry or a term | Take it out of one glossary and put it in the other, in the same section it was in. |
-| Delete a context | Ask where its entries go: to another context, or to `## Left behind` there. Then remove the glossary and its line in the map. Nothing from the Legacy Glossary is dropped without a line saying why. |
-| Delete or combine entries | Move the entry to `## Left behind` with the person's reason. When two entries are one thing, keep the one they choose and note the other as an Avoided Word to add when it becomes a term. |
-
-After each change run `clarity lint`, and fix what the change broke. Then commit the change on its own, as every step is.
-
-## Step C: one context
-
-Take one context whose glossary has a `## To migrate` section. If it holds more than about thirty entries, agree a part of it with the person, or take the entries that belong together under one group, and leave the rest in the section for the next run.
-
-If a person is there, show them the entries you are about to bring in before you write, and ask whether any should be combined, renamed or dropped first.
+Bring each glossary into the Glossary Format. One commit to a glossary: "Migrate Lending from its legacy glossary".
 
 ### Turn each entry into a term
 
-- **Name.** As the owners wrote it, in the singular.
-- **Definition.** The owners' own words. Copy them; do not improve them. You may only: put the names of other terms in **bold**; take out the name of the term from the start of its own definition; and move "also called X" out of the sentence and into `_Avoid_`. If a definition is unclear, or says how the software works, keep it and raise it in your report.
-- **Status.** `- _Status_: proposed` on every term, with no exception.
-- **Avoided Words.** The synonyms the Legacy Glossary gives, and the entries that only pointed at this one.
-- **Kind.** Only where it is plain from the definition. Leave it out when in doubt.
-- **Group.** Put terms under `### Group` headings. Use the Legacy Glossary's own headings where it has them. Otherwise group by subject, roughly five to twelve terms to a group.
-- **Order.** Write the groups, and the terms of each, in Narrative Order, as the ground rules describe it. A Legacy Glossary is often in alphabetical order, which is no Narrative Order: do not keep it. The order you choose is your own judgement, so say in your report that a Domain Owner has yet to read it through.
+- **Name.** As the owners wrote it.
+- **Definition.** The owners' own words. Copy them; do not improve them. You may only: put the names of other terms in **bold**; take out the name of the term from the start of its own definition; and move "also called X" out of the sentence and into `_Avoid_`. If a definition is unclear, or says how the software works, keep it and list it in your report.
+- **Status.** `- _Status_: unreviewed` on every term, with one exception: a term the Legacy Glossary plainly retires, as "superseded by", "no longer used" or "deprecated in favour of", is `- _Status_: deprecated`, with `- _Replaced by_: **Term**` where it names what replaces it. Never write `accepted` or `proposed`, and never leave the status out.
+- **Avoided Words.** The synonyms the Legacy Glossary gives, and the entries that only point at this one ("Borrower: see Member"). Each is a list item, `- _Avoid_: …`, under the term.
+- **Kind.** Only where the Legacy Glossary says it. Leave it out otherwise.
+- **Relations.** Only those the Legacy Glossary states as relations, in a form that can be written as one. Do not read relations out of definitions: that is design, and a Review proposes them.
+- **Groups.** The Legacy Glossary's own headings, as `### Group` headings. Where it has none, write the terms under one group named for the context.
+- **Order.** The order the Legacy Glossary has. Do not rearrange it.
+- **Everything else** the Legacy Glossary says, such as notes, open questions or links to issues, stays as prose in a `##` section of its own after `## Language`.
 
-An entry that fails the Admission Rule, or has no definition, goes under `## Left behind` with the reason. A Domain Owner can overrule that in the Review.
+An entry that cannot be written as a term, because it has no definition, goes under a `## Left behind` section at the end of the glossary, with the reason. Leave every other entry in, even one you think fails the Admission Rule: list those in your report, for the Review.
 
-Take each entry out of `## To migrate` as you bring it in or leave it behind.
+### Check each glossary
 
-### Propose the relations
-
-A Legacy Glossary seldom states a relation, so this is most of the work. Go through the new terms one at a time.
-
-1. **Mentions first.** Wherever a definition names another term, make the name bold. That is already a link Clarity can follow and check. A name that is still only an entry in a `## To migrate` section is not a term yet: leave it plain, and make it bold in the step that brings it in.
-2. **Then relations.** Write a relation where the definition, or another entry, says or plainly implies it:
-   - "A Loan is for one Copy" gives `- _is for_: exactly one **Copy**`.
-   - "A Reference Copy is a Copy that may not leave the branch" gives `- _Is a_: **Copy**`.
-   - "Overdue: said of a Loan that …" gives `- _State of_: **Loan**`.
-3. **State it from the term whose definition says it.**
-4. **Use few verbs.** Start from the ones the definitions use most: `has`, `belongs to`, `is for`. Then run `clarity verbs`. It shows each verb that is used only once or twice: for each, use a verb the model already has if one says the same thing, and keep the new one only if none does.
-5. **Give a quantity** only when the words give one: "one", "each", "one or more", "any number".
-6. **Do not invent.** Never write a relation because a term would otherwise be reported as an orphan. If you believe a relation holds and nothing written says so, put it in your report as a question.
-7. **Across a boundary.** A relation can point only at a term that is already in the model. If the target is still waiting in another context's `## To migrate`, leave the relation out and note it there, on the entry's line, so that the step for that context adds it. When the target is a term of another context, its context's name follows in brackets, and the Context Map must relate the two contexts. Add the relationship to `## Relationships` in the map, saying what crosses the boundary. A Legacy Glossary almost never says how two contexts work together, so write the pattern as unknown: `- **Collection ↔ Lending** (unknown): Copy and Title, which every Loan names.` Clarity reports each as an `unknown-pattern` Warning until a Domain Owner chooses the pattern. Write a named pattern only if the person told you which it is.
-8. **Go back for what earlier steps left.** Look at the notes left for this context, and at the definitions of terms already migrated that name a term you have just brought in. Make those names bold and add the relations that were waiting.
-
-Read the result back as sentences: `clarity sentences <context>`. Take out any sentence you could not defend from the Legacy Glossary's words.
-
-### Check the step
-
-Run `clarity lint`.
+Run `clarity lint` after each.
 
 - **Errors:** none may remain.
-- **Warnings you caused by a slip:** fix them. An `undefined-mention` means a word is bold that is not a term yet: take the bold off.
-- **`orphan-term`:** a term with no relation and no mention. First look again: does its definition, or another, truly say nothing about how it stands to the rest? If it names something that is not migrated yet, say so in your report: a later step will clear it. If nothing does, leave it unrelated. While a context states no relation at all, Clarity reports its orphan terms once for the context, with how many there are. Once the context has its first relation, each remaining orphan is reported on its own. List the orphan terms in your report. Do not silence them in any other way.
-- **`unknown-pattern`:** a relationship you added to the Context Map. It is meant to stand until a Domain Owner chooses the pattern. List each in your report.
+- **Warnings:** the Warnings about how the files are written, such as `annotation-layout`, `summary-mismatch` and `unqualified-target`, must all be cleared: migrating is what clears them.
+- **Design Warnings** are held back while the context is under review, and `lint` gives one `under-review` Note for the context instead. Leave them. They are the Review's work.
+- An `undefined-mention` that is held back means a bold word is not a term. Take the bold off if you put it there.
 
-The step is finished when lint shows no Error, and no Warning that you caused other than the unknown patterns and the orphan terms you have reported.
+## 5. Close
 
-## Step D: close
-
-1. `clarity lint` on the whole model, against the baseline.
+1. `clarity lint` on the whole model. No Error, and no Warning that is not in the baseline. Each context has its `under-review` Note.
 2. Check that every entry of every Legacy Glossary is accounted for: it is a term, an Avoided Word, or a line under a `## Left behind`.
-3. Run `clarity verbs` once more across the whole model, and report the verbs that say the same thing in different contexts. Do not merge them across contexts on your own.
-4. Ask the person what is to happen to the Legacy Glossary: removed, or replaced by a line that points at `GLOSSARY-MAP.md`. Do not remove it yourself.
-5. `clarity review` counts what waits for a Domain Owner, by context. Suggest the order in which the contexts are reviewed.
+3. Ask the person what is to happen to a Legacy Glossary that was not itself turned into a `GLOSSARY.md`: removed, or replaced by a line that points at `GLOSSARY-MAP.md`. Do not remove it yourself.
+4. `clarity review` counts the Unreviewed terms by context. Suggest the order in which the contexts are reviewed: those other contexts lean on first, and the small ones that can be finished in one sitting.
 
-## After every step
+## Report
 
-Commit the step on its own, with a message that says which step it was: "Split the legacy glossary into five contexts", "Combine Charges into Lending", "Migrate Lending from the legacy glossary".
-
-Report, briefly:
-
-- what this step did: the terms that came in, by group, with the count, or how the split changed;
-- what was left behind, and why;
-- the relations proposed, with the count, and the command that reads them back: `clarity sentences <context>`;
-- the orphan terms, the relations waiting on a later step, and your questions;
-- any relationship you added to the Context Map, each with its pattern still unknown;
-- where the migration stands: each context with the number of terms in it and the number of entries still to migrate;
-- what the person can do now: change the split, ask for the next context by name, or hold a Review of a context that is done with the `clarity-review` Skill.
-
-Then stop. Do not start the next step until you are asked.
+- Each context, its glossary, and how many terms came in.
+- What was left behind, and why.
+- The relationships written in the map, and each whose pattern is `unknown`.
+- What you were unsure of: definitions that are unclear or describe the software, entries that may fail the Admission Rule, words that may mean two things, and contexts that may be more than one. Each is a question for the Review.
+- What the person can do now: hold a Review of a context with the `clarity-review` Skill. A context leaves `## To review` when it has no Unreviewed term and no Design Warning left, and lint then says so with a `review-finished` Note.

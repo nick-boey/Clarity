@@ -233,6 +233,7 @@ interface ListedContext {
   path: string;
   role: string | null;
   summary: string;
+  underReview?: true;
   source?: LineSource;
 }
 
@@ -845,7 +846,7 @@ export function findGlossaries(paths: string[]): string[] {
 }
 
 function unknownMapSections(text: string, file: string, diagnostics: Finding[]): void {
-  const known = ["contexts", "external systems", "relationships", "left out"];
+  const known = ["contexts", "to review", "external systems", "relationships", "left out"];
   let section: { title: string; line: number; warned: boolean } | null = null;
   text.split(/\r?\n/).forEach((raw, i) => {
     const heading = /^(#{2,6})\s+(.*)$/.exec(raw.trim());
@@ -856,12 +857,12 @@ function unknownMapSections(text: string, file: string, diagnostics: Finding[]):
     if (section && !known.includes(key(section.title)) && !section.warned && /^[-*]\s/.test(raw.trim())) {
       section.warned = true;
       const guess =
-        nearest(section.title, ["Contexts", "External systems", "Relationships", "Left out"]) ??
+        nearest(section.title, ["Contexts", "To review", "External systems", "Relationships", "Left out"]) ??
         (/relation/i.test(section.title) ? "Relationships" : /system/i.test(section.title) ? "External systems" : null);
       diagnostics.push({
         severity: "error",
         code: "unknown-map-section",
-        message: `The list under "${section.title}" is not read: the map's sections are Contexts, External systems, Relationships and Left out.${guess ? ` Did you mean "## ${guess}"?` : ""}`,
+        message: `The list under "${section.title}" is not read: the map's sections are Contexts, To review, External systems, Relationships and Left out.${guess ? ` Did you mean "## ${guess}"?` : ""}`,
         file,
         line: section.line,
       });
@@ -1188,6 +1189,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       role: entry.role,
       summary: entry.summary,
       groups: [],
+      ...(entry.underReview ? { underReview: true } : {}),
       ...(entry.source ? { source: entry.source } : {}),
     });
   }

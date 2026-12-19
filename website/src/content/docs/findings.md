@@ -123,6 +123,10 @@ No relation connects a term and no other definition mentions it. If Leg stands a
 
 A term has `- _Status_: proposed`. Ask the owner to confirm, revise or remove it. Leave it proposed while the decision is open.
 
+### unreviewed-term
+
+A term has `- _Status_: unreviewed`, and its context is listed under `## Contexts` rather than `## To review`. Migrate brings terms in Unreviewed, and Review takes each out of that state. If the context's review has not finished, move its line back under `## To review`. Otherwise go through the term with the owner: accept it, reword it, deprecate it or take it out.
+
 ### shared-name
 
 Two contexts define the same name, such as Customer in Booking and Billing. Compare the definitions. Keep both if the difference is deliberate and qualify references that cross the boundary.
@@ -190,3 +194,13 @@ Stop is deprecated but readers have no alternative. When Port Call takes its pla
 ### uses-deprecated
 
 A current definition or relation still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.
+
+## Review
+
+### under-review
+
+A context is listed under `## To review` in the map, and still has Unreviewed terms or Design Warnings. Its Design Warnings, such as `orphan-term` and `narrative-break`, are held back so that `lint` shows only this note for them. `clarity review <context>` lists the terms and the warnings. Work through them with the owner until none is left.
+
+### review-finished
+
+A context listed under `## To review` has no Unreviewed term and no Design Warning left. Move its line from `## To review` to `## Contexts`. From then on its warnings are shown like any other context's.
