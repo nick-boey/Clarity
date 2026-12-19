@@ -313,8 +313,17 @@ for (const [name, dir] of [
             return Array.from(document.querySelectorAll(".metric-name.shown"), (label) => {
               const context = label.getAttribute("data-context")!;
               const box = document.querySelector(`.context-border[data-border="${context}"]`)!.getBoundingClientRect();
+              // The name is inside the one outline of the metrics it belongs to.
+              const pill = label.parentElement!.querySelector(":scope > rect")!.getBoundingClientRect();
+              const text = label.querySelector("text")!.getBoundingClientRect();
               return {
                 says: label.textContent,
+                inPill:
+                  label.parentElement!.querySelectorAll("rect").length === 1 &&
+                  text.left >= pill.left &&
+                  text.right <= pill.right &&
+                  text.top >= pill.top - 1 &&
+                  text.bottom <= pill.bottom + 1,
                 inView: box.left < middle.x && box.right > middle.x && box.top < middle.y && box.bottom > middle.y,
               };
             });
@@ -325,6 +334,10 @@ for (const [name, dir] of [
             [],
           );
           assert.ok(named.every(({ says }) => site.model.contexts.some((context) => context.name === says)));
+          assert.deepEqual(
+            named.filter(({ inPill }) => !inPill),
+            [],
+          );
           await metrics.dispatchEvent("click");
           await page.locator('.highway.chosen[data-from="authoring"][data-to="model"]').waitFor();
         }));

@@ -362,34 +362,50 @@ function metrics(rows) {
       }
       badge.append(line);
     }
-    // The name of the context at each end, for when that context is out of view. It stands at the end
-    // of the metrics its arrows point to where the path runs straight for long enough, and beside them where it does not.
+    // The name of the context at each end, for when that context is out of view. It joins the metrics in
+    // their one outline: at the end its arrows point to where the path runs straight for long enough at
+    // both ends, and in a row above and a row below where it does not. Whatever keeps the names in step
+    // with the view draws the outline round those that are shown.
     badge.style.transformOrigin = `${at.x}px ${at.y}px`;
-    for (const [i, end] of ends.entries()) {
+    badge.dataset.box = [left, top, width, height].join(" ");
+    const named = ends.map((end) => {
       const turn = at.angle + end.turn;
       const [dx, dy] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
       const level = Math.abs(dx) >= Math.abs(dy);
-      const wide = METRIC_ARROW + 3 + Math.ceil(textWidth(end.name, "650 11px")) + 10;
-      const tall = 15;
-      const [reachX, reachY] = [width / 2 + 5 + wide / 2, height / 2 + 4 + tall / 2];
-      const fits = end.room >= ((level ? width / 2 + wide : height / 2 + tall) + 8) * METRIC_SCALE;
-      const side = i ? 1 : -1;
-      const [cx, cy] = level
-        ? fits
-          ? [at.x + Math.sign(dx) * reachX, at.y]
-          : [at.x, at.y + side * reachY]
-        : fits
-          ? [at.x, at.y + Math.sign(dy) * reachY]
-          : [at.x + side * reachX, at.y];
-      const arrow = cx - wide / 2 + 5 + METRIC_ARROW / 2;
+      const wide = 6 + METRIC_ARROW + 3 + Math.ceil(textWidth(end.name, "650 11px")) + 8;
+      const fits = end.room >= ((level ? width / 2 + wide : height / 2 + METRIC_ROW) + 8) * METRIC_SCALE;
+      return { ...end, turn, dx, dy, level, wide, fits };
+    });
+    const inLine = named.every((end) => end.fits);
+    for (const [i, end] of named.entries()) {
+      const { wide } = end;
+      // With room at both ends, a name stands at the end of the metrics that lies its way along the path:
+      // at a side where the path runs level, above or below where it runs upright. Without room, the
+      // names stand across the path, one on each side of the metrics.
+      const beside = end.level === inLine;
+      const first = inLine ? (beside ? end.dx < 0 : end.dy < 0) : !i;
+      const side = beside ? (first ? "left" : "right") : first ? "above" : "below";
+      const [cx, cy] = {
+        left: [left - wide / 2, at.y],
+        right: [left + width + wide / 2, at.y],
+        above: [at.x, top - METRIC_ROW / 2],
+        below: [at.x, top + height + METRIC_ROW / 2],
+      }[side];
+      const arrow = cx - wide / 2 + 6 + METRIC_ARROW / 2;
+      const edge = { left, right: left + width, above: top, below: top + height }[side];
       badge.append(
         s(
           "g",
-          { class: "metric-name", dataset: { context: end.context } },
-          s("rect", { x: cx - wide / 2, y: cy - tall / 2, width: wide, height: tall, rx: tall / 2 }),
+          {
+            class: "metric-name",
+            dataset: { context: end.context, side, size: String(beside ? wide : METRIC_ROW), span: String(wide) },
+          },
+          beside
+            ? s("line", { class: "metric-divider", x1: edge, y1: top + 4, x2: edge, y2: top + height - 4 })
+            : s("line", { class: "metric-divider", x1: left + 6, y1: edge, x2: left + width - 6, y2: edge }),
           s(
             "g",
-            { class: "metric-arrow", transform: `rotate(${turn} ${arrow} ${cy})` },
+            { class: "metric-arrow", transform: `rotate(${end.turn} ${arrow} ${cy})` },
             s("line", { x1: arrow - 5.5, y1: cy, x2: arrow + 4.5, y2: cy }),
             s("polyline", { points: `${arrow + 2},${cy - 3.2} ${arrow + 5.5},${cy} ${arrow + 2},${cy + 3.2}` }),
           ),

@@ -3346,9 +3346,9 @@ main:has(.explore) {
 .explore-map .highway-count .metric-name:not(.shown) {
   display: none;
 }
-.explore-map .highway-count .metric-name rect {
-  stroke: none;
-  opacity: 0.92;
+.explore-map .highway-count .metric-divider {
+  stroke: var(--line);
+  stroke-width: 1;
 }
 .explore-map .highway-count .metric-name text {
   fill: var(--context-colour);
