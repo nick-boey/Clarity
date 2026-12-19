@@ -11,6 +11,15 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+## 0.4.1 (2026-12-19)
+
+Glossary Format: 1
+
+- In Focus mode, the Geographic Map View routes paths and places labels around the selected Term, Group or Bounded Context to reduce overlaps.
+- Under Map preferences, open Term cards to show Kinds, identifiers and component Values. You can also preview single Values linked by “has”. Each option starts off.
+- Choose Fold types or Fold states to collect related Terms under their parent. The Types row uses the existing `_Is a_` relation. Hover over a faint outline to highlight the parent or select the outline to reveal the Term.
+- Choose Reclaim space for folded Terms to close gaps and hide empty Groups. Terms move to and from the parent row as you fold and unfold them. The map respects your motion preferences.
+
 ## 0.4.0 (2026-12-19)
 
 Glossary Format: 1
