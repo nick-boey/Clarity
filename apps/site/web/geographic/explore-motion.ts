@@ -1,33 +1,3 @@
-import { h } from "../dom.ts";
-
-const preference = "clarity:fold-animation";
-const choices = { fade: "Fade in", zoom: "Zoom in", extend: "Extend edges" };
-let selected = "extend";
-try {
-  const saved = localStorage.getItem(preference);
-  if (saved && Object.hasOwn(choices, saved)) selected = saved;
-} catch {
-  // Standalone files can keep the choice in memory without storage.
-}
-
-export function foldAnimation() {
-  const select = h(
-    "select",
-    {},
-    Object.entries(choices).map(([value, label]) => h("option", { value }, label)),
-  );
-  select.value = selected;
-  select.addEventListener("change", () => {
-    selected = select.value;
-    try {
-      localStorage.setItem(preference, selected);
-    } catch {
-      // The selection still applies to this page.
-    }
-  });
-  return select;
-}
-
 type Point = { x: number; y: number };
 
 // The map moves and folds with animation unless the reader's system asks for less motion.
@@ -132,88 +102,6 @@ export function flowEdge(edge: SVGGElement, on: boolean, way: number, lasting = 
   effect.onfinish = stop;
 }
 
-export function moveRegion(
-  shell: HTMLElement,
-  centres: Map<string, Point>,
-  entering: boolean,
-  changeLevel: boolean,
-  animation: keyof typeof choices,
-) {
-  const effects: Animation[] = [];
-  function move(el: Element, folded: Keyframe, expanded: Keyframe = {}, ms = duration) {
-    effects.push(
-      el.animate(entering ? [folded, expanded] : [expanded, folded], {
-        duration: ms,
-        easing: entering ? "cubic-bezier(.18,.75,.25,1)" : "cubic-bezier(.5,0,.8,.6)",
-        fill: entering ? "none" : "forwards",
-      }),
-    );
-  }
-  const zoom = animation === "zoom";
-  const extend = animation === "extend";
-  const duration = extend ? (entering ? 320 : 220) : 200;
-  for (const el of shell.querySelectorAll<HTMLElement | SVGGElement>("[data-fold]")) {
-    if (!centres.has(el.dataset.fold!)) continue;
-    if (zoom && el.classList.contains("map-heading")) {
-      // Central labels already scale from the upper left. Offset the
-      // additional scale so the visible centre stays at the fold point.
-      const shift = "calc(18% * var(--label-size, 1))";
-      const translate = el.classList.contains("central") ? shift + " " + shift : "none";
-      move(el, { opacity: 0, scale: 0.64, translate }, {}, duration);
-    } else move(el, { opacity: 0 }, {}, extend ? 110 : duration);
-  }
-  // On a large fade, animate the drawing once instead of every path.
-  const batch = changeLevel && centres.size > 40;
-  if (batch && animation === "fade") {
-    move(shell.querySelector(".model-drawing > svg")!, { opacity: 0 }, {}, duration);
-    return effects;
-  }
-  for (const el of shell.querySelectorAll<SVGGElement>(".node")) {
-    const centre = centres.get(el.dataset.node!);
-    if (!centre) continue;
-    if (animation === "fade") {
-      move(el, { opacity: 0 }, {}, duration);
-      continue;
-    }
-    const pos = el.transform.baseVal.getItem(0).matrix;
-    // draw() puts the node's rectangle at its local origin. Reading the
-    // attributes avoids forcing layout between successive animations.
-    const box = el.querySelector("rect")!;
-    const halfWidth = Number(box.getAttribute("width")) / 2;
-    const halfHeight = Number(box.getAttribute("height")) / 2;
-    if (zoom) {
-      // Preserve draw()'s SVG translation while scaling about the term centre.
-      const transform = (k: number) =>
-        `translate(${pos.e + (1 - k) * halfWidth}px, ${pos.f + (1 - k) * halfHeight}px) scale(${k})`;
-      move(el, { transform: transform(0.64), opacity: 0 }, { transform: transform(1) }, duration);
-      continue;
-    }
-    const x = centre.x - pos.e - halfWidth;
-    const y = centre.y - pos.f - halfHeight;
-    move(el, { translate: x + "px " + y + "px", opacity: 0 });
-  }
-  if (zoom && batch) {
-    for (const layer of shell.querySelectorAll(".edges,.edge-labels")) move(layer, { opacity: 0 }, {}, duration);
-    return effects;
-  }
-  // The terms settle first. Then each line is drawn out to them, and its label follows.
-  for (const el of shell.querySelectorAll<SVGGElement>(".edge,.edge-label")) {
-    if (!centres.has(el.dataset.from!) && !centres.has(el.dataset.to!)) continue;
-    if (!extend) move(el, { opacity: 0 }, {}, duration);
-    else if (el.matches(".edge"))
-      effects.push(...traceEdge(el, entering, entering ? duration : 0, entering ? 420 : 220));
-    else
-      effects.push(
-        el.animate(entering ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }], {
-          duration: entering ? 180 : 110,
-          delay: entering ? duration + 320 : 0,
-          fill: entering ? "backwards" : "forwards",
-        }),
-      );
-  }
-  return effects;
-}
-
 // Compare the two drawings so revealing a selected child and opening its row
 // take the same path. Work in SVG coordinates, independent of camera zoom.
 export function moveTermFolds(
@@ -222,20 +110,23 @@ export function moveTermFolds(
   previous: (id: string) => string,
   current: (id: string) => string,
   compact: boolean,
-  animation: keyof typeof choices,
 ): Animation[] {
   const rows = (svg: SVGSVGElement) =>
     new Map(
       Array.from(svg.querySelectorAll<SVGGElement>(".term-fold[data-fold-key]"), (el) => [el.dataset.foldKey!, el]),
     );
+  const position = (row: SVGGElement) => {
+    const card = row.closest<SVGGElement>(".node")!;
+    return card.transform.baseVal.getItem(0).matrix.multiply(row.transform.baseVal.getItem(0).matrix);
+  };
   const oldRows = rows(before);
   const pivots = new Map<string, Point>();
   const shift = { x: 0, y: 0 };
   for (const [key, row] of rows(after)) {
     const old = oldRows.get(key);
     if (!old || old.getAttribute("aria-expanded") === row.getAttribute("aria-expanded")) continue;
-    const pos = row.transform.baseVal.getItem(0).matrix;
-    const start = old.transform.baseVal.getItem(0).matrix;
+    const pos = position(row);
+    const start = position(old);
     const rect = row.querySelector("rect")!;
     pivots.set(row.dataset.card!, {
       x: pos.e + rect.width.baseVal.value / 2,
@@ -247,15 +138,10 @@ export function moveTermFolds(
   if (!pivots.size) return [];
 
   const effects: Animation[] = [];
-  const duration = animation === "fade" ? 200 : 420;
+  const duration = 420;
   const timing = { id: "term-fold", duration, easing: "cubic-bezier(.35,0,.2,1)" };
   const parts = (svg: SVGSVGElement) =>
-    new Map(
-      Array.from(svg.querySelectorAll<SVGGElement>(".node[data-node],.term-fold[data-fold-key]"), (el) => [
-        el.dataset.foldKey ?? el.dataset.node!,
-        el,
-      ]),
-    );
+    new Map(Array.from(svg.querySelectorAll<SVGGElement>(".node[data-node]"), (el) => [el.dataset.node!, el]));
   const oldParts = parts(before);
   const newParts = parts(after);
   const moved = new Set<string>();
@@ -266,6 +152,9 @@ export function moveTermFolds(
     const copy = document.importNode(el, true);
     for (const attr of ["data-node", "data-term", "data-fold-key", "href", "role", "tabindex"])
       copy.removeAttribute(attr);
+    for (const child of copy.querySelectorAll("a,.term-fold")) {
+      for (const attr of ["data-fold-key", "href", "role", "tabindex"]) child.removeAttribute(attr);
+    }
     copy.setAttribute("aria-hidden", "true");
     copy.style.pointerEvents = "none";
     if (behind) after.prepend(copy);
@@ -276,11 +165,10 @@ export function moveTermFolds(
   function fly(el: SVGGElement, pivot: Point, entering: boolean) {
     const pos = el.transform.baseVal.getItem(0).matrix;
     const rect = el.querySelector("rect")!;
-    const scale = animation === "fade" ? 1 : 0.23;
+    const scale = 0.23;
     const x = pos.e + (entering ? 0 : shift.x);
     const y = pos.f + (entering ? 0 : shift.y);
-    const start =
-      animation === "extend" ? pivot : { x: x + rect.width.baseVal.value / 2, y: y + rect.height.baseVal.value / 2 };
+    const start = pivot;
     const folded = {
       transform: `translate(${start.x - (scale * rect.width.baseVal.value) / 2}px,${start.y - (scale * rect.height.baseVal.value) / 2}px) scale(${scale})`,
       opacity: 0,
@@ -293,16 +181,16 @@ export function moveTermFolds(
   }
   for (const [key, el] of oldParts) {
     if (newParts.has(key)) continue;
-    const pivot = pivots.get(current(el.dataset.card ?? el.dataset.node!));
+    const pivot = pivots.get(current(el.dataset.node!));
     if (pivot) fly(el, pivot, false);
   }
   for (const [key, el] of newParts) {
     const old = oldParts.get(key);
     if (!old) {
       moved.add(key);
-      const pivot = pivots.get(previous(el.dataset.card ?? el.dataset.node!));
+      const pivot = pivots.get(previous(el.dataset.node!));
       if (pivot) fly(el, pivot, true);
-    } else if (compact && animation !== "fade") {
+    } else if (compact) {
       // The camera holds the row still, so measure movement relative to it.
       const from = old.transform.baseVal.getItem(0).matrix;
       const to = el.transform.baseVal.getItem(0).matrix;
@@ -317,7 +205,7 @@ export function moveTermFolds(
   for (const ghost of before.querySelectorAll<SVGElement>(".folded-term[data-term]")) {
     if (newParts.has(ghost.dataset.term!))
       effects.push(
-        transfer(ghost, true).animate([{}, { offset: 0.7, opacity: 0.21 }, { opacity: 0 }], {
+        transfer(ghost, true).animate([{}, { offset: 0.7, opacity: 0.3 }, { opacity: 0 }], {
           ...timing,
           fill: "forwards",
         }),

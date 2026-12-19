@@ -243,6 +243,33 @@ function arrowHead(points: Point[]): SVGPolygonElement {
   return s("polygon", { class: "arrow", points: `${at(0, 0)} ${at(-length, -half)} ${at(-length, half)}` });
 }
 
+export function drawNode(n: SizedNode & Point) {
+  return s(
+    "g",
+    { class: ["node", ...(n.classes ?? [])], dataset: { node: n.id }, transform: `translate(${n.x},${n.y})` },
+    s("rect", { width: n.width, height: n.height, rx: n.classes?.includes("external") ? n.height / 2 : 7 }),
+    s(
+      "text",
+      {
+        class: "name",
+        x: n.width / 2,
+        y: n.sub ? 18 : n.height / 2,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+      },
+      n.label + (n.sub ? " " : ""),
+    ),
+    n.sub
+      ? s(
+          "text",
+          { class: "sub", x: n.width / 2, y: 33, "text-anchor": "middle", "dominant-baseline": "central" },
+          n.sub,
+        )
+      : null,
+    n.title ? s("title", {}, n.title) : null,
+  );
+}
+
 export function draw(laid: LaidGraph): SVGSVGElement {
   const svg = s("svg", {
     class: "graph",
@@ -296,30 +323,7 @@ export function draw(laid: LaidGraph): SVGSVGElement {
 
   const nodeElements = new Map<string, SVGGElement>();
   for (const n of laid.nodes) {
-    const body = s(
-      "g",
-      { class: ["node", ...(n.classes ?? [])], dataset: { node: n.id }, transform: `translate(${n.x},${n.y})` },
-      s("rect", { width: n.width, height: n.height, rx: n.classes?.includes("external") ? n.height / 2 : 7 }),
-      s(
-        "text",
-        {
-          class: "name",
-          x: n.width / 2,
-          y: n.sub ? 18 : n.height / 2,
-          "text-anchor": "middle",
-          "dominant-baseline": "central",
-        },
-        n.label + (n.sub ? " " : ""),
-      ),
-      n.sub
-        ? s(
-            "text",
-            { class: "sub", x: n.width / 2, y: 33, "text-anchor": "middle", "dominant-baseline": "central" },
-            n.sub,
-          )
-        : null,
-      n.title ? s("title", {}, n.title) : null,
-    );
+    const body = drawNode(n);
     const element = n.href
       ? s("a", { href: n.href, "aria-label": [n.label, n.sub].filter(Boolean).join(" ") }, body)
       : body;

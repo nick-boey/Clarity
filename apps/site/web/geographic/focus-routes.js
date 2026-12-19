@@ -70,7 +70,7 @@ function search(a, b, blocks, lanes, tips, width, bias, step) {
       for (let i = row * cols + start; i <= row * cols + end; i++) grid[i] |= value;
   }
   for (const box of blocks) {
-    mark(box, clearance, clearance, blocked, obstacle);
+    if (!box.labelsOnly) mark(box, clearance, clearance, blocked, obstacle);
     if (width) mark(box, width / 2 + 9, 18, crowded, 1);
   }
   for (const lane of lanes) {

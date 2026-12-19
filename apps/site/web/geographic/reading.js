@@ -161,7 +161,7 @@ const credit = (label, { commit }) =>
   h("span", { class: "origin" }, label, when(commit), " · ", commit.author, " ", commitLink(commit));
 const quantities = { 1: "exactly one", "0..1": "at most one", "0..*": "any number of", "1..*": "one or more" };
 /** The Relations selected on the map: each read back as a Sentence, with what it states and where it is written. */
-export function relationDetails(app, relations) {
+export function relationDetails(app, relations, focus) {
   const fact = (name, value) => (value ? frag(h("dt", {}, name), h("dd", {}, value)) : null);
   const end = (term) => frag(termLink(app, term), h("span", { class: "muted" }, " · "), contextLink(app, term.context));
   return h(
@@ -174,6 +174,9 @@ export function relationDetails(app, relations) {
         "article",
         { class: "relation-card" },
         h("p", { class: "relation-sentence" }, sentence(app, term, relation)),
+        focus
+          ? h("button", { class: "explore-neighbours", onclick: () => focus(term, relation) }, "Focus on this Relation")
+          : null,
         h(
           "dl",
           { class: "relation-facts" },

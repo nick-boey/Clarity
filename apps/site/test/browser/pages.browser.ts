@@ -46,6 +46,15 @@ async function pick(page: Page, label: string, value: string): Promise<void> {
   await picker.locator(`[role="option"][data-value="${value}"]`).click();
 }
 
+// Exercise Term Fold settings independently of the single-relation layout.
+async function includeSingleRelations(page: Page) {
+  await tipped(page, "Map preferences").click();
+  await page.getByRole("button", { name: "Advanced visibility rules" }).click();
+  await page.getByLabel("Reclaim space for single-relation Terms").uncheck();
+  await page.getByRole("button", { name: "Apply rules" }).click();
+  await page.locator(".single-relation-term:not(.focus)").first().waitFor({ state: "attached" });
+}
+
 for (const [name, dir] of [
   ["Clarity's own model", ROOT],
   ["the example model", EXAMPLE],
@@ -70,15 +79,17 @@ for (const [name, dir] of [
     test("the Geographic Map View opens on the whole model and follows a term without leaving the map", () =>
       withPage({}, async (watched) => {
         const { page } = watched;
-        await watched.show("", ".explore .context-heading.central");
+        await watched.show("", ".explore .context-heading");
         assert.equal(await page.title(), `${site.model.name} · Clarity`);
-        assert.equal(await page.locator(".context-heading.central").count(), site.model.contexts.length);
+        assert.equal(await page.locator(".context-heading").count(), site.model.contexts.length);
         assert.equal(await page.locator(".info-panel").isVisible(), false);
         const term = site.model.terms[0];
         await page.keyboard.press("/");
         await page.locator(".explore-search").fill(term.name);
         await page.locator(".context-tree").getByRole("link", { name: term.name, exact: true }).first().click();
         await page.locator(".explore-map .node.focus").waitFor();
+        assert.ok(await page.locator(".info-panel").isHidden());
+        await tipped(page, "Details").click();
         assert.equal(await page.locator(".info-body h1").first().textContent(), term.name);
         await page.locator('[data-tip="Review"]').click();
         assert.ok(await page.locator(".review-queue").isVisible());
@@ -86,24 +97,17 @@ for (const [name, dir] of [
         assert.ok(await page.locator(".info-body .definition").isVisible());
       }));
 
-    test("a context link opens Details and a small zoom preserves manual folds", () =>
+    test("a context link opens Details and the Domain shortcut fits on a phone", () =>
       withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async (watched) => {
         const { page } = watched;
         const context = site.model.contexts[0];
         await watched.show("#/explore?context=" + context.id, ".info-body h1");
         assert.equal(await page.locator(".info-body h1").first().textContent(), context.name);
-        await tipped(page, "Collapse " + context.name + " context", { exact: true }).click();
-        await page.getByRole("slider", { name: "Map zoom" }).press("ArrowRight");
-        assert.ok(await tipped(page, "Expand " + context.name + " context", { exact: true }).isVisible());
         await tipped(page, "Hide panel", { exact: true }).click();
         await tipped(page, "Map options", { exact: true }).click();
-        await pick(page, "Level of detail", "domain");
-        await tipped(page, "Fit visible contexts", { exact: true }).click();
-        await page.waitForFunction(
-          (n) => document.querySelectorAll(".context-heading.central").length === n,
-          site.model.contexts.length,
-        );
-        const labels = await page.locator(".context-heading.central").evaluateAll((nodes) =>
+        await pick(page, "Zoom to", "domain");
+        await page.locator(".model-world.overview-scale").waitFor();
+        const labels = await page.locator(".context-heading").evaluateAll((nodes) =>
           nodes.map((n) => {
             const { left, right, top, bottom } = n.getBoundingClientRect();
             return { left, right, top, bottom };
@@ -121,10 +125,403 @@ for (const [name, dir] of [
       }));
 
     if (dir === ROOT) {
+      test("zoom keeps Term positions and paths fixed and selecting a heading frames its contents", () =>
+        withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("", ".context-heading");
+          const plot = page.locator('.model-context[data-context="model"]');
+          const summary = site.model.contexts.find((c) => c.id === "model")!.summary;
+          assert.equal(await plot.locator(".context-summary").textContent(), summary);
+          const world = page.locator(".model-world");
+          const camera = () => world.evaluate((el) => el.style.transform);
+          const start = await camera();
+          const width = () =>
+            page
+              .locator(".edge:not(.direct) path:not(.edge-reach,.edge-way,.path-casing)")
+              .first()
+              .evaluate((el) => {
+                if (!(el instanceof SVGPathElement)) throw new Error("Expected a Relation path");
+                return parseFloat(getComputedStyle(el).strokeWidth) * el.getScreenCTM()!.a;
+              });
+          const introductions = await page.locator(".context-summary").evaluateAll((elements) =>
+            elements.map((el) => {
+              const style = getComputedStyle(el);
+              return [style.fontSize, style.textAlign];
+            }),
+          );
+          assert.equal(new Set(introductions.map(([size]) => size)).size, 1);
+          assert.ok(introductions.every(([, align]) => align === "left"));
+          const stroke = await width();
+          const geometry = () =>
+            world
+              .locator(".node[data-node],.edge path.path-casing")
+              .evaluateAll((els) => els.map((el) => el.getAttribute("d") ?? el.getAttribute("transform")));
+          const initialGeometry = await geometry();
+          assert.ok(initialGeometry.length > site.model.terms.length);
+          assert.equal(await page.locator(".map-fold").count(), 0);
+          for (const level of ["domain", "groups", "terms", "domain"]) {
+            await pick(page, "Zoom to", level);
+            await page
+              .locator(".percent")
+              .filter({ hasText: level === "domain" ? /^10%$/ : level === "groups" ? /^28%$/ : /^100%$/ })
+              .waitFor();
+            assert.deepEqual(await geometry(), initialGeometry);
+            assert.ok(Math.abs(stroke - (await width())) < 0.02);
+            assert.equal(await plot.locator(".group-heading").first().isVisible(), level !== "domain");
+            await page.mouse.move(1, 1);
+            await page.waitForFunction((terms) => {
+              const node = document.querySelector(".model-world .node[data-node]")!;
+              return (Number(getComputedStyle(node).opacity) === 1) === terms;
+            }, level === "terms");
+          }
+          await plot.locator(".context-name").hover();
+          assert.ok(await page.locator(".atlas-tip").isHidden());
+          await plot.locator(".context-name").click();
+          assert.ok(await page.locator(".info-panel").isHidden());
+          await page.locator(".active-plot").first().waitFor();
+          assert.notEqual(await camera(), start);
+          const contextView = await camera();
+          await plot.locator(".group-name").first().click();
+          assert.ok(await page.locator(".info-panel").isHidden());
+          await page.locator(".terrace.selected").first().waitFor();
+          assert.notEqual(await camera(), contextView);
+          await tipped(page, "Previous map view").click();
+          assert.equal(await camera(), contextView);
+        }));
+      test("shared paths highlight a label without a popup and support keyboard selection", () =>
+        withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("", ".highway.selectable");
+          const samples = await page.locator(".highway.selectable .edge-reach").evaluateAll((paths) =>
+            paths.flatMap((path) => {
+              if (!(path instanceof SVGPathElement)) return [];
+              for (const t of [0.25, 0.75, 0.1, 0.9]) {
+                const pt = path.getPointAtLength(path.getTotalLength() * t).matrixTransform(path.getScreenCTM()!);
+                if (document.elementFromPoint(pt.x, pt.y) === path)
+                  return [{ x: pt.x, y: pt.y, lines: path.parentElement!.getAttribute("data-tip")!.split("\n") }];
+              }
+              return [];
+            }),
+          );
+          const single = samples.find((p) => p.lines.length === 1)!;
+          const bundle = samples.find((p) => p.lines.length > 1)!;
+          const current = page.locator(".edge-label.bundle-current");
+          await page.mouse.move(single.x, single.y);
+          await current.waitFor();
+          assert.ok(await page.locator(".atlas-tip").isHidden());
+          await page.mouse.move(bundle.x, bundle.y);
+          await page.keyboard.press("Tab");
+          const firstLabel = await current.evaluate(
+            (el) => el.getAttribute("data-from") + " " + el.getAttribute("data-to"),
+          );
+          await page.keyboard.press("Shift+Tab");
+          assert.notEqual(
+            await current.evaluate((el) => el.getAttribute("data-from") + " " + el.getAttribute("data-to")),
+            firstLabel,
+          );
+          assert.ok(await page.locator(".atlas-tip").isHidden());
+          await page.keyboard.press("Enter");
+          assert.ok(await page.locator(".info-panel").isHidden());
+          await tipped(page, "Details").click();
+          const sentence = page.locator(".relation-details .relation-sentence");
+          await sentence.waitFor();
+          assert.equal(await sentence.count(), 1);
+          assert.equal(await sentence.innerText(), bundle.lines.at(-1));
+          await page.locator(".edge.chosen").first().waitFor();
+          assert.equal(await page.locator(".edge.chosen").count(), 1);
+        }));
+      test("Visibility rules return control to the map on a phone", () =>
+        withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".context-heading");
+          await tipped(page, "Map options", { exact: true }).click();
+          await page.getByRole("button", { name: "Advanced visibility rules" }).click();
+          await page.getByLabel("Visibility preset").selectOption("detail");
+          await page.getByRole("button", { name: "Apply rules" }).click();
+          assert.equal(await page.locator(".explore-map").getAttribute("inert"), null);
+          assert.ok(await page.locator(".atlas-settings").isHidden());
+        }));
+      test("Visibility rules apply by zoom, persist and reset without moving the map", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".context-heading");
+          const open = async () => {
+            await tipped(page, "Map preferences").click();
+            await page.getByRole("button", { name: "Advanced visibility rules" }).click();
+          };
+          const cell = page.getByLabel("Group titles · ≤10%");
+          const apply = () => page.getByRole("button", { name: "Apply rules" }).click();
+          await pick(page, "Zoom to", "domain");
+          const title = page.locator(".group-heading").first();
+          await title.waitFor({ state: "hidden" });
+          const geometry = () =>
+            page.locator(".node[data-node]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("transform")));
+          const initialGeometry = await geometry();
+          await open();
+          await cell.selectOption("Show");
+          await page.getByRole("button", { name: "Cancel" }).click();
+          assert.ok(await title.isHidden());
+          await open();
+          assert.equal(await cell.inputValue(), "Hide");
+          await cell.selectOption("Show");
+          await page.getByLabel("BC boundaries · ≤10%").selectOption("Hide");
+          await apply();
+          await title.waitFor();
+          assert.ok(await page.locator(".context-border").first().isHidden());
+          assert.deepEqual(await geometry(), initialGeometry);
+          await page.reload();
+          await page.locator(".context-heading").first().waitFor();
+          await open();
+          assert.equal(await cell.inputValue(), "Show");
+          await page.getByLabel("Visibility preset").selectOption("quiet");
+          assert.equal(await page.getByLabel("Relations · Outside Focus", { exact: true }).inputValue(), "Hide");
+          await page.getByRole("button", { name: "Restore defaults" }).click();
+          assert.equal(await cell.inputValue(), "Hide");
+          await apply();
+          await pick(page, "Zoom to", "domain");
+          await title.waitFor({ state: "hidden" });
+          await page.locator(".context-border").first().waitFor();
+        }));
+      test("Visibility rules distinguish a selected Term from a selected Relation", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?term=model/term", ".node.focus");
+          await tipped(page, "Map preferences").click();
+          await page.getByRole("button", { name: "Advanced visibility rules" }).click();
+          await page.getByLabel("Relation labels · Term").selectOption("Hide");
+          await page.getByLabel("Terms · Outside Focus", { exact: true }).selectOption("Hide");
+          await page.getByRole("button", { name: "Apply rules" }).click();
+          await page.mouse.move(1, 1);
+          await page.locator(".node.outside").first().waitFor({ state: "detached" });
+          await page.locator(".edge.outside").first().waitFor();
+          await page.locator(".edge-label.direct").first().waitFor({ state: "hidden" });
+          await page.locator(".edge.direct.selectable").first().dispatchEvent("click");
+          await page.locator(".edge-label.chosen").first().waitFor();
+        }));
+      test("Auto labels follow Focus, hover, selection and the 100% threshold", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?term=model/term&panel=term&focus=0", ".node.focus");
+          await page.mouse.move(1, 1);
+          const world = page.locator(".model-world");
+          const zoom = async (value: number) => {
+            await page.getByRole("slider", { name: "Map zoom" }).evaluate((el: HTMLInputElement, n) => {
+              el.value = String(n);
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+            }, value);
+            await page
+              .locator(".percent")
+              .filter({ hasText: new RegExp("^" + Math.round(100 * 2 ** (value / 100)) + "%$") })
+              .waitFor();
+          };
+          const heading = world.locator(".group-heading").first();
+          const centred = () =>
+            heading.evaluate((el) => {
+              const h = el.getBoundingClientRect(),
+                p = el.parentElement!.getBoundingClientRect();
+              return (
+                Math.abs(h.left + h.width / 2 - p.left - p.width / 2) < 1 &&
+                Math.abs(h.top + h.height / 2 - p.top - p.height / 2) < 1
+              );
+            });
+          await zoom(-115);
+          assert.ok(await centred());
+          await zoom(-101);
+          assert.ok(await centred());
+          await zoom(-100);
+          assert.ok(!(await centred()));
+          await zoom(-10);
+          const others = world.locator(".edge-label:not(.direct)");
+          assert.ok(await others.count());
+          assert.equal(await world.locator(".edge-label:not(.direct):visible").count(), 0);
+          assert.ok((await world.locator(".edge.direct").count()) > 0);
+          assert.equal(
+            await world.locator(".edge-label.direct:visible").count(),
+            await world.locator(".edge.direct").count(),
+          );
+          await zoom(0);
+          assert.equal(await world.locator(".edge-label:visible").count(), await world.locator(".edge").count());
+          await tipped(page, "Focus").click();
+          await world.locator(".edge.ghost").first().waitFor();
+          assert.equal(await world.locator(".edge-label:not(.direct):visible").count(), 0);
+          await page.keyboard.press("Escape");
+          await world.locator(".node.focus").waitFor({ state: "detached" });
+          assert.equal(await world.locator(".edge-label:visible").count(), 0);
+          const node = world.locator('.node[data-node="model/term"]');
+          await node.hover();
+          assert.ok(await page.locator("#term-preview").isHidden());
+          assert.ok((await world.locator(".edge-label.hot:visible").count()) > 0);
+        }));
+      test("a double-click opens Details once even when the selection moves", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".context-heading");
+          const info = page.locator(".info-panel");
+          const bc = page.locator('.model-context[data-context="checking"]');
+          await bc.locator(".context-name").dblclick();
+          await info.locator(".context-title").waitFor();
+          await bc.locator(".group-name").first().dblclick();
+          await info.locator(".group-title").waitFor();
+          await tipped(page, "Hide panel").click();
+          await bc.locator(".terrace.selected").waitFor();
+          const first = page.locator(".node[data-node]:not(.ghost)").first();
+          await first.dispatchEvent("click");
+          await page.locator(".node.focus").waitFor();
+          await page.locator(".node.focus").dblclick();
+          await info.locator("h1").waitFor();
+          await tipped(page, "Hide panel").click();
+          await page.locator(".edge-label.direct").first().dblclick();
+          await info.locator(".relation-details").waitFor();
+        }));
+      test("Focus follows one Relation from a bundle and background clicks clear it without clearing on pan", () =>
+        withPage({ reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("", ".highway.selectable");
+          const count = page.locator(".highway.selectable").filter({ has: page.locator(".edge-reach") });
+          const bundle = await count.evaluateAll((els) =>
+            els.findIndex((el) => el.getAttribute("data-tip")?.includes("\n")),
+          );
+          assert.ok(bundle >= 0);
+          await count.nth(bundle).dispatchEvent("click");
+          assert.ok(await page.locator(".info-panel").isHidden());
+          await tipped(page, "Details").click();
+          await page.getByText("Focus on this Relation").first().click();
+          await page.locator(".single-relation .edge.chosen").waitFor();
+          assert.equal(await page.locator(".node[data-node]:not(.ghost)").count(), 2);
+          assert.equal(await page.locator(".edge:not(.ghost)").count(), 1);
+          await page.locator(".node.ghost").first().waitFor();
+          await page.locator(".edge.ghost").first().waitFor();
+          assert.ok(await page.locator(".edge-label.direct").isVisible());
+          await tipped(page, "Map preferences").click();
+          await pick(page, "Outside Focus", "relations");
+          await page.locator(".edge.ghost").first().waitFor({ state: "detached" });
+          assert.ok(await page.locator(".node.ghost").count());
+          await pick(page, "Outside Focus", "hide");
+          await page.locator(".node.ghost").first().waitFor({ state: "detached" });
+          assert.equal(await page.locator(".node").count(), 2);
+          assert.equal(await page.locator(".edge").count(), 1);
+          await pick(page, "Outside Focus", "ghost");
+          await page.locator(".edge.ghost").first().waitFor();
+          await tipped(page, "Map preferences").click();
+          await page.mouse.move(310, 80);
+          await page.mouse.down();
+          await page.mouse.move(340, 85, { steps: 4 });
+          await page.mouse.up();
+          assert.ok(await page.locator(".relation-details").isVisible());
+          await page.mouse.click(340, 85);
+          await page.locator(".single-relation").waitFor({ state: "detached" });
+          assert.ok(await page.locator(".info-panel").isVisible());
+          assert.equal(await page.locator(".edge.chosen,.node.focus,.terrace.selected").count(), 0);
+        }));
+      test("a proposal keeps its place and feedback while the reader follows a Term", () =>
+        withPage({ reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("", ".context-heading");
+          await tipped(page, "Review", { exact: true }).click();
+          const progress = page.locator(".review-progress strong");
+          const first = await progress.innerText();
+          await page.getByText("Feedback for an agent", { exact: true }).click();
+          await page.locator(".review-tools textarea").fill("Please clarify the definition.");
+          await page.locator(".queue-row.current .definition a").first().click();
+          await page.getByText("Return to proposal").click();
+          assert.equal(await progress.innerText(), first);
+          assert.equal(await page.locator(".review-tools textarea").inputValue(), "Please clarify the definition.");
+          await page.getByText("Next proposal").click();
+          assert.notEqual(await progress.innerText(), first);
+          await page.getByRole("button", { name: "Previous", exact: true }).click();
+          assert.equal(await progress.innerText(), first);
+          await page.getByRole("button", { name: "Skip", exact: true }).click();
+          assert.notEqual(await progress.innerText(), first);
+          assert.ok(first.endsWith(await page.locator(".queue-row:last-child strong").first().innerText()));
+          await page.mouse.click(310, 80);
+          await page.locator(".node.focus").waitFor({ state: "detached" });
+          assert.ok(await page.locator(".info-panel").isVisible());
+        }));
+      test("Term selection frames the local Neighbourhood and keeps distant Relations active", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?term=model/term&panel=term", ".node.focus");
+          const local = page.locator('.node:is(.focus,.adjacent)[data-node^="model/"]:not(.ghost)');
+          const distant = page.locator('.node.adjacent:not([data-node^="model/"],.ghost)');
+          assert.ok((await local.count()) > 2);
+          assert.ok((await distant.count()) > 0);
+          for (const width of [1440, 1180]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForFunction(() => {
+              const left = document.querySelector(".explore-nav")!.getBoundingClientRect().right;
+              const right = document.querySelector(".inspector")!.getBoundingClientRect().left;
+              const bottom = document.querySelector(".map-tools")!.getBoundingClientRect().top;
+              const cards = Array.from(
+                document.querySelectorAll('.node:is(.focus,.adjacent)[data-node^="model/"]:not(.ghost)'),
+                (el) => el.getBoundingClientRect(),
+              );
+              return (
+                cards.every((r) => r.left >= left && r.right <= right && r.top >= 0 && r.bottom <= bottom) &&
+                Math.abs(
+                  Math.min(...cards.map((r) => r.left)) + Math.max(...cards.map((r) => r.right)) - left - right,
+                ) < 3
+              );
+            });
+          }
+        }));
+      test("Single-relation Terms take no space until selected or restored in the matrix", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".context-heading");
+          const group = page.locator('.terrace[data-group="Changes to a Term"]');
+          const term = page.locator('[data-node="history/term-added"]');
+          const placeholder = page.locator('[data-term="history/term-added"].folded-term');
+          const eventEdges = page.locator('.edge[data-from="history/term-added"]');
+          const height = () =>
+            page.locator('.model-context[data-context="history"]').evaluate((el) => parseFloat(el.style.height));
+          const compactHeight = await height();
+          assert.equal(await group.count(), 0);
+          assert.equal(await term.count(), 0);
+          assert.equal(await placeholder.count(), 0);
+          assert.equal(await eventEdges.count(), 0);
+          assert.equal(await page.locator('[aria-label="Types of Model Change"]').count(), 0);
+          await page.keyboard.press("/");
+          await page.locator(".explore-search").fill("Term Added");
+          await page.locator(".context-tree").getByRole("link", { name: "Term Added", exact: true }).click();
+          await term.waitFor();
+          await eventEdges.waitFor();
+          assert.equal(await page.locator('.node[data-node="history/term-removed"]').count(), 0);
+          await page.keyboard.press("Escape");
+          await term.waitFor({ state: "detached" });
+          assert.equal(await height(), compactHeight);
+          await includeSingleRelations(page);
+          await placeholder.waitFor({ state: "attached" });
+          assert.ok((await height()) > compactHeight);
+          await page.reload();
+          await placeholder.waitFor({ state: "attached" });
+          await tipped(page, "Map preferences").click();
+          await page.getByRole("button", { name: "Advanced visibility rules" }).click();
+          assert.ok(!(await page.getByLabel("Reclaim space for single-relation Terms").isChecked()));
+          await page.getByLabel("Single-relation Terms · ≥100%").selectOption("Hide");
+          await page.getByRole("button", { name: "Apply rules" }).click();
+          await pick(page, "Zoom to", "terms");
+          await page.locator(".full-scale").waitFor();
+          await page.locator('.node[data-node="model/quantity"]').waitFor({ state: "hidden" });
+          assert.ok(await page.locator('.node[data-node="model/term"]').isVisible());
+          await pick(page, "Zoom to", "groups");
+          await page.locator('.node[data-node="model/quantity"]').waitFor();
+        }));
+      test("Term fold controls fade and hide with their card at overview scale", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".context-heading");
+          await includeSingleRelations(page);
+          await pick(page, "Zoom to", "domain");
+          await page.locator(".overview-scale").waitFor();
+          const control = page.getByRole("button", { name: "Types of Model Change" });
+          const opacity = await control.evaluate((el) => {
+            const card = el.closest(".node");
+            return card ? Number(getComputedStyle(card).opacity) : 1;
+          });
+          assert.ok(opacity > 0 && opacity < 0.2);
+          await tipped(page, "Map preferences").click();
+          await page.getByRole("button", { name: "Advanced visibility rules" }).click();
+          await page.getByLabel("Terms · ≤10%", { exact: true }).selectOption("Hide");
+          await page.getByRole("button", { name: "Apply rules" }).click();
+          await page.locator('[aria-label="Types of Model Change"]').waitFor({ state: "hidden" });
+        }));
       test("Term cards fly between their row and their places in both layouts", () =>
         withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "no-preference" }, async (watched) => {
           const { page } = watched;
           await watched.show("#/explore?term=history/model-change&focus=1&panel=term", ".node.focus");
+          await includeSingleRelations(page);
           const control = page.getByRole("button", { name: "Types of Model Change" });
           for (const option of ["Fold types", "Reclaim space for folded Terms"]) {
             await tipped(page, "Map preferences").click();
@@ -137,27 +534,27 @@ for (const [name, dir] of [
               const selector = opening
                 ? '.node[data-node="history/term-added"]'
                 : '.node[aria-hidden="true"]:not([data-node])';
-              await page.waitForFunction((query) => document.querySelector(query)?.getAnimations().length, selector);
-              const distances = await page
-                .locator(selector)
-                .first()
-                .evaluate((node) => {
-                  const row = document.querySelector('[aria-label="Types of Model Change"]')!.getBoundingClientRect();
-                  const [effect] = node.getAnimations();
-                  const distance = (ratio: number) => {
-                    effect.currentTime = Number(effect.effect!.getTiming().duration) * ratio;
-                    const box = node.getBoundingClientRect();
-                    return Math.hypot(
-                      box.x + box.width / 2 - row.x - row.width / 2,
-                      box.y + box.height / 2 - row.y - row.height / 2,
-                    );
-                  };
-                  return [distance(0), distance(0.99)];
-                });
+              // Sample both positions in one frame, before the animation can finish.
+              const sample = await page.waitForFunction((query) => {
+                const node = document.querySelector(query);
+                const effect = node?.getAnimations().find((animation) => animation.id === "term-fold");
+                if (!node || !effect) return undefined;
+                const row = document.querySelector('[aria-label="Types of Model Change"]')!.getBoundingClientRect();
+                const distance = (ratio: number) => {
+                  effect.currentTime = Number(effect.effect!.getTiming().duration) * ratio;
+                  const box = node.getBoundingClientRect();
+                  return Math.hypot(
+                    box.x + box.width / 2 - row.x - row.width / 2,
+                    box.y + box.height / 2 - row.y - row.height / 2,
+                  );
+                };
+                return [distance(0), distance(0.99)];
+              }, selector);
+              const distances = (await sample.jsonValue())!;
               if (!opening) distances.reverse();
               assert.ok(distances[0] < 2 && distances[1] > 20, String(distances));
               await page.waitForFunction(() => !document.getAnimations().some((a) => a.id === "term-fold"));
-              assert.equal(await page.locator(".node:not([data-node])").count(), 0);
+              assert.equal(await page.locator(".nodes .node:not([data-node])").count(), 0);
             }
           }
         }));
@@ -166,6 +563,7 @@ for (const [name, dir] of [
         withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           await watched.show("#/explore?term=history/model-change&focus=1&panel=term", ".node.focus");
+          await includeSingleRelations(page);
           const group = page.locator('.terrace[data-group="Changes to a Term"]');
           const height = () =>
             page.locator('.model-context[data-context="history"]').evaluate((el) => Number.parseFloat(el.style.height));
@@ -181,11 +579,13 @@ for (const [name, dir] of [
           await group.waitFor({ state: "detached" });
           await tipped(page, "Map preferences").click();
           assert.equal(await page.locator(".folded-term").count(), 0);
-          assert.ok((await height()) < original);
+          const reclaimed = await height();
+          assert.ok(reclaimed < original);
           const position = (await control.boundingBox())!;
           await control.click();
           await group.locator(".group-heading").waitFor();
-          assert.equal(await height(), original);
+          // Other folded rows still reclaim space when this one opens.
+          assert.ok((await height()) > reclaimed);
           const moved = (await control.boundingBox())!;
           assert.ok(Math.abs(moved.y - position.y) < 1 && Math.abs(moved.x - position.x) < 1);
           await control.click();
@@ -200,10 +600,12 @@ for (const [name, dir] of [
         withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           await watched.show("#/explore?term=history/model-change&focus=1&panel=term", ".node.focus");
+          await includeSingleRelations(page);
           const child = page.locator('.node[data-node="history/term-added"]');
-          await child.waitFor();
           await tipped(page, "Map preferences").click();
           await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold types").uncheck();
+          await child.waitFor();
           await page.getByLabel("Fold types").check();
           const control = page.getByRole("button", { name: "Types of Model Change" });
           await control.waitFor();
@@ -220,7 +622,7 @@ for (const [name, dir] of [
           );
           await placeholder.hover();
           await page.locator(".node.focus.fold-parent").waitFor();
-          assert.match(await page.locator("#term-preview").innerText(), /Folded into Model Change/);
+          assert.ok(await page.locator("#term-preview").isHidden());
           await page.mouse.move(1, 1);
           await page.locator(".fold-parent").waitFor({ state: "detached" });
           await placeholder.focus();
@@ -244,13 +646,33 @@ for (const [name, dir] of [
     }
 
     if (dir === EXAMPLE) {
+      test("Only identifiers with no other Relation are reclaimed", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".context-heading");
+          const shared = page.locator('.node[data-node="booking/tracking-id"].inline-value');
+          await shared.waitFor();
+          const single = page.locator('.node[data-node="voyages/voyage-number"]');
+          assert.equal(await single.count(), 0);
+          await show(
+            "#/explore?term=voyages/voyage-number&panel=term",
+            '.node.focus[data-node="voyages/voyage-number"]',
+          );
+          assert.ok(await single.isVisible());
+          await page.locator(".edge.direct").first().waitFor();
+          await page.keyboard.press("Escape");
+          await single.waitFor({ state: "detached" });
+          await shared.waitFor();
+        }));
       test("Term cards keep the identifier selectable, with its own path and independent state and Value options", () =>
         withPage({ viewport: { width: 1550, height: 960 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           await watched.show("#/explore?term=booking/cargo&focus=1&panel=term", ".node.focus");
-          assert.equal(await page.locator(".term-kind,.inline-value,.term-fold").count(), 0);
+          await includeSingleRelations(page);
+          assert.equal(await page.locator(".term-settings input:checked").count(), 6);
+          assert.ok(!(await page.getByLabel("Reclaim space for folded Terms").isChecked()));
           await tipped(page, "Map preferences").click();
           await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Preview single Values", { exact: false }).uncheck();
           await page.getByLabel("Show Term Kinds").check();
           await page.locator('.node.focus[data-kind="entity"]').waitFor();
           await page.getByLabel("Show identifiers on Entities").check();
@@ -261,7 +683,7 @@ for (const [name, dir] of [
           await states.waitFor();
           await page.getByLabel("Show component Values").check();
           const specification = page.locator('.node[data-node="booking/route-specification"].inline-value');
-          assert.equal(await specification.count(), 0);
+          await specification.waitFor({ state: "detached" });
           await page.getByLabel("Preview single Values", { exact: false }).check();
           await specification.waitFor();
           await tipped(page, "Map preferences").click();
@@ -269,7 +691,7 @@ for (const [name, dir] of [
           await page.locator('.node[data-node="routing/unrouted"]').waitFor();
           await states.click();
           await page.locator('.node[data-node="routing/unrouted"]').waitFor({ state: "detached" });
-          await pick(page, "Level of detail", "terms");
+          await pick(page, "Zoom to", "terms");
           const path = page.locator(
             '.edge.direct[data-from="tracking/tracking-query"][data-to="booking/tracking-id"] .arrow',
           );
@@ -302,8 +724,8 @@ for (const [name, dir] of [
           const { page } = watched;
           for (const selection of ["term=history/model-change", "context=model&group=Relations", "context=model"]) {
             await watched.show("#/explore?focus=1&panel=term&" + selection, ".explore-map.focused .edge.selectable");
-            await pick(page, "Level of detail", "terms");
-            await page.waitForFunction(() => !document.querySelector(".context-heading.central"));
+            await pick(page, "Zoom to", "terms");
+            await page.locator(".term-scale").waitFor();
             const map = page.locator(".explore-map");
             const edges = map.locator(".edge:not(.ghost)");
             assert.ok(await edges.count());
@@ -313,7 +735,7 @@ for (const [name, dir] of [
               const boxes = (selector: string) =>
                 Array.from(root.querySelectorAll(selector), (node) => node.getBoundingClientRect());
               const labels = boxes(".edge-label");
-              const obstacles = boxes(".node rect, .map-heading");
+              const obstacles = boxes(".node[data-node] rect, .map-heading button");
               return labels.filter((a, index) =>
                 [...obstacles, ...labels.slice(index + 1)].some(
                   (b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
@@ -326,8 +748,8 @@ for (const [name, dir] of [
               .locator(".arrow")
               .evaluateAll((heads) => heads.map((head) => head.getAttribute("points")?.split(" ")[0]));
             assert.equal(new Set(tips).size, tips.length, selection);
-            await pick(page, "Level of detail", "groups");
-            await map.locator(".group-heading.central").first().waitFor();
+            await pick(page, "Zoom to", "groups");
+            await map.locator(".group-heading").first().waitFor();
             assert.ok(await edges.count());
             assert.equal(await map.locator(".edge-label").count(), await edges.count(), selection);
             assert.equal(await map.locator(".edge:not(.direct,.area-route,.ghost)").count(), 0);
@@ -382,6 +804,7 @@ for (const [name, dir] of [
           await page.locator(".context-tree").getByRole("link", { name: "Misdirection Alert", exact: true }).click();
           await page.locator(".node.focus").waitFor();
           assert.equal(await toPage.getAttribute("href"), "#/term/tracking/misdirection-alert");
+          await tipped(page, "Details").click();
           await page.locator(".info-body .definition a", { hasText: "Misdirected" }).first().click();
           await page.locator('.node.focus[data-node="tracking/misdirected"]').waitFor();
           await toPage.click();
@@ -413,7 +836,7 @@ for (const [name, dir] of [
           await toPage.click();
           await page.locator(".view.overview").waitFor();
           await toMap.click();
-          await page.locator(".context-heading.central").first().waitFor();
+          await page.locator(".context-heading").first().waitFor();
           assert.ok(
             await page.locator(".info-panel").isHidden(),
             "A previous visit must not restore the cleared selection",
@@ -448,7 +871,7 @@ for (const [name, dir] of [
           await tipped(page, "Map preferences", { exact: true }).click();
           assert.ok(await page.getByLabel("Map graphics").isHidden());
           assert.ok(await page.getByLabel("Show FPS counter").isHidden());
-          assert.equal(await page.getByLabel("Fold animation").inputValue(), "extend");
+          assert.equal(await page.getByLabel("Fold animation").count(), 0);
           await page.getByText("Graphics settings", { exact: true }).click();
           assert.ok(!(await setting.isChecked()));
           await setting.check();
@@ -594,6 +1017,8 @@ for (const [name, dir] of [
           assert.ok(await page.locator("svg.map-terrain").isVisible());
           const colour = await choice.evaluate((el: HTMLSelectElement) => {
             const dot = document.querySelector<SVGCircleElement>(".junction")!;
+            // Probe registration at full opacity independently of the semantic fade.
+            dot.style.setProperty("opacity", "1", "important");
             dot.style.fill = "magenta";
             dot.style.stroke = "magenta";
             el.value = "webgl";
@@ -611,27 +1036,6 @@ for (const [name, dir] of [
           assert.deepEqual(colour, [255, 0, 255, 255]);
           await page.reload();
           await page.locator(".model-world.webgl .map-surface").waitFor();
-          // Local folds use the SVG paths for both halves of the animation.
-          for (const action of ["Collapse", "Expand"]) {
-            const title = action + " Expectations group";
-            await tipped(page, title, { exact: true }).evaluate((button: HTMLButtonElement) => button.click());
-            await page.locator(".webgl.folding").waitFor();
-            assert.equal(
-              await page
-                .locator(".webgl .edge path.path-casing")
-                .first()
-                .evaluate((e) => getComputedStyle(e).strokeOpacity),
-              "1",
-            );
-            await page.locator(".webgl:not(.folding)").waitFor();
-            assert.equal(
-              await page
-                .locator(".webgl .edge path.path-casing")
-                .first()
-                .evaluate((e) => getComputedStyle(e).strokeOpacity),
-              "0",
-            );
-          }
           await page.setViewportSize({ width: 390, height: 844 });
           await page.locator(".compact .map-surface").waitFor();
           await page.locator(".map-surface").evaluate((canvas: HTMLCanvasElement) => {
@@ -780,16 +1184,23 @@ for (const [name, dir] of [
           assert.equal(await page.locator(".info-panel").isVisible(), false);
           await page.keyboard.press("n");
           assert.equal(await page.locator(".explore-nav.folded").count(), 1);
-          await page.keyboard.press("f");
           assert.equal(await tipped(page, "Focus").getAttribute("aria-pressed"), "true");
+          await page.keyboard.press("f");
+          assert.equal(await tipped(page, "Focus").getAttribute("aria-pressed"), "false");
         }));
 
       test("Focus ghosts terms and Relations outside the Neighbourhood without moving the map", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           await watched.show(reviewHash + "&panel=term&focus=0", ".node.focus");
-          await pick(page, "Level of detail", "terms");
-          await page.waitForFunction(() => !document.querySelector(".context-heading.central"));
+          await pick(page, "Zoom to", "terms");
+          await page.locator(".term-scale").waitFor();
+          // Compare direct neighbours as individual Terms, including states normally folded into Cargo.
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold states").uncheck();
+          await page.locator('.node[data-node="tracking/misdirected"]').waitFor();
+          await tipped(page, "Map preferences").click();
           const selected = site.model.terms.find((term) => term.id === "tracking/misdirection-alert")!;
           const neighbours = site.model.terms.filter(
             (term) =>
@@ -807,7 +1218,7 @@ for (const [name, dir] of [
           await world.locator(".node.ghost").first().waitFor();
           assert.deepEqual(
             await world
-              .locator(".node:not(.ghost)")
+              .locator(".node[data-node]:not(.ghost)")
               .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-node") ?? "").toSorted()),
             ids,
           );
@@ -865,9 +1276,6 @@ for (const [name, dir] of [
           await search.press("Enter");
           assert.equal(await bundled.isChecked(), false);
 
-          await find("fold animation zoom");
-          await search.press("Enter");
-          assert.equal(await page.getByLabel("Fold animation").inputValue(), "zoom");
           await find("map graphics svg");
           await search.press("Enter");
           assert.equal(await page.getByLabel("Map graphics").inputValue(), "svg");
@@ -939,7 +1347,21 @@ for (const [name, dir] of [
               .first()
               .evaluate((e) => getComputedStyle(e).stroke),
           );
-          const arrow = page.getByRole("button", { name: "Show connections to Cargo in Booking", exact: true });
+          // The local neighbour is a folded State of Cargo in another context.
+          // Widen the view to include the routes that lead to Booking.
+          const state = page.locator('.folded-term[data-term="tracking/misdirected"]');
+          await state.waitFor();
+          assert.ok(
+            await state.evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              return r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight;
+            }),
+          );
+          await page.getByRole("slider", { name: "Map zoom" }).evaluate((el: HTMLInputElement) => {
+            el.value = "-30";
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          const arrow = page.getByRole("button", { name: /Show connections to .*Cargo in Booking/ });
           await arrow.click();
           const destination = page.locator('.exit-menu [data-term="booking/cargo"]');
           assert.ok(await destination.isVisible());
@@ -948,7 +1370,7 @@ for (const [name, dir] of [
           await page.locator('.node.focus[data-node="booking/cargo"]').waitFor();
           assert.equal(await page.locator(".info-body h1").textContent(), "Cargo");
         }));
-      test("the plateau contour, boundaries and labels stay aligned through zoom and manual folds", () =>
+      test("the plateau contour, boundaries and labels stay aligned through semantic zoom", () =>
         withPage(
           { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "dark" },
           async (watched) => {
@@ -984,38 +1406,15 @@ for (const [name, dir] of [
                   .evaluate((e) => getComputedStyle(e).stroke),
               );
             }
-            const mode = { selectOption: (value: string) => pick(page, "Level of detail", value) };
-            await mode.selectOption("groups");
-            await view.locator(".group-heading.central").first().waitFor();
-            assert.equal(await view.locator(".node").count(), 0);
-            await page.getByRole("slider", { name: "Map zoom" }).press("End");
-            await page.getByRole("button", { name: "Reset zoom to 100%" }).filter({ hasText: "400%" }).waitFor();
-            assert.equal(await view.locator(".node").count(), 0);
-            await checkContours();
-            await mode.selectOption("domain");
-            await page.waitForFunction(
-              (n) => document.querySelectorAll(".context-heading.central").length === n,
-              site.model.contexts.length,
-            );
-            await tipped(page, "Expand Tracking context").dispatchEvent("click");
-            await view.locator(".model-context.expanded").waitFor();
-            const position = await view.evaluate((el) => el.style.transform);
-            await tipped(page, "Reset folds").click();
-            await view.locator(".model-context.expanded").waitFor({ state: "detached" });
-            assert.equal(await view.evaluate((el) => el.style.transform), position);
-            await mode.selectOption("terms");
-            await view.locator(".node.focus").waitFor();
+            const count = await view.locator(".node").count();
+            for (const level of ["groups", "domain", "terms"]) {
+              await pick(page, "Zoom to", level);
+              assert.equal(await view.locator(".node").count(), count);
+              await checkContours();
+            }
             await page.getByRole("slider", { name: "Map zoom" }).press("Home");
             await page.locator(".percent").filter({ hasText: "4%" }).waitFor();
-            assert.ok((await view.locator(".node").count()) > 0);
-            await checkContours();
-            await mode.selectOption("auto");
-            // Zoomed all the way out, only the group of the selected term stays unfolded.
-            const alert = site.model.terms.find((t) => t.id === "tracking/misdirection-alert")!;
-            await page.waitForFunction(
-              (kept) => document.querySelectorAll(".model-world .node").length === kept,
-              site.model.terms.filter((t) => t.context === alert.context && t.group === alert.group).length,
-            );
+            assert.equal(await view.locator(".node").count(), count);
             assert.ok(await view.locator(".node.focus").isVisible());
             await page.getByRole("button", { name: "Reset zoom to 100%" }).click();
             await view.locator(".node.focus").waitFor();
@@ -1086,7 +1485,7 @@ for (const [name, dir] of [
             // Each slope is one closed shape. Its outline is drawn apart from it, in short lines.
             const contours = Array.from(world.querySelectorAll<SVGPathElement>(".map-terrain path:not(.contour)"));
             const higher = contours.filter((path) => path.classList.contains("upland"));
-            const division = world.querySelector<SVGPathElement>('[data-fold="tracking"] .division')!;
+            const division = world.querySelector<SVGPathElement>('[data-divisions="tracking"] .division')!;
             // The horizontal boundary between Delivery and the two groups below it.
             const point = division.getPointAtLength(division.getTotalLength() / 4);
             const side = (dy: number) => new DOMPoint(point.x, point.y + dy);
@@ -1115,6 +1514,9 @@ for (const [name, dir] of [
           const { page } = watched;
           await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "svg"));
           await watched.show(reviewHash + "&panel=term", ".node.focus");
+          // Hiding its context clears the selection. Keep the leaf in the layout
+          // so this tests context ghosting independently of space reclamation.
+          await includeSingleRelations(page);
           const term = page.locator('.node[data-node="tracking/misdirection-alert"]');
           const box = page.locator('.model-context[data-context="tracking"]');
           const valleys = page.locator(".map-terrain .upland");
@@ -1131,7 +1533,7 @@ for (const [name, dir] of [
             });
           const position = await centre();
           await tipped(page, "Hide Tracking on map").click();
-          await page.locator(".info-panel").waitFor({ state: "hidden" });
+          await page.locator(".info-panel").waitFor();
           await routes.first().waitFor({ state: "detached" });
           assert.ok(await box.evaluate((el) => el.hasAttribute("inert")));
           assert.ok(await term.isVisible());
@@ -1142,12 +1544,12 @@ for (const [name, dir] of [
           assert.equal(await page.locator(".node.focus,.active-plot,.context-border.selected").count(), 0);
           await tipped(page, "Map preferences", { exact: true }).click();
           await page.getByLabel("Bundled Relations").uncheck();
-          await pick(page, "Level of detail", "groups");
-          await term.waitFor({ state: "detached" });
+          await pick(page, "Zoom to", "groups");
+          await term.waitFor();
           assert.deepEqual(await shapes(), original);
           assert.equal(await routes.count(), 0);
-          await pick(page, "Level of detail", "domain");
-          await box.locator(".context-heading.central").waitFor();
+          await pick(page, "Zoom to", "domain");
+          await box.locator(".context-heading").waitFor();
           assert.equal(await routes.count(), 0);
           await tipped(page, "Show Tracking on map").click();
           await routes.first().waitFor({ state: "attached" });
@@ -1208,7 +1610,9 @@ for (const [name, dir] of [
             }
             const frames = [sample()];
             for (let i = 0; i < 4; i++)
-              world.dispatchEvent(new WheelEvent("wheel", { bubbles: true, clientX: 670, clientY: 400, deltaY: -25 }));
+              world.dispatchEvent(
+                new WheelEvent("wheel", { bubbles: true, clientX: 670, clientY: 400, deltaX: 0.75, deltaY: -25 }),
+              );
             do {
               await new Promise(requestAnimationFrame);
               frames.push(sample());
@@ -1225,7 +1629,7 @@ for (const [name, dir] of [
           const position = await view.evaluate((el) => el.style.transform);
           await tipped(page, "Expand panel to full screen", { exact: true }).click();
           await page.keyboard.press("Escape");
-          await page.locator(".info-panel").waitFor({ state: "hidden" });
+          await page.locator(".info-panel").waitFor();
           await view.locator(".node.focus").waitFor({ state: "detached" });
           assert.equal(await view.evaluate((el) => el.style.transform), position);
           assert.equal(
@@ -1236,10 +1640,11 @@ for (const [name, dir] of [
               .count(),
             0,
           );
-          await tipped(page, "View Expectations details").click();
+          await tipped(page, "Restore panel").click();
+          await tipped(page, "Fit Expectations to view").click();
           await page.locator(".area-details").waitFor();
           await page.keyboard.press("Escape");
-          await page.locator(".info-panel").waitFor({ state: "hidden" });
+          await page.locator(".info-panel").waitFor();
           assert.equal(await view.locator(".terrace.selected").count(), 0);
         }));
       test("the panel opens the same way for a bounded context, a group, a term and a Relation", () =>
@@ -1272,6 +1677,11 @@ for (const [name, dir] of [
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
           const { page } = watched;
           await watched.show(reviewHash + "&panel=term", ".node.focus");
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold states").uncheck();
+          await tipped(page, "Map preferences").click();
+          await page.locator(".edge.selectable.direct:not(.bundle)").first().waitFor();
           // The head of each Relation that is not shared touches the Term it points at.
           const heads = await page.locator(".edge.selectable:not(.bundle)").evaluateAll((edges) =>
             edges.map((edge) => {
@@ -1288,7 +1698,18 @@ for (const [name, dir] of [
           assert.ok((await page.locator(".edge .edge-way").count()) > 0, "no path says which way it runs");
           const edge = page.locator(".edge.selectable.direct:not(.bundle)").first();
           assert.equal(await page.locator(".edge-flow").count(), 0);
-          await edge.locator(".edge-reach").hover({ force: true });
+          // The centre of a bent path's bounding box can be far from the line.
+          await page.locator(".model-world").evaluate(async (el) => {
+            await Promise.allSettled(el.getAnimations().map((a) => a.finished));
+          });
+          const hit = await edge.locator(".edge-reach").evaluate((path: SVGPathElement) => {
+            for (let i = 1; i < 100; i++) {
+              const pt = path.getPointAtLength((path.getTotalLength() * i) / 100).matrixTransform(path.getScreenCTM()!);
+              if (document.elementFromPoint(pt.x, pt.y) === path) return { x: pt.x, y: pt.y };
+            }
+            throw Error("No reachable point on Relation");
+          });
+          await page.mouse.move(hit.x, hit.y);
           const flow = edge.locator(".edge-flow");
           await flow.waitFor({ state: "attached" });
           const offset = (): Promise<number> =>
@@ -1322,9 +1743,10 @@ for (const [name, dir] of [
           await page.locator(".relation-details .relation-sentence").waitFor();
           assert.equal(await page.locator(".edge.chosen").count(), 1);
           assert.match(await page.locator(".relation-details").innerText(), /Misdirection Alert/);
-          assert.equal(await camera(), position, "Selecting a Relation leaves the map where it is");
+          assert.notEqual(await camera(), position, "Selecting a Relation fits its endpoints");
+          const framed = await camera();
           await page.keyboard.press("[");
-          assert.equal(await camera(), position, "A Relation has no level to frame");
+          assert.equal(await camera(), framed, "A Relation has no level to frame");
           await page.keyboard.press("h");
           await page.locator(".edge.chosen").waitFor({ state: "detached" });
           assert.ok(await page.locator(".relation-details").isVisible());
@@ -1340,6 +1762,7 @@ for (const [name, dir] of [
           await tipped(page.locator(".panel-rail"), "Details").click();
           assert.equal(await camera(), settled, "Showing and hiding panels keeps the camera");
           // Only the Relations of the Selection, then none of them.
+          await tipped(page, "Map preferences").click();
           await pick(page, "Edges", "selected");
           assert.ok(
             (await page.locator(".edge.direct").first().isVisible()) &&
@@ -1348,126 +1771,30 @@ for (const [name, dir] of [
           await pick(page, "Edges", "none");
           assert.equal(await page.locator(".edge:visible").count(), 0);
         }));
-      test("fade and zoom keep terms centred and leave the route geometry fixed", () =>
-        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
-          const { page } = watched;
-          await watched.show(reviewHash, ".node.focus");
-          const choice = page.getByLabel("Fold animation");
-          for (const style of ["fade", "zoom"]) {
-            await tipped(page, "Map preferences", { exact: true }).click();
-            await choice.selectOption(style);
-            await tipped(page, "Map preferences", { exact: true }).click();
-            for (const action of ["Collapse", "Expand"]) {
-              await tipped(page, action + " Expectations group", { exact: true }).dispatchEvent("click");
-              await page.waitForFunction(() => document.querySelector(".node.focus")?.getAnimations().length);
-              const frames = await page.locator(".node.focus").evaluate((node) => {
-                const path = document.querySelector<SVGPathElement>(
-                  '.edge[data-to="tracking/misdirection-alert"] path',
-                )!;
-                const [effect] = node.getAnimations();
-                function sample(ratio: number) {
-                  effect.pause();
-                  effect.currentTime = Number(effect.effect!.getTiming().duration) * ratio;
-                  const r = node.getBoundingClientRect();
-                  return {
-                    x: r.x + r.width / 2,
-                    y: r.y + r.height / 2,
-                    width: r.width,
-                    opacity: Number(getComputedStyle(node).opacity),
-                  };
-                }
-                const ends = [sample(0), sample(0.999)];
-                effect.finish();
-                return { ends, paths: path.getAnimations().length };
-              });
-              const [open, folded] = action === "Collapse" ? frames.ends : frames.ends.toReversed();
-              assert.equal(frames.paths, 0);
-              assert.ok(Math.hypot(open.x - folded.x, open.y - folded.y) < 0.1);
-              assert.ok(open.opacity > 0.95 && folded.opacity < 0.05);
-              assert.ok(Math.abs(folded.width / open.width - (style === "zoom" ? 0.64 : 1)) < 0.01);
-              await page.locator(".model-world:not(.folding)").waitFor();
-            }
-            await page.reload();
-            await page.locator(".node.focus").waitFor();
-            assert.equal(await choice.inputValue(), style);
+      test("selection and deselection preserve both panels", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show(reviewHash + "&panel=term", ".node.focus");
+          await tipped(page, "Collapse navigation").click();
+          for (const visible of [true, false]) {
+            await page.keyboard.press("Escape");
+            assert.equal(await page.locator(".info-panel").isVisible(), visible);
+            await page.locator(".context-name").first().dispatchEvent("click");
+            await page.locator(".active-plot").first().waitFor();
+            assert.equal(await page.locator(".info-panel").isVisible(), visible);
+            assert.ok(await page.locator(".explore-nav.folded").count());
+            if (visible) await tipped(page, "Hide panel").click();
           }
         }));
-
-      test("terms settle before each Relation is drawn from its start to its destination", () =>
-        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
-          const { page } = watched;
-          await watched.show(reviewHash, ".node.focus");
-          const border = page.locator('[data-border="tracking"]');
-          const outline = await border.getAttribute("d");
-          for (const [label, region] of [
-            ["Expectations group", '[data-group="Expectations"].terrace'],
-            ["Tracking context", '.model-context[data-context="tracking"]'],
-          ]) {
-            for (const action of ["Collapse", "Expand"]) {
-              // Sample both ends of the actual browser animations, independent of frame rate.
-              const result = await page.evaluate(
-                async (input) => {
-                  const plot = document.querySelector(input.region)!.getBoundingClientRect();
-                  document
-                    .querySelector<HTMLButtonElement>('.map-fold[data-tip="' + input.action + " " + input.label + '"]')!
-                    .click();
-                  for (let frame = 0; frame < 100; frame++) {
-                    await new Promise(requestAnimationFrame);
-                    const node = document.querySelector(".node.focus");
-                    const path = document.querySelector<SVGPathElement>(
-                      '.edge[data-to="tracking/misdirection-alert"] path',
-                    );
-                    if (!node?.getAnimations().length || !path?.getAnimations().length) continue;
-                    const animations = [...node.getAnimations(), ...path.getAnimations()];
-                    const nodeTime = node.getAnimations()[0].effect!.getTiming();
-                    const pathTime = path.getAnimations()[0].effect!.getTiming();
-                    const startDrawing = pathTime.delay!;
-                    const finishDrawing = startDrawing + Number(pathTime.duration);
-                    const sample = (ratio: number) => {
-                      for (const a of animations) {
-                        a.pause();
-                        a.currentTime = finishDrawing * ratio;
-                      }
-                      const r = node.getBoundingClientRect();
-                      return {
-                        distance: Math.hypot(
-                          r.x + r.width / 2 - plot.x - plot.width / 2,
-                          r.y + r.height / 2 - plot.y - plot.height / 2,
-                        ),
-                        // A path is drawn out from one end, and taken back the same way.
-                        length: path.getTotalLength() - parseFloat(getComputedStyle(path).strokeDashoffset),
-                      };
-                    };
-                    const start = sample(0);
-                    const settled = sample(Number(nodeTime.duration) / finishDrawing);
-                    const middle = sample((startDrawing + Number(pathTime.duration) / 2) / finishDrawing);
-                    const end = sample(0.999);
-                    for (const a of animations) a.finish();
-                    return {
-                      open: input.action === "Collapse" ? start : end,
-                      closed: input.action === "Collapse" ? end : start,
-                      settled,
-                      middle,
-                    };
-                  }
-                  throw new Error("No simultaneous node and path animations");
-                },
-                { label, region, action },
-              );
-              const { open, closed, settled, middle } = result;
-              if (action === "Expand") {
-                assert.ok(
-                  Math.abs(settled.distance - open.distance) < 0.1 && settled.length < 0.1,
-                  JSON.stringify(result),
-                );
-                assert.ok(middle.length > 0 && middle.length < open.length, JSON.stringify(result));
-              }
-              assert.ok(closed.distance < 2 && open.distance > 10, JSON.stringify(result));
-              assert.ok(closed.length < 2 && open.length > 10, JSON.stringify(result));
-              await tipped(page, (action === "Collapse" ? "Expand " : "Collapse ") + label, { exact: true }).waitFor();
-              assert.equal(await border.getAttribute("d"), outline);
-            }
-          }
+      test("folded states retain the same shape, symbol and text as open cards", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?term=booking/cargo&panel=term", ".node.focus");
+          await includeSingleRelations(page);
+          const art = (loc: Locator) =>
+            loc.evaluate((el) => Array.from(el.querySelectorAll("rect,text,path"), (n) => n.outerHTML));
+          const folded = await art(page.locator('.folded-term[data-term="routing/unrouted"]'));
+          assert.ok(folded.some((n) => n.includes("STATE")));
+          await page.getByRole("button", { name: "States of Cargo" }).click();
+          assert.deepEqual(await art(page.locator('.node[data-node="routing/unrouted"]')), folded);
         }));
     }
 

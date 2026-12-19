@@ -19,7 +19,7 @@ function cards(options: string[], relations: string[][], focus?: string) {
     const index = terms.get(from)!.relations.push({ type, verb, cardinality }) - 1;
     return { from, to, relation: { index } };
   });
-  return termFolds({ edges }, terms, new Set(options)).visible(edges, () => true, new Set(), focus, new Set());
+  return termFolds({ edges }, terms, new Set(options)).visible(edges, new Set(), focus, new Set());
 }
 
 test("Term Folds recognise identity by the Verb and leave ambiguous or cross-context Values separate", () => {
