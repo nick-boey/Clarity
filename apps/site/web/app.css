@@ -2430,3 +2430,65 @@ body:has(.view.term, .view.review) .top :is(.format, .counts, .reload:not(.lost,
     padding-right: 6px;
   }
 }
+
+/* ---------------------------------------------------------------- orders */
+
+.order-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+.order-step {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 550;
+}
+.order-step.next {
+  justify-content: flex-end;
+}
+.order-step span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-step svg {
+  flex: none;
+  color: var(--ink-3);
+}
+a.order-step:hover,
+.order-switch:hover {
+  border-color: var(--line-2);
+  text-decoration: none;
+}
+.order-step[aria-disabled] {
+  opacity: 0.45;
+}
+.order-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sunken);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.order-switch[data-order="dependency"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

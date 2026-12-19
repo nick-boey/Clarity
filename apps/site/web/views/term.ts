@@ -5,6 +5,7 @@ import type { App } from "../app.ts";
 import { changeLine, commitLink, when } from "../changes.ts";
 import { append, h, frag } from "../dom.ts";
 import { contextHref, termGraph } from "../graphs.ts";
+import { orderSteps } from "../order.ts";
 import { lineageOfTerm, uncommittedOf } from "../past.ts";
 import {
   avoidLine,
@@ -49,6 +50,7 @@ export function termView(app: App, id: string): HTMLDivElement | null {
         : h("span", { class: "missing" }, term.context || "no context"),
       term.group ? ` / ${term.group}` : null,
     ),
+    context ? orderSteps(app, term) : null,
     h(
       "h1",
       { class: term.status !== "accepted" ? term.status : null },

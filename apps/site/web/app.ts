@@ -743,6 +743,16 @@ document.addEventListener("keydown", (event) => {
     if (!event.repeat) pageSwitch.link.click();
     return;
   }
+  // J and K step through the terms in the chosen Order, on a page that shows one term.
+  const by = { j: "next", k: "prev" }[event.key.toLowerCase()];
+  if (by && !explore && !event.metaKey && !event.ctrlKey && !event.altKey && !isTyping(event.target)) {
+    const link = main.querySelector<HTMLAnchorElement>(`.order-steps a[rel="${by}"]`);
+    if (link) {
+      event.preventDefault();
+      if (!event.repeat) link.click();
+      return;
+    }
+  }
   if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
   if (isTyping(event.target)) return;
   event.preventDefault();

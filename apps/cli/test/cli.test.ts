@@ -129,3 +129,22 @@ test("init --dry-run shows the files and writes none", () => {
   assert.match(init.out, /^Would write GLOSSARY-MAP\.md:/m);
   assert.match(clarity(dir, "lint").out, /map-missing/);
 });
+
+test("terms lists a context in Dependency Order when asked, and term says where a term stands in each Order", () => {
+  const listed = clarity(EXAMPLE, "terms", "routing", "--order", "dependency");
+  assert.equal(listed.code, 0);
+  assert.match(listed.out, /## Dependency Order/);
+  const at = (name: string): number => listed.out.indexOf(`- ${name} (`);
+  assert.ok(at("Leg") >= 0 && at("Leg") < at("Itinerary"), "Leg comes before the Itinerary that is made of Legs");
+
+  const narrative = clarity(EXAMPLE, "terms", "routing");
+  assert.ok(narrative.out.indexOf("- Itinerary:") < narrative.out.indexOf("- Leg:"), "as the glossary is written");
+
+  const card = clarity(EXAMPLE, "term", "Leg");
+  assert.match(card.out, /Narrative Order, \d+ of \d+ in Routing: /);
+  assert.match(card.out, /Dependency Order, \d+ of \d+ in Routing: /);
+
+  const wrong = clarity(EXAMPLE, "terms", "--order", "alphabetical");
+  assert.equal(wrong.code, 2);
+  assert.match(wrong.err, /narrative, dependency/);
+});

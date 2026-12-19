@@ -2631,6 +2631,14 @@ main:has(.explore) {
   pointer-events: none;
 }
 
+.explore-map.focused :is(.edge.ghost, .highway.ghost path, .junction.ghost) {
+  opacity: 0.15;
+}
+.explore-map.focused .graph .edge-label.area-route text {
+  fill: var(--ink);
+  font-weight: 600;
+}
+
 /* A Relation is pointed at and selected along a line wider than the one that is drawn. */
 .explore-map .graph .edge .edge-reach {
   stroke: transparent !important;
@@ -2915,7 +2923,11 @@ main:has(.explore) {
   overflow: hidden;
   pointer-events: auto;
   /* Only show complete lines in the space below the title. */
-  max-height: min(6lh, round(down, calc(var(--region-height) - 3.3em), 1lh));
+  --lines: clamp(0, round(down, calc((var(--region-height) * var(--map-scale, 1) - 39) / 15), 1), 6);
+  max-height: calc(var(--lines) * 1lh);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: max(1, var(--lines));
 }
 .explore-map .graph .highway.selectable .edge-reach {
   pointer-events: stroke;
@@ -3022,4 +3034,96 @@ main:has(.explore) {
 
 .compact:not(.maximized) .inspector[data-pane="review"] .review-progress strong {
   display: none;
+}
+
+/* Optional Term cards. Preserve the status and Selection outlines. */
+.explore-map .term-kind,
+.explore-map .term-symbol {
+  color: var(--kind-colour, var(--forest));
+  pointer-events: none;
+}
+.explore-map .term-kind {
+  fill: currentColor;
+  font-size: 11px;
+  font-weight: 600;
+}
+.explore-map .term-symbol {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+.explore-map [data-kind="entity"] {
+  --kind-colour: var(--context-colour);
+}
+.explore-map [data-kind="event"],
+.explore-map [data-kind="action"] {
+  --kind-colour: var(--group-colour);
+}
+.explore-map [data-kind="policy"],
+.explore-map [data-kind="role"] {
+  --kind-colour: light-dark(#754089, #ebbbff);
+}
+.explore-map .graph .inline-value:not(.focus, .hot, .adjacent) rect {
+  fill: var(--panel);
+  stroke: var(--line);
+}
+.explore-map .graph .inline-value .name,
+.explore-map .term-fold text {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.explore-map .term-fold {
+  pointer-events: all;
+  cursor: pointer;
+}
+.explore-map .term-fold rect {
+  fill: var(--panel);
+  stroke: var(--line);
+}
+.explore-map .term-fold:is(:hover, :focus-visible) rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.term-settings p {
+  font-size: 13px;
+  margin: 6px 0;
+  color: var(--ink-2);
+}
+.explore-map .term-fold.ghost {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* A folded Term leaves a faint outline in the Group it came from. */
+.explore-map .folded-term {
+  opacity: 0.21;
+}
+.explore-map .folded-term rect {
+  fill: var(--node);
+  fill-opacity: 0.35;
+  stroke: var(--node-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.explore-map .folded-term text {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.explore-map .folded-term:is(:hover, :focus) {
+  opacity: 1;
+}
+.explore-map .folded-term:is(:hover, :focus) rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.explore-map .graph .node.fold-parent rect {
+  stroke: var(--accent);
+  stroke-width: 3;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 7px;
 }

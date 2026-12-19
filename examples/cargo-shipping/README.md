@@ -45,6 +45,7 @@ Each warning below is planted so that the Rules have real findings to report.
 | `unrelated-mention` | `billing` / Demurrage | It "is counted from" `handling/Unload`, but the Context Map has no relationship between Billing and Handling. How does Billing learn of an Unload? |
 | `deprecated-without-replacement` | `billing` / Surcharge | Retired with nothing named to use instead. |
 | `orphan-term` | `tracking` / Dwell Time | Defined, but no relation touches it and no definition mentions it. |
+| `narrative-break` | `tracking` / Dwell Time | Written before **In Port**, the only term of Tracking it leans on, so a reader meets it with nothing to attach it to. |
 
 Lint also reports eight expected `info` lines: two `shared-name` and six `proposed-term`.
 There are no errors.

@@ -50,7 +50,7 @@ export function installTips(root) {
         ),
       );
   }
-  root.addEventListener("mapshortcut", ({ detail: event }) => {
+  function cycle(event) {
     if (
       event.defaultPrevented ||
       !shown?.isConnected ||
@@ -77,7 +77,10 @@ export function installTips(root) {
       hide();
       select(end);
     }
-  });
+  }
+  // Keyboard focus may be on an SVG path or still on the page while hovering.
+  root.addEventListener("keydown", cycle, true);
+  root.addEventListener("mapshortcut", ({ detail }) => cycle(detail));
   const named = (target) =>
     target instanceof Element && !target.closest(".context-tree") ? target.closest("[data-tip]") : null;
   root.addEventListener("pointerover", (event) => {

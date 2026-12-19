@@ -11,8 +11,31 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 1
 
+## 0.4.1 (2026-12-19)
+
+Glossary Format: 1
+
+- In Focus mode, the Geographic Map View routes paths and places labels around the selected Term, Group or Bounded Context to reduce overlaps.
+- Under Map preferences, open Term cards to show Kinds, identifiers and component Values. You can also preview single Values linked by “has”. Each option starts off.
+- Choose Fold types or Fold states to collect related Terms under their parent. The Types row uses the existing `_Is a_` relation. Hover over a faint outline to highlight the parent or select the outline to reveal the Term.
+- Choose Reclaim space for folded Terms to close gaps and hide empty Groups. Terms move to and from the parent row as you fold and unfold them. The map respects your motion preferences.
+
+## 0.4.0 (2026-12-19)
+
+Glossary Format: 1
+
+- A context's terms can be read in two Orders. The Narrative Order is the order a glossary is written in. The Dependency Order is worked out from the model and runs from the most primitive term to the most advanced.
+- `clarity terms <context> --order dependency` lists a context in Dependency Order, and `clarity term <name>` says where the term stands in each Order.
+- The Site steps from a term to the previous and the next in the chosen Order, through its context, in the Page View and in the Geographic Map View. A button switches the Order, and `K` and `J` take the steps.
+- `clarity lint` reports `narrative-break` as a Warning when a term, or a group, is written before everything in its context that it is tied to and what follows does not use it. A model that has such a term gets this Warning. Move the term after one it is tied to.
+- The Skills say how to write a glossary in Narrative Order, and the Review Skill asks a Domain Owner to read it through.
+
+## 0.3.0 (2026-12-18)
+
+Glossary Format: 1
+
 - A relationship in the Context Map may have several patterns, separated by commas: one for what the upstream end offers and one for how the downstream end receives it, as in `(open-host-service, conformist)`. Maps written with one pattern read as before. `clarity lint` reports `patterns-disagree` when the patterns do not fit together.
-- `shared-kernel` and `partnership` are reported as a `pattern-not-allowed` Warning until the map allows them. Add `allow-patterns: shared-kernel` to the front matter of `GLOSSARY-MAP.md` to keep one.
+- `shared-kernel` and `partnership` are reported as a `pattern-not-allowed` Warning until the map allows them. A model that already uses either gets this Warning. Add `allow-patterns: shared-kernel` to the front matter of `GLOSSARY-MAP.md` to keep one.
 - `clarity lint` reports `relation-points-downstream` as a Warning when a term of an upstream context states a relation to a term of a downstream context. State the relation from the other term, or change the pattern.
 - In the JSON from `clarity export`, a context relationship has `patterns`, a list, in place of `pattern`. The model has `allowedPatterns`.
 - The documentation has a page on [Context Map patterns](https://nick-boey.github.io/Clarity/patterns/).

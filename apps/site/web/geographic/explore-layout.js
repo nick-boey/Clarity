@@ -1,7 +1,8 @@
-// Each group is laid out once. A context owns a fixed plot, including when it is closed.
-// Changing the selection, visibility, zoom or labels never reorders the plots.
-import { animated, flowEdge, isMoving, moveRegion } from "./explore-motion.ts";
+// Only compact Term cards change the layout as individual Terms fold.
+import { animated, flowEdge, isMoving, moveRegion, moveTermFolds } from "./explore-motion.ts";
 import { installPointers } from "./explore-pointers.js";
+import { termFolds, cardRows, decorateCards, drawFoldedTerms } from "./term-folds.js";
+import { focusRoutes } from "./focus-routes.js";
 import { streets, highways, planHighways } from "./explore-routes.js";
 import { h, s } from "../dom.ts";
 import { icon } from "./explore-icons.js";
@@ -171,7 +172,7 @@ function centralLabel(el, area, parent, name, size, summary) {
   if (summary) {
     const nameRow = h("div", { class: "fold-title" }, ...el.childNodes);
     el.classList.add("introduced");
-    el.style.setProperty("--region-height", area.height + "px");
+    el.style.setProperty("--region-height", String(area.height));
     el.append(nameRow, h("div", { class: "fold-summary" }, summary));
     el.dataset.tip = el.querySelector(".context-name").dataset.tip;
   }
@@ -188,16 +189,13 @@ function contextHeading(p) {
     height: 62,
   };
 }
-async function geography(app) {
-  const graph = termGraph(app.model, app.ix, { sentences: true });
+async function geography(app, graph, owner, folds, omitted) {
   const membership = app.ix.termsById;
   const plots = [];
-  const owner = new Map(app.model.terms.map((t) => [t.id, t.context]));
-  for (const e of graph.edges) if (!owner.has(e.to)) owner.set(e.to, owner.get(e.from));
   for (const c of app.model.contexts) {
     const rows = new Map();
     for (const n of graph.nodes) {
-      if (owner.get(n.id) !== c.id) continue;
+      if (owner.get(n.id) !== c.id || omitted.has(n.id)) continue;
       const name = membership.get(n.id)?.group ?? "";
       if (!rows.has(name)) rows.set(name, new Set());
       rows.get(name).add(n.id);
@@ -212,6 +210,7 @@ async function geography(app) {
       for (const n of measured.nodes) {
         n.width += 14;
         n.height += 6;
+        folds.measure(n);
       }
       for (const e of measured.edges) if (e.label) e.labelWidth += 12;
       let g = await layout(measured, "RIGHT");
@@ -288,8 +287,6 @@ async function geography(app) {
   const plan = planHighways(plots, plots.map(contextHeading), owner, graph.edges);
   return {
     plots,
-    graph,
-    owner,
     plan,
     width: Math.max(width, 1),
     height: top - rowGap + gap / 2,
@@ -346,7 +343,11 @@ export function exploreMap(app, panel, state) {
     const facts = count + (count === 1 ? " term" : " terms") + (proposals ? " · " + proposals + " proposed" : "");
     introductions.set(context.id, [context.summary, facts].filter(Boolean).join("\n"));
   }
-  const ready = geography(app);
+  const graph = termGraph(app.model, app.ix, { sentences: true });
+  const owner = new Map(app.model.terms.map((t) => [t.id, t.context]));
+  for (const e of graph.edges) if (!owner.has(e.to)) owner.set(e.to, owner.get(e.from));
+  const graphNodes = new Map(graph.nodes.map((n) => [n.id, n]));
+  let ready, layoutKey, folds, optionsKey;
   let terrainPlots = [],
     grid;
   let version = 0;
@@ -354,16 +355,90 @@ export function exploreMap(app, panel, state) {
   const centres = new Map();
   let visible = new Set();
   let leaving = [];
+  let previousFold;
   async function paint(selected) {
     const token = ++version;
-    const { plots, graph, owner, plan, width, height } = await ready;
-    if (token !== version) return;
     const { level, contextHidden, groupHidden, termHidden, relationHidden, open, animation } = state;
+    const relation = state.relationSelection;
+    const selection = state.relationFocus;
+    const focus = relation ? undefined : selected?.id;
+    const area = relation ? undefined : state.area;
+    panel.classList.toggle("relation-focus", !!selection);
+    panel.classList.toggle("single-relation", selection?.relations.length === 1);
+    const chosen = (edge) =>
+      !!edge.relation && relation?.relations.includes(edge.relation.term + ":" + edge.relation.index);
+    const members = new Set(
+      area
+        ? app.model.terms
+            .filter((t) => t.context === area.context && (!area.group || t.group === area.group))
+            .map((t) => t.id)
+        : [],
+    );
+    // Only visible endpoints participate in highlighting, bundling and exit arrows.
+    const relationEndpoints = state.soloingRelations
+      ? new Set(graph.edges.filter((edge) => !relationHidden(edge)).flatMap((edge) => [edge.from, edge.to]))
+      : null;
+    const nodeHidden = (id) => !relationEndpoints?.has(id) && termHidden(id);
+    // A Fold changes where a path ends, but the Selection still determines
+    // which Relations to emphasise, even when its Term is inside a Fold.
+    const subject = area ?? selected;
+    const focusing =
+      state.focused &&
+      !!subject &&
+      !contextHidden(subject.context) &&
+      !groupHidden(subject.context, subject.group ?? "") &&
+      (!selected || !nodeHidden(focus));
+    panel.classList.toggle("focused", focusing);
+    const edgeVisible = (edge) =>
+      (!selection || chosen(edge)) &&
+      !relationHidden(edge) &&
+      [edge.from, edge.to].every((id) => {
+        const context = owner.get(id);
+        return (
+          !contextHidden(context) && !groupHidden(context, app.ix.termsById.get(id)?.group ?? "") && !nodeHidden(id)
+        );
+      });
+    const visibleEdges = graph.edges.filter(edgeVisible);
+    const options = state.options;
+    const settings = [...options].join(",");
+    if (settings !== optionsKey) {
+      optionsKey = settings;
+      folds = termFolds(graph, app.ix.termsById, new Set(options));
+    }
+    const {
+      cards,
+      inline,
+      internal,
+      projected: foldedTerm,
+    } = folds.visible(
+      // Keep both endpoints as full Terms without disturbing unrelated cards.
+      relation ? visibleEdges.filter((e) => !relation.terms.has(e.from) && !relation.terms.has(e.to)) : visibleEdges,
+      (id) => {
+        const term = app.ix.termsById.get(id);
+        return open.has(term.context) && !state.collapsed.has(groupKey(term.context, term.group));
+      },
+      state.expandedTerms,
+      focus,
+      members,
+    );
+    // Exclude folded children before sizing Groups. Retain the original graph
+    // so external paths still know their true endpoints and direction.
+    const omitted = new Set();
+    if (options.has("compact")) {
+      for (const { id } of graph.nodes) if (foldedTerm(id) !== id || inline.has(id)) omitted.add(id);
+    }
+    const keyForLayout = JSON.stringify([settings, [...omitted]]);
+    if (keyForLayout !== layoutKey) {
+      layoutKey = keyForLayout;
+      ready = geography(app, graph, owner, folds, omitted);
+    }
+    const { plots, plan, width, height } = await ready;
+    if (token !== version) return;
     const groups = level === "groups";
     const changeLevel = panel.dataset.level !== level;
     const shown = state.ghosts ? plots : plots.filter((p) => !contextHidden(p.id));
     const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
-    const owners = new Map();
+    const owners = new Map(owner);
     const next = new Set();
     for (const plot of shown) {
       if (!open.has(plot.id)) continue;
@@ -383,52 +458,27 @@ export function exploreMap(app, panel, state) {
       leaving = [];
     }
     visible = next;
-    const selection = state.relationFocus;
-    const focus = selection ? undefined : selected?.id;
-    panel.classList.toggle("relation-focus", !!selection);
-    panel.classList.toggle("single-relation", selection?.relations.length === 1);
-    const area = selection ? undefined : state.area;
-    const members = new Set(
-      area
-        ? app.model.terms
-            .filter((t) => t.context === area.context && (!area.group || t.group === area.group))
-            .map((t) => t.id)
-        : [],
-    );
-    // Only visible endpoints participate in highlighting, bundling and exit arrows.
-    const relationEndpoints = state.soloingRelations
-      ? new Set(graph.edges.filter((edge) => !relationHidden(edge)).flatMap((edge) => [edge.from, edge.to]))
-      : null;
-    const nodeHidden = (id) => !relationEndpoints?.has(id) && termHidden(id);
-    const focusOnNeighbourhood =
-      state.focused &&
-      !!selected &&
-      open.has(selected.context) &&
-      !state.collapsed.has(groupKey(selected.context, selected.group)) &&
-      !contextHidden(selected.context) &&
-      !groupHidden(selected.context, selected.group ?? "") &&
-      !nodeHidden(focus);
-    const directRelation = (edge) =>
-      selection
-        ? edge.relation && selection.relations.includes(edge.relation.term + ":" + edge.relation.index)
-        : edge.from === focus || edge.to === focus;
-    const ghostRelation = (edge) => focusOnNeighbourhood && (!directRelation(edge) || !app.ix.termsById.has(edge.to));
-    const edgeVisible = (edge) =>
-      (!selection || directRelation(edge)) &&
-      !relationHidden(edge) &&
-      [edge.from, edge.to].every((id) => {
-        const context = owner.get(id);
-        return (
-          !contextHidden(context) && !groupHidden(context, app.ix.termsById.get(id)?.group ?? "") && !nodeHidden(id)
-        );
-      });
-    const edges = graph.edges.filter(edgeVisible);
+    const edges = visibleEdges.filter((edge) => !internal.has(edge));
+    const touchesArea = (edge) => members.has(edge.from) || members.has(edge.to);
+    const atFocus = (id) => !!focus && (foldedTerm(id) === focus || inline.get(id) === focus);
+    const directRelation = (edge) => chosen(edge) || atFocus(edge.from) || atFocus(edge.to);
+    const ghostRelation = (edge) =>
+      focusing && (!(area ? touchesArea(edge) : directRelation(edge)) || !app.ix.termsById.has(edge.to));
     const near = new Set();
     const indirect = new Set();
     for (const e of edges) {
       if (ghostRelation(e)) continue;
-      if (e.from === focus) near.add(e.to);
-      if (e.to === focus) near.add(e.from);
+      if (area && focusing) {
+        if (!members.has(e.from)) near.add(e.from);
+        if (!members.has(e.to)) near.add(e.to);
+      }
+      if (atFocus(e.from)) near.add(e.to);
+      if (atFocus(e.to)) near.add(e.from);
+    }
+    for (const id of near) near.add(foldedTerm(id));
+    for (const [id, parent] of inline) {
+      if (parent === focus || members.has(parent)) near.add(id);
+      if (id === focus || near.has(id) || members.has(id)) near.add(parent);
     }
     for (const e of edges) {
       if (near.has(e.from)) indirect.add(e.to);
@@ -440,9 +490,11 @@ export function exploreMap(app, panel, state) {
       nodes: [],
       edges: [],
     };
+    const placeholders = [];
     const bounds = new Map();
     const obstacles = [];
     const projected = new Map();
+    for (const id of omitted) projected.set(id, foldedTerm(id));
     const routing = new Map();
     shell.style.width = width + "px";
     shell.style.height = height + "px";
@@ -507,7 +559,8 @@ export function exploreMap(app, panel, state) {
         const folded = !!g.name && state.collapsed.has(groupKey(p.id, g.name));
         const target = expanded ? (folded ? g.id : "") : p.id;
         for (const n of g.graph.nodes) {
-          projected.set(n.id, target || n.id);
+          const parent = foldedTerm(n.id);
+          projected.set(n.id, parent === n.id ? target || n.id : parent);
           owners.set(target || n.id, p.id);
         }
         if (!expanded) continue;
@@ -548,49 +601,61 @@ export function exploreMap(app, panel, state) {
             obstacles.push(b);
             continue;
           }
-          sizeHeading(caption, g.name, cell.width);
+
           const label = {
             x: g.x + 8,
             y: g.y,
             width: textWidth(g.name, "600 16px") + 54,
             height: 40,
           };
+          sizeHeading(caption, g.name, cell.width - (label.x - cell.x));
           position(caption, {
             ...label,
-            width: cell.width - (label.x - cell.x) - 4,
             x: label.x - cell.x,
             y: label.y - cell.y,
           });
+          caption.style.width = "max-content";
+          // The title can grow to fill the cell as the map zooms out. Keep Focus
+          // labels out of that strip even before the camera has reached its destination.
           obstacles.push(label);
+          if (focusing) obstacles.push({ ...label, width: cell.x + cell.width - label.x, labelsOnly: true });
         }
         const start = {
           x: g.x + (g.width - g.graph.width) / 2,
           y: g.y + 42,
         };
-        for (const n of g.graph.nodes) {
-          const hidden = ghost || groupGhost || nodeHidden(n.id);
-          if (hidden && !state.ghosts) continue;
-          if (selection && !selection.terms.has(n.id)) continue;
-          const nodeGhost = hidden || (focusOnNeighbourhood && n.id !== focus && !near.has(n.id));
-          const pos = {
-            ...n,
-            ...shift(n, start),
-          };
-          bounds.set(n.id, pos);
-          if (!hidden) obstacles.push(pos);
+        function placeNode(pos, hidden) {
+          const { id } = pos;
+          if (selection && !selection.terms.has(id)) return;
+          const nodeGhost = hidden || (focusing && !members.has(id) && id !== focus && !near.has(id));
+          bounds.set(id, pos);
+          if (!hidden && !pos.inline) obstacles.push(pos);
           scene.nodes.push({
             ...pos,
-            href: nodeGhost ? undefined : n.href,
-            title: nodeGhost || n.href ? undefined : n.title,
+            href: nodeGhost ? undefined : pos.href,
+            title: nodeGhost || pos.href ? undefined : pos.title,
             classes: [
-              ...(n.classes ?? []),
+              ...(pos.classes ?? []),
               nodeGhost && "ghost",
-              n.id === focus ? "focus" : near.has(n.id) ? "adjacent" : indirect.has(n.id) ? "linked" : null,
+              id === focus ? "focus" : near.has(id) ? "adjacent" : indirect.has(id) ? "linked" : null,
             ],
           });
         }
+        for (const n of g.graph.nodes) {
+          const hidden = ghost || groupGhost || nodeHidden(n.id);
+          if ((hidden && !state.ghosts) || inline.has(n.id)) continue;
+          const pos = { ...n, ...shift(n, start) };
+          const parent = foldedTerm(n.id);
+          if (parent !== n.id) {
+            if (!hidden) placeholders.push({ ...pos, parent });
+            continue;
+          }
+          placeNode(pos, hidden);
+          for (const row of cardRows(pos, cards.get(n.id) ?? []))
+            placeNode({ ...graphNodes.get(row.id), ...row }, hidden);
+        }
         for (const e of g.graph.edges) {
-          if (!edgeVisible(e)) continue;
+          if (!edgeVisible(e) || inline.has(e.from) || inline.has(e.to)) continue;
           const key = pair(e.from, e.to);
           if (!routing.has(key)) routing.set(key, []);
           routing.get(key).push({
@@ -612,8 +677,8 @@ export function exploreMap(app, panel, state) {
             h(
               "div",
               {
-                class: ["removed-list", focusOnNeighbourhood && "ghost"],
-                "aria-hidden": focusOnNeighbourhood ? "true" : null,
+                class: ["removed-list", focusing && "ghost"],
+                "aria-hidden": focusing ? "true" : null,
               },
               ghosts.map((c) => h("del", { title: "Removed term" }, c.name)),
             ),
@@ -631,7 +696,7 @@ export function exploreMap(app, panel, state) {
       if (from === to && bundled) continue;
       const ghost = ghostRelation(e);
       const direct = directRelation(e);
-      const relevant = members.has(e.from) || members.has(e.to);
+      const relevant = touchesArea(e);
       const withinGroup = area?.group && members.has(e.from) && members.has(e.to);
       const link = near.has(e.from) || near.has(e.to);
       const key = bundled ? (ghost ? "ghost:" : "") + (from < to ? pair(from, to) : pair(to, from)) : String(index);
@@ -650,6 +715,11 @@ export function exploreMap(app, panel, state) {
         existing.ends.push(ends);
         existing.title += "\n" + e.title;
         existing.labelAt = null;
+        if (focusing && !ghost) {
+          existing.label = existing.ends.length + " relations";
+          existing.labelWidth = textWidth(existing.label, "600 12px") + 12;
+          if (state.labels !== "none") existing.labelAt = labelBox(existing.points, existing.labelWidth);
+        }
         if (direct) existing.classes?.push("direct");
         if (relevant) existing.classes?.push("area-route");
         if (link) existing.classes?.push("near");
@@ -657,20 +727,23 @@ export function exploreMap(app, panel, state) {
       }
       const a = bounds.get(from),
         b = bounds.get(to);
-      const local = routing.get(pair(from, to))?.shift();
-      const points = local?.points ?? network?.route(from, to, a, b, ghost) ?? connect(a, b);
+      const local = bundled ? undefined : routing.get(pair(from, to))?.shift();
+      // Shared trunks stay in the background while focused paths run separately.
+      const points = local?.points ?? network?.route(from, to, a, b, focusing) ?? connect(a, b);
       let label = e.label;
       if (bundled) {
         if (from !== e.from) label = (app.ix.termsById.get(e.from)?.name ?? "") + " " + label;
         if (to !== e.to) label += " " + (app.ix.termsById.get(e.to)?.name ?? "");
       }
-      const labelWidth = textWidth(label, "500 12px") + 12;
+      const labelWidth = textWidth(label, focusing ? "600 12px" : "500 12px") + 12;
       const show =
-        selection ||
-        (!groups &&
-          !(from !== e.from && to !== e.to) &&
-          state.labels !== "none" &&
-          (state.labels !== "focus" || direct || link || withinGroup || level === "detail"));
+        !!selection ||
+        (focusing
+          ? !ghost && state.labels !== "none"
+          : !groups &&
+            !(from !== e.from && to !== e.to) &&
+            state.labels !== "none" &&
+            (state.labels !== "focus" || direct || link || withinGroup || level === "detail"));
       const delta = app.past?.uncommitted.find(
         (c) => "relation" in c && c.term === e.from && c.relation.target === e.to && c.kind !== "relation-removed",
       );
@@ -686,6 +759,7 @@ export function exploreMap(app, panel, state) {
         arrow: !bundled,
         labelWidth,
         points,
+        local: !!local,
         labelAt: show ? (local?.labelAt ?? labelBox(points, labelWidth, !!selection)) : null,
         classes: [
           ...(e.classes ?? []),
@@ -698,12 +772,16 @@ export function exploreMap(app, panel, state) {
       });
     }
     const routes = [...bundles.values()];
-    for (const route of routes) {
-      if (route.ghost || route.ends.length < 2 || selection || state.labels === "none") continue;
-      route.label = String(route.ends.length);
-      route.labelWidth = 24;
-      route.labelAt = labelBox(route.points, route.labelWidth, true);
-      route.classes.push("bundle-count");
+    if (focusing) {
+      focusRoutes(routes, bounds, obstacles, state.labels !== "none", area ? members : new Set([focus]));
+    } else {
+      for (const route of routes) {
+        if (route.ghost || route.ends.length < 2 || selection || state.labels === "none") continue;
+        route.label = String(route.ends.length);
+        route.labelWidth = 24;
+        route.labelAt = labelBox(route.points, route.labelWidth, true);
+        route.classes.push("bundle-count");
+      }
     }
     scene.edges = routes;
     const svg = draw(scene);
@@ -728,6 +806,8 @@ export function exploreMap(app, panel, state) {
     const drawn = routes.filter((e) => e.points.length > 1);
     const captions = Array.from(svg.querySelectorAll(".edge-label"));
     const nodes = new Map(Array.from(svg.querySelectorAll(".node"), (el) => [el.dataset.node, el]));
+    if (options.size) decorateCards(nodes, bounds, app.ix.termsById, cards, options, state.toggleTerms);
+    if (placeholders.length) drawFoldedTerms(svg, placeholders, nodes, app.ix.termsById);
     const placed = [];
     const rank = (route) => Math.min(...route.ends.map((end) => end.priority));
     const marks = new Map(
@@ -798,11 +878,21 @@ export function exploreMap(app, panel, state) {
       edge.addEventListener("blur", () => light(false));
       edge.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
+        if (event.defaultPrevented) return;
         event.preventDefault();
         select();
       });
     }
     if (network) {
+      const shared = new Map();
+      for (const r of drawn) {
+        const a = owners.get(r.from),
+          b = owners.get(r.to);
+        if (r.ghost || a === b) continue;
+        const key = a < b ? pair(a, b) : pair(b, a);
+        if (!shared.has(key)) shared.set(key, []);
+        shared.get(key).push(...r.ends.filter((item) => item.relation));
+      }
       const trunk = s("g", {
         class: "highways",
         "aria-hidden": "true",
@@ -825,11 +915,7 @@ export function exploreMap(app, panel, state) {
             class: "centre-line",
           }),
         );
-        const ends = drawn
-          .filter(
-            (r) => !r.ghost && pair(...[owners.get(r.from), owners.get(r.to)].sort()) === pair(...[from, to].sort()),
-          )
-          .flatMap((r) => r.ends.filter((end) => end.relation));
+        const ends = shared.get(pair(from, to)) ?? shared.get(pair(to, from)) ?? [];
         if (!ghost && ends.length) {
           route.append(s("path", { class: "edge-reach", d }));
           route.classList.add("selectable");
@@ -850,14 +936,25 @@ export function exploreMap(app, panel, state) {
       layer.append(trunk);
       layer.append(junctions);
     }
+    const activeFold = drawing.contains(document.activeElement) && document.activeElement?.dataset.foldKey;
+    const before = drawing.firstElementChild;
     drawing.replaceChildren(svg);
+    if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
     for (const id of open) bounds.delete(id);
     pointers(svg, drawn, bounds, focus, edgeElements);
     panel.dataset.level = level;
     state.graphics.scene(shell, grid);
     state.place(shell);
-    if (changes.size && animated()) {
-      const entering = moveRegion(shell, changes, true, changeLevel, animation);
+    const previous = previousFold;
+    previousFold = foldedTerm;
+    if (animated() && before && previous && (changes.size || cards.size)) {
+      // A row can open a Group as well. Give its children a single origin.
+      const entering =
+        cards.size && !changeLevel
+          ? moveTermFolds(before, svg, previous, foldedTerm, state.options.has("compact"), animation)
+          : [];
+      if (!entering.length && changes.size) entering.push(...moveRegion(shell, changes, true, changeLevel, animation));
+      if (entering.length) state.graphics.fold(true);
       await Promise.allSettled(entering.map((effect) => effect.finished));
       if (token !== version) return;
     }

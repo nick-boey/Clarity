@@ -45,6 +45,8 @@ export function installTermPreview(main, getApp) {
       h("span", { class: "muted" }, " · " + context),
       h("p", {}, prose(app, term).textContent),
     );
+    const parent = app.ix.termsById.get(link.dataset.parent);
+    if (parent) tip.insertBefore(h("p", {}, "Folded into ", h("strong", {}, parent.name)), tip.lastChild);
     link.removeAttribute("title");
     link.setAttribute("aria-describedby", tip.id);
     if (!tip.isConnected) main.append(tip);

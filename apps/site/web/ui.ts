@@ -68,6 +68,8 @@ export const RULES: Record<string, string> = {
   "unrelated-mention":
     "A term refers to a term of another context, but the Context Map shows no relationship between the two contexts.",
   "avoid-collides": "A word listed as one to avoid is itself a term in the same context.",
+  "narrative-break":
+    "A term, or a group, is written before everything in its context that it is tied to, and what comes straight after does not use it. A reader going from top to bottom has nothing to attach it to.",
   "orphan-term":
     "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relation yet is listed once, for all such terms.",
   "relation-points-downstream":
