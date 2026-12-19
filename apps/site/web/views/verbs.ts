@@ -26,8 +26,8 @@ export function verbsView(app: App): HTMLDivElement {
       "p",
       { class: "lede" },
       list.length
-        ? `${plural(list.length, "verb")} tell ${plural(total, "relation")}. ${once} ${once === 1 ? "is" : "are"} used once.`
-        : "No relation in this model is told by a verb.",
+        ? `${plural(list.length, "verb")} tell ${plural(total, "term relationship")}. ${once} ${once === 1 ? "is" : "are"} used once.`
+        : "No term relationship in this model is told by a verb.",
     ),
     list.length
       ? h(

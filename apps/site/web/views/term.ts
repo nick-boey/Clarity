@@ -89,7 +89,7 @@ export function termView(app: App, id: string): HTMLDivElement | null {
                 { class: "claims" },
                 term.relations.map((r) => claim(app, term, r, { qualify: true })),
               )
-            : h("p", { class: "empty" }, "This term declares no relations."),
+            : h("p", { class: "empty" }, "This term states no term relationship."),
         ),
         h(
           "section",
@@ -106,14 +106,14 @@ export function termView(app: App, id: string): HTMLDivElement | null {
                   }),
                 ),
               )
-            : h("p", { class: "empty" }, "No other term declares a relation to this one."),
+            : h("p", { class: "empty" }, "No other term states a term relationship to this one."),
         ),
         mentioners.length
           ? h(
               "section",
               {},
               h("h2", {}, "Also mentioned by ", h("span", { class: "tally" }, mentioners.length)),
-              h("p", { class: "hint" }, "Definitions that name this term without declaring a relation to it."),
+              h("p", { class: "hint" }, "Definitions that name this term without stating a term relationship to it."),
               mentionedBy(app, term, mentioners),
             )
           : null,
@@ -127,10 +127,10 @@ export function termView(app: App, id: string): HTMLDivElement | null {
               share: 9 / 20,
               gap: 28,
               label: `${term.name} and the terms it is directly related to`,
-              caption: "Only this term and its direct relations. Dashed boxes belong to another context.",
+              caption: "Only this term and its direct term relationships. Dashed boxes belong to another context.",
               mermaid: () => termGraphMermaid(model, { around: id }),
             })
-          : h("p", { class: "empty" }, "Nothing to draw: this term has no relations in or out."),
+          : h("p", { class: "empty" }, "Nothing to draw: this term has no term relationship in or out."),
       ),
     ]),
 

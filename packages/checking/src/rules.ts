@@ -116,7 +116,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
         report(
           "error",
           "invalid-value",
-          `"${term.name}" has a relation of type "${relation.type}"; use one of ${RELATION_TYPES.join(", ")}.`,
+          `"${term.name}" has a term relationship of type "${relation.type}"; use one of ${RELATION_TYPES.join(", ")}.`,
           term,
           at,
         );
@@ -220,7 +220,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
         report(
           "warning",
           "orphan-term",
-          `"${term.name}" (${contextName(term.context)}) takes part in no relation and no definition mentions it.`,
+          `"${term.name}" (${contextName(term.context)}) takes part in no term relationship and no definition mentions it.`,
           term,
         );
       } else orphans.set(term.context, [...(orphans.get(term.context) ?? []), term]);
@@ -235,7 +235,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
     report(
       "warning",
       "orphan-term",
-      `${contextName(context)} states no relation yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
+      `${contextName(context)} states no term relationship yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
       null,
       model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
     );
@@ -293,7 +293,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
     if (state.get(id) === "done") return;
     if (state.get(id) === "open") {
       const loop = [...path.slice(path.indexOf(id)), id].map((x) => byId.get(x)?.name ?? x).join(" -> ");
-      report("error", "is-a-cycle", `is-a relations form a loop: ${loop}.`, byId.get(id));
+      report("error", "is-a-cycle", `is-a term relationships form a loop: ${loop}.`, byId.get(id));
       return;
     }
     state.set(id, "open");

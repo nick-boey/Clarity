@@ -83,7 +83,7 @@ Domain Modelling  (model, core, 26 terms)
 
 ## term
 
-`clarity term Revision -c history` shows the definition, relations and mentions. Use `-c` or `--context` to distinguish names shared by multiple contexts. Use `--json` for matching term records.
+`clarity term Revision -c history` shows the definition, term relationships and mentions. Use `-c` or `--context` to distinguish names shared by multiple contexts. Use `--json` for matching term records.
 
 ```text
 Revision  [History / Reading the past]  (concept)
@@ -91,7 +91,7 @@ Revision  [History / Reading the past]  (concept)
 
 ## sentences
 
-`clarity sentences [context]` reads each relation back in words. Try `clarity sentences history`.
+`clarity sentences [context]` reads each term relationship back in words. Try `clarity sentences history`.
 
 ```text
 # History
@@ -112,7 +112,7 @@ Deprecated (1)
 `clarity verbs` counts uses of each verb. Add a verb to see all its uses, for example `clarity verbs "comes from"`. Add `--json` for an array of verbs.
 
 ```text
-16 verbs tell 83 relations; 5 are used once.
+18 verbs tell 114 term relationships; 6 are used once.
 ```
 
 ## mermaid
@@ -151,7 +151,7 @@ To publish a browsable copy with history, you need a [checkout of Clarity](/Clar
 `clarity history --limit 1` shows the latest revision. Omit `--limit <n>` for the full list. Use `--changes` for individual changes, `--branch <name>` to follow another branch, or `--rebuild` to reread the commits. `--json` emits the full history, including lineages, regardless of the display limit.
 
 ```text
-    93 terms added, 116 relations added, 26 changes to the context map
+    93 terms added, 116 term relationships added, 26 changes to the context map
 ```
 
 ## timeline
@@ -172,7 +172,7 @@ Nothing in the model changed.
 
 ## rename
 
-`clarity rename Leg Passage` gives a term a new name everywhere the model uses it: its definition, the relations that point at it and each mention in bold. It adds a `_Renamed from_` line, so the term's history carries on. Use `-c` or `--context` when several contexts share the name, and `--dry-run` to see what would change without changing anything. Plain-word uses are listed for you to check by hand.
+`clarity rename Leg Passage` gives a term a new name everywhere the model uses it: its definition, the term relationships that point at it and each mention in bold. It adds a `_Renamed from_` line, so the term's history carries on. Use `-c` or `--context` when several contexts share the name, and `--dry-run` to see what would change without changing anything. Plain-word uses are listed for you to check by hand.
 
 ```text
 Renamed "Leg" to "Passage" in Routing: 12 lines in 2 files.

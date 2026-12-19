@@ -83,7 +83,7 @@ test("a term under the same name in another context has moved", () => {
   });
 });
 
-test("a new verb between the same two terms is the relation reworded, and a new quantity is said apart", () => {
+test("a new verb between the same two terms is the term relationship reworded, and a new quantity is said apart", () => {
   const before = model([term("Itinerary", { relations: [has("Leg", { cardinality: "1" })] }), term("Leg")]);
   const after = model([
     term("Itinerary", { relations: [{ type: "verb", label: "is made of", target: "Leg", cardinality: "1..*" }] }),

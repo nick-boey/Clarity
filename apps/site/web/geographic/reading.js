@@ -58,7 +58,7 @@ export function termView(app, id, outside) {
       "div",
       { class: "reference" },
       count
-        ? reference(app, "relations", "Relation details", () =>
+        ? reference(app, "relations", "Term Relationship details", () =>
             h(
               "ol",
               { class: "claims" },
@@ -176,14 +176,21 @@ export function relationDetails(app, relations, focus) {
         { class: "relation-card" },
         h("p", { class: "relation-sentence" }, sentence(app, term, relation)),
         focus
-          ? h("button", { class: "explore-neighbours", onclick: () => focus(term, relation) }, "Focus on this Relation")
+          ? h(
+              "button",
+              { class: "explore-neighbours", onclick: () => focus(term, relation) },
+              "Focus on this Term Relationship",
+            )
           : null,
         h(
           "dl",
           { class: "relation-facts" },
           fact("From", end(term)),
           fact("To", target ? end(target) : h("span", { class: "missing" }, relation.targetText + " (not a term)")),
-          fact("Relation Type", relation.type === "verb" ? "Verb" : relation.type),
+          fact(
+            "Says",
+            relation.type === "is-a" ? "is a kind of" : relation.type === "state-of" ? "is a state of" : null,
+          ),
           fact("Verb", relation.label),
           fact("Quantity", quantities[relation.cardinality] ?? relation.cardinality),
           fact("Since", origin?.added ? credit("", origin.added) : null),

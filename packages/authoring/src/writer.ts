@@ -256,7 +256,7 @@ export async function rename(files: ModelFiles, { term: id, to: wanted }: Rename
           line,
           a.key === "replaced by"
             ? `the replacement of "${owner.name}"`
-            : `a relation of "${owner === term ? to : owner.name}"`,
+            : `a term relationship of "${owner === term ? to : owner.name}"`,
         );
       }
 

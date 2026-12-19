@@ -97,7 +97,7 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
         : h(
             "p",
             { class: "hint" },
-            "Every relation between terms, read back as a plain sentence. Each one is a claim to confirm or dispute.",
+            "Every term relationship, read back as a plain sentence. Each one is a claim to confirm or dispute.",
           ),
       terms.length ? null : h("p", { class: "empty" }, "This context defines no terms yet."),
       groups.map(({ group, terms: inGroup }) =>
@@ -187,7 +187,7 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
     groupHeading(group, terms),
     graph.edges.length
       ? app.diagram(graph, {
-          label: `Relations of the terms under ${group ?? "no group"}`,
+          label: `Term Relationships of the terms under ${group ?? "no group"}`,
           caption: "Dashed boxes are terms from another group or context.",
           mermaid: () => termGraphMermaid(app.model, { context: context.id, ...(group ? { group } : {}) }),
         })
@@ -240,7 +240,7 @@ function sentenceGroup(app: App, _context: Context, group: string | null, terms:
       ? h(
           "p",
           { class: "silent" },
-          "No relations declared by: ",
+          "No term relationship stated by: ",
           silent.map((t, i) => [i ? ", " : null, termLink(app, t)]),
           ".",
         )
@@ -280,7 +280,7 @@ function fromOutside(app: App, context: Context): HTMLElement | null {
     "section",
     { class: "group" },
     h("h3", { class: "group-title" }, "Said by other contexts ", h("span", { class: "tally" }, rows.length)),
-    h("p", { class: "hint" }, "Relations that terms of other contexts declare on terms of ", context.name, "."),
+    h("p", { class: "hint" }, "Term relationships that terms of other contexts state to terms of ", context.name, "."),
     h(
       "ol",
       { class: "claims" },

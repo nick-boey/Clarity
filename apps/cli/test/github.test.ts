@@ -61,7 +61,7 @@ test("clarity lint --github annotates the example model and still exits 0 withou
   const lines = stdout.trim().split("\n");
   assert.ok(
     lines.includes(
-      '::warning file=examples/cargo-shipping/tracking/GLOSSARY.md,line=29,title=orphan-term::"Dwell Time" (Tracking) takes part in no relation and no definition mentions it.',
+      '::warning file=examples/cargo-shipping/tracking/GLOSSARY.md,line=29,title=orphan-term::"Dwell Time" (Tracking) takes part in no term relationship and no definition mentions it.',
     ),
     stdout,
   );

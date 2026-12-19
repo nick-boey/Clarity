@@ -345,7 +345,7 @@ export function parseRelationValue(value: string): RelationValue {
     return {
       problem: {
         code: "malformed-relation",
-        message: `It names ${bold.length} terms (${bold.map((b) => b[0]).join(", ")}). One relation per line: repeat the key on a line of its own for each.`,
+        message: `It names ${bold.length} terms (${bold.map((b) => b[0]).join(", ")}). One term relationship per line: repeat the key on a line of its own for each.`,
       },
     };
   }
@@ -656,7 +656,7 @@ export function readGlossary(
         report(
           "warning",
           "duplicate-annotation",
-          `"${t.name}" states the same relation twice (also on line ${seenRelations.get(written)}).`,
+          `"${t.name}" states the same term relationship twice (also on line ${seenRelations.get(written)}).`,
           a.line,
         );
         continue;
@@ -1020,7 +1020,7 @@ function checkProse(
       diagnostics.push({
         severity: "warning",
         code: "prose-relationship",
-        message: `"${s.sentence}" joins ${p.subject} and ${p.object}, but only in prose: no relation line says so. Under **${p.subject}**, perhaps: ${p.suggestion}`,
+        message: `"${s.sentence}" joins ${p.subject} and ${p.object}, but only in prose: no term relationship says so. Under **${p.subject}**, perhaps: ${p.suggestion}`,
         file,
         line: s.line,
       });
@@ -1031,7 +1031,7 @@ function checkProse(
     diagnostics.push({
       severity: "info",
       code: "prose-relationship",
-      message: `${covered} of the ${sentences.length} sentences under "## ${first.title}" repeat what relation lines already state. They can be deleted: "clarity sentences" prints them from the relations.`,
+      message: `${covered} of the ${sentences.length} sentences under "## ${first.title}" repeat what term relationships already state. They can be deleted: "clarity sentences" prints them from the relations.`,
       file,
       line: first.line,
     });

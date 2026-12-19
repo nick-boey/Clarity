@@ -168,7 +168,7 @@ export function termGraph(
           label: r.targetText ?? "?",
           sub: "not a term",
           classes: ["missing"],
-          title: "This relation's target does not resolve to a term.",
+          title: "This term relationship points at nothing the model defines.",
         });
       } else {
         to = target.id;

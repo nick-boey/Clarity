@@ -24,6 +24,7 @@ Version 2 of the Glossary Format. Run `clarity upgrade` to rewrite a model as ve
 - The Geographic Map View draws no term relationship across a boundary. One path joins each pair of contexts that have something between them. It carries the count of what crosses, and choosing it shows the Context Relationship with the Crossing Relationships and Crossing Mentions of each direction. A Crossing opens for the chosen term, group or context and shows the terms of the other context as cards, each with its definition. Bundled Relations are gone, and a term folds only under a term of its own context.
 - An external system that has terms is drawn as an island of its own in the Geographic Map View, and has a page in the Page View. A context's page lists its Outside Terms with their definitions.
 - The cargo shipping example gives the Customs Authority a glossary.
+- The Site and the command line say Term Relationship where they said Relation: in headings, labels, findings and the words for a Model Change. The names of findings, the kinds of Model Change and the keys of the JSON are unchanged.
 - In Clarity's own model, a Relation is now a Term Relationship, and it and a Context Relationship are each a Relationship. Pattern and Bundled Relations are gone. Crossing Relationship, Crossing Mention, Outside Term and Crossing are new.
 
 ## 0.4.1 (2026-12-19)

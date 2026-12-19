@@ -789,7 +789,7 @@ export function exploreMap(app, panel, state) {
         existing.title += "\n" + e.title;
         existing.labelAt = null;
         if (focusing && !ghost) {
-          existing.label = existing.ends.length + " relations";
+          existing.label = existing.ends.length + " relationships";
           existing.labelWidth = textWidth(existing.label, "600 12px") + 12;
           if (state.labels !== "none") existing.labelAt = labelBox(existing.points, existing.labelWidth);
         }
@@ -1012,7 +1012,7 @@ export function exploreMap(app, panel, state) {
       }
       edge.setAttribute("tabindex", "0");
       edge.setAttribute("role", "button");
-      edge.setAttribute("aria-label", "Relation: " + route.title.replaceAll("\n", " "));
+      edge.setAttribute("aria-label", "Term Relationship: " + route.title.replaceAll("\n", " "));
       edge.addEventListener("focus", () => light(true));
       edge.addEventListener("blur", () => light(false));
       edge.addEventListener("keydown", (event) => {

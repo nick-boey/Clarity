@@ -46,11 +46,11 @@ async function pick(page: Page, label: string, value: string): Promise<void> {
   await picker.locator(`[role="option"][data-value="${value}"]`).click();
 }
 
-// Exercise Term Fold settings independently of the single-relation layout.
+// Exercise Term Fold settings independently of the single-relationship layout.
 async function includeSingleRelations(page: Page) {
   await tipped(page, "Map preferences").click();
   await page.getByRole("button", { name: "Advanced visibility rules" }).click();
-  await page.getByLabel("Reclaim space for single-relation Terms").uncheck();
+  await page.getByLabel("Reclaim space for single-relationship Terms").uncheck();
   await page.getByRole("button", { name: "Apply rules" }).click();
   await page.locator(".single-relation-term:not(.focus)").first().waitFor({ state: "attached" });
 }
@@ -142,7 +142,7 @@ for (const [name, dir] of [
               .locator(".edge:not(.direct) path:not(.edge-reach,.edge-way,.path-casing)")
               .first()
               .evaluate((el) => {
-                if (!(el instanceof SVGPathElement)) throw new Error("Expected a Relation path");
+                if (!(el instanceof SVGPathElement)) throw new Error("Expected a Term Relationship path");
                 return parseFloat(getComputedStyle(el).strokeWidth) * el.getScreenCTM()!.a;
               });
           const introductions = await page.locator(".context-summary").evaluateAll((elements) =>
@@ -336,7 +336,10 @@ for (const [name, dir] of [
           await open();
           assert.equal(await cell.inputValue(), "Show");
           await page.getByLabel("Visibility preset").selectOption("quiet");
-          assert.equal(await page.getByLabel("Relations · Outside Focus", { exact: true }).inputValue(), "Hide");
+          assert.equal(
+            await page.getByLabel("Term Relationships · Outside Focus", { exact: true }).inputValue(),
+            "Hide",
+          );
           await page.getByRole("button", { name: "Restore defaults" }).click();
           assert.equal(await cell.inputValue(), "Hide");
           await apply();
@@ -344,12 +347,12 @@ for (const [name, dir] of [
           await title.waitFor({ state: "hidden" });
           await page.locator(".context-border").first().waitFor();
         }));
-      test("Visibility rules distinguish a selected Term from a selected Relation", () =>
+      test("Visibility rules distinguish a selected Term from a selected Term Relationship", () =>
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?term=model/term", ".node.focus");
           await tipped(page, "Map preferences").click();
           await page.getByRole("button", { name: "Advanced visibility rules" }).click();
-          await page.getByLabel("Relation labels · Term").selectOption("Hide");
+          await page.getByLabel("Term Relationship labels · Term", { exact: true }).selectOption("Hide");
           await page.getByLabel("Terms · Outside Focus", { exact: true }).selectOption("Hide");
           await page.getByRole("button", { name: "Apply rules" }).click();
           await page.mouse.move(1, 1);
@@ -527,7 +530,7 @@ for (const [name, dir] of [
             });
           }
         }));
-      test("Single-relation Terms take no space until selected or restored in the matrix", () =>
+      test("Single-relationship Terms take no space until selected or restored in the matrix", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("", ".context-heading");
           const group = page.locator('.terrace[data-group="Changes to a Term"]');
@@ -558,8 +561,8 @@ for (const [name, dir] of [
           await placeholder.waitFor({ state: "attached" });
           await tipped(page, "Map preferences").click();
           await page.getByRole("button", { name: "Advanced visibility rules" }).click();
-          assert.ok(!(await page.getByLabel("Reclaim space for single-relation Terms").isChecked()));
-          await page.getByLabel("Single-relation Terms · ≥100%").selectOption("Hide");
+          assert.ok(!(await page.getByLabel("Reclaim space for single-relationship Terms").isChecked()));
+          await page.getByLabel("Single-relationship Terms · ≥100%").selectOption("Hide");
           await page.getByRole("button", { name: "Apply rules" }).click();
           await pick(page, "Zoom to", "terms");
           await page.locator(".full-scale").waitFor();
@@ -715,7 +718,7 @@ for (const [name, dir] of [
     }
 
     if (dir === EXAMPLE) {
-      test("Only identifiers with no other Relation are reclaimed", () =>
+      test("Only identifiers with no other Term Relationship are reclaimed", () =>
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("", ".context-heading");
           const shared = page.locator('.node[data-node="booking/tracking-id"].inline-value');
@@ -791,7 +794,7 @@ for (const [name, dir] of [
         }));
     }
     if (dir === ROOT) {
-      test("Focus gives Relations separate paths and clear labels for a Term, Group and Bounded Context", () =>
+      test("Focus gives Term Relationships separate paths and clear labels for a Term, Group and Bounded Context", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           for (const selection of ["term=history/model-change", "context=model&group=Relationships", "context=model"]) {
@@ -1261,7 +1264,7 @@ for (const [name, dir] of [
           assert.equal(await tipped(page, "Focus").getAttribute("aria-pressed"), "false");
         }));
 
-      test("Focus ghosts terms and Relations outside the Neighbourhood without moving the map", () =>
+      test("Focus ghosts terms and Term Relationships outside the Neighbourhood without moving the map", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           await watched.show(reviewHash + "&panel=term&focus=0", ".node.focus");
@@ -1739,7 +1742,7 @@ for (const [name, dir] of [
           await page.locator(".info-panel").waitFor();
           assert.equal(await view.locator(".terrace.selected").count(), 0);
         }));
-      test("the panel opens the same way for a bounded context, a group, a term and a Relation", () =>
+      test("the panel opens the same way for a bounded context, a group, a term and a Term Relationship", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           const heading = page.locator(".info-body > .selection-heading");
@@ -1765,7 +1768,7 @@ for (const [name, dir] of [
           assert.deepEqual((await parts()).slice(0, 2), term.slice(0, 2));
           assert.equal(await heading.locator('.selection-top [data-tip="Copy link to selection"]').count(), 1);
         }));
-      test("a Relation shows which way it runs, and moves that way while it is pointed at", () =>
+      test("a Term Relationship shows which way it runs, and moves that way while it is pointed at", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" }, async (watched) => {
           const { page } = watched;
           await watched.show(reviewHash + "&panel=term", ".node.focus");
@@ -1774,7 +1777,7 @@ for (const [name, dir] of [
           await page.getByLabel("Fold states").uncheck();
           await tipped(page, "Map preferences").click();
           await page.locator(".edge.selectable.direct:not(.bundle)").first().waitFor();
-          // The head of each Relation that is not shared touches the Term it points at.
+          // The head of each Term Relationship that is not shared touches the Term it points at.
           const heads = await page.locator(".edge.selectable:not(.bundle)").evaluateAll((edges) =>
             edges.map((edge) => {
               const head = edge.querySelector(".arrow")?.getBoundingClientRect();
@@ -1799,7 +1802,7 @@ for (const [name, dir] of [
               const pt = path.getPointAtLength((path.getTotalLength() * i) / 100).matrixTransform(path.getScreenCTM()!);
               if (document.elementFromPoint(pt.x, pt.y) === path) return { x: pt.x, y: pt.y };
             }
-            throw Error("No reachable point on Relation");
+            throw Error("No reachable point on Term Relationship");
           });
           await page.mouse.move(hit.x, hit.y);
           const flow = edge.locator(".edge-flow");
@@ -1808,11 +1811,11 @@ for (const [name, dir] of [
             flow.evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset));
           const first = await offset();
           await page.waitForTimeout(120);
-          assert.notEqual(await offset(), first, "the Relation does not move along its path");
+          assert.notEqual(await offset(), first, "the Term Relationship does not move along its path");
           await page.mouse.move(2, 2);
           await flow.waitFor({ state: "detached" });
         }));
-      test("a Relation is selected from its path or its label, and showing a panel keeps the camera", () =>
+      test("a Term Relationship is selected from its path or its label, and showing a panel keeps the camera", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
           await watched.show(reviewHash + "&panel=term", ".node.focus");
@@ -1824,7 +1827,7 @@ for (const [name, dir] of [
             .locator(".edge.selectable.direct")
             .first()
             .evaluate((edge) => {
-              if (!(edge instanceof SVGGElement)) throw new Error("The Relation is not drawn");
+              if (!(edge instanceof SVGGElement)) throw new Error("The Term Relationship is not drawn");
               const scale = edge.getBoundingClientRect().width / edge.getBBox().width;
               const width = (path: string) =>
                 parseFloat(getComputedStyle(edge.querySelector(path)!).strokeWidth) * scale;
@@ -1835,10 +1838,10 @@ for (const [name, dir] of [
           await page.locator(".relation-details .relation-sentence").waitFor();
           assert.equal(await page.locator(".edge.chosen").count(), 1);
           assert.match(await page.locator(".relation-details").innerText(), /Misdirection Alert/);
-          assert.notEqual(await camera(), position, "Selecting a Relation fits its endpoints");
+          assert.notEqual(await camera(), position, "Selecting a Term Relationship fits its endpoints");
           const framed = await camera();
           await page.keyboard.press("[");
-          assert.equal(await camera(), framed, "A Relation has no level to frame");
+          assert.equal(await camera(), framed, "A Term Relationship has no level to frame");
           await page.keyboard.press("h");
           await page.locator(".edge.chosen").waitFor({ state: "detached" });
           assert.ok(await page.locator(".relation-details").isVisible());
@@ -1853,7 +1856,7 @@ for (const [name, dir] of [
           await tipped(page, "Collapse navigation", { exact: true }).click();
           await tipped(page.locator(".panel-rail"), "Details").click();
           assert.equal(await camera(), settled, "Showing and hiding panels keeps the camera");
-          // Only the Relations of the Selection, then none of them.
+          // Only the Term Relationships of the Selection, then none of them.
           await tipped(page, "Map preferences").click();
           await pick(page, "Edges", "selected");
           assert.ok(

@@ -13,7 +13,7 @@ const shortcuts = [
   ["N", "Show or hide navigation"],
   ["S", "Solo the selection or exit solo (Shift+S from the map canvas)"],
   ["G", "Switch between Ghosts and Remove"],
-  ["F", "Toggle Focus and ghost terms and Relations outside the neighbourhood"],
+  ["F", "Toggle Focus and ghost terms and Term Relationships outside the neighbourhood"],
   ["Shift + F", "Centre the selection at the current zoom"],
   ["Cmd/Ctrl + K", "Open the quick switcher"],
   ["P", "Switch between Map and Page View"],

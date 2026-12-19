@@ -50,7 +50,7 @@ During a fold, the connections temporarily use the same SVG animations as the te
 If WebGL 2 is unavailable or loses its context, the map switches back to SVG.
 
 Use **Fold animation** to choose **Fade in**, **Zoom in** or **Extend edges** (the default).
-With **Extend edges**, the terms settle first. Each line then draws from the term that states the Relation to the term it points to.
+With **Extend edges**, the terms settle first. Each line then draws from the term that states the Term Relationship to the term it points to.
 **Animate movement and folds** follows the system’s reduced motion preference until you change it.
 
 Run `npm run perf:map` to measure wheel panning, zooming and dragging with all terms in Clarity’s own model expanded.

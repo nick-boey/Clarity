@@ -117,7 +117,7 @@ export function termCard(model: Model, term: Term): string {
   const replaced = replaces.get(term.id) ?? [];
   if (replaced.length) lines.push("", `  Replaces: ${replaced.map((t) => t.name).join(", ")}`);
   if (term.relations.length) {
-    lines.push("", "  Relations:");
+    lines.push("", "  Term Relationships:");
     for (const relation of term.relations) lines.push(`    - ${relationSentence(model, term, relation)}`);
   }
   const inbound = incoming.get(term.id) ?? [];
@@ -345,9 +345,9 @@ const CHANGE_LABELS: Record<ModelChange["kind"], [one: string, many: string]> = 
   "term-redefined": ["term redefined", "terms redefined"],
   "status-changed": ["status changed", "statuses changed"],
   "term-amended": ["term amended", "terms amended"],
-  "relation-added": ["relation added", "relations added"],
-  "relation-removed": ["relation removed", "relations removed"],
-  "relation-reworded": ["relation reworded", "relations reworded"],
+  "relation-added": ["term relationship added", "term relationships added"],
+  "relation-removed": ["term relationship removed", "term relationships removed"],
+  "relation-reworded": ["term relationship reworded", "term relationships reworded"],
   "quantity-changed": ["quantity changed", "quantities changed"],
   "context-map-changed": ["change to the context map", "changes to the context map"],
 };

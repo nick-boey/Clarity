@@ -120,7 +120,7 @@ export function exploreView(app, fromPage) {
   });
   const outsideFocus = picker(null, "Outside Focus", [
     { value: "ghost", text: "Ghost both" },
-    { value: "relations", text: "Hide Relations" },
+    { value: "relations", text: "Hide Term Relationships" },
     { value: "terms", text: "Hide Terms" },
     { value: "hide", text: "Hide both" },
   ]);
@@ -1681,9 +1681,9 @@ export function exploreView(app, fromPage) {
     h(
       "p",
       { class: "focus-hint" },
-      "Applies to Terms and Relations outside the selection. Ghosts stay visible but can’t be selected.",
+      "Applies to Terms and Term Relationships outside the selection. Ghosts stay visible but can’t be selected.",
     ),
-    h("div", { class: "hidden-style" }, "Relations", edges),
+    h("div", { class: "hidden-style" }, "Term Relationships", edges),
     h("div", { class: "hidden-style" }, "Labels", labels),
     h(
       "p",
@@ -1726,17 +1726,17 @@ export function exploreView(app, fromPage) {
     h(
       "p",
       {},
-      "Choose a heading to fit its contents. Double-click a heading, Term or Relation to open Details. Use the eye to grey out a context and hide its connections. In Map preferences, choose Remove to hide it completely.",
+      "Choose a heading to fit its contents. Double-click a heading, Term or Term Relationship to open Details. Use the eye to grey out a context and hide its connections. In Map preferences, choose Remove to hide it completely.",
     ),
     h(
       "p",
       {},
-      "Blue outlines mark contexts. Ochre dashes divide groups. Select an arrow on a path to see connected terms beyond the screen. Choose a shared path to see its Relations. Focus on one to see its label and both Terms.",
+      "Blue outlines mark contexts. Ochre dashes divide groups. Select an arrow on a path to see connected terms beyond the screen. Choose the path between two contexts to see what crosses between them. Focus on a Term Relationship to see its label and both Terms.",
     ),
     h(
       "p",
       {},
-      "Choose a heading or Relation to fit it on screen. Use Zoom to for Domain, Groups or Terms. Groups appear around 10% and Terms around 50%. Previous map view takes you back.",
+      "Choose a heading or Term Relationship to fit it on screen. Use Zoom to for Domain, Groups or Terms. Groups appear around 10% and Terms around 50%. Previous map view takes you back.",
     ),
     h("p", {}, "Select the square beside a context to show only that context. Drag on the minimap to travel."),
     h(

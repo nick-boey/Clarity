@@ -2,7 +2,17 @@ import { h } from "../dom.ts";
 
 // Columns are applied in order. A blank selector means the condition cannot
 // apply to that element. Zoom is independent of the camera's continuous motion.
-const columns = ["≤10%", ">10–<50%", "50–<100%", "≥100%", "Term", "Relation", "Region", "Outside Focus", "Hover"];
+const columns = [
+  "≤10%",
+  ">10–<50%",
+  "50–<100%",
+  "≥100%",
+  "Term",
+  "Term Relationship",
+  "Region",
+  "Outside Focus",
+  "Hover",
+];
 const bands = [".overview-scale", ":not(.overview-scale,.term-scale)", ".term-scale:not(.full-scale)", ".full-scale"];
 const rows = [
   [
@@ -57,7 +67,7 @@ const rows = [
   ],
   [
     "singles",
-    "Single-relation Terms",
+    "Single-relationship Terms",
     ".node.single-relation-term",
     ".node.single-relation-term:is(.focus,.adjacent)",
     ".node.single-relation-term.endpoint",
@@ -65,7 +75,16 @@ const rows = [
     ".node.single-relation-term.outside",
     ".node.single-relation-term.hot",
   ],
-  ["relations", "Relations", ".edge", ".edge.direct", ".edge.direct", ".edge.area-route", ".edge.outside", ".edge.hot"],
+  [
+    "relations",
+    "Term Relationships",
+    ".edge",
+    ".edge.direct",
+    ".edge.direct",
+    ".edge.area-route",
+    ".edge.outside",
+    ".edge.hot",
+  ],
   [
     "crossings",
     "Paths between BCs",
@@ -78,7 +97,7 @@ const rows = [
   ],
   [
     "labels",
-    "Relation labels",
+    "Term Relationship labels",
     ".edge-label",
     ".edge-label.direct",
     ".edge-label.direct",
@@ -227,7 +246,7 @@ export function visibilityRules(root, model, outside, redraw) {
       const compact = h("input", {
         type: "checkbox",
         checked: draft.reclaimSingles,
-        "aria-label": "Reclaim space for single-relation Terms",
+        "aria-label": "Reclaim space for single-relationship Terms",
         onchange: () => {
           draft.reclaimSingles = compact.checked;
           draw();
@@ -249,7 +268,7 @@ export function visibilityRules(root, model, outside, redraw) {
               ? h(
                   "td",
                   { colspan: columns.length, class: "single-rule-description" },
-                  "Terms with exactly one incoming or outgoing Relation take no space. Select one in navigation or Details to reveal it.",
+                  "Terms with exactly one incoming or outgoing Term Relationship take no space. Select one in navigation or Details to reveal it.",
                 )
               : draft[id].map((v, i) => {
                   if (!v) return h("td", {}, "—");
@@ -264,9 +283,10 @@ export function visibilityRules(root, model, outside, redraw) {
                         if (i === 7 && id === "relations" && select.value === "Hide") {
                           draft.labels[7] = "Hide";
                           draw();
-                          body.querySelector('[aria-label="Relations · Outside Focus"]').focus();
+                          body.querySelector('[aria-label="Term Relationships · Outside Focus"]').focus();
                         } else if (i === 7 && id === "relations")
-                          body.querySelector('[aria-label="Relation labels · Outside Focus"]').disabled = false;
+                          body.querySelector('[aria-label="Term Relationship labels · Outside Focus"]').disabled =
+                            false;
                       },
                       disabled: id === "labels" && i === 7 && draft.relations[7] === "Hide",
                     },
@@ -311,7 +331,7 @@ export function visibilityRules(root, model, outside, redraw) {
       h(
         "p",
         {},
-        "Term includes its neighbours and Relations. Relation includes both endpoints. Region means a Group or BC. Focus suppresses automatic labels at 100% and above. Manual filters and label modes take priority.",
+        "Term includes its neighbours and Term Relationships. Term Relationship includes both endpoints. Region means a Group or BC. Focus suppresses automatic labels at 100% and above. Manual filters and label modes take priority.",
       ),
       h(
         "footer",

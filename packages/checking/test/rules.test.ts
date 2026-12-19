@@ -6,7 +6,7 @@ import { check } from "../src/check.ts";
 
 const CONTEXTS = ["Billing", "Booking", "Handling", "Routing", "Tracking"];
 
-/** A model as a glossary brought in from elsewhere gives it: many terms, each defined, and no relations. */
+/** A model as a glossary brought in from elsewhere gives it: many terms, each defined, and no term relationship. */
 function withoutRelations(termsInEach: number): RawModel {
   const terms: RawTerm[] = CONTEXTS.flatMap((context) =>
     Array.from({ length: termsInEach }, (_, i) => ({
@@ -20,7 +20,7 @@ function withoutRelations(termsInEach: number): RawModel {
 
 const orphans = (diagnostics: Finding[]): Finding[] => diagnostics.filter((d) => d.code === "orphan-term");
 
-test("a model of several hundred terms and no relations reports its orphans once for each context", () => {
+test("a model of several hundred terms and no term relationships reports its orphans once for each context", () => {
   const raw = withoutRelations(90);
   // The warnings that matter must not be buried: one word to avoid is itself a term.
   raw.terms![0].avoid = ["Billing Term 2"];
@@ -34,7 +34,7 @@ test("a model of several hundred terms and no relations reports its orphans once
   for (const finding of orphans(diagnostics)) {
     assert.equal(finding.severity, "warning");
     assert.equal(finding.term, undefined);
-    assert.match(finding.message, /states no relation yet, and no definition mentions 90 of its terms/);
+    assert.match(finding.message, /states no term relationship yet, and no definition mentions 90 of its terms/);
   }
 });
 
@@ -52,7 +52,7 @@ test("once a context states a relation, each of its orphans is reported on its o
   assert.equal(orphans(diagnostics).length, 2 + CONTEXTS.length - 1);
 });
 
-test("a context with no relations whose terms all mention one another has no orphans", () => {
+test("a context with no term relationships whose terms all mention one another has no orphans", () => {
   const { diagnostics } = check({
     model: {
       contexts: [{ name: "Routing" }],

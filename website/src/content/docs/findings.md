@@ -97,7 +97,7 @@ A key is a slip in a reserved key. Change `- _Staus_: proposed` to `- _Status_: 
 
 ### duplicate-annotation
 
-A term has two status, kind or replacement lines, or repeats the same relation. If it has both proposed and accepted status, ask the owner which applies and keep one line.
+A term has two status, kind or replacement lines, or repeats the same term relationship. If it has both proposed and accepted status, ask the owner which applies and keep one line.
 
 ### avoid-collides
 
@@ -109,7 +109,7 @@ A glossary is written in Narrative Order, so that it explains its context to a p
 
 ### orphan-term
 
-No relation connects a term and no other definition mentions it. If Leg stands alone, add `- _has_: one or more **Leg**` to Itinerary when that is true. Check whether an unused term still belongs in the glossary.
+No term relationship connects a term and no other definition mentions it. If Leg stands alone, add `- _has_: one or more **Leg**` to Itinerary when that is true. Check whether an unused term still belongs in the glossary.
 
 ### proposed-term
 
@@ -119,11 +119,11 @@ A term has `- _Status_: proposed`. Ask the owner to confirm, revise or remove it
 
 Two contexts define the same name, such as Customer in Booking and Billing. Compare the definitions. Keep both if the difference is deliberate and qualify references that cross the boundary.
 
-## References and relations
+## Term relationships and mentions
 
 ### target-not-bold
 
-A relation names its target as plain text. Change `- _has_: one or more Leg` to `- _has_: one or more **Leg**`.
+A term relationship names its target as plain text. Change `- _has_: one or more Leg` to `- _has_: one or more **Leg**`.
 
 ### malformed-relation
 
@@ -131,7 +131,7 @@ A line contains extra prose or multiple targets, such as `- _has_: **Leg** and *
 
 ### dangling-relation
 
-A relation or replacement points to a term that doesn’t exist. If the glossary defines Leg, change `**Legs**` to `**Leg**`. Check for a recent rename before adding a definition.
+A term relationship or replacement points to a term that doesn’t exist. If the glossary defines Leg, change `**Legs**` to `**Leg**`. Check for a recent rename before adding a definition.
 
 ### ambiguous-target
 
@@ -209,4 +209,4 @@ Stop is deprecated but readers have no alternative. When Port Call takes its pla
 
 ### uses-deprecated
 
-A current definition or relation still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.
+A current definition or term relationship still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.

@@ -472,7 +472,8 @@ export async function runCli({
     case "verbs": {
       const all = verbs(model);
       const list = args.length ? all.filter((v) => v.verb === args.join(" ").toLowerCase()) : all;
-      if (args.length && !list.length) return fail(`No relation uses the verb "${args.join(" ")}". Try: clarity verbs`);
+      if (args.length && !list.length)
+        return fail(`No term relationship uses the verb "${args.join(" ")}". Try: clarity verbs`);
       if (json) {
         print(JSON.stringify(list, null, 2));
         return 0;
@@ -480,7 +481,9 @@ export async function runCli({
       if (!args.length) {
         const total = all.reduce((n, v) => n + v.uses, 0);
         const once = all.filter((v) => v.uses === 1).length;
-        print(`${all.length} verbs tell ${total} relations; ${once} ${once === 1 ? "is" : "are"} used once.\n`);
+        print(
+          `${all.length} verbs tell ${total} term relationships; ${once} ${once === 1 ? "is" : "are"} used once.\n`,
+        );
       }
       const width = Math.max(0, ...list.map((v) => v.verb.length));
       const name = (id: string | null, text?: string): string =>
