@@ -120,6 +120,93 @@ for (const [name, dir] of [
         }
       }));
 
+    if (dir === ROOT) {
+      test("folds keep the camera and selecting a heading frames its contents", () =>
+        withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("", ".context-heading.central");
+          const plot = page.locator('.model-context[data-context="model"]');
+          const summary = site.model.contexts.find((c) => c.id === "model")!.summary;
+          assert.equal(await plot.locator(".fold-summary").textContent(), summary);
+          const world = page.locator(".model-world");
+          const camera = () => world.evaluate((el) => el.style.transform);
+          const start = await camera();
+          const width = () =>
+            page
+              .locator(".edge:not(.direct) path:not(.edge-reach,.edge-way,.path-casing)")
+              .first()
+              .evaluate((el) => {
+                if (!(el instanceof SVGPathElement)) throw new Error("Expected a Relation path");
+                return parseFloat(getComputedStyle(el).strokeWidth) * el.getScreenCTM()!.a;
+              });
+          const stroke = await width();
+          await tipped(page, "Expand Domain Modelling context").click();
+          await plot.locator(".group-heading.central").first().waitFor();
+          assert.equal(await camera(), start);
+          assert.ok(Math.abs(stroke - (await width())) < 0.02);
+          await plot.locator(".context-name").hover();
+          assert.ok((await page.locator(".atlas-tip").innerText()).includes(summary));
+          await plot.locator(".group-toggle").first().click();
+          await page.locator(".node").first().waitFor();
+          assert.equal(await camera(), start);
+          await plot.locator(".context-name").click();
+          await page.locator(".info-body h1.context-title").waitFor();
+          assert.notEqual(await camera(), start);
+          const contextView = await camera();
+          await plot.locator(".group-name").first().click();
+          await page.locator(".info-body h1.group-title").waitFor();
+          assert.notEqual(await camera(), contextView);
+          await tipped(page, "Previous map view").click();
+          assert.equal(await camera(), contextView);
+        }));
+      test("Focus follows one Relation from a bundle and background clicks clear it without clearing on pan", () =>
+        withPage({ reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("", ".edge-label.bundle-count");
+          const count = page.locator(".edge-label.bundle-count").first();
+          await count.hover();
+          await page.locator(".atlas-tip.map-preview").waitFor();
+          await count.click();
+          await page.getByText("Focus on this Relation").first().click();
+          await page.locator(".single-relation .edge.chosen").waitFor();
+          assert.equal(await page.locator(".node").count(), 2);
+          assert.equal(await page.locator(".edge").count(), 1);
+          assert.ok(await page.locator(".edge-label.direct").isVisible());
+          await page.mouse.move(310, 80);
+          await page.mouse.down();
+          await page.mouse.move(340, 85, { steps: 4 });
+          await page.mouse.up();
+          assert.ok(await page.locator(".relation-details").isVisible());
+          await page.mouse.click(340, 85);
+          await page.locator(".single-relation").waitFor({ state: "detached" });
+          assert.ok(await page.locator(".info-panel").isHidden());
+          assert.equal(await page.locator(".edge.chosen,.node.focus,.terrace.selected").count(), 0);
+        }));
+      test("a proposal keeps its place and feedback while the reader follows a Term", () =>
+        withPage({ reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("", ".context-heading.central");
+          await tipped(page, "Review", { exact: true }).click();
+          const progress = page.locator(".review-progress strong");
+          const first = await progress.innerText();
+          await page.getByText("Feedback for an agent", { exact: true }).click();
+          await page.locator(".review-tools textarea").fill("Please clarify the definition.");
+          await page.locator(".queue-row.current .definition a").first().click();
+          await page.getByText("Return to proposal").click();
+          assert.equal(await progress.innerText(), first);
+          assert.equal(await page.locator(".review-tools textarea").inputValue(), "Please clarify the definition.");
+          await page.getByText("Next proposal").click();
+          assert.notEqual(await progress.innerText(), first);
+          await page.getByRole("button", { name: "Previous", exact: true }).click();
+          assert.equal(await progress.innerText(), first);
+          await page.getByRole("button", { name: "Skip", exact: true }).click();
+          assert.notEqual(await progress.innerText(), first);
+          assert.ok(first.endsWith(await page.locator(".queue-row:last-child strong").first().innerText()));
+          await page.mouse.click(310, 80);
+          await page.locator(".node.focus").waitFor({ state: "detached" });
+          assert.ok(await page.locator(".info-panel").isHidden());
+        }));
+    }
     if (dir === EXAMPLE) {
       test("the first paint keeps the reading navigation hidden until a reading page opens", () =>
         withPage({}, async (watched) => {
@@ -993,7 +1080,9 @@ for (const [name, dir] of [
             }
             const frames = [sample()];
             for (let i = 0; i < 4; i++)
-              world.dispatchEvent(new WheelEvent("wheel", { bubbles: true, clientX: 670, clientY: 400, deltaY: -25 }));
+              world.dispatchEvent(
+                new WheelEvent("wheel", { bubbles: true, clientX: 670, clientY: 400, deltaX: 0.75, deltaY: -25 }),
+              );
             do {
               await new Promise(requestAnimationFrame);
               frames.push(sample());
@@ -1107,9 +1196,10 @@ for (const [name, dir] of [
           await page.locator(".relation-details .relation-sentence").waitFor();
           assert.equal(await page.locator(".edge.chosen").count(), 1);
           assert.match(await page.locator(".relation-details").innerText(), /Misdirection Alert/);
-          assert.equal(await camera(), position, "Selecting a Relation leaves the map where it is");
+          assert.notEqual(await camera(), position, "Selecting a Relation fits its endpoints");
+          const framed = await camera();
           await page.keyboard.press("[");
-          assert.equal(await camera(), position, "A Relation has no level to frame");
+          assert.equal(await camera(), framed, "A Relation has no level to frame");
           await page.keyboard.press("h");
           await page.locator(".edge.chosen").waitFor({ state: "detached" });
           assert.ok(await page.locator(".relation-details").isVisible());
@@ -1125,6 +1215,7 @@ for (const [name, dir] of [
           await tipped(page.locator(".panel-rail"), "Details").click();
           assert.equal(await camera(), settled, "Showing and hiding panels keeps the camera");
           // Only the Relations of the Selection, then none of them.
+          await tipped(page, "Map preferences").click();
           await pick(page, "Edges", "selected");
           assert.ok(
             (await page.locator(".edge.direct").first().isVisible()) &&

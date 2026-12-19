@@ -8,6 +8,16 @@ export function areaDetails(app, area, visit) {
   const head = h("section", { class: "area-details" });
   if (!area.group && context.summary)
     head.append(h("p", { class: "area-summary" }, linkTermNames(app, context.summary, [context.id])));
+  if (!area.group && members.length) {
+    const connections = (term) => term.relations.length + (ix.incoming.get(term.id)?.length ?? 0);
+    const accepted = members.filter((term) => term.status === "accepted");
+    const start = (accepted.length ? accepted : members).reduce((best, term) =>
+      connections(term) > connections(best) ? term : best,
+    );
+    head.append(
+      h("p", {}, "Start with ", termLink(app, start), start.status === "accepted" ? "" : " (" + start.status + ")"),
+    );
+  }
   if (!area.group && context.groups.length) {
     head.append(
       h("h2", {}, "Groups"),

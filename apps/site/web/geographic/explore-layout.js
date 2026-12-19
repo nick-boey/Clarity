@@ -157,24 +157,25 @@ function heading(state, p, expanded, group) {
     ),
   );
 }
-function centralLabel(el, area, parent, name, size) {
-  const natural = textWidth(name, "650 24px") + 76;
-  const scale = Math.min(size, (area.width - 12) / Math.min(260, natural), (area.height - 8) / 70);
-  const width = Math.min(area.width - 10, natural * scale);
-  const height = (natural * scale > width + 1 ? 74 : 50) * scale;
-  const b = {
-    x: center(area).x - width / 2,
-    y: center(area).y - height / 2,
-    width,
-    height,
-  };
-  el.style.setProperty("--label-size", String(scale));
-  position(el, {
-    x: b.x - parent.x,
-    y: b.y - parent.y,
-    width: width / scale,
-    height: height / scale,
-  });
+// The map scales in world coordinates. Give text a screen-size ceiling independent of
+// the region, with just enough room for the fold button and a single line of type.
+function sizeHeading(el, name, width) {
+  const units = textWidth(name, "650 100px") / 100 + 2.25;
+  el.style.setProperty("--heading-limit", Math.max(1, (width - 12) / units) + "px");
+}
+function centralLabel(el, area, parent, name, size, summary) {
+  const width = Math.min(area.width - 10, (textWidth(name, "650 24px") + 76) * size);
+  const height = Math.min(area.height - 8, 50 * size);
+  const b = { x: center(area).x - width / 2, y: center(area).y - height / 2, width, height };
+  sizeHeading(el, name, area.width);
+  if (summary) {
+    const nameRow = h("div", { class: "fold-title" }, ...el.childNodes);
+    el.classList.add("introduced");
+    el.style.setProperty("--region-height", area.height + "px");
+    el.append(nameRow, h("div", { class: "fold-summary" }, summary));
+    el.dataset.tip = el.querySelector(".context-name").dataset.tip;
+  }
+  position(el, { x: area.x - parent.x + 6, y: b.y - parent.y, width: area.width - 12, height });
   return b;
 }
 // Reserve the larger group-level heading even at other zoom levels, so that
@@ -311,6 +312,11 @@ function foldChanges(plots, before, after, centres) {
   }
   return changed;
 }
+function bindBundle(el, ends, state) {
+  el.dataset.tip = ends.map((end) => end.title).join("\n");
+  el.bundle = { ends, select: (end) => state.relate([end]) };
+  el.querySelector("title")?.remove();
+}
 export function exploreMap(app, panel, state) {
   const shell = h("div", { class: "model-world" });
   const drawing = h("div", { class: "model-drawing" });
@@ -328,6 +334,18 @@ export function exploreMap(app, panel, state) {
   shell.append(terrain, borders, drawing);
   panel.append(h("div", { class: "model-viewport" }, h("div", { class: "model-frame" }, shell)), description);
   const pointers = installPointers(app, panel, shell);
+  const introductions = new Map();
+  const totals = new Map(app.model.contexts.map((context) => [context.id, { count: 0, proposals: 0 }]));
+  for (const term of app.model.terms) {
+    const total = totals.get(term.context);
+    total.count++;
+    if (term.status === "proposed") total.proposals++;
+  }
+  for (const context of app.model.contexts) {
+    const { count, proposals } = totals.get(context.id);
+    const facts = count + (count === 1 ? " term" : " terms") + (proposals ? " · " + proposals + " proposed" : "");
+    introductions.set(context.id, [context.summary, facts].filter(Boolean).join("\n"));
+  }
   const ready = geography(app);
   let terrainPlots = [],
     grid;
@@ -365,8 +383,11 @@ export function exploreMap(app, panel, state) {
       leaving = [];
     }
     visible = next;
-    const focus = selected?.id;
-    const area = state.area;
+    const selection = state.relationFocus;
+    const focus = selection ? undefined : selected?.id;
+    panel.classList.toggle("relation-focus", !!selection);
+    panel.classList.toggle("single-relation", selection?.relations.length === 1);
+    const area = selection ? undefined : state.area;
     const members = new Set(
       area
         ? app.model.terms
@@ -387,9 +408,13 @@ export function exploreMap(app, panel, state) {
       !contextHidden(selected.context) &&
       !groupHidden(selected.context, selected.group ?? "") &&
       !nodeHidden(focus);
-    const directRelation = (edge) => edge.from === focus || edge.to === focus;
+    const directRelation = (edge) =>
+      selection
+        ? edge.relation && selection.relations.includes(edge.relation.term + ":" + edge.relation.index)
+        : edge.from === focus || edge.to === focus;
     const ghostRelation = (edge) => focusOnNeighbourhood && (!directRelation(edge) || !app.ix.termsById.has(edge.to));
     const edgeVisible = (edge) =>
+      (!selection || directRelation(edge)) &&
       !relationHidden(edge) &&
       [edge.from, edge.to].every((id) => {
         const context = owner.get(id);
@@ -432,6 +457,9 @@ export function exploreMap(app, panel, state) {
     for (const [index, p] of plots.entries()) {
       const expanded = open.has(p.id);
       const button = heading(state, p, expanded);
+      if (expanded) sizeHeading(button, p.name, p.width);
+      const context = app.ix.contextsById.get(p.id);
+      button.querySelector(".context-name").dataset.tip = introductions.get(p.id);
       let box = boxes.get(p.id);
       if (!box) {
         box = h("div", {
@@ -449,7 +477,7 @@ export function exploreMap(app, panel, state) {
       box.classList.toggle("expanded", expanded);
       const cx = center(p);
       position(box, p);
-      const region = expanded ? p : centralLabel(button, p, p, p.name, factor);
+      const region = expanded ? p : centralLabel(button, p, p, p.name, factor, context.summary);
       owners.set(p.id, p.id);
       Object.assign(box.dataset, {
         cx: String(cx.x),
@@ -520,6 +548,7 @@ export function exploreMap(app, panel, state) {
             obstacles.push(b);
             continue;
           }
+          sizeHeading(caption, g.name, cell.width);
           const label = {
             x: g.x + 8,
             y: g.y,
@@ -528,6 +557,7 @@ export function exploreMap(app, panel, state) {
           };
           position(caption, {
             ...label,
+            width: cell.width - (label.x - cell.x) - 4,
             x: label.x - cell.x,
             y: label.y - cell.y,
           });
@@ -540,6 +570,7 @@ export function exploreMap(app, panel, state) {
         for (const n of g.graph.nodes) {
           const hidden = ghost || groupGhost || nodeHidden(n.id);
           if (hidden && !state.ghosts) continue;
+          if (selection && !selection.terms.has(n.id)) continue;
           const nodeGhost = hidden || (focusOnNeighbourhood && n.id !== focus && !near.has(n.id));
           const pos = {
             ...n,
@@ -590,7 +621,7 @@ export function exploreMap(app, panel, state) {
       }
     }
     const { connect, labelBox } = streets(obstacles);
-    const network = state.bundle ? highways(plan, owners, connect) : null;
+    const network = state.bundle && !selection ? highways(plan, owners, connect) : null;
     const bundles = new Map();
     for (const [index, e] of edges.entries()) {
       const from = projected.get(e.from),
@@ -635,10 +666,11 @@ export function exploreMap(app, panel, state) {
       }
       const labelWidth = textWidth(label, "500 12px") + 12;
       const show =
-        !groups &&
-        !(from !== e.from && to !== e.to) &&
-        state.labels !== "none" &&
-        (state.labels !== "focus" || direct || link || withinGroup || level === "detail");
+        selection ||
+        (!groups &&
+          !(from !== e.from && to !== e.to) &&
+          state.labels !== "none" &&
+          (state.labels !== "focus" || direct || link || withinGroup || level === "detail"));
       const delta = app.past?.uncommitted.find(
         (c) => "relation" in c && c.term === e.from && c.relation.target === e.to && c.kind !== "relation-removed",
       );
@@ -654,7 +686,7 @@ export function exploreMap(app, panel, state) {
         arrow: !bundled,
         labelWidth,
         points,
-        labelAt: show ? (local?.labelAt ?? labelBox(points, labelWidth)) : null,
+        labelAt: show ? (local?.labelAt ?? labelBox(points, labelWidth, !!selection)) : null,
         classes: [
           ...(e.classes ?? []),
           ghost && "ghost",
@@ -666,6 +698,13 @@ export function exploreMap(app, panel, state) {
       });
     }
     const routes = [...bundles.values()];
+    for (const route of routes) {
+      if (route.ghost || route.ends.length < 2 || selection || state.labels === "none") continue;
+      route.label = String(route.ends.length);
+      route.labelWidth = 24;
+      route.labelAt = labelBox(route.points, route.labelWidth, true);
+      route.classes.push("bundle-count");
+    }
     scene.edges = routes;
     const svg = draw(scene);
     svg.setAttribute("aria-label", "Relations between terms");
@@ -706,6 +745,7 @@ export function exploreMap(app, panel, state) {
       const caption = route.labelAt ? captions.shift() : undefined;
       const stated = route.ends.filter((end) => end.relation);
       edge.relations = stated;
+      edge.caption = caption;
       // A Relation runs from the Term that states it to the Term it points at. Paths that
       // carry Relations one way only say which way; a path shared both ways has a head at each end.
       const { forward, backward, way, d } = marks.get(route);
@@ -748,6 +788,9 @@ export function exploreMap(app, panel, state) {
         el.addEventListener("pointerdown", leave);
         el.addEventListener("click", select);
       }
+      if (stated.length > 1 || owners.get(route.from) !== owners.get(route.to)) {
+        for (const el of [edge, caption]) if (el) bindBundle(el, stated, state);
+      }
       edge.setAttribute("tabindex", "0");
       edge.setAttribute("role", "button");
       edge.setAttribute("aria-label", "Relation: " + route.title.replaceAll("\n", " "));
@@ -782,6 +825,17 @@ export function exploreMap(app, panel, state) {
             class: "centre-line",
           }),
         );
+        const ends = drawn
+          .filter(
+            (r) => !r.ghost && pair(...[owners.get(r.from), owners.get(r.to)].sort()) === pair(...[from, to].sort()),
+          )
+          .flatMap((r) => r.ends.filter((end) => end.relation));
+        if (!ghost && ends.length) {
+          route.append(s("path", { class: "edge-reach", d }));
+          route.classList.add("selectable");
+          bindBundle(route, ends, state);
+          route.addEventListener("click", () => state.relate(ends));
+        }
         for (const gate of [start, end])
           junctions.append(
             s("circle", {
@@ -794,7 +848,7 @@ export function exploreMap(app, panel, state) {
         trunk.append(route);
       }
       layer.append(trunk);
-      layer.append(...layer.querySelectorAll(".edge.direct,.edge.area-route"), junctions);
+      layer.append(junctions);
     }
     drawing.replaceChildren(svg);
     for (const id of open) bounds.delete(id);

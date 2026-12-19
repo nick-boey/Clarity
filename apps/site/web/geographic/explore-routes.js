@@ -143,7 +143,7 @@ export function streets(obstacles) {
     }
     return best;
   }
-  function labelBox(points, width) {
+  function labelBox(points, width, preferLong = false) {
     let best = null,
       cost = Infinity;
     for (let i = 1; i < points.length; i++) {
@@ -157,6 +157,7 @@ export function streets(obstacles) {
           height: 18,
         };
         let score = (a.x === b.x ? 30 : 0) + Math.abs(t - 0.5) * 20 + i;
+        if (preferLong) score = 120 / (1 + Math.hypot(b.x - a.x, b.y - a.y) / 100) + Math.abs(t - 0.5) * 100;
         if (score >= cost) continue;
         const corner = { x: box.x + width, y: box.y + 18 };
         for (const el of labelObstacles) {

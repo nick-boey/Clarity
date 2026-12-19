@@ -130,7 +130,7 @@ main:has(.explore) {
   :is(.highways, .junction, .edge:not(.direct, .area-route), .edge-label:not(.direct, .area-route)) {
   display: none;
 }
-.explore-map[data-labels="hover"] .edge-label:not(.hot, :hover) {
+.explore-map:not(.relation-focus)[data-labels="hover"] .edge-label:not(.hot, :hover) {
   opacity: 0;
 }
 .explore-map.group-mode .graph:not(.has-hot) .node:not(.in-group) {
@@ -894,17 +894,28 @@ main:has(.explore) {
 .explore-map .context-heading:not(.central) {
   bottom: calc(100% + 44px);
   left: 0;
-  font-size: 21px;
+}
+.explore-map .map-heading.context-heading,
+.explore-map .map-heading.group-heading {
+  --maximum: 18;
+  font-size: min(var(--heading-limit), calc(var(--maximum) * var(--screen-unit, 1px)));
+  gap: 0.35em;
+  pointer-events: none;
+}
+.explore-map .map-heading.group-heading {
+  --maximum: 16;
 }
 .explore-map .map-heading.central {
-  transform: scale(var(--label-size));
+  --label-size: 1;
   transform-origin: top left;
   justify-content: center;
-  font-size: 24px;
+  pointer-events: none;
   text-align: center;
 }
 .explore-map .map-heading :is(.context-name, .group-name) {
-  padding: 6px 3px;
+  pointer-events: auto;
+  white-space: nowrap;
+  padding: 0.2em 0.1em;
   border-radius: 6px;
   text-shadow:
     0 0 6px var(--panel),
@@ -923,12 +934,13 @@ main:has(.explore) {
   padding: 0;
   position: relative;
   flex: none;
-  width: 27px;
-  height: 27px;
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
+  width: 1.35em;
+  height: 1.35em;
+  font-size: inherit;
+  pointer-events: auto;
+  border: var(--screen-unit, 1px) solid var(--line-2);
+  border-radius: 0.3em;
   background: var(--panel);
-  font-size: 20px;
   color: inherit;
 }
 .explore-map .map-fold .atlas-icon {
@@ -950,11 +962,6 @@ main:has(.explore) {
   border-color: currentColor;
   background: var(--sage);
 }
-.explore-map .map-heading.central .map-fold {
-  width: 34px;
-  height: 34px;
-  font-size: 25px;
-}
 .explore-map .has-items .context-name::after,
 .pending-dot {
   content: "";
@@ -973,13 +980,13 @@ main:has(.explore) {
   stroke: light-dark(#b0cbbb, #385747);
   stroke-linejoin: round;
   stroke-linecap: round;
-  stroke-width: calc(8 * var(--path-unit));
+  stroke-width: calc(4 * var(--path-unit));
 }
 .explore-map .junction {
   stroke: var(--forest);
   fill: var(--panel);
   stroke-width: calc(2 * var(--path-unit));
-  r: calc(4 * var(--path-unit));
+  r: calc(2.5 * var(--path-unit));
 }
 .explore-map .graph .edge path {
   vector-effect: non-scaling-stroke;
@@ -997,7 +1004,7 @@ main:has(.explore) {
   stroke-width: 2.5;
   filter: drop-shadow(0 2px 4px rgba(92, 48, 23, 0.12));
 }
-.explore-map[data-labels="hover"] .graph .edge-label:not(:hover, .hot) {
+.explore-map:not(.relation-focus)[data-labels="hover"] .graph .edge-label:not(:hover, .hot) {
   opacity: 0 !important;
 }
 .explore-map.show-changes .graph:not(.has-hot) .node:not(.changed, .focus, .adjacent, .ghost) {
@@ -1360,10 +1367,10 @@ main:has(.explore) {
   background: var(--panel);
 }
 .explore-map .graph .edge path {
-  stroke-width: calc(2.05 * var(--path-unit));
+  stroke-width: calc(1.5 * var(--path-unit));
 }
 .explore-map .graph .edge.direct path {
-  stroke-width: calc(2.8 * var(--path-unit));
+  stroke-width: calc(2 * var(--path-unit));
 }
 .explore .map-tools button {
   white-space: nowrap;
@@ -1372,9 +1379,6 @@ main:has(.explore) {
   .explore .inspect-actions {
     top: -12px;
   }
-}
-.explore-map[data-level="domain"] .graph .edge path {
-  stroke-width: calc(2.15 * var(--path-unit));
 }
 .explore-map[data-level="groups"] .graph .edge:not(.direct) {
   opacity: 0.78;
@@ -1433,7 +1437,7 @@ main:has(.explore) {
 }
 .explore-map .graph .edge path.path-casing {
   stroke: var(--panel);
-  stroke-width: calc(6 * var(--path-unit));
+  stroke-width: calc(3.5 * var(--path-unit));
   stroke-dasharray: none;
   stroke-linecap: round;
   pointer-events: none;
@@ -2143,6 +2147,8 @@ main:has(.explore) {
   display: none;
 }
 .compact:not(.maximized) .current .queue-select small {
+  flex-shrink: 0;
+  max-width: 42%;
   color: var(--forest);
   font-weight: 550;
 }
@@ -2564,7 +2570,7 @@ main:has(.explore) {
 
 .explore-map .highways .centre-line {
   stroke: var(--edge);
-  stroke-width: calc(2.45 * var(--path-unit));
+  stroke-width: calc(1.5 * var(--path-unit));
 }
 .explore-map .highways,
 .explore-map .junction {
@@ -2599,15 +2605,6 @@ main:has(.explore) {
 .explore-map .graph:has(.edge.hot, .edge.pointed) .highways {
   opacity: 0.15;
 }
-.explore-map[data-level="groups"] .context-heading:not(.central) {
-  font-size: 38px;
-}
-.explore-map[data-level="groups"] .context-heading:not(.central) .map-fold {
-  width: 44px;
-  height: 44px;
-  font-size: 32px;
-}
-
 /* A hidden context stays in the landscape, with no interactive targets. */
 .map-terrain .plateau-edge.ghost {
   fill: light-dark(#e9e9e4, #242a29);
@@ -2655,7 +2652,7 @@ main:has(.explore) {
 .explore-map .graph .edge.chosen path:not(.path-casing, .edge-reach),
 .explore-map .graph .edge.selectable:focus-visible path:not(.path-casing, .edge-reach) {
   stroke: var(--accent);
-  stroke-width: calc(3.4 * var(--path-unit));
+  stroke-width: calc(2.5 * var(--path-unit));
 }
 .explore-map .graph .edge.chosen .arrow {
   fill: var(--accent);
@@ -2893,4 +2890,136 @@ main:has(.explore) {
 }
 .model-world.webgl .edge {
   transition: none;
+}
+
+.explore-map .context-heading.introduced {
+  flex-direction: column;
+  gap: 0;
+}
+.fold-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  max-width: 100%;
+  flex: none;
+}
+.fold-summary {
+  font-size: calc(12 * var(--screen-unit, 1px));
+  line-height: 1.25;
+  font-weight: 450;
+  color: var(--ink-2);
+  width: min(94%, 26em);
+  text-align: left;
+  overflow-wrap: anywhere;
+  flex: none;
+  overflow: hidden;
+  pointer-events: auto;
+  /* Only show complete lines in the space below the title. */
+  max-height: min(6lh, round(down, calc(var(--region-height) - 3.3em), 1lh));
+}
+.explore-map .graph .highway.selectable .edge-reach {
+  pointer-events: stroke;
+  cursor: pointer;
+  stroke: transparent;
+  stroke-width: calc(16 * var(--path-unit));
+}
+.atlas-tip.map-preview .current {
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 4px;
+}
+.atlas-tip.map-preview small {
+  display: block;
+  margin-top: 6px;
+}
+.atlas-tip.map-preview {
+  max-width: min(340px, 90vw);
+  white-space: pre-line;
+  line-height: 1.5;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.explore-map .graph .bundle-count.edge-label {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--badge-scale, 1));
+}
+.explore-map .graph .bundle-count.edge-label rect {
+  fill: var(--panel);
+  stroke: var(--forest);
+  stroke-width: 1;
+  rx: 9px;
+}
+.explore-map .graph .bundle-count.edge-label text {
+  font-weight: 650;
+}
+.explore-map.relation-focus .graph :is(.node, .edge.direct, .edge-label.direct) {
+  opacity: 1 !important;
+}
+.explore-map.focused .graph :is(.node.ghost, .edge.ghost, .edge-label.ghost) {
+  opacity: 0.14;
+}
+.review-progress {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.review-progress strong {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+.review-progress button,
+.explore-neighbours,
+.review-tools button {
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.review-progress button:disabled {
+  opacity: 0.45;
+}
+.review-tools,
+.explore-neighbours {
+  margin: 8px 0;
+}
+.review-tools summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.review-tools textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  font: inherit;
+  resize: vertical;
+}
+.review-tools [role="status"] {
+  margin-left: 6px;
+}
+.explore-map.single-relation .model-world:not(.measuring) .graph :is(.nodes > a, .edge-label.direct) {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--reading-scale, 1));
+}
+.explore-map.relation-focus :is(.map-heading, .removed-list) {
+  visibility: hidden;
+}
+.review-tools {
+  padding: 0 12px 6px;
+}
+.explore-map.single-relation .model-world:not(.measuring) .edge-label.direct {
+  translate: 0 var(--label-lift, 0px);
+}
+
+.compact:not(.maximized) .inspector[data-pane="review"] .review-progress strong {
+  display: none;
 }

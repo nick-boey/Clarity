@@ -158,13 +158,16 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       world.style.transform = transform;
     }
     // The HTML camera also scales SVG non-scaling strokes. Keep roads readable in the overview.
-    // Reuse the current strokes during short gestures. For long zooms,
-    // bound the change in apparent width, then refine it on release.
-    if (scale !== strokeScale && (!moving || Math.abs(Math.log(scale / strokeScale)) > 0.4)) {
+    if (scale !== strokeScale) {
       strokeScale = scale;
+      world.style.setProperty("--screen-unit", 1 / scale + "px");
       // Only the boundaries and the relations use the unit. The terrain has far more lines and none of them do.
-      for (const layer of world.querySelectorAll(":scope > :is(.context-borders, .model-drawing)"))
-        layer.style.setProperty("--path-unit", Math.min(5, 1 / scale) + "px");
+      for (const layer of world.querySelectorAll(":scope > :is(.context-borders, .model-drawing)")) {
+        layer.style.setProperty("--path-unit", 1 / scale + "px");
+        layer.style.setProperty("--badge-scale", String(Math.max(0.5, 1 / scale)));
+        layer.style.setProperty("--reading-scale", String(Math.max(1, 0.9 / scale)));
+        layer.style.setProperty("--label-lift", scale < 0.7 ? -32 / scale + "px" : "0px");
+      }
     }
     if (duration && changed && initialized && animated() && previous) {
       const frames = [{ transform: previous }, { transform }];
@@ -396,7 +399,12 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       max = where.maxScale;
     } else if (typeof where === "object") {
       const nodes = Array.from(world.querySelectorAll(".node")).filter((n) => where.terms?.has(n.dataset.node));
-      const group = nodes.length && world.querySelector(".terrace.selected .group-content");
+      const group = !where.relation && nodes.length && world.querySelector(".terrace.selected .group-content");
+      // Measure the underlying geometry before applying the minimum readable font size.
+      if (where.relation) {
+        world.classList.add("measuring");
+        nodes.push(...world.querySelectorAll(".edge.chosen, .edge-label.chosen"));
+      }
       bounds = group
         ? extent([group], 12)
         : extent(
@@ -407,6 +415,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
                   .flatMap((b) => [b, ...b.querySelectorAll(".context-heading:not(.central)")]),
             nodes.length ? 70 : 46,
           );
+      world.classList.remove("measuring");
       max = nodes.length ? 1.55 : 1.3;
     } else if (where === "selection") {
       const focus = world.querySelector(".node.focus");
@@ -458,6 +467,12 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       }
     }
     scale = where?.scale ?? Math.min(max, space.width / bounds.width, space.height / bounds.height);
+    if (where?.relation && scale < 0.9)
+      scale = Math.min(
+        scale,
+        Math.max(120, space.width - 180) / bounds.width,
+        Math.max(100, space.height - 65) / bounds.height,
+      );
     x = space.left + space.width / 2 - (bounds.left + bounds.width / 2) * scale;
     y = space.top + space.height / 2 - (bounds.top + bounds.height / 2) * scale;
     move(true, 390);
@@ -491,19 +506,11 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       e.preventDefault();
       if (!initialized) return;
       const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 120 : 1;
-      const dx = e.deltaX * unit,
-        dy = e.deltaY * unit;
-      if (e.shiftKey || e.altKey || (dx && !e.ctrlKey && !e.metaKey)) {
-        prepare();
-        target.x -= 0.5 * (e.shiftKey ? dx || dy : dx);
-        target.y -= 0.5 * (e.shiftKey ? 0 : dy);
-        schedule();
-      } else {
-        // A typical mouse detent is about 100 CSS pixels. Precision wheels
-        // keep their fractional deltas, trackpad pinch has smaller deltas.
-        const sensitivity = e.ctrlKey ? 0.0008 + 0.005 / (1 + Math.abs(dy) / 6) : 0.0008;
-        zoom(Math.exp(Math.max(-0.12, Math.min(0.12, -dy * sensitivity))), e.clientX, e.clientY);
-      }
+      // A trackpad often reports a small horizontal component during vertical scroll.
+      const dy = e.deltaY * unit;
+      if (!dy) return;
+      const sensitivity = e.ctrlKey ? 0.0008 + 0.005 / (1 + Math.abs(dy) / 6) : 0.0008;
+      zoom(Math.exp(Math.max(-0.12, Math.min(0.12, -dy * sensitivity))), e.clientX, e.clientY);
     },
     { passive: false },
   );
@@ -603,6 +610,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   return {
     place,
     ready: () => initialized,
+    position: () => ({ x, y, scale }),
     scale: () => scale,
     restore: (p) => {
       restore = p;
