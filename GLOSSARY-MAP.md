@@ -29,10 +29,10 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - **Domain Modelling → Viewing** (published-language): The Clarity Domain Model in one published form, from which every View is drawn.
 - **Checking → Authoring** (customer-supplier): Findings, which Authoring delivers as Feedback at the Source Location of what each is about.
 - **Checking → Viewing** (customer-supplier): Findings, which a View shows beside the Term each is about and gathers into the Review Queue.
-- **Domain Modelling → History** (customer-supplier): The Clarity Domain Model, which every Revision is, and the Terms and Relations that a Model Change is about.
+- **Domain Modelling → History** (customer-supplier): The Clarity Domain Model, which every Revision is, and the Terms and Term Relationships that a Model Change is about.
 - **Authoring → History** (customer-supplier): The Translator, which reads the files of each commit into a Revision.
 - **History → Viewing** (customer-supplier): Lineages and their Model Changes, which a View shows as a Timeline, and Revision Comparisons.
-- **Domain Modelling → Exploration** (published-language): Bounded Contexts, Groups, Terms and Relations give the Model Map its regions and paths.
+- **Domain Modelling → Exploration** (published-language): Bounded Contexts, Groups, Terms and Term Relationships give the Model Map its regions and paths.
 - **Viewing → Exploration** (customer-supplier): The Geographic Map View presents the Review Queue, the Neighbourhood of a selected Term and its Timeline.
 - **Checking → Exploration** (customer-supplier): Findings identify the terms and contexts that need attention.
 - **History → Exploration** (customer-supplier): Model Changes supply the highlights and dated events for a selection.

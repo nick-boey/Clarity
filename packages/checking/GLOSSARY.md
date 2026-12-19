@@ -9,7 +9,7 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 **Finding**: One thing that is wrong, or that a person should look at, in a **Domain Model** or in something checked against it. It is an **Error**, a **Warning** or a **Note**, and it says where it applies.
 - _Avoid_: Diagnostic, Issue, Violation
 
-**Error**: A **Finding** that leaves the **Domain Model** untrustworthy until it is fixed, such as a **Relation** that points at a **Term** which does not exist.
+**Error**: A **Finding** that leaves the **Domain Model** untrustworthy until it is fixed, such as a **Term Relationship** that points at a **Term** which does not exist.
 - _Avoid_: Failure, Fatal
 - _Is a_: **Finding**
 
