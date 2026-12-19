@@ -275,20 +275,140 @@ function bindBundle(el, ends, state) {
   el.bundle = { ends, select: (end) => state.relate([end]) };
 }
 // The point half way along a path.
-function midpoint(points) {
+/** The point a given part of the way along a path, and the angle in degrees at which the path runs there. */
+function pointAlong(points, part) {
   const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
-  let left = lengths.reduce((a, b) => a + b, 0) / 2;
+  let left = lengths.reduce((a, b) => a + b, 0) * part;
   for (const [i, length] of lengths.entries()) {
     if (left <= length && length) {
       const t = left / length;
+      const dx = points[i + 1].x - points[i].x;
+      const dy = points[i + 1].y - points[i].y;
       return {
-        x: points[i].x + (points[i + 1].x - points[i].x) * t,
-        y: points[i].y + (points[i + 1].y - points[i].y) * t,
+        x: points[i].x + dx * t,
+        y: points[i].y + dy * t,
+        angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+        // How far the straight stretch runs on from the point, behind it and ahead of it.
+        before: left,
+        after: length - left,
       };
     }
     left -= length;
   }
-  return points[0];
+  return { ...points[0], angle: 0, before: 0, after: 0 };
+}
+const METRIC_ARROW = 14;
+const METRIC_ROW = 16;
+const METRIC_PAD = 6;
+const METRIC_GAP = 7;
+/** How large the metrics are drawn on the map, against the size they are measured at. The stylesheet draws them so. */
+const METRIC_SCALE = 1.4;
+/** The narrowest and the widest a path between two contexts is drawn, in the units a path is measured in. */
+const PATH_WIDTHS = [3, 11];
+/** As many Crossing Relationships as take a path to its full width, where no pair of contexts has more. */
+const PATH_FULL = 8;
+/** The parts of the way along a path at which its Context Relationship Metrics may stand, the middle first. */
+const METRIC_PLACES = Array.from({ length: 21 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.04);
+/**
+ * The Context Relationship Metrics of one path: a row for each direction that anything crosses in,
+ * with an arrow and a count for the Crossing Relationships and a dashed arrow and a count for the
+ * Crossing Mentions. `drawAt` puts it at a point, with each arrow pointing the way the path runs there.
+ */
+function metrics(rows) {
+  const cells = rows.map(({ relationships, mentions }) => [String(relationships), String(mentions)]);
+  const widths = [0, 1].map((i) =>
+    Math.ceil(Math.max(0, ...cells.map((cell) => textWidth(cell[i], i ? "500 12px" : "650 12px")))),
+  );
+  const width = rows.length
+    ? METRIC_PAD * 2 + METRIC_ARROW * 2 + widths[0] + widths[1] + METRIC_GAP + 4
+    : textWidth("0", "650 12px") + 14;
+  const height = Math.max(1, rows.length) * METRIC_ROW + 2;
+  function drawAt(at, ends) {
+    const left = at.x - width / 2;
+    const top = at.y - height / 2;
+    const badge = s(
+      "g",
+      { class: "highway-count" },
+      s("rect", { x: left, y: top, width, height, rx: Math.min(9, height / 2) }),
+    );
+    if (!rows.length)
+      badge.append(
+        s("text", { class: "none", x: at.x, y: at.y, "text-anchor": "middle", "dominant-baseline": "central" }, "0"),
+      );
+    for (const [r, row] of rows.entries()) {
+      const y = top + 1 + METRIC_ROW * (r + 0.5);
+      const line = s("g", { class: "metric-way", dataset: { from: row.from, to: row.to } });
+      let x = left + METRIC_PAD;
+      for (const [i, kind] of ["relationships", "mentions"].entries()) {
+        const centre = x + METRIC_ARROW / 2;
+        line.append(
+          s(
+            "g",
+            { class: ["metric", "metric-" + kind, !row[kind] && "none"], dataset: { count: String(row[kind]) } },
+            s(
+              "g",
+              { class: "metric-arrow", transform: `rotate(${at.angle + row.turn} ${centre} ${y})` },
+              s("line", { x1: centre - 5.5, y1: y, x2: centre + 4.5, y2: y }),
+              s("polyline", { points: `${centre + 2},${y - 3.2} ${centre + 5.5},${y} ${centre + 2},${y + 3.2}` }),
+            ),
+            s(
+              "text",
+              { x: x + METRIC_ARROW + 2 + widths[i], y, "text-anchor": "end", "dominant-baseline": "central" },
+              cells[r][i],
+            ),
+          ),
+        );
+        x += METRIC_ARROW + 2 + widths[i] + METRIC_GAP;
+      }
+      badge.append(line);
+    }
+    // The name of the context at each end, for when that context is out of view. It stands at the end
+    // of the metrics its arrows point to where the path runs straight for long enough, and beside them where it does not.
+    badge.style.transformOrigin = `${at.x}px ${at.y}px`;
+    for (const [i, end] of ends.entries()) {
+      const turn = at.angle + end.turn;
+      const [dx, dy] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+      const level = Math.abs(dx) >= Math.abs(dy);
+      const wide = METRIC_ARROW + 3 + Math.ceil(textWidth(end.name, "650 11px")) + 10;
+      const tall = 15;
+      const [reachX, reachY] = [width / 2 + 5 + wide / 2, height / 2 + 4 + tall / 2];
+      const fits = end.room >= ((level ? width / 2 + wide : height / 2 + tall) + 8) * METRIC_SCALE;
+      const side = i ? 1 : -1;
+      const [cx, cy] = level
+        ? fits
+          ? [at.x + Math.sign(dx) * reachX, at.y]
+          : [at.x, at.y + side * reachY]
+        : fits
+          ? [at.x, at.y + Math.sign(dy) * reachY]
+          : [at.x + side * reachX, at.y];
+      const arrow = cx - wide / 2 + 5 + METRIC_ARROW / 2;
+      badge.append(
+        s(
+          "g",
+          { class: "metric-name", dataset: { context: end.context } },
+          s("rect", { x: cx - wide / 2, y: cy - tall / 2, width: wide, height: tall, rx: tall / 2 }),
+          s(
+            "g",
+            { class: "metric-arrow", transform: `rotate(${turn} ${arrow} ${cy})` },
+            s("line", { x1: arrow - 5.5, y1: cy, x2: arrow + 4.5, y2: cy }),
+            s("polyline", { points: `${arrow + 2},${cy - 3.2} ${arrow + 5.5},${cy} ${arrow + 2},${cy + 3.2}` }),
+          ),
+          s("text", { x: arrow + METRIC_ARROW / 2 + 3, y: cy, "dominant-baseline": "central" }, end.name),
+        ),
+      );
+    }
+    return badge;
+  }
+  return { width, height, drawAt };
+}
+/** Whether a box, given by its middle and its size, touches a straight stretch from one point to another. */
+function touches(box, a, b, margin = 0) {
+  return (
+    Math.max(a.x, b.x) > box.x - box.width / 2 - margin &&
+    Math.min(a.x, b.x) < box.x + box.width / 2 + margin &&
+    Math.max(a.y, b.y) > box.y - box.height / 2 - margin &&
+    Math.min(a.y, b.y) < box.y + box.height / 2 + margin
+  );
 }
 export function exploreMap(app, panel, state) {
   const shell = h("div", { class: "model-world" });
@@ -1027,6 +1147,21 @@ export function exploreMap(app, panel, state) {
     const paths = s("g", { class: "highways" });
     const junctions = s("g", { "aria-hidden": "true" });
     const picked = state.crossing;
+    // Every path that is drawn, so that the metrics of one path need not cover another.
+    const tracks = [...plan]
+      .filter(([, { from, to }]) => ![from, to].some((id) => contextHidden(id)))
+      .map(([key, { points }]) => [key, points]);
+    const standing = [];
+    const names = plots.filter((p) => !contextHidden(p.id)).map(contextHeading);
+    const counts = s("g", { class: "highway-counts", "aria-hidden": "true" });
+    // The metrics are part of the map and grow and shrink with it. This is how large they are drawn on it.
+    const reading = METRIC_SCALE;
+    const widest = Math.max(
+      PATH_FULL,
+      ...[...summary.pairs.values()].map(
+        (entry) => (entry.forth?.relationships.length ?? 0) + (entry.back?.relationships.length ?? 0),
+      ),
+    );
     for (const [key, { from, to, points, start, end }] of plan) {
       // A hidden context has no connections, even where it stays as a ghost.
       if ([from, to].some((id) => contextHidden(id))) continue;
@@ -1051,7 +1186,6 @@ export function exploreMap(app, panel, state) {
           dataset: { from, to },
         },
         s("path", { d }),
-        s("path", { d, class: "centre-line" }),
       );
       // A Context Relationship points from the context that needs at the one that is needed.
       if (relationship && !relationship.mutual) {
@@ -1059,8 +1193,13 @@ export function exploreMap(app, panel, state) {
         if (chevrons) route.append(s("path", { class: "edge-way", d: chevrons }));
       }
       const [forth, back] = entry?.a === from ? [entry.forth, entry.back] : [entry?.back, entry?.forth];
+      // The path is drawn wider the more Crossing Relationships it stands for, both ways together.
       const crossing = (forth?.relationships.length ?? 0) + (back?.relationships.length ?? 0);
-      const mentions = (forth?.mentions.length ?? 0) + (back?.mentions.length ?? 0);
+      route.style.setProperty(
+        "--crossing-width",
+        String(Math.round((PATH_WIDTHS[0] + ((PATH_WIDTHS[1] - PATH_WIDTHS[0]) * crossing) / widest) * 100) / 100),
+      );
+      route.dataset.crossing = String(crossing);
       const way = (a, b, found) =>
         homeName(a) + " to " + homeName(b) + ": " + crossingCount(found ?? { relationships: [], mentions: [] });
       const note = relationship
@@ -1069,18 +1208,42 @@ export function exploreMap(app, panel, state) {
           : homeName(relationship.downstream) + " needs " + homeName(relationship.upstream)
         : "No Context Relationship between " + homeName(from) + " and " + homeName(to);
       if (!ghost) {
-        const at = midpoint(points);
-        const text = String(crossing + mentions);
-        const size = textWidth(text, "650 12px") + 14;
-        route.append(
-          s(
-            "g",
-            { class: "highway-count" },
-            s("rect", { x: at.x - size / 2, y: at.y - 9, width: size, height: 18, rx: 9 }),
-            s("text", { x: at.x, y: at.y, "text-anchor": "middle", "dominant-baseline": "central" }, text),
-          ),
-          s("path", { class: "edge-reach", d }),
-        );
+        const rows = [
+          { from, to, found: forth, turn: 0 },
+          { from: to, to: from, found: back, turn: 180 },
+        ]
+          .map(({ found, ...row }) => ({
+            ...row,
+            relationships: found?.relationships.length ?? 0,
+            mentions: found?.mentions.length ?? 0,
+          }))
+          .filter((row) => row.relationships + row.mentions);
+        // The context that needs the other comes first, as it does where the path is told in words.
+        if (relationship && !relationship.mutual && relationship.downstream !== from) rows.reverse();
+        const badge = metrics(rows);
+        // The metrics stand where they cover no other path's metrics, and as few other paths as may be.
+        let at;
+        let least = Infinity;
+        for (const [order, part] of METRIC_PLACES.entries()) {
+          const spot = pointAlong(points, part);
+          const box = { x: spot.x, y: spot.y, width: badge.width * reading, height: badge.height * reading };
+          let cost = order;
+          for (const other of standing)
+            if (
+              Math.abs(other.x - box.x) < (other.width + box.width) / 2 + 4 * reading &&
+              Math.abs(other.y - box.y) < (other.height + box.height) / 2 + 4 * reading
+            )
+              cost += 1000;
+          for (const [otherKey, track] of tracks) {
+            if (otherKey === key) continue;
+            for (let i = 1; i < track.length; i++) if (touches(box, track[i - 1], track[i])) cost += 40;
+          }
+          for (const name of names)
+            if (touches(box, name, { x: name.x + name.width, y: name.y + name.height })) cost += 200;
+          if (cost < least) [least, at] = [cost, { ...spot, ...box }];
+        }
+        standing.push(at);
+        route.append(s("path", { class: "edge-reach", d }));
         route.classList.add("selectable");
         route.dataset.tip = [note, way(from, to, forth), way(to, from, back)].join("\n");
         route.setAttribute("tabindex", "0");
@@ -1092,6 +1255,26 @@ export function exploreMap(app, panel, state) {
         );
         const select = () => state.cross(from, to);
         route.addEventListener("click", select);
+        // The metrics lie above every path, so that no path is drawn across them. They are chosen as the path is.
+        const count = badge.drawAt(at, [
+          { context: to, name: homeName(to), turn: 0, room: at.after },
+          { context: from, name: homeName(from), turn: 180, room: at.before },
+        ]);
+        count.classList.toggle("open", open);
+        count.classList.toggle("chosen", chosenPath);
+        Object.assign(count.dataset, { from, to, tip: route.dataset.tip });
+        count.addEventListener("click", select);
+        for (const el of [route, count]) {
+          el.addEventListener("pointerenter", () => {
+            // Metrics that are pointed at grow until they can be read, so they lie above the others.
+            if (counts.lastElementChild !== count) counts.append(count);
+            for (const part of [route, count]) part.classList.add("pointed");
+          });
+          el.addEventListener("pointerleave", () => [route, count].forEach((part) => part.classList.remove("pointed")));
+        }
+        route.addEventListener("focus", () => count.classList.toggle("focused", route.matches(":focus-visible")));
+        route.addEventListener("blur", () => count.classList.remove("focused"));
+        counts.append(count);
         route.addEventListener("keydown", (event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           if (event.defaultPrevented) return;
@@ -1116,9 +1299,11 @@ export function exploreMap(app, panel, state) {
     for (const { lead } of panels) if (lead) paths.append(s("path", { class: "crossing-lead", d: roundedPath(lead) }));
     layer.append(paths);
     layer.append(junctions);
+    layer.append(counts);
     const activeFold = drawing.contains(document.activeElement) && document.activeElement?.dataset.foldKey;
     const before = drawing.firstElementChild;
     drawing.replaceChildren(svg);
+    panel.dispatchEvent(new CustomEvent("metricsdrawn", { bubbles: true }));
     if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
 
     pointers(svg, drawn, bounds, focus, edgeElements);

@@ -22,6 +22,7 @@ import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
 import { animated, setAnimated, traceEdge, flowEdge } from "./explore-motion.ts";
 import { installTips } from "./explore-tips.js";
+import { installMetricNames } from "./metric-names.js";
 import { isTyping, mapDialogs } from "./explore-shortcuts.ts";
 import { stepFrom } from "../order.ts";
 const panes = {
@@ -263,6 +264,7 @@ export function exploreView(app, fromPage) {
   );
   root.append(map, nav, inspector, bar, noLayers);
   installTips(root);
+  installMetricNames(root, map);
 
   const fpsSetting = mapFps(root);
   const graphics = mapGraphics(root, map);
@@ -1815,7 +1817,7 @@ export function exploreView(app, fromPage) {
         return;
       }
       firstClick = event.target.closest(
-        ".tree-name,.nav-term,.context-name,.group-name,.nodes a,.folded-term[href],.edge.selectable,.edge-label.selectable,.highway.selectable",
+        ".tree-name,.nav-term,.context-name,.group-name,.nodes a,.folded-term[href],.edge.selectable,.edge-label.selectable,.highway.selectable,.highway-count",
       )
         ? { timeStamp: event.timeStamp, x: event.clientX, y: event.clientY }
         : undefined;
@@ -1834,7 +1836,7 @@ export function exploreView(app, fromPage) {
       event.defaultPrevented ||
       !(event.target instanceof Element) ||
       event.target.closest(
-        "a,button,[role=button],.node:not(.ghost),.edge.selectable,.edge-label.selectable,.highway.selectable,.map-heading,.mini,.map-pointers",
+        "a,button,[role=button],.node:not(.ghost),.edge.selectable,.edge-label.selectable,.highway.selectable,.highway-count,.map-heading,.mini,.map-pointers",
       )
     )
       return;

@@ -77,7 +77,7 @@ export function installTips(root) {
   root.addEventListener("pointerover", (event) => {
     if (event.pointerType === "touch") return;
     const target = named(event.target);
-    if (!target?.bundle && !target?.matches(".highway, .outside-tip")) hide();
+    if (!target?.bundle && !target?.matches(".highway, .highway-count, .outside-tip")) hide();
     else if (target !== shown) show(target);
   });
   root.addEventListener("pointerleave", hide);

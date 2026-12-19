@@ -88,12 +88,12 @@ const rows = [
   [
     "crossings",
     "Paths between BCs",
-    ":is(.highway,.junction)",
-    ".highway.open",
-    ".highway.open",
-    ".highway.open",
+    ":is(.highway,.junction,.highway-count)",
+    ":is(.highway,.highway-count).open",
+    ":is(.highway,.highway-count).open",
+    ":is(.highway,.highway-count).open",
     ":is(.highway.ghost,.junction.ghost)",
-    ".highway:is(:hover,:focus-visible)",
+    ":is(.highway,.highway-count):is(:hover,:focus-visible,.pointed,.focused)",
   ],
   [
     "labels",

@@ -210,7 +210,48 @@ for (const [name, dir] of [
             "Authoring to Domain Modelling: 5 relationships, 24 mentions",
             "Domain Modelling to Authoring: 0 relationships, 2 mentions",
           ]);
-          assert.equal(await path.locator(".highway-count text").textContent(), "31");
+          // The path carries the Context Relationship Metrics: for each direction an arrow and a count of
+          // the Crossing Relationships, then a dashed arrow and a count of the Crossing Mentions.
+          const metrics = page.locator('.highway-count[data-from="authoring"][data-to="model"]');
+          const ways = await metrics.locator(".metric-way").evaluateAll((rows) =>
+            rows.map((row) => ({
+              from: row.getAttribute("data-from"),
+              to: row.getAttribute("data-to"),
+              counts: Array.from(row.querySelectorAll(".metric"), (metric) => metric.textContent),
+              turns: Array.from(row.querySelectorAll(".metric-arrow"), (arrow) =>
+                Number(/rotate\((-?[\d.]+)/.exec(arrow.getAttribute("transform") ?? "")?.[1]),
+              ),
+            })),
+          );
+          assert.deepEqual(
+            ways.map(({ from, to, counts }) => [from, to, ...counts]),
+            [
+              ["authoring", "model", "5", "24"],
+              ["model", "authoring", "0", "2"],
+            ],
+          );
+          // The arrows of one direction point the same way, and those of the other the opposite way.
+          const [forth = [], back = []] = ways.map(({ turns }) => turns);
+          assert.equal(forth[0], forth[1]);
+          assert.equal(Math.abs((back[0] ?? NaN) - (forth[0] ?? NaN)), 180);
+          assert.equal(await metrics.getAttribute("data-tip"), tip.join("\n"));
+          // A direction that nothing crosses in has no row.
+          const oneWay = page.locator('.highway-count[data-from="exploration"][data-to="history"] .metric-way');
+          assert.equal(await oneWay.count(), 1);
+          assert.equal(await oneWay.getAttribute("data-from"), "exploration");
+          // The path is wider the more Crossing Relationships cross between its two contexts.
+          const drawnWidth = (from: string, to: string) =>
+            page
+              .locator(`.highway[data-from="${from}"][data-to="${to}"] > path`)
+              .first()
+              .evaluate((line) => parseFloat(getComputedStyle(line).strokeWidth));
+          assert.equal(await path.getAttribute("data-crossing"), "5");
+          assert.ok((await drawnWidth("authoring", "model")) > (await drawnWidth("exploration", "history")));
+          assert.ok((await drawnWidth("exploration", "history")) > (await drawnWidth("authoring", "history")));
+          // The metrics are part of the map. With the whole map in view they are too small to read and are
+          // not drawn, until the path is pointed at: then they come up at a size that can be read.
+          assert.ok(await page.locator(".model-world:not(.term-scale)").isVisible());
+          assert.ok(await metrics.isHidden());
           const point = await path.locator(".edge-reach").evaluate((reach) => {
             if (!(reach instanceof SVGPathElement)) throw new Error("The path has nothing to point at");
             for (const t of [0.3, 0.7, 0.15, 0.85]) {
@@ -220,12 +261,22 @@ for (const [name, dir] of [
             throw new Error("The path is covered");
           });
           await page.mouse.move(point.x, point.y);
+          await metrics.waitFor();
+          // They grow over a moment, so wait until they have.
+          const read = async () => ((await metrics.locator("> rect").boundingBox())?.height ?? 0) > 30;
+          for (let tries = 0; tries < 40 && !(await read()); tries++) await page.waitForTimeout(50);
+          assert.ok(await read(), "Metrics that are pointed at can be read");
           await page.locator(".atlas-tip.wide").waitFor();
           assert.equal(await page.locator(".atlas-tip").innerText(), tip.join("\n"));
           await path.focus();
           await page.keyboard.press("Enter");
           await page.locator(".highway.chosen").waitFor();
           assert.equal(await page.locator(".highway.chosen").count(), 1);
+          // The metrics of the chosen path stay in view.
+          await page.mouse.move(2, 2);
+          assert.equal(await page.locator(".highway-count.chosen").count(), 1);
+          assert.ok(await metrics.isVisible());
+          assert.ok(await oneWay.isHidden());
           assert.ok(await page.locator(".info-panel").isHidden());
           await tipped(page, "Details").click();
           const details = page.locator(".crossing-details");
@@ -245,6 +296,37 @@ for (const [name, dir] of [
           assert.match(await details.innerText(), /A Translator produces a Clarity Domain Model/);
           await page.keyboard.press("Escape");
           await page.locator(".highway.chosen").waitFor({ state: "detached" });
+          assert.ok(await metrics.isHidden());
+          // From half size up, every path shows its metrics, and they choose the path as the path itself does.
+          await page.getByRole("button", { name: "Reset zoom to 100%" }).click();
+          await page.locator(".model-world.term-scale").waitFor();
+          assert.equal(
+            await page
+              .locator(".highway-count")
+              .evaluateAll((all) => all.filter((el) => getComputedStyle(el).display === "none").length),
+            0,
+          );
+          // Beside the metrics stands the name of the context at an end, while that context is out of view.
+          await page.locator(".metric-name.shown").first().waitFor({ state: "attached" });
+          const named = await page.evaluate(() => {
+            const middle = { x: innerWidth / 2, y: innerHeight / 2 };
+            return Array.from(document.querySelectorAll(".metric-name.shown"), (label) => {
+              const context = label.getAttribute("data-context")!;
+              const box = document.querySelector(`.context-border[data-border="${context}"]`)!.getBoundingClientRect();
+              return {
+                says: label.textContent,
+                inView: box.left < middle.x && box.right > middle.x && box.top < middle.y && box.bottom > middle.y,
+              };
+            });
+          });
+          assert.ok(named.length > 0);
+          assert.deepEqual(
+            named.filter(({ inView }) => inView),
+            [],
+          );
+          assert.ok(named.every(({ says }) => site.model.contexts.some((context) => context.name === says)));
+          await metrics.dispatchEvent("click");
+          await page.locator('.highway.chosen[data-from="authoring"][data-to="model"]').waitFor();
         }));
       test("a Crossing opens to show the Outside Terms a Term uses, with each Definition in reach", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
