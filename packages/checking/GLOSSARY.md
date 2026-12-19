@@ -17,6 +17,11 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 - _Avoid_: Smell, Advisory
 - _Is a_: **Finding**
 
+**Design Warning**: A **Warning** about how the **Domain Model** is designed, rather than how its files are written, such as a **Term** that nothing else mentions. Settling one is a matter for **Review**, so it is held back while its **Bounded Context** is still being reviewed.
+- _Status_: proposed
+- _Kind_: concept
+- _Is a_: **Warning**
+
 **Note**: A **Finding** that reports nothing wrong, only something worth knowing, such as a name that two **Bounded Context**s both define.
 - _Avoid_: Info, Hint
 - _Is a_: **Finding**

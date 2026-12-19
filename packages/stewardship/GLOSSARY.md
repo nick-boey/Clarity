@@ -50,7 +50,7 @@ Who decides what the words of a domain model mean, and how people and agents cha
 **Legacy Glossary**: A glossary written before Clarity was used, in whatever form it took, whose words have not been confirmed by anyone who now owns the domain.
 - _Avoid_: Old glossary, Existing glossary
 
-**Migrate**: The **Skill** of bringing a **Legacy Glossary** into the **Glossary Format**, one **Bounded Context** at a time. Every **Term** comes in **Proposed** and stays so until a **Domain Owner** **Confirm**s it in an **Interview**. A word that fails the **Admission Rule** is left behind.
+**Migrate**: The **Skill** of bringing every **Legacy Glossary** of a **Repository** into the **Glossary Format** at once, so that Clarity can read and check them, without deciding what any word means. Every **Term** comes in **Unreviewed**, in its owners' words, and every **Bounded Context** is left for **Review**.
 - _Avoid_: Import, Convert, Port
 - _Kind_: action
 - _Is a_: **Skill**
@@ -67,7 +67,7 @@ Who decides what the words of a domain model mean, and how people and agents cha
 - _Is a_: **Skill**
 - _works on_: any number of **Context Scope** (Checking)
 
-**Review**: The **Skill** of taking a **Domain Owner** through the **Review Queue** and the **Sentence**s of one **Bounded Context** in an **Interview**, and recording each decision.
+**Review**: The **Skill** of taking a **Domain Owner** through the **Review Queue** and the **Sentence**s of one **Bounded Context** in an **Interview**, and recording each decision. It takes each **Unreviewed** **Term** out of that state, and turns away a word that fails the **Admission Rule**. A Bounded Context brought in by **Migrate** stays under Review, with its **Design Warning**s held back, until it has no Unreviewed Term and no Design Warning.
 - _Avoid_: Audit, Approval round
 - _Kind_: action
 - _Is a_: **Skill**

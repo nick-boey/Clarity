@@ -55,8 +55,13 @@ What a domain model is made of, and the one form of it that everything else in C
 **Kind**: What sort of word a **Term** is, such as a thing, an event, an action or a state. It is optional, and a Term without one is simply a concept.
 - _Avoid_: Stereotype, Classification
 
-**Status**: Where a **Term** stands: **Proposed**, **Accepted** or **Deprecated**. It records what the people who own the domain have agreed, and says nothing about whether any code follows it. It is the only such record kept on the Term itself; who changed it, and when, is read from the **History**.
+**Status**: Where a **Term** stands: **Unreviewed**, **Proposed**, **Accepted** or **Deprecated**. It records what the people who own the domain have agreed, and says nothing about whether any code follows it. It is the only such record kept on the Term itself; who changed it, and when, is read from the **History**.
 - _Avoid_: Lifecycle, Stage, Approval
+
+**Unreviewed**: Brought in from a **Legacy Glossary** by **Migrate**, as it was written there, and not yet considered by a **Domain Owner**. **Review** takes every Term out of this state.
+- _Avoid_: Pending, Unconfirmed
+- _Kind_: state
+- _State of_: **Term**
 
 **Proposed**: Put forward, and not yet confirmed by a **Domain Owner**.
 - _Avoid_: Draft, Candidate
