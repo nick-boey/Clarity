@@ -140,6 +140,8 @@ export interface Context {
   summary: string;
   role: string | null;
   groups: string[];
+  /** What a group's heading says of it, by the group's name, for the groups that open with a description. */
+  groupDescriptions?: Record<string, string>;
   /** Listed under "To review": its Design Warnings are held back until Review has finished with it. */
   underReview?: true;
   source?: Source;
@@ -258,6 +260,7 @@ export interface RawContext {
   summary?: string;
   role?: string | null;
   groups?: string[];
+  groupDescriptions?: Record<string, string>;
   underReview?: boolean;
   source?: Source;
 }
@@ -475,6 +478,9 @@ export function normalise(raw: RawModel): Normalised {
     summary: (c.summary ?? "").trim(),
     role: c.role ?? null,
     groups: [...(c.groups ?? [])],
+    ...(c.groupDescriptions && Object.keys(c.groupDescriptions).length
+      ? { groupDescriptions: { ...c.groupDescriptions } }
+      : {}),
     ...(c.underReview ? { underReview: true as const } : {}),
     ...(c.source ? { source: c.source } : {}),
   }));

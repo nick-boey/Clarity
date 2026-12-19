@@ -69,7 +69,7 @@ Clarity reports [`pattern-not-allowed`](/Clarity/findings/#pattern-not-allowed) 
 
 ```markdown
 ---
-glossary-format: 1
+glossary-format: 2
 allow-patterns: shared-kernel, partnership
 ---
 ```

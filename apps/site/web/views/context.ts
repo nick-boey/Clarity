@@ -9,6 +9,7 @@ import {
   contextLink,
   kindBadge,
   plural,
+  prose,
   roleBadge,
   segmented,
   sentence,
@@ -122,12 +123,31 @@ function groupHeading(group: string | null, terms: Term[]): HTMLHeadingElement {
   );
 }
 
+/**
+ * What a group's heading says of it, as prose. A name in bold links to the term of that name: in this
+ * context where it has one, or else in the first context that does.
+ */
+function groupDescription(app: App, context: Context, group: string | null): HTMLParagraphElement | null {
+  const text = group === null ? undefined : context.groupDescriptions?.[group];
+  if (!text) return null;
+  const named = (name: string): Term | undefined => {
+    const all = app.model.terms.filter((t) => t.name.toLowerCase() === name.toLowerCase());
+    return all.find((t) => t.context === context.id) ?? all[0];
+  };
+  const mentions = [...text.matchAll(/\*\*([^*]+)\*\*/g)].map(([, name]) => ({
+    text: name,
+    target: named(name)?.id ?? null,
+  }));
+  return h("p", { class: "group-description" }, prose(app, { definition: text, mentions, context: context.id }));
+}
+
 function glossaryGroup(app: App, context: Context, group: string | null, terms: Term[]): HTMLElement {
   const graph = termGraph(app.model, app.ix, { context: context.id, group });
   return h(
     "section",
     { class: "group" },
     groupHeading(group, terms),
+    groupDescription(app, context, group),
     graph.edges.length
       ? app.diagram(graph, {
           label: `Relations of the terms under ${group ?? "no group"}`,
@@ -166,12 +186,13 @@ function claimRow(
   );
 }
 
-function sentenceGroup(app: App, _context: Context, group: string | null, terms: Term[]): HTMLElement {
+function sentenceGroup(app: App, context: Context, group: string | null, terms: Term[]): HTMLElement {
   const silent = terms.filter((t) => !t.relations.length);
   return h(
     "section",
     { class: "group" },
     groupHeading(group, terms),
+    groupDescription(app, context, group),
     terms.some((t) => t.relations.length)
       ? h(
           "ol",

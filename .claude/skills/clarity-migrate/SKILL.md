@@ -13,6 +13,10 @@ Migrate is the Skill of bringing every Legacy Glossary of a repository into the 
 
 **Migrate is done in one pass**, because nothing in it needs a person's decision. Commit each glossary on its own, so that the change to each can be read apart, and finish them all in the same run.
 
+**Migrate deletes nothing without saying so.** A Markdown file can hold anything: tables, code, notes, links. Every line of every file you touch is still there at the end, unchanged, reformatted or moved, unless it is listed in your report as removed, with the reason. Section 5 checks this against the diff before you finish.
+
+**The mechanical part may be scripted**, and in a large repository it should be: writing the status line under every term, making each `_Avoid_` line a list item, respelling patterns. A migrate command for the command line is planned to do it ([#47](https://github.com/nick-boey/Clarity/issues/47)); use it once `clarity help` lists one. Until then, a short script of your own is fine, as long as it rewrites only the lines it means to and leaves every other line as it was. With many glossaries, you may give each to a subagent, with this Skill and the glossary's path, and review each one's diff yourself as section 5 says.
+
 <!-- clarity:ground-rules:begin -->
 ## Ground rules
 
@@ -140,7 +144,7 @@ Write `GLOSSARY-MAP.md` at the root of the model, or bring the one there into th
 
 ```markdown
 ---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Name of the domain
@@ -154,7 +158,7 @@ One paragraph that says what the domain is. Take it from the Legacy Glossary's o
 
 - **Every context goes under `## To review`**, none under `## Contexts`. That is what holds back its Design Warnings until a Review has finished with it.
 - Give each context a name, an id (lower case, with hyphens) and the path of its glossary. Give a role (`core`, `supporting` or `generic`) only if the person, or the Legacy Glossary, said which it is.
-- **Relationships.** Write only those the Legacy Glossary, or the map that was there, states. Keep what it says crosses the boundary. Correct how they are written so that they read: a pattern spelt another way is spelt as the format spells it, `every context` is `every other context`, and a line that names several contexts at one end becomes one line for each. A pattern that must be allowed (`shared-kernel`, `partnership`) and that the owners already wrote is allowed with `allow-patterns` in the front matter, because they chose it. Where two contexts are said to be connected and nothing says how, write `unknown`. Write no relationship nobody stated.
+- **Relationships.** Write only those the Legacy Glossary, or the map that was there, states. Keep what it says crosses the boundary. Correct how they are written so that they read: a pattern spelt another way is spelt as the format spells it, `every context` is `every other context`, and a line that names several contexts at one end becomes one line for each. A word that is no pattern at all, such as `translation`, stays as the owners wrote it: lint reports it as an `unrecognised-pattern` Warning, which is the Review's to settle. Do not choose a pattern for it. A pattern that must be allowed (`shared-kernel`, `partnership`) and that the owners already wrote is allowed with `allow-patterns` in the front matter, because they chose it. Where two contexts are said to be connected and nothing says how, write `unknown`. Write no relationship nobody stated.
 - **Summaries.** Where the map's line and the glossary's opening paragraph both describe a context, keep the glossary's paragraph and take the description off the map's line.
 
 ## 4. Each glossary
@@ -169,7 +173,7 @@ Bring each glossary into the Glossary Format. One commit to a glossary: "Migrate
 - **Avoided Words.** The synonyms the Legacy Glossary gives, and the entries that only point at this one ("Borrower: see Member"). Each is a list item, `- _Avoid_: …`, under the term.
 - **Kind.** Only where the Legacy Glossary says it. Leave it out otherwise.
 - **Relations.** Only those the Legacy Glossary states as relations, in a form that can be written as one. Do not read relations out of definitions: that is design, and a Review proposes them.
-- **Groups.** The Legacy Glossary's own headings, as `### Group` headings. Where it has none, write the terms under one group named for the context.
+- **Groups.** The Legacy Glossary's own headings, as `### Group` headings. Where it has none, write the terms under one group named for the context. Text the Legacy Glossary writes under a heading, before its first entry, stays where it is: it is the group's description.
 - **Order.** The order the Legacy Glossary has. Do not rearrange it.
 - **Everything else** the Legacy Glossary says, such as notes, open questions or links to issues, stays as prose in a `##` section of its own after `## Language`.
 
@@ -180,21 +184,22 @@ An entry that cannot be written as a term, because it has no definition, goes un
 Run `clarity lint` after each.
 
 - **Errors:** none may remain.
-- **Warnings:** the Warnings about how the files are written, such as `annotation-layout`, `summary-mismatch` and `unqualified-target`, must all be cleared: migrating is what clears them.
+- **Warnings:** the Warnings about how the files are written, such as `annotation-layout`, `summary-mismatch` and `unqualified-target`, must all be cleared: migrating is what clears them. Two Warnings in the map are the Review's and stay: `unknown-pattern` and `unrecognised-pattern`.
 - **Design Warnings** are held back while the context is under review, and `lint` gives one `under-review` Note for the context instead. Leave them. They are the Review's work.
 - An `undefined-mention` that is held back means a bold word is not a term. Take the bold off if you put it there.
 
 ## 5. Close
 
-1. `clarity lint` on the whole model. No Error, and no Warning that is not in the baseline. Each context has its `under-review` Note.
-2. Check that every entry of every Legacy Glossary is accounted for: it is a term, an Avoided Word, or a line under a `## Left behind`.
-3. Ask the person what is to happen to a Legacy Glossary that was not itself turned into a `GLOSSARY.md`: removed, or replaced by a line that points at `GLOSSARY-MAP.md`. Do not remove it yourself.
-4. `clarity review` counts the Unreviewed terms by context. Suggest the order in which the contexts are reviewed: those other contexts lean on first, and the small ones that can be finished in one sitting.
+1. `clarity lint` on the whole model. No Error, and no Warning that is not in the baseline, other than `unknown-pattern` and `unrecognised-pattern`. Each context has its `under-review` Note.
+2. **Review the diff of every file you changed**, against the commit before the migration: `git diff <commit> -- <file>`. Read every removed line, and find where it went: the same words in an added line (reformatted, as `_Avoid_: x` became `- _Avoid_: x`), or the same text elsewhere (moved). A removed line you cannot account for is put back, unless it is one you meant to remove, in which case it goes in your report with the reason. A quick way to see what is left to account for is to list the removed lines whose text does not appear among the added ones. Do this for a subagent's work as for your own.
+3. Check that every entry of every Legacy Glossary is accounted for: it is a term, an Avoided Word, or a line under a `## Left behind`.
+4. Ask the person what is to happen to a Legacy Glossary that was not itself turned into a `GLOSSARY.md`: removed, or replaced by a line that points at `GLOSSARY-MAP.md`. Do not remove it yourself.
+5. `clarity review` counts the Unreviewed terms by context. Suggest the order in which the contexts are reviewed: those other contexts lean on first, and the small ones that can be finished in one sitting.
 
 ## Report
 
 - Each context, its glossary, and how many terms came in.
-- What was left behind, and why.
-- The relationships written in the map, and each whose pattern is `unknown`.
+- What was left behind, and why, and any line removed, with the reason. Say that the diff of every file was reviewed.
+- The relationships written in the map, and each whose pattern is `unknown` or a word that is no pattern.
 - What you were unsure of: definitions that are unclear or describe the software, entries that may fail the Admission Rule, words that may mean two things, and contexts that may be more than one. Each is a question for the Review.
 - What the person can do now: hold a Review of a context with the `clarity-review` Skill. A context leaves `## To review` when it has no Unreviewed term and no Design Warning left, and lint then says so with a `review-finished` Note.

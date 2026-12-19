@@ -119,7 +119,7 @@ A relationship has one or more patterns, in `patterns`. Each speaks for one part
 `shared-kernel` and `partnership` tie two contexts so closely that neither can change alone. The `pattern-not-allowed` rule reports each until the model names it in `allowedPatterns`; an Authored Format gives a way to write that (the Glossary Format has `allow-patterns` in the front matter of its map).
 A relation is stated by the context that needs the other's word, so one that crosses a boundary points upstream. The `relation-points-downstream` rule reports one that points the other way, unless a symmetric pattern joins the two contexts or each is upstream of the other in a relationship of its own.
 Each pattern is spelt one way.
-For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
+For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write. A word that is no pattern ("translation") is kept as it was written, and the `unrecognised-pattern` Warning names the nearest pattern where there is one, until a Domain Owner chooses.
 `patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
 
 ## What a Translator hands over
@@ -208,6 +208,7 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
 | `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
 | `unknown-pattern` | warning | A context relationship's pattern is `unknown`: nobody has yet decided how the two work together. |
+| `unrecognised-pattern` | warning | A context relationship names a word that is no pattern, such as "translation". It is kept as written until a Domain Owner chooses the pattern it stands for. |
 | `patterns-disagree` | error or warning | The patterns of one context relationship do not fit together. An Error for two downstream patterns, a symmetric pattern with any other, and `customer-supplier` with `conformist`. A Warning for `customer-supplier` with `open-host-service` or `anticorruption-layer`. |
 | `pattern-not-allowed` | warning | A context relationship has `shared-kernel` or `partnership`, and the model's `allowedPatterns` does not name it. |
 | `relation-points-downstream` | warning | A relation targets a term of a context that the Context Map has only downstream of this one. |

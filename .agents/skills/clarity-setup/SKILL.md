@@ -147,7 +147,7 @@ Then write `GLOSSARY-MAP.md` at the root, and one glossary beside each context's
 
 ```markdown
 ---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Name of the domain

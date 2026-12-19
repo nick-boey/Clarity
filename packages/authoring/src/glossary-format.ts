@@ -36,7 +36,7 @@ import type {
   Translated,
   Translator,
 } from "@clarity/model";
-import { GUARDED_PATTERNS, PATTERNS, patternMeant, slug } from "@clarity/model";
+import { GUARDED_PATTERNS, PATTERNS, UNREVIEWED, patternMeant, slug } from "@clarity/model";
 import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
 import { rename } from "./writer.ts";
@@ -50,7 +50,12 @@ export const GLOSSARY_FILE = "GLOSSARY.md";
 
 export const FORMAT = "Glossary Format";
 /** The editions of the format this Translator reads, newest first. A map states its own in its front matter. */
-export const FORMAT_VERSIONS: readonly string[] = ["1"];
+export const FORMAT_VERSIONS: readonly string[] = ["2", "1"];
+/**
+ * What each edition added to the one before it. Version 2 added the map's "## To review" section
+ * and the status "unreviewed": a model that states version 1 and uses either is told to state 2.
+ */
+const SINCE_VERSION_2 = "2";
 /** The two relations Clarity gives a meaning of its own. Every other relation is told by a verb. */
 export const RESERVED_RELATIONS: Record<string, string> = {
   "is a": "is-a",
@@ -181,6 +186,8 @@ export interface Glossary {
   title: string | null;
   summary: string;
   groups: string[];
+  /** What each group's heading says of it, where it says anything. */
+  groupDescriptions: Record<string, { text: string; line: number }>;
   terms: GlossaryTerm[];
   /** The `##` sections other than "Language". */
   sections: Section[];
@@ -712,6 +719,7 @@ export function readGlossary(
     title: parsed.title,
     summary: parsed.summary,
     groups: parsed.groups,
+    groupDescriptions: parsed.groupDescriptions,
     terms,
     sections: parsed.sections,
     diagnostics,
@@ -845,8 +853,9 @@ export function findGlossaries(paths: string[]): string[] {
   );
 }
 
-function unknownMapSections(text: string, file: string, diagnostics: Finding[]): void {
-  const known = ["contexts", "to review", "external systems", "relationships", "left out"];
+function unknownMapSections(text: string, file: string, diagnostics: Finding[], version: string): void {
+  const reviewSection = version !== "1";
+  const known = ["contexts", ...(reviewSection ? ["to review"] : []), "external systems", "relationships", "left out"];
   let section: { title: string; line: number; warned: boolean } | null = null;
   text.split(/\r?\n/).forEach((raw, i) => {
     const heading = /^(#{2,6})\s+(.*)$/.exec(raw.trim());
@@ -856,6 +865,16 @@ function unknownMapSections(text: string, file: string, diagnostics: Finding[]):
     }
     if (section && !known.includes(key(section.title)) && !section.warned && /^[-*]\s/.test(raw.trim())) {
       section.warned = true;
+      if (key(section.title) === "to review") {
+        diagnostics.push({
+          severity: "error",
+          code: "unknown-map-section",
+          message: `"## To review" is read from version ${SINCE_VERSION_2} of the Glossary Format, and this map states version ${version}. Write "${FORMAT_VERSION_KEY}: ${SINCE_VERSION_2}" in its front matter.`,
+          file,
+          line: section.line,
+        });
+        return;
+      }
       const guess =
         nearest(section.title, ["Contexts", "To review", "External systems", "Relationships", "Left out"]) ??
         (/relation/i.test(section.title) ? "Relationships" : /system/i.test(section.title) ? "External systems" : null);
@@ -1108,7 +1127,8 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       });
     }
     const stated = front.entries.get(FORMAT_VERSION_KEY) ?? map.versionInBody;
-    unknownMapSections(text, MAP_FILE, diagnostics);
+    formatVersion = stated && FORMAT_VERSIONS.includes(stated.value) ? stated.value : FORMAT_VERSIONS[0];
+    unknownMapSections(text, MAP_FILE, diagnostics, formatVersion);
     excluded = leftOut(text, diagnostics);
     if (stated && !FORMAT_VERSIONS.includes(stated.value)) {
       diagnostics.push({
@@ -1119,13 +1139,14 @@ export async function read(source: ModelFiles): Promise<Loaded> {
         line: stated.line,
       });
     }
-    formatVersion = stated && FORMAT_VERSIONS.includes(stated.value) ? stated.value : FORMAT_VERSIONS[0];
     model.name = map.name ?? undefined;
     model.summary = map.summary;
     model.externalSystems = map.externalSystems;
     model.contextRelationships = map.contextRelationships;
-    listed = map.contexts.map((c) => ({
+    // Version 1 has no "To review": its contexts are reported there, and read as any other.
+    listed = map.contexts.map(({ underReview, ...c }) => ({
       ...c,
+      ...(underReview && formatVersion !== "1" ? { underReview } : {}),
       path: posix.normalize(c.path.replace(/#.*$/, "")),
     }));
   } else {
@@ -1257,7 +1278,32 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     }
     if (glossary.summary) context.summary = glossary.summary;
     context.groups = glossary.groups;
-    for (const term of glossary.terms) model.terms.push({ ...term, context: entry.id });
+    const described = Object.entries(glossary.groupDescriptions);
+    if (formatVersion === "1")
+      // Version 1 has no descriptions of groups: the text is reported as it always was.
+      for (const [, { line }] of described)
+        diagnostics.push({
+          severity: "warning",
+          code: "syntax",
+          message: `Text under ## Language that belongs to no term. A group may open with a description from version ${SINCE_VERSION_2} of the Glossary Format: write "${FORMAT_VERSION_KEY}: ${SINCE_VERSION_2}" in the map's front matter.`,
+          file: entry.path,
+          line,
+        });
+    else if (described.length)
+      context.groupDescriptions = Object.fromEntries(
+        described.map(([group, { text: description }]) => [group, description]),
+      );
+    for (const term of glossary.terms) {
+      if (term.status === UNREVIEWED && formatVersion === "1")
+        diagnostics.push({
+          severity: "error",
+          code: "invalid-value",
+          message: `"${term.name}" has status "${UNREVIEWED}", which is read from version ${SINCE_VERSION_2} of the Glossary Format, and the map states version 1. Write "${FORMAT_VERSION_KEY}: ${SINCE_VERSION_2}" in the map's front matter.`,
+          file: entry.path,
+          line: term.source?.line,
+        });
+      model.terms.push({ ...term, context: entry.id });
+    }
     sectionsToCheck.push({
       sections: glossary.sections,
       file: entry.path,
@@ -1318,6 +1364,16 @@ export async function loadFile(path: string): Promise<LoadedFile> {
         role: null,
         summary: glossary.summary,
         groups: glossary.groups,
+        ...(Object.keys(glossary.groupDescriptions).length
+          ? {
+              groupDescriptions: Object.fromEntries(
+                Object.entries(glossary.groupDescriptions).map(([group, { text: description }]) => [
+                  group,
+                  description,
+                ]),
+              ),
+            }
+          : {}),
       },
     ],
     externalSystems: [],

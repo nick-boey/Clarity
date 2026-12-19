@@ -99,6 +99,18 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
     for (const pattern of r.patterns.length ? r.patterns : [null]) {
       if (pattern && PATTERNS.includes(pattern)) continue;
       const meant = pattern ? patternMeant(pattern) : null;
+      // A word that names no pattern is kept as the owners wrote it, for a Domain Owner to settle in a
+      // Review. Only a slip in spelling, or a pattern left out, is an Error.
+      if (pattern && meant?.how !== "spelling") {
+        report(
+          "warning",
+          "unrecognised-pattern",
+          `${up} and ${down} work together by "${pattern}", which is not a pattern. A Domain Owner has yet to choose the one it stands for${meant ? `: the nearest is "${meant.pattern}"` : ""}. The patterns are ${PATTERNS.join(", ")}.`,
+          null,
+          r.source,
+        );
+        continue;
+      }
       const advice =
         meant?.how === "spelling"
           ? `write it "${meant.pattern}". Each pattern is spelt one way: ${PATTERNS.join(", ")}.`

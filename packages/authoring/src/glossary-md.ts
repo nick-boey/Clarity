@@ -65,6 +65,8 @@ export interface ParsedGlossary {
   title: string | null;
   summary: string;
   groups: string[];
+  /** The text written under a group's heading, before its first term, and the line it starts on. */
+  groupDescriptions: Record<string, { text: string; line: number }>;
   terms: ParsedTerm[];
   sections: Section[];
   diagnostics: Finding[];
@@ -120,7 +122,15 @@ export function readFrontMatter(text: string, file: string): FrontMatter {
 /** Takes the file's contents and its path, for diagnostics and sources. */
 export function parseGlossary(text: string, file: string): ParsedGlossary {
   const diagnostics: Finding[] = [];
-  const result: ParsedGlossary = { title: null, summary: "", groups: [], terms: [], sections: [], diagnostics };
+  const result: ParsedGlossary = {
+    title: null,
+    summary: "",
+    groups: [],
+    groupDescriptions: {},
+    terms: [],
+    sections: [],
+    diagnostics,
+  };
   const summary: string[] = [];
   let section: Section | null = null; // the current `##` section; "Language" is the one that holds terms
   let group: string | null = null;
@@ -227,6 +237,10 @@ export function parseGlossary(text: string, file: string): ParsedGlossary {
         file,
         line,
       });
+    } else if (group !== null) {
+      // Text under a group's heading, before its first term, describes the group.
+      const held = result.groupDescriptions[group];
+      result.groupDescriptions[group] = held ? { ...held, text: `${held.text} ${trimmed}` } : { text: trimmed, line };
     } else {
       diagnostics.push({
         severity: "warning",

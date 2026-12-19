@@ -1,5 +1,5 @@
 ---
-glossary-format: 1
+glossary-format: 2
 ---
 
 # Clarity
