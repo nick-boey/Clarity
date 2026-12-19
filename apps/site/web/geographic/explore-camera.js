@@ -478,8 +478,18 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     destination = "keep";
     move(false, 280);
   }
+  // Keep the disclosure under the pointer when compacting moves its plot.
+  let anchor;
   function place(el) {
     world = el;
+    if (anchor) {
+      const next = world.querySelector(anchor.selector)?.getBoundingClientRect();
+      if (next && destination === "keep") {
+        x += anchor.left - next.left;
+        y += anchor.top - next.top;
+      }
+      anchor = undefined;
+    }
     fit(destination);
     return scale;
   }
@@ -543,7 +553,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       }
       return;
     }
-    if (e.button !== 0 || (e.target instanceof Element && e.target.closest("a,button"))) return;
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest("a,button,.term-fold"))) return;
     drag = {
       x: e.clientX - x,
       y: e.clientY - y,
@@ -598,7 +608,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     });
   }
   panel.addEventListener("dblclick", (e) => {
-    if (e.target instanceof Element && !e.target.closest("a,button")) zoom(1.15, e.clientX, e.clientY);
+    if (e.target instanceof Element && !e.target.closest("a,button,.term-fold")) zoom(1.15, e.clientX, e.clientY);
   });
   return {
     place,
@@ -621,7 +631,14 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     refit,
     // The islands around the map changed. Keep the map where the reader put it.
     stay: () => move(true),
-    aim: (to) => {
+    aim: (to, foldKey) => {
+      anchor = undefined;
+      if (foldKey) {
+        interrupt();
+        const selector = `[data-fold-key="${CSS.escape(foldKey)}"]`;
+        const rect = world?.querySelector(selector)?.getBoundingClientRect();
+        if (rect) anchor = { selector, left: rect.left, top: rect.top };
+      }
       destination = to;
     },
   };
