@@ -21,6 +21,9 @@ Version 2 of the Glossary Format. Run `clarity upgrade` to rewrite a model as ve
 - `clarity crossing <context> <other>` lists the relationships and the mentions that cross between two contexts, each way. `clarity map` counts them under each Context Relationship, and `clarity terms <context>` lists the context's Outside Terms with their definitions.
 - `relation-points-downstream` is now `relationship-points-downstream`.
 - In the JSON from `clarity export`, a context relationship has `mutual` in place of `patterns`, the model has `outsideTerms` in place of `allowedPatterns`, an external system has `groups`, and a mention that points at a term the context does not declare has `undeclared`.
+- The Geographic Map View draws no term relationship across a boundary. One path joins each pair of contexts that have something between them. It carries the count of what crosses, and choosing it shows the Context Relationship with the Crossing Relationships and Crossing Mentions of each direction. A Crossing opens for the chosen term, group or context and shows the terms of the other context as cards, each with its definition. Bundled Relations are gone, and a term folds only under a term of its own context.
+- An external system that has terms is drawn as an island of its own in the Geographic Map View, and has a page in the Page View. A context's page lists its Outside Terms with their definitions.
+- The cargo shipping example gives the Customs Authority a glossary.
 - In Clarity's own model, a Relation is now a Term Relationship, and it and a Context Relationship are each a Relationship. Pattern and Bundled Relations are gone. Crossing Relationship, Crossing Mention, Outside Term and Crossing are new.
 
 ## 0.4.1 (2026-12-19)

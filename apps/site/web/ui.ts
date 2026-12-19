@@ -133,6 +133,13 @@ export function contextLink(app: App, id: string): HTMLAnchorElement | HTMLSpanE
   const context = app.ix.contextsById.get(id);
   if (context) return h("a", { class: "context-link", href: contextHref(id) }, context.name);
   const external = app.model.externalSystems.find((x) => x.id === id);
+  // An External System that has Terms has a page of its own.
+  if (external?.groups.length)
+    return h(
+      "a",
+      { class: "context-link external-name", href: contextHref(id), title: "External System" },
+      external.name,
+    );
   return h(
     "span",
     {
@@ -160,7 +167,7 @@ export function termLink(
   );
   const elsewhere =
     from !== undefined && term.context !== from
-      ? h("span", { class: "elsewhere" }, ` (${app.ix.contextsById.get(term.context)?.name ?? term.context})`)
+      ? h("span", { class: "elsewhere" }, ` (${app.ix.homesById.get(term.context)?.name ?? term.context})`)
       : null;
   if (!elsewhere && !badge) return link;
   return h("span", { class: "term-ref" }, link, elsewhere, badge ? statusBadge(term.status) : null);
@@ -187,7 +194,7 @@ export function prose(app: App, term: Pick<Term, "definition" | "mentions" | "co
         const link = termLink(app, target, { text: bold });
         link.classList.add("mention");
         if (target.context !== term.context)
-          link.title = `${target.name} in ${app.ix.contextsById.get(target.context)?.name ?? target.context}${target.status !== "accepted" ? ` (${target.status})` : ""}`;
+          link.title = `${target.name} in ${app.ix.homesById.get(target.context)?.name ?? target.context}${target.status !== "accepted" ? ` (${target.status})` : ""}`;
         out.append(link);
         if (mention?.ambiguous)
           out.append(

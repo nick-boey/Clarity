@@ -1,5 +1,6 @@
 // One Bounded Context: its place on the map, then its language, as a glossary or as bare sentences.
 
+import { outsideTermsOf } from "@clarity/model";
 import type { Context, ContextRelationship, Relation, Term } from "@clarity/model";
 import type { App } from "../app.ts";
 import { h } from "../dom.ts";
@@ -9,6 +10,7 @@ import {
   contextLink,
   kindBadge,
   plural,
+  prose,
   roleBadge,
   segmented,
   sentence,
@@ -24,8 +26,11 @@ import { relationshipList } from "./overview.ts";
 
 export function contextView(app: App, id: string): HTMLDivElement | null {
   const { model, route } = app;
-  const context = app.ix.contextsById.get(id);
-  if (!context) return null;
+  // An External System that has Terms is read as a context is, and is not one of the model's own.
+  const home = app.ix.homesById.get(id);
+  if (!home) return null;
+  const external = !app.ix.contextsById.has(id);
+  const context: Context = { ...home, role: "role" in home ? home.role : null };
   const terms = model.terms.filter((t) => t.context === id);
   const stats = app.contextStats.get(id)!;
   const mode = route.query.get("view") === "sentences" ? "sentences" : "glossary";
@@ -37,7 +42,12 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   return h(
     "div",
     { class: "view context" },
-    h("p", { class: "eyebrow" }, h("a", { href: "#/" }, model.name), " / Bounded Context"),
+    h(
+      "p",
+      { class: "eyebrow" },
+      h("a", { href: "#/" }, model.name),
+      external ? " / External System" : " / Bounded Context",
+    ),
     h("h1", {}, context.name, " ", roleBadge(context.role)),
     context.summary ? h("p", { class: "lede" }, context.summary) : null,
     h(
@@ -95,6 +105,53 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
       ),
       mode === "sentences" ? fromOutside(app, context) : null,
     ),
+    outsideTerms(app, context),
+  );
+}
+
+/** The Outside Terms of a context: each Term it takes from another, with the Definition that context gives it. */
+function outsideTerms(app: App, context: Context): HTMLElement | null {
+  const uses = outsideTermsOf(app.model, context.id);
+  if (!uses.length) return null;
+  const sources = [...new Set(uses.map((use) => use.term.context))];
+  return h(
+    "section",
+    { class: "outside-terms" },
+    h("h2", {}, "From other contexts ", h("span", { class: "tally" }, uses.length)),
+    h(
+      "p",
+      { class: "hint" },
+      "Terms that ",
+      context.name,
+      " uses and another context defines. Each Definition is the one its own context gives.",
+    ),
+    sources.map((source) => {
+      const taken = uses.filter((use) => use.term.context === source);
+      return h(
+        "section",
+        { class: "group" },
+        h("h3", { class: "group-title" }, contextLink(app, source), " ", h("span", { class: "tally" }, taken.length)),
+        h(
+          "div",
+          { class: "entries" },
+          taken.map(({ term, note }) =>
+            h(
+              "article",
+              { class: ["entry", "outside-entry", term.status !== "accepted" ? term.status : null] },
+              h(
+                "header",
+                { class: "entry-head" },
+                h("h4", {}, termLink(app, term)),
+                kindBadge(term.kind),
+                statusBadge(term.status),
+              ),
+              h("p", { class: "definition" }, prose(app, term)),
+              note ? h("p", { class: "outside-note" }, h("strong", {}, `In ${context.name}: `), note) : null,
+            ),
+          ),
+        ),
+      );
+    }),
   );
 }
 

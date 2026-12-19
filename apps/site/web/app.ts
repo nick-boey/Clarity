@@ -254,7 +254,10 @@ function adopt(data: ModelPayload): void {
   }
 
   app.contextStats = new Map(
-    model.contexts.map((c) => [c.id, { terms: 0, proposed: 0, deprecated: 0, errors: 0, warnings: 0 }]),
+    [...model.contexts, ...model.externalSystems].map((c) => [
+      c.id,
+      { terms: 0, proposed: 0, deprecated: 0, errors: 0, warnings: 0 },
+    ]),
   );
   for (const term of model.terms) {
     const stats = app.contextStats.get(term.context);
@@ -324,9 +327,11 @@ function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
   if (!kind || kind === "explore") return { view: exploreView(loaded, fromPage), title: "" };
   if (kind === "overview") return { view: overview(loaded), title: "Context Map" };
   if (kind === "context") {
-    const context = loaded.ix.contextsById.get(rest[0]);
+    // An External System that has Terms has a page as a context has.
+    const home = loaded.ix.homesById.get(rest[0] ?? "");
+    const context = home && (loaded.ix.contextsById.has(home.id) || home.groups.length) ? home : undefined;
     return context
-      ? { view: contextView(loaded, rest[0]), title: context.name }
+      ? { view: contextView(loaded, context.id), title: context.name }
       : {
           view: notFound(
             loaded,
@@ -658,7 +663,16 @@ function chrome(): void {
       ? [
           h("p", { class: "side-heading" }, "External systems"),
           model.externalSystems.map((x) =>
-            h("span", { class: "side-item static", title: x.summary }, h("span", { class: "side-label" }, x.name)),
+            x.groups.length
+              ? item(contextHref(x.id), x.name, {
+                  active: x.id === activeContext && kind === "context",
+                  extra: h(
+                    "span",
+                    { class: "side-meta" },
+                    h("span", { class: "side-count" }, app.contextStats.get(x.id)?.terms ?? 0),
+                  ),
+                })
+              : h("span", { class: "side-item static", title: x.summary }, h("span", { class: "side-label" }, x.name)),
           ),
         ]
       : null,

@@ -20,7 +20,7 @@ A shipping line moves cargo between ports on behalf of its customers. A customer
 
 - **Port Terminal System** `port-terminal-system` — The operating systems run by terminal operators, each with its own message format and its own words. They report what was done to cargo on the quay.
 - **Carrier Schedule Feed** `carrier-schedule-feed` — The sailing schedules that carriers publish for their vessels, with later corrections when a sailing runs early or late.
-- **Customs Authority** `customs-authority` — The government body that decides whether cargo may enter or leave a country. It sends notices releasing cargo or ordering it held.
+- [Customs Authority](customs-authority/GLOSSARY.md) `customs-authority`
 - **Accounting System** `accounting-system` — The company ledger in which invoices are posted and incoming payments are matched to them. It reports which invoices have been paid.
 
 ## Relationships
@@ -35,7 +35,7 @@ A shipping line moves cargo between ports on behalf of its customers. A customer
 - **Billing -> Booking**: Booking and Cargo with its Origin and Destination, to be priced and invoiced. Booking's Customer crosses too and is mapped to Billing's own, different Customer.
 - **Handling -> Port Terminal System**: Terminal messages in each operator's own format, translated into Handling Reports so that no terminal's wording reaches a Handling Event.
 - **Voyage Scheduling -> Carrier Schedule Feed**: Voyage Number, Port Call, Arrival and Departure, taken over exactly as each Carrier publishes them.
-- **Handling -> Customs Authority**: Release and hold notices, recorded as Customs events in the authority's own terms.
+- **Handling -> Customs Authority**: Release Notice and Hold Notice, each recorded as a Customs event in the authority's own terms.
 - **Billing -> Accounting System**: Payments received and balances outstanding, translated into Billing's Invoice, Overdue and Credit Hold.
 - **Locations <-> Booking**: Location, which every Origin and Destination names.
 - **Locations <-> Routing**: Location, where each Leg loads and unloads and where a Transshipment takes place.

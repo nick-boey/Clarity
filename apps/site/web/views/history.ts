@@ -135,7 +135,7 @@ function mostChanged(app: App, past: Past): HTMLElement | null {
     .toSorted((a, b) => b.n - a.n || a.term.name.localeCompare(b.term.name))
     .slice(0, MOST_CHANGED);
   if (!ranked.length) return null;
-  const contextName = (id: string): string => app.ix.contextsById.get(id)?.name ?? id;
+  const contextName = (id: string): string => app.ix.homesById.get(id)?.name ?? id;
   return h(
     "section",
     {},

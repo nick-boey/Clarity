@@ -481,7 +481,8 @@ export function exploreMap(app, panel, state) {
     borders.replaceChildren();
     for (const [index, p] of plots.entries()) {
       const button = heading(state, p);
-      sizeHeading(button, p.name, p.width);
+      // A long name over a narrow plot may run a little past it, and is not shrunk until it cannot be read.
+      sizeHeading(button, p.name, Math.max(p.width, 700));
       const context = app.ix.homesById.get(p.id);
       button.querySelector(".context-name").dataset.tip = introductions.get(p.id);
       let box = boxes.get(p.id);

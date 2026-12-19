@@ -28,7 +28,7 @@ export function termView(app: App, id: string): HTMLDivElement | null {
   const { model, ix } = app;
   const term = ix.termsById.get(id);
   if (!term) return null;
-  const context = ix.contextsById.get(term.context);
+  const context = ix.homesById.get(term.context);
   const inbound = ix.incoming.get(id) ?? [];
   const mentioners = (ix.mentionedBy.get(id) ?? []).filter((t) => !inbound.some((i) => i.from === t));
   const findings = app.findingsByTerm.get(id) ?? [];

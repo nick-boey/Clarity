@@ -81,7 +81,9 @@ for (const [name, dir] of [
         const { page } = watched;
         await watched.show("", ".explore .context-heading");
         assert.equal(await page.title(), `${site.model.name} · Clarity`);
-        assert.equal(await page.locator(".context-heading").count(), site.model.contexts.length);
+        // One plot for each Bounded Context, and one for each External System that has Terms.
+        const islands = site.model.externalSystems.filter((system) => system.groups.length).length;
+        assert.equal(await page.locator(".context-heading").count(), site.model.contexts.length + islands);
         assert.equal(await page.locator(".info-panel").isVisible(), false);
         const term = site.model.terms[0];
         await page.keyboard.press("/");
@@ -1324,7 +1326,10 @@ for (const [name, dir] of [
             assert.ok(style.opacity > 0 && style.opacity < 0.5 && style.display !== "none");
             assert.equal(style.pointerEvents, "none");
           }
-          assert.equal(await world.locator(".context-border").count(), site.model.contexts.length);
+          assert.equal(
+            await world.locator(".context-border").count(),
+            site.model.contexts.length + site.model.externalSystems.filter((system) => system.groups.length).length,
+          );
           assert.equal(await transform(), start);
           await page.keyboard.press("f");
           await world.locator(".node.ghost").first().waitFor({ state: "detached" });
@@ -1872,6 +1877,47 @@ for (const [name, dir] of [
             assert.ok(await page.locator(".explore-nav.folded").count());
             if (visible) await tipped(page, "Hide panel").click();
           }
+        }));
+      test("an External System that has Terms is an island of its own, with a page as a context has", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?term=handling/customs&panel=term", ".node.focus");
+          // It stands apart from the Bounded Contexts, and its Terms reach a context at a Crossing as theirs do.
+          await page.locator('.model-context.external-system[data-context="customs-authority"]').waitFor();
+          assert.equal(await page.locator(".model-context.external-system").count(), 1);
+          await page
+            .locator('.node.outside-term[data-node="outside:handling:customs-authority/hold-notice"]')
+            .waitFor();
+          assert.equal(
+            await page
+              .locator('.node.crossing-heading[data-node="crossing:handling:customs-authority"] .name')
+              .textContent(),
+            "Customs Authority",
+          );
+          assert.equal(await page.locator('.edge[data-to="customs-authority/hold-notice"]').count(), 0);
+          await page.locator('.highway[data-from="customs-authority"][data-to="handling"]').waitFor();
+          await page.locator(".model-context.external-system .context-name").dispatchEvent("click");
+          await page.locator(".info-body .context-title").filter({ hasText: "Customs Authority" }).waitFor();
+          assert.equal(await page.locator(".selection-kind > span").textContent(), "External System");
+          // The Page View reads it as a context, and says what it is.
+          await show("#/context/customs-authority", ".view.context");
+          assert.match(await page.locator(".view.context .eyebrow").innerText(), /External System$/);
+          assert.equal(await page.locator(".view.context .entry").count(), 2);
+          await show("#/term/customs-authority/hold-notice", ".view.term");
+          assert.match(await page.locator(".view.term .eyebrow").innerText(), /Customs Authority \/ Notices/);
+          // A context's page ends with the Outside Terms it uses, each with its Definition.
+          await show("#/context/handling", ".view.context .outside-terms");
+          const outside = page.locator(".view.context .outside-terms");
+          assert.match(await outside.locator("h2").innerText(), /^From other contexts/);
+          assert.deepEqual(await outside.locator(".group-title a").allInnerTexts(), [
+            "BOOKING",
+            "VOYAGE SCHEDULING",
+            "LOCATIONS",
+            "CUSTOMS AUTHORITY",
+          ]);
+          assert.match(
+            await outside.locator(".entry").filter({ hasText: "Hold Notice" }).innerText(),
+            /The authority's order that a consignment stays where it is/,
+          );
         }));
       test("folded states retain the same shape, symbol and text as open cards", () =>
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {

@@ -38,7 +38,7 @@ export function installTermPreview(main, getApp) {
     if (!app || !term) return;
     dismiss();
     active = link;
-    const context = app.ix.contextsById.get(term.context)?.name ?? term.context;
+    const context = app.ix.homesById.get(term.context)?.name ?? term.context;
     const title = h("strong", {}, term.name);
     tip.replaceChildren(
       title,

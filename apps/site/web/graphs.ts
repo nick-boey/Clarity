@@ -141,7 +141,7 @@ export function termGraph(
     nodes.push({
       id: t.id,
       label: t.name,
-      sub: elsewhere ? (ix.contextsById.get(t.context)?.name ?? t.context) : outside && t.group ? t.group : null,
+      sub: elsewhere ? (ix.homesById.get(t.context)?.name ?? t.context) : outside && t.group ? t.group : null,
       href: termHref(t.id),
       classes: [
         "term",

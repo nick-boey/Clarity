@@ -24,6 +24,7 @@ npm run serve -- --model examples/cargo-shipping
 That is 86 terms and 109 relationships between them, 32 of which cross a context boundary.
 Each glossary declares the terms it takes from other contexts under `## From other contexts`, 57 in all.
 Four external systems feed the model: the Port Terminal System, the Carrier Schedule Feed, the Customs Authority and the Accounting System.
+The Customs Authority has a glossary of its own, `customs-authority/GLOSSARY.md`, with the two words Handling takes from it: Hold Notice and Release Notice.
 The Context Map has 17 relationships. In twelve, one context needs another or an external system. In five, Locations and another context need each other.
 `npm run clarity -- map --model examples/cargo-shipping` counts what crosses each.
 
