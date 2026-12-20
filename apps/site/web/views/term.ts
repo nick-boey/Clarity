@@ -1,3 +1,4 @@
+import { definition, termName, termActions } from "../editing.ts";
 // Everything the model says about one term, and the lines on disk that say it.
 
 import type { Relation, Source, Term } from "@clarity/model";
@@ -16,6 +17,7 @@ import {
   prose,
   replacement,
   sentence,
+  sourceFileButton,
   sourceLines,
   sourceRef,
   statusBadge,
@@ -54,13 +56,14 @@ export function termView(app: App, id: string): HTMLDivElement | null {
     h(
       "h1",
       { class: term.status !== "accepted" ? term.status : null },
-      term.name,
+      termName(app, term),
       " ",
       kindBadge(term.kind),
       statusBadge(term.status),
+      termActions(app, term),
     ),
     statusNotice(app, term),
-    h("p", { class: "definition lede" }, prose(app, term)),
+    h("p", { class: "definition lede" }, definition(app, term, prose(app, term))),
     avoidLine(term),
     h(
       "p",
@@ -343,14 +346,19 @@ function sourcePanel(app: App, term: Term): HTMLElement {
     h(
       "div",
       { class: "source-block" },
-      h("div", { class: "source-file" }, `${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`),
+      h(
+        "div",
+        { class: "source-file" },
+        `${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`,
+        sourceFileButton(app, term.source),
+      ),
       sourceLines(app, { file: term.source.file, line: term.source.line, from: extent.from, to: extent.to }),
     ),
     [...elsewhere.values()].map((at) =>
       h(
         "div",
         { class: "source-block" },
-        h("div", { class: "source-file" }, `${at.file}:${at.line}`),
+        h("div", { class: "source-file" }, `${at.file}:${at.line}`, sourceFileButton(app, at)),
         sourceLines(app, { file: at.file, line: at.line, context: 1 }),
       ),
     ),

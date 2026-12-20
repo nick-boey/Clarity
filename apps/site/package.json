@@ -8,9 +8,18 @@
     ".": "./src/from-source.ts"
   },
   "dependencies": {
+    "@clarity/authoring": "*",
+    "@clarity/checking": "*",
     "@clarity/history": "*",
     "@clarity/model": "*",
     "@clarity/viewing": "*",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-bold": "^3.35.3",
+    "@tiptap/extension-code": "^3.35.3",
+    "@tiptap/extension-italic": "^3.35.3",
+    "@tiptap/extension-text": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
     "elkjs": "^0.12.2",
     "oxc-transform": "^0.163.0"
   }

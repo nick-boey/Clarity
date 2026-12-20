@@ -332,7 +332,7 @@ export async function rename(files: ModelFiles, { term: id, to: wanted }: Rename
 }
 
 /** The terms of other contexts that each context's own terms relate to or mention, by the context that uses them. */
-function outsideUses(model: Model): Map<string, Set<string>> {
+export function outsideUses(model: Model): Map<string, Set<string>> {
   const byId = new Map(model.terms.map((t) => [t.id, t]));
   const uses = new Map<string, Set<string>>();
   for (const term of model.terms) {

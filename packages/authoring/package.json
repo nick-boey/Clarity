@@ -5,7 +5,9 @@
   "description": "Authoring: the Translator for the Glossary Format.",
   "type": "module",
   "exports": {
-    ".": "./src/glossary-format.ts"
+    ".": "./src/glossary-format.ts",
+    "./glossary-edit": "./src/glossary-edit.ts",
+    "./edit": "./src/edit.ts"
   },
   "dependencies": {
     "@clarity/model": "*"

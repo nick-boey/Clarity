@@ -1,3 +1,5 @@
+import { installEditing, deferRefresh, modeControls } from "./editing.ts";
+import { findingsPanel } from "./views/findings.ts";
 // The local site. It draws only the Clarity Domain Model (docs/model.md) that /api/model hands over,
 // so it is the same for every on-disk format. Routes live in the hash; a change on disk arrives
 // as a server-sent event and the current view is redrawn in place. The History comes from
@@ -134,8 +136,9 @@ const FIGURE_FRAME = 34; // a figure's padding and border, left and right
 const main = byId("main", HTMLElement);
 const side = byId("side", HTMLElement);
 const searchBox = byId("search", HTMLInputElement);
+const modes = h("div", { class: "page-modes" });
 const pageSwitch = viewSwitch("page");
-byId("brand", HTMLElement).after(pageSwitch.control);
+byId("brand", HTMLElement).after(pageSwitch.control, modes);
 
 /** What the views read. Rebuilt by `adopt` each time the model is loaded. */
 const app: StartingApp = {
@@ -363,6 +366,7 @@ function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
   }
   if (kind === "review") return { view: reviewView(loaded), title: "Review" };
   if (kind === "verbs") return { view: verbsView(loaded), title: "Verbs" };
+  if (kind === "findings") return { view: findingsPanel(loaded), title: "Findings" };
   if (kind === "history") return { view: historyView(loaded), title: "History" };
   if (kind === "search") return { view: searchView(loaded), title: "Search" };
   return { view: notFound(loaded, "Nothing here", "This address does not match any view."), title: "Not found" };
@@ -475,6 +479,8 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   const waiting = [...app.pending];
   await Promise.race([Promise.allSettled(waiting), new Promise((done) => setTimeout(done, 2500))]);
   if (token !== renderToken) return;
+  // A save or the History may have started a redraw before the next field received focus.
+  if (scroll === "keep" && main.querySelector(".inline-field:focus") && deferRefresh()) return;
   owed = null;
 
   const y = window.scrollY;
@@ -573,6 +579,7 @@ function chrome(): void {
   reloadNote();
 
   if (!model || !ix) return side.replaceChildren();
+  if (isLoaded(app)) modes.replaceChildren(modeControls(app));
   pageSwitch.link.href = mapHref(route, ix);
   const [kind, ...rest] = route.parts;
   const activeContext =
@@ -620,6 +627,10 @@ function chrome(): void {
             h("span", { class: "side-count" }, app.past.history.revisions.length),
           )
         : null,
+    }),
+    item("#/findings", "Findings", {
+      active: kind === "findings",
+      extra: h("span", { class: "side-count" }, data?.diagnostics.length),
     }),
     h("p", { class: "side-heading" }, "Bounded Contexts"),
     model.contexts.map((c) => {
@@ -799,6 +810,7 @@ document.addEventListener("keydown", (event) => {
 // Loading and hot reload
 
 async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
+  if (hot && deferRefresh()) return;
   let data: ModelPayload;
   try {
     const response = await fetchPayload("model");
@@ -815,6 +827,7 @@ async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
   }
   app.connected = true;
   if (hot && app.data && data.version === app.data.version) return reloadNote();
+  if (hot && deferRefresh()) return;
   adopt(data);
   // The Working Copy changed, so what is not yet committed may have too.
   void refreshHistory();
@@ -849,6 +862,7 @@ async function refreshHistory(): Promise<void> {
   if (app.past && text === historyText) return;
   historyText = text;
   app.past = readPast(payload);
+  if (deferRefresh()) return;
   main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
   if (isLoaded(app) && ["context", "term", "history"].includes(app.route.parts[0])) await render({ scroll: "keep" });
   else chrome();
@@ -876,6 +890,11 @@ function listen(): void {
   });
 }
 
+installEditing(
+  () => (isLoaded(app) ? app : null),
+  () => void render({ scroll: "keep" }),
+  () => refresh({ hot: true }),
+);
 history.scrollRestoration = "manual";
 const dismissPreview = installTermPreview(main, () => (isLoaded(app) ? app : null));
 await refresh();

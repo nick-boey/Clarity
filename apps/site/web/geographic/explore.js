@@ -1,3 +1,13 @@
+import {
+  contextNameField,
+  crossingRemoval,
+  termActions,
+  editing,
+  modeControls,
+  pickTerm,
+  termName,
+} from "../editing.ts";
+import { findingsPanel } from "../views/findings.ts";
 import { visibilityRules } from "./visibility-rules.js";
 import { slug } from "@clarity/model";
 import { h, frag } from "../dom.ts";
@@ -28,6 +38,7 @@ const panes = {
   review: "Review",
   term: "Details",
   history: "History",
+  findings: "Findings",
 };
 const pressed = (button, on) => button.setAttribute("aria-pressed", String(on));
 function reviewLists(app) {
@@ -90,7 +101,7 @@ export function exploreView(app, fromPage) {
     [...lists.keys()][0];
   let reviewingProposal = false;
   let review = lists.get(category)?.find((item) => item.term === linked && linked) ?? lists.get(category)?.[0];
-  const historyOnly = query.get("panel") === "history" && !linked;
+  const historyOnly = ["history", "findings"].includes(query.get("panel")) && !linked;
   let selected = whole || fromLink || historyOnly ? undefined : (linked ?? review?.term ?? model.terms[0]);
   let pane =
     whole || query.get("panel") === "term" || (linked && linked !== review?.term)
@@ -98,7 +109,8 @@ export function exploreView(app, fromPage) {
       : lists.size
         ? "review"
         : "term";
-  if (query.get("panel") === "history") pane = "history";
+  if (query.get("panel") === "history" || query.get("panel") === "findings") pane = query.get("panel");
+  if (editing(app) && pane === "review") pane = "term";
   let focused = query.get("focus") !== "0";
   const mode = picker(
     "levels",
@@ -702,6 +714,7 @@ export function exploreView(app, fromPage) {
     related = relations;
     crossed = undefined;
     pane = "term";
+    if (editing(app)) info.hidden = false;
     drawInfo();
     focusRelation();
   }
@@ -723,6 +736,7 @@ export function exploreView(app, fromPage) {
     related = undefined;
     crossed = { from, to };
     pane = "term";
+    if (editing(app)) info.hidden = false;
     drawInfo();
     redraw("keep");
   }
@@ -747,6 +761,7 @@ export function exploreView(app, fromPage) {
     active = next.context;
     group = next.group;
     pane = "term";
+    if (editing(app)) info.hidden = false;
     drawInfo();
     if (fit) frame(next.context, next.group);
     else redraw("keep");
@@ -890,6 +905,7 @@ export function exploreView(app, fromPage) {
     renderMap(currentTerm());
   }
   function choose(term, reviewing = false, record = true) {
+    if (pickTerm(term)) return;
     if (hidden.has(term.context)) return;
     related = crossed = undefined;
     selectionScales.length = 0;
@@ -922,6 +938,7 @@ export function exploreView(app, fromPage) {
     levels.openContext(homesById.get(active));
 
     pane = reviewing ? "review" : "term";
+    if (editing(app) && !reviewing) info.hidden = false;
 
     drawInfo();
     redraw("selection");
@@ -1133,7 +1150,8 @@ export function exploreView(app, fromPage) {
     if (pane === "review") reviewingProposal = category === "Proposed terms" && !!review?.term;
     const href = pageHref(area, selected?.id, pane);
     mapSwitch.link.href = href;
-    root.dataset.selection = area || selected ? selectionParams().toString() : "";
+    root.dataset.selection =
+      area || selected ? selectionParams().toString() : pane === "findings" ? "panel=findings" : "";
     timeline.select(related || crossed ? undefined : currentTerm());
     root.classList.toggle("area-selected", !!area && !related && !crossed);
     root.classList.toggle("without-term", !!related || !!crossed || !currentTerm());
@@ -1189,8 +1207,8 @@ export function exploreView(app, fromPage) {
             {
               class: "atlas-tool open-page",
               href,
-              "data-tip": "Open " + title + " in Page View",
-              "aria-label": "Open " + title + " in Page View",
+              "data-tip": "Open " + (title.textContent ?? title) + " in Page View",
+              "aria-label": "Open " + (title.textContent ?? title) + " in Page View",
             },
             icon("page"),
           ),
@@ -1201,6 +1219,7 @@ export function exploreView(app, fromPage) {
     let content;
     if (pane === "review") content = drawReview();
     else if (pane === "history") content = historyView(app);
+    else if (pane === "findings") content = findingsPanel(app);
     else if (crossed) {
       const found = crossingBetween(model, crossed.from, crossed.to);
       const total =
@@ -1212,7 +1231,10 @@ export function exploreView(app, fromPage) {
         heading(
           found.relationship ? "Context Relationship" : "Crossing",
           [place(crossed.from), place(crossed.to)],
-          crossingTitle(app, crossed.from, crossed.to),
+          frag(
+            crossingTitle(app, crossed.from, crossed.to),
+            found.relationship && crossingRemoval(app, found.relationship, true),
+          ),
           [
             plural(found.out.relationships.length + found.back.relationships.length, "relationship"),
             plural(found.out.mentions.length + found.back.mentions.length, "mention"),
@@ -1256,11 +1278,17 @@ export function exploreView(app, fromPage) {
       );
       content = frag(
         area.group
-          ? heading("Group", [place(context.id)], area.group, [plural(members.length, "term")], "group-title")
+          ? heading(
+              "Group",
+              [place(context.id)],
+              contextNameField(app, context.id, area.group, true, true),
+              [plural(members.length, "term")],
+              "group-title",
+            )
           : heading(
               context.external ? "External System" : "Bounded Context",
               [],
-              context.name,
+              contextNameField(app, context.id, context.name, false, true),
               [
                 context.role,
                 plural(members.length, "term"),
@@ -1277,25 +1305,11 @@ export function exploreView(app, fromPage) {
         heading(
           "Term",
           [place(selected.context), selected.group && place(selected.context, selected.group)].filter(Boolean),
-          selected.name,
+          termName(app, selected, selected.name, true),
           [selected.kind, selected.status !== "accepted" && selected.status, plural(relations, "relationship")],
           selected.status === "deprecated" ? "deprecated" : null,
         ),
-        relations
-          ? h(
-              "button",
-              {
-                class: "explore-neighbours",
-                onclick: () => {
-                  focused = true;
-                  pressed(focusMode, true);
-
-                  choose(selected);
-                },
-              },
-              "Explore neighbours",
-            )
-          : null,
+        termActions(app, selected),
         termView(app, selected.id, termOutside(app, selected)),
         impact(app, selected, selected === linked),
       );
@@ -1353,6 +1367,13 @@ export function exploreView(app, fromPage) {
     info.querySelector(".review-progress")?.remove();
     const progress = reviewControls();
     if (progress) body.before(progress);
+    if (related?.length === 1 && pane === "term") {
+      const remove = body.querySelector(".relation-sentence [data-removal]");
+      if (remove) {
+        remove.setAttribute("data-selected-removal", "");
+        body.querySelector(".selection-heading h1").append(remove);
+      }
+    }
     infoBody = body;
     drawRail();
     decorate();
@@ -1506,7 +1527,7 @@ export function exploreView(app, fromPage) {
   }
   function drawRail() {
     rail.replaceChildren(
-      ...["review", "term", "history"].map((id) => {
+      ...["review", "term", "history", "findings"].map((id) => {
         const button = tool(id, panes[id], () => togglePanel(id));
         if (pane === id) button.classList.add("last-pane");
         if (pane === id && !info.hidden) button.append(h("span", { class: "pane-label" }, panes[id]));
@@ -1546,7 +1567,12 @@ export function exploreView(app, fromPage) {
       lists.get(category)?.find((i) => i.term === review?.term && i.finding === review?.finding) ??
       lists.get(category)?.[0];
     if (hidden.has(review?.term?.context)) review = undefined;
-    if (lists.has("Working copy") && linked && (!query.has("category") || query.get("category") === "Working copy")) {
+    if (
+      !editing(app) &&
+      lists.has("Working copy") &&
+      linked &&
+      (!query.has("category") || query.get("category") === "Working copy")
+    ) {
       const item = lists.get("Working copy")?.find((i) => i.term === linked);
       if (item && !area && selected === linked) {
         category = "Working copy";
@@ -1569,6 +1595,14 @@ export function exploreView(app, fromPage) {
     drawInfo();
     drawNav();
     if (app.past?.uncommitted.length) redraw(camera.ready() ? "keep" : selected ? "selection" : "all");
+  });
+  root.addEventListener("editmode", () => {
+    editTools.replaceChildren(modeControls(app));
+    if (editing(app) && (selected || area || related || crossed)) {
+      pane = "term";
+      info.hidden = false;
+    }
+    drawInfo();
   });
   root.addEventListener("findterm", () => {
     if (root.classList.contains("maximized")) info.querySelector('[data-tip="Restore panel"]')?.click();
@@ -1641,6 +1675,15 @@ export function exploreView(app, fromPage) {
     else redrawFolds();
   });
   pressed(focusMode, focused);
+  let restoreFocus = false;
+  root.addEventListener("beginpick", () => {
+    root.querySelector('[aria-label="Close map options"]')?.click();
+    restoreFocus = focused;
+    if (focused) focusMode.click();
+  });
+  root.addEventListener("endpick", () => {
+    if (restoreFocus && !focused) focusMode.click();
+  });
   const miniSetting = h("input", {
     type: "checkbox",
     checked: true,
@@ -1810,7 +1853,10 @@ export function exploreView(app, fromPage) {
     )
       help.hidden = settings.hidden = true;
   });
+  const editTools = h("div", { class: "edit-tools", role: "group", "aria-label": "Editing" }, modeControls(app));
   controls.append(
+    editTools,
+    editTools.childElementCount ? h("i") : null,
     zoomControl,
     fit,
     h("i"),
@@ -1974,6 +2020,7 @@ export function exploreView(app, fromPage) {
       action("Toggle navigation", toggleNavigation),
       action("Toggle Details", () => togglePanel("term")),
       action("Toggle History", () => togglePanel("history")),
+      action("Toggle Findings", () => togglePanel("findings")),
       action("Toggle Review", () => togglePanel("review")),
       action("Timeline", () =>
         mobile.compact() ? root.querySelector('[data-tip="Term timeline"]').click() : timeline.toggle.click(),
@@ -2107,11 +2154,11 @@ export function exploreView(app, fromPage) {
       trail.length = 0;
       cursor = -1;
     }
-    if (!linked && !fromLink && savedTerm) {
+    if (!linked && !fromLink && savedTerm && !historyOnly) {
       cursor = 0;
       selected = savedTerm;
       const savedPane = saved.get("panel");
-      if (savedPane === "term" || savedPane === "review" || savedPane === "history") pane = savedPane;
+      if (Object.hasOwn(panes, savedPane)) pane = editing(app) && savedPane === "review" ? "term" : savedPane;
       const key = saved.get("category");
       if (key && lists.has(key)) category = key;
       review = lists.get(category)?.find((i) => i.term === selected) ?? lists.get(category)?.[0];
@@ -2126,7 +2173,7 @@ export function exploreView(app, fromPage) {
       sameWindow &&
       (level === "domain" || level === "groups" || level === "terms" || level === "detail")
     ) {
-      info.hidden = saved.get("closed") === "1";
+      info.hidden = saved.get("closed") === "1" && !historyOnly && !(editing(app) && (selected || fromLink));
       workspace.level = level;
       if (!linked && saved.get("context") && homesById.has(saved.get("context"))) {
         area = {

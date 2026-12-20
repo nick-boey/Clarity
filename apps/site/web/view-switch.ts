@@ -10,6 +10,7 @@ export function pageHref(
   term: string | undefined,
   panel: string,
 ): string {
+  if (panel === "findings") return "#/findings";
   if (area)
     return contextHref(area.context) + (area.group ? "?" + new URLSearchParams({ at: anchorId(area.group) }) : "");
   if (term) return termHref(term);
@@ -29,7 +30,7 @@ export function mapHref(route: Route, ix: Index): string {
       return "#/explore?" + new URLSearchParams({ context: id, ...(group ? { group } : {}) });
     }
   }
-  return kind === "review" || kind === "history" ? "#/explore?panel=" + kind : "#/";
+  return kind === "findings" || kind === "review" || kind === "history" ? "#/explore?panel=" + kind : "#/";
 }
 
 export function viewSwitch(current: "map" | "page") {

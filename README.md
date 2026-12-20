@@ -46,6 +46,22 @@ It never overwrites a file; `--dry-run` shows what it would write.
 
 Options go before or after the command: `clarity --model docs lint` and `clarity lint --model docs` are the same.
 
+### Editing the model locally
+
+Open `clarity serve` on localhost with a version 3 Glossary Map. **E** switches between View Mode and Edit Mode. **P** moves between Page and Map. Published examples stay read-only.
+
+- Select a Term name, Definition or Verb to type in place. On the Map, use Details. Press **Escape** or leave the field to save to the Working Copy. Git commits remain up to you.
+- Expand **Source** to read or edit the displayed Markdown. The file icon opens the full Glossary or Glossary Map at the selected line. Use **Save** (**Ctrl/⌘ S**) or **Cancel** there. Markdown edits apply literally. Use the Term name field to rename a Term and update its references together.
+- Edit a Bounded Context or Group by selecting its name or description. A Bounded Context keeps its folder and identifier when renamed.
+- Choose **Move…** beside a Term to select another Group, no Group, or another Bounded Context. The Site checks that the move preserves existing Mentions and Term Relationships. If you own the domain, choose **Accept** to change a Proposed Term to Accepted.
+- In a Definition, type **@**, filter by name, then choose with the arrow keys and Enter. Escape closes the suggestions first. Bold text names a Term. Italic and inline code also work.
+- Choose **+** or press **C**, then **C** for a Bounded Context, **G** for a Group, **T** for a Term or **R** for a Relationship. New Terms are Proposed. Select two Terms on the Map or choose them from the list. Select either end of an existing Sentence to change its Terms or Quantity.
+- For a Context Relationship choose **Between Bounded Contexts** in the list and say what crosses the boundary. Check **Findings** beside **History** after making changes.
+- Outside a text field, **Delete** or **Backspace** asks to remove the selection. Deleting a Group removes its contents. Deleting a Bounded Context removes its Glossary file and Context Relationships. Resolve references from surviving Terms first.
+- **Ctrl/⌘ Z** undoes a saved command, including all affected files. **Ctrl/⌘ Shift Z** redoes it. Inside a field these shortcuts apply to the text. The Site keeps up to 100 commands in memory for the current session. Reloading the tab, restarting the server or changing the model externally can end that undo history.
+
+The Site edits the original Markdown. The Writer uses Source Locations and headings to find the lines to change, including declarations of Outside Terms. It checks the result before replacing the affected files and refuses a save if the Working Copy has changed. An edited paragraph may be rewrapped. Deleting an entire Bounded Context removes its whole Glossary, including Markdown outside the model.
+
 ### Versions
 
 The package has a version and so does the Glossary Format, and they are counted apart.

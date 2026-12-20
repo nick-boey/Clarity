@@ -3710,3 +3710,65 @@ main:has(.explore) {
 .explore-map.term-selection .graph:has(.crossing-arc) .crossing-path:not(.hot, :focus-visible) * {
   pointer-events: none;
 }
+
+.edit-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.edit-tools:empty {
+  display: none;
+}
+.map-actions :is(.mode-toggle, .new-item) {
+  justify-content: center;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 5px 8px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink-2);
+}
+
+.map-actions :is(.mode-toggle[aria-pressed="true"], .new-item, .mode-toggle:hover) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.compact .edit-tools {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.compact .edit-tools button {
+  min-height: 42px;
+  min-width: 42px;
+}
+
+/* Leave room for four panels alongside selection history and window controls. */
+.inspector .panel-rail {
+  z-index: 1;
+  gap: 2px;
+}
+.inspector .panel-rail .atlas-tool {
+  min-width: 32px;
+  padding-inline: 6px;
+}
+.inspector .panel-rail .pane-label {
+  display: none;
+}
+.explore .info-heading {
+  gap: 0;
+}
+.explore .info-heading .atlas-tool {
+  min-width: 32px;
+  padding-inline: 5px;
+}
+.explore.compact .inspector .panel-rail .atlas-tool {
+  min-width: 32px;
+}
+@media (max-width: 365px) {
+  .explore.compact .inspector .panel-rail .atlas-tool,
+  .explore.compact .info-heading .atlas-tool {
+    min-width: 28px;
+    padding-inline: 3px;
+  }
+}

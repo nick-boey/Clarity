@@ -5,6 +5,7 @@
 
 import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { rolldown } from "rolldown";
 import { transformSync } from "oxc-transform";
 import { startSite } from "./server.ts";
 import type { ServeOptions, Site } from "./server.ts";
@@ -34,7 +35,11 @@ function strip(path: string): string {
   return code;
 }
 
-export function serve(options: ServeOptions): Promise<Site> {
+export async function serve(options: ServeOptions): Promise<Site> {
+  const tiptap = fileURLToPath(new URL("../web/tiptap.ts", import.meta.url));
+  const bundle = await rolldown({ input: tiptap, platform: "browser" });
+  const { output } = await bundle.generate({ format: "esm", codeSplitting: false });
+  await bundle.close();
   return startSite(options, {
     dir: fileURLToPath(new URL("../web/", import.meta.url)),
     // The page's import map names these two.
@@ -42,6 +47,6 @@ export function serve(options: ServeOptions): Promise<Site> {
       "/packages/model.ts": fileURLToPath(import.meta.resolve("@clarity/model")),
       "/packages/viewing.ts": fileURLToPath(import.meta.resolve("@clarity/viewing")),
     },
-    script: strip,
+    script: (path) => (path === tiptap ? output[0].code : strip(path)),
   });
 }

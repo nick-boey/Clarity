@@ -1,3 +1,4 @@
+import { contextNameField, descriptionField, editing } from "../editing.ts";
 // One Bounded Context: its place on the map, then its language, as a glossary or as bare sentences.
 
 import { outsideTermsOf } from "@clarity/model";
@@ -37,7 +38,7 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   const relationships = model.contextRelationships.filter((r) => r.upstream === id || r.downstream === id);
   const groups = [...context.groups, null]
     .map((group) => ({ group, terms: terms.filter((t) => (t.group ?? null) === group) }))
-    .filter((g) => g.terms.length);
+    .filter((g) => g.terms.length || (g.group && editing(app)));
 
   return h(
     "div",
@@ -48,8 +49,10 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
       h("a", { href: "#/" }, model.name),
       external ? " / External System" : " / Bounded Context",
     ),
-    h("h1", {}, context.name, " ", roleBadge(context.role)),
-    context.summary ? h("p", { class: "lede" }, context.summary) : null,
+    h("h1", {}, contextNameField(app, id, context.name), " ", roleBadge(context.role)),
+    context.summary || (editing(app) && !external)
+      ? h("p", { class: "lede" }, descriptionField(app, id) ?? context.summary)
+      : null,
     h(
       "p",
       { class: "facts" },
@@ -165,11 +168,11 @@ function neighbours(app: App, context: Context, relationships: ContextRelationsh
   return row;
 }
 
-function groupHeading(group: string | null, terms: Term[]): HTMLHeadingElement {
+function groupHeading(app: App, id: string, group: string | null, terms: Term[]): HTMLHeadingElement {
   return h(
     "h3",
     { class: "group-title", id: anchorId(group ?? "ungrouped") },
-    group ?? "Ungrouped",
+    group ? contextNameField(app, id, group, true) : "Ungrouped",
     " ",
     h("span", { class: "tally" }, terms.length),
   );
@@ -180,6 +183,8 @@ function groupHeading(group: string | null, terms: Term[]): HTMLHeadingElement {
  * context where it has one, or else in the first context that does.
  */
 function groupDescription(app: App, context: Context, group: string | null): HTMLParagraphElement | null {
+  const field = group && descriptionField(app, context.id, group);
+  if (field) return h("p", { class: "group-description" }, field);
   const text = group === null ? undefined : context.groupDescriptions?.[group];
   if (!text) return null;
   const named = (name: string): Term | undefined => {
@@ -198,7 +203,7 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
   return h(
     "section",
     { class: "group" },
-    context.groups.length ? groupHeading(group, terms) : null,
+    context.groups.length ? groupHeading(app, context.id, group, terms) : null,
     groupDescription(app, context, group),
     graph.edges.length
       ? app.diagram(graph, {
@@ -243,7 +248,7 @@ function sentenceGroup(app: App, context: Context, group: string | null, terms: 
   return h(
     "section",
     { class: "group" },
-    context.groups.length ? groupHeading(group, terms) : null,
+    context.groups.length ? groupHeading(app, context.id, group, terms) : null,
     groupDescription(app, context, group),
     terms.some((t) => t.relations.length)
       ? h(
