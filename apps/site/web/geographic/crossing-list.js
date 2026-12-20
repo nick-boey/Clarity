@@ -78,7 +78,7 @@ export function crossingList(root, refit, cross) {
           const box = bounds.get(id);
           if (!box) continue;
           if (entry) nodes.get(id)?.classList.add("crossing-match");
-          const { element, position } = arc(gate, box, target.kind, id, target.out, obstacles);
+          const { element, position } = arc(gate, box, target.kind, id, target.out);
           position(badgeScale);
           if (target.kind === "mention") updates.push(position);
           arcs.append(element);
@@ -227,54 +227,13 @@ export function crossingList(root, refit, cross) {
   };
 }
 
-// Leave the boundary together, then fan out to the facing edges of the
-// cards. Draw above ordinary paths but below the term names and controls.
-function arc({ x, y, dx, dy }, box, kind, id, out, obstacles) {
+// Aim at the near side of the card. The same parabolic profile is shared
+// by the whole fan, so none of the paths can reverse curvature.
+function arc({ x, y, dx, dy }, box, kind, id, out) {
   const cx = box.x + box.width / 2,
     cy = box.y + box.height / 2;
-  const length = Math.hypot(cx - x, cy - y);
-  const bend = Math.min(length * 0.38, 290);
-  // Try the two facing sides and several bends. Sampling keeps the choice
-  // independent of the DOM, even for a large fan of connections.
-  const horizontal = [Math.sign(x - cx) || dx, 0],
-    vertical = [0, Math.sign(y - cy) || dy];
-  const sides = Math.abs(cx - x) > Math.abs(cy - y) ? [horizontal, vertical] : [vertical, horizontal];
-  const near = obstacles.filter(
-    (b) =>
-      b !== box &&
-      b.x < Math.max(x, cx) + bend &&
-      b.x + b.width > Math.min(x, cx) - bend &&
-      b.y < Math.max(y, cy) + bend &&
-      b.y + b.height > Math.min(y, cy) - bend,
-  );
-  let best = Infinity;
-  let endX, endY, tail;
-  for (const [sx, sy] of sides) {
-    if (!sx && !sy) continue;
-    const ex = cx + (sx * box.width) / 2,
-      ey = cy + (sy * box.height) / 2;
-    for (const turn of [0.35, -0.35, 0.85, -0.85]) {
-      const lift = bend * turn * (kind === "mention" ? 1 : -1);
-      const bx = ex + sx * bend + sy * lift,
-        by = ey + sy * bend + sx * lift;
-      let hits = 0;
-      for (let i = 1; i < 24 && hits < best; i++) {
-        const t = i / 24,
-          u = 1 - t;
-        const px = u * u * u * x + 3 * u * u * t * (x - dx * bend) + 3 * u * t * t * bx + t * t * t * ex;
-        const py = u * u * u * y + 3 * u * u * t * (y - dy * bend) + 3 * u * t * t * by + t * t * t * ey;
-        if (near.some((b) => px > b.x - 6 && px < b.x + b.width + 6 && py > b.y - 6 && py < b.y + b.height + 6)) hits++;
-      }
-      if (hits < best) {
-        best = hits;
-        endX = ex;
-        endY = ey;
-        tail = `${bx} ${by} ${ex} ${ey}`;
-      }
-      if (!best) break;
-    }
-    if (!best) break;
-  }
+  const endX = cx + (dx * box.width) / 2,
+    endY = cy + (dy * box.height) / 2;
   const halo = s("path", { class: "arc-halo" }),
     line = s("path", { class: "arc-line" });
   const element = s(
@@ -286,9 +245,16 @@ function arc({ x, y, dx, dy }, box, kind, id, out, obstacles) {
   );
   function position(scale) {
     const distance = kind === "mention" ? mentionDistance * scale : 0;
-    const side = Math.sign(dy * (cx - x) + dx * (cy - y)) || 1;
-    const lift = side * distance * 1.25;
-    const d = `M${x + dx * distance} ${y + dy * distance} C${x - dx * bend + dy * lift} ${y - dy * bend + dx * lift} ${tail}`;
+    const startX = x + dx * distance,
+      startY = y + dy * distance;
+    // Linear travel along the span, constant acceleration across it.
+    // SVG Q places the control point at twice the desired midpoint rise.
+    const span = dx ? Math.abs(endX - startX) : Math.abs(endY - startY);
+    // Limit long flights so the fan stays clear of the context heading.
+    const rise = Math.min(span, 620) * (kind === "mention" ? 0.25 : 0.2);
+    const controlX = (startX + endX) / 2 - Math.abs(dy) * 2 * rise;
+    const controlY = (startY + endY) / 2 - Math.abs(dx) * 2 * rise;
+    const d = `M${startX} ${startY} Q${controlX} ${controlY} ${endX} ${endY}`;
     line.setAttribute("d", d);
     halo.setAttribute("d", d);
   }

@@ -371,6 +371,15 @@ for (const [name, dir] of [
           await page.mouse.move(2, 2);
           assert.ok((await page.locator(".crossing-arc.mention").count()) > 1);
           assert.equal(await page.locator(".crossing-arc.relationship").count(), 0);
+          // A single parabola from the left boundary has linear horizontal
+          // travel and reaches above the straight line at its midpoint.
+          for (const path of await arcs.locator(".arc-line").all()) {
+            const d = (await path.getAttribute("d"))!;
+            assert.match(d, /^M[^A-Za-z]+Q[^A-Za-z]+$/);
+            const [x, y, controlX, controlY, endX, endY] = d.slice(1).split(/[ Q]+/).map(Number);
+            assert.ok(Math.abs(controlX - (x + endX) / 2) < 0.001);
+            assert.ok(controlY < (y + endY) / 2);
+          }
           const start = await arcs
             .first()
             .locator(".arc-line")
