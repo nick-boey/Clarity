@@ -864,6 +864,7 @@ main:has(.explore) {
   overflow: visible;
   background: none;
   box-shadow: none;
+  pointer-events: none;
 }
 .explore-map .terrace,
 .group-content {

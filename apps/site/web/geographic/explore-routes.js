@@ -184,23 +184,22 @@ const outward = (g, pt) => (pt.x - g.x) * g.dx + (pt.y - g.y) * g.dy;
 
 /** Find where a route approaching its Bounded Context meets the terrain's rendered outline. */
 export function onBoundary(gate, plot) {
-  const probe = new DOMPoint(gate.x, gate.y);
-  const inside = (step) => {
-    probe.x = gate.x - step * gate.dx;
-    probe.y = gate.y - step * gate.dy;
-    return plot.plateau.isPointInFill(probe);
-  };
-  const { x, y } = middle(plot);
-  let outer = 0;
-  let inner = (gate.x - x) * gate.dx + (gate.y - y) * gate.dy;
-  if (inside(outer) || !inside(inner)) return gate;
-  while (inner - outer > 0.02) {
-    const midpoint = (inner + outer) / 2;
-    if (inside(midpoint)) inner = midpoint;
-    else outer = midpoint;
+  const axis = gate.dx ? "x" : "y";
+  const across = gate.dx ? "y" : "x";
+  const direction = gate.dx || gate.dy;
+  const line = gate[across];
+  let outermost = -Infinity;
+  let from = plot.outlinePoints.at(-1);
+  // Use the same contour vertices as the border, including when WebGL draws the terrain.
+  for (const to of plot.outlinePoints) {
+    if (from[across] > line !== to[across] > line) {
+      const fraction = (line - from[across]) / (to[across] - from[across]);
+      const at = from[axis] + fraction * (to[axis] - from[axis]);
+      outermost = Math.max(outermost, direction * at);
+    }
+    from = to;
   }
-  const offset = (inner + outer) / 2;
-  return { ...gate, x: gate.x - offset * gate.dx, y: gate.y - offset * gate.dy };
+  return Number.isFinite(outermost) ? { ...gate, [axis]: direction * outermost } : gate;
 }
 
 function gates(p, count) {

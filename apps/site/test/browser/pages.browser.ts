@@ -347,6 +347,7 @@ for (const [name, dir] of [
             const length = path.getTotalLength();
             const from = el.dataset.from!;
             const to = el.dataset.to!;
+            const canvas = document.createElement("canvas").getContext("2d")!;
             return [
               [from, to, 0, 1],
               [to, from, length, length - 1],
@@ -358,10 +359,11 @@ for (const [name, dir] of [
                 `.junction[data-context="${home}"][data-to="${other}"]`,
               )!;
               const border = document.querySelector<SVGPathElement>(`.context-border[data-border="${home}"]`)!;
+              const outline = new Path2D(border.getAttribute("d")!);
               return (
                 Math.hypot(point.x - marker.cx.baseVal.value, point.y - marker.cy.baseVal.value) < 0.02 &&
-                border.isPointInFill(inside) &&
-                !border.isPointInFill(outside)
+                canvas.isPointInPath(outline, inside.x, inside.y) &&
+                !canvas.isPointInPath(outline, outside.x, outside.y)
               );
             });
           });
@@ -912,7 +914,7 @@ for (const [name, dir] of [
             await page.locator('.edge:is([data-from="history/term-added"],[data-to="history/term-added"])').count(),
             0,
           );
-          await placeholder.hover();
+          await placeholder.locator(":scope > .node > rect").hover();
           await page.locator(".node.focus.fold-parent").waitFor();
           assert.ok(await page.locator("#term-preview").isHidden());
           await page.mouse.move(1, 1);
