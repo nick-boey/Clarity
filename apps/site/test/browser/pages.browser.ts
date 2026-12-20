@@ -362,6 +362,9 @@ for (const [name, dir] of [
           assert.ok(inner && outer && outer.x + outer.width < inner.x);
           await bubble.locator("circle").hover();
           assert.ok((await arcs.count()) > 1);
+          const overlay = page.locator(".graph > .nodes ~ .crossing-arcs");
+          assert.equal(await overlay.evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+          assert.equal(await page.locator(".crossing-arcs + .crossing-markers").count(), 1);
           await match.waitFor();
           assert.equal(await page.locator(".crossing-item").count(), 0);
           await page.mouse.move(2, 2);

@@ -57,10 +57,10 @@ export function crossingList(root, refit, cross) {
       return undefined;
     }
     const markers = s("g", { class: "crossing-markers" });
-    svg.append(markers);
     const controls = new Map();
     const arcs = s("g", { class: "crossing-arcs", "aria-hidden": "true" });
-    svg.querySelector(".nodes").before(arcs);
+    // Keep the full arc visible across cards and their names, below the bubble controls.
+    svg.append(arcs, markers);
     const key = (entry) => JSON.stringify([scope, entry.out, entry.kind]);
     let badgeScale = 1;
     const updates = [];
