@@ -346,13 +346,21 @@ for (const [name, dir] of [
           await show("#/explore?context=authoring", ".crossing-summary");
           assert.equal(await page.locator(".edge.crossing-path").count(), 0);
           const summary = page.locator('.crossing-summary[data-out="model"]');
-          assert.match((await summary.getAttribute("aria-label")) ?? "", /Domain Modelling.*outside terms/);
+          assert.match(
+            (await summary.getAttribute("aria-label")) ?? "",
+            /Domain Modelling, 5 relationships, .*9 outside terms/,
+          );
+          assert.equal(await summary.locator("b").textContent(), "5");
+          const bubble = page
+            .locator(".crossing-marker")
+            .filter({ has: page.locator(".crossing-name", { hasText: "Domain Modelling" }) });
+          assert.equal(await bubble.locator(":scope > text").textContent(), "5");
           const match = page.locator('.node.crossing-match[data-node="authoring/neighbouring-context"]');
           await summary.hover();
           await match.waitFor();
           await page.mouse.move(2, 2);
           assert.equal(await match.count(), 0);
-          await summary.click();
+          await bubble.locator(".crossing-name").click();
           await page.locator(".crossing-terms").getByRole("button", { name: "Bounded Context", exact: true }).click();
           await page.mouse.move(2, 2);
           await match.waitFor();
@@ -369,6 +377,13 @@ for (const [name, dir] of [
           await show("#/explore?context=viewing", ".crossing-summary");
           const first = page.locator(".crossing-summary").first();
           assert.ok(await first.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 13));
+          assert.equal(await first.locator("b").textContent(), "11");
+          assert.equal(await page.locator('.crossing-summary[data-out="authoring"] b').textContent(), "0");
+          await page.keyboard.press("m");
+          assert.equal(await first.locator("b").textContent(), "11");
+          assert.equal(await page.locator('.crossing-summary[data-out="authoring"]').count(), 0);
+          await page.keyboard.press("m");
+          await page.locator('.crossing-summary[data-out="authoring"]').waitFor({ state: "attached" });
           await first.click();
           await page.locator(".crossing-item").first().waitFor();
           assert.ok(await page.locator(".phone-zoom .map-filters").isVisible());
@@ -376,12 +391,7 @@ for (const [name, dir] of [
           const marker = await page.locator(".crossing-marker").first().boundingBox();
           assert.ok(tray && marker && tray.y + tray.height < marker.y);
           await page.getByRole("button", { name: "More connected contexts" }).click();
-          assert.ok(
-            await page
-              .locator(".crossing-items")
-              .first()
-              .evaluate((el) => el.scrollLeft > 0),
-          );
+          await page.waitForFunction(() => (document.querySelector(".crossing-items")?.scrollLeft ?? 0) > 0);
         }));
       test("Crossing markers sit on their boundaries and directional chevrons move on hover and selection", () =>
         withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "no-preference" }, async ({ page, show }) => {

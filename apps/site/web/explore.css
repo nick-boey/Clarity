@@ -3556,11 +3556,6 @@ main:has(.explore) {
   color: var(--panel);
   font-size: 11px;
 }
-.crossing-summary small {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-2);
-}
 .crossing-list .atlas-icon {
   width: 14px;
   height: 14px;
@@ -3630,6 +3625,14 @@ main:has(.explore) {
   font-size: 12px;
   fill: var(--panel);
   font-weight: 700;
+}
+.crossing-name rect {
+  fill: var(--panel);
+  stroke: var(--line);
+}
+.crossing-name text {
+  fill: var(--forest);
+  font-weight: 650;
 }
 .crossing-marker:is(.expanded, .crossing-match) circle {
   fill: var(--accent);

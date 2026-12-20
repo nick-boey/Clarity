@@ -1,7 +1,7 @@
 import { h, s } from "../dom.ts";
 import { animated, setMoving } from "./explore-motion.ts";
 export function mapCamera(root, panel, setZoom, onZoom, save) {
-  let world;
+  let world, placeNames;
   let scale = 1,
     x = 0,
     y = 0,
@@ -147,6 +147,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     if (!world?.isConnected) return;
     const a = room ?? measureArea();
     if (layout) plots();
+    if (layout || scale !== strokeScale || !moving) placeNames?.(x, y, scale, a);
     const hideMini =
       (width * scale < a.width * 1.15 && height * scale < a.height * 1.15) ||
       a.short ||
@@ -475,7 +476,8 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   }
   // Keep the disclosure under the pointer when compacting moves its plot.
   let anchor;
-  function place(el) {
+  function place(el, names) {
+    placeNames = names;
     world = el;
     if (anchor) {
       const next = world.querySelector(anchor.selector)?.getBoundingClientRect();

@@ -334,7 +334,7 @@ export function exploreView(app, fromPage) {
     }
   } catch {}
   const workspace = {
-    refit: camera.refit,
+    refit: () => camera.fit(areaBounds(area.context, area.group)),
     expandedCrossings: new Set(),
     toggleCrossing(key) {
       if (!workspace.expandedCrossings.delete(key)) workspace.expandedCrossings.add(key);
@@ -400,9 +400,9 @@ export function exploreView(app, fromPage) {
     },
     relate,
     cross,
-    place(world) {
+    place(world, placeNames) {
       decorate();
-      return camera.place(world);
+      return camera.place(world, placeNames);
     },
   };
   const renderMap = exploreMap(app, map, workspace);

@@ -933,12 +933,16 @@ export function exploreMap(app, panel, state) {
           home,
           out,
           items: new Map(),
+          relationships: 0,
+          mentions: 0,
           expanded: state.expandedCrossings.has(pair(focus, out)),
         });
       return openings.get(key);
     };
     function addOutside(entry, term, local, mention, sentence) {
       if (!entry.items.has(term.id)) entry.items.set(term.id, { term, mention, local: new Set(), sentences: [] });
+      if (mention) entry.mentions++;
+      else entry.relationships++;
       const item = entry.items.get(term.id);
       item.local.add(projected.get(local));
       item.sentences.push(sentence);
@@ -1511,10 +1515,13 @@ export function exploreMap(app, panel, state) {
     if (activeCrossing) nodes.get(activeCrossing)?.focus({ preventScroll: true });
     if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
 
-    summaries(
+    const placeNames = summaries(
       area && !picked
         ? [...openings.values()].toSorted(
-            (a, b) => b.items.size - a.items.size || homeName(a.out).localeCompare(homeName(b.out)),
+            (a, b) =>
+              b.relationships - a.relationships ||
+              b.items.size - a.items.size ||
+              homeName(a.out).localeCompare(homeName(b.out)),
           )
         : [],
       svg,
@@ -1522,11 +1529,12 @@ export function exploreMap(app, panel, state) {
       gateOf,
       homeName,
       area,
+      obstacles,
     );
     pointers(svg, drawn, bounds, focus, edgeElements);
     panel.dataset.level = level;
     state.graphics.scene(shell, grid);
-    state.place(shell);
+    state.place(shell, placeNames);
     const previous = previousFold;
     previousFold = foldedTerm;
     if (animated() && before && previous && cards.size) {
