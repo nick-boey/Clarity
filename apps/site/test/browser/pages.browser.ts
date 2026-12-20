@@ -914,7 +914,11 @@ for (const [name, dir] of [
             await page.locator('.edge:is([data-from="history/term-added"],[data-to="history/term-added"])').count(),
             0,
           );
-          await placeholder.locator(":scope > .node > rect").hover();
+          // At this scale distant Terms are ghosted and cannot intercept the pointer.
+          const termScale = page.locator(".model-world.term-scale");
+          for (let step = 0; step < 20 && (await termScale.count()); step++) await page.keyboard.press("-");
+          assert.equal(await termScale.count(), 0);
+          await placeholder.hover();
           await page.locator(".node.focus.fold-parent").waitFor();
           assert.ok(await page.locator("#term-preview").isHidden());
           await page.mouse.move(1, 1);
