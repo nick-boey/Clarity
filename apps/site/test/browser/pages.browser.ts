@@ -132,6 +132,7 @@ for (const [name, dir] of [
           const { page } = watched;
           await watched.show("", ".context-heading");
           const plot = page.locator('.model-context[data-context="model"]');
+          const authoring = page.locator('.model-context[data-context="authoring"]');
           const summary = site.model.contexts.find((c) => c.id === "model")!.summary;
           assert.equal(await plot.locator(".context-summary").textContent(), summary);
           const world = page.locator(".model-world");
@@ -169,21 +170,22 @@ for (const [name, dir] of [
               .waitFor();
             assert.deepEqual(await geometry(), initialGeometry);
             assert.ok(Math.abs(stroke - (await width())) < 0.02);
-            assert.equal(await plot.locator(".group-heading").first().isVisible(), level !== "domain");
+            assert.equal(await plot.locator(".group-heading").count(), 0);
+            assert.equal(await authoring.locator(".group-heading").first().isVisible(), level !== "domain");
             await page.mouse.move(1, 1);
             await page.waitForFunction((terms) => {
               const node = document.querySelector(".model-world .node[data-node]")!;
               return (Number(getComputedStyle(node).opacity) === 1) === terms;
             }, level === "terms");
           }
-          await plot.locator(".context-name").hover();
+          await authoring.locator(".context-name").hover();
           assert.ok(await page.locator(".atlas-tip").isHidden());
-          await plot.locator(".context-name").click();
+          await authoring.locator(".context-name").click();
           assert.ok(await page.locator(".info-panel").isHidden());
           await page.locator(".active-plot").first().waitFor();
           assert.notEqual(await camera(), start);
           const contextView = await camera();
-          await plot.locator(".group-name").first().click();
+          await authoring.locator(".group-name").first().click();
           assert.ok(await page.locator(".info-panel").isHidden());
           await page.locator(".terrace.selected").first().waitFor();
           assert.notEqual(await camera(), contextView);
@@ -204,12 +206,10 @@ for (const [name, dir] of [
           assert.ok(drawn.length > 0);
           for (const [from, to] of drawn) assert.equal(contexts.get(from!), contexts.get(to!), `${from} to ${to}`);
           const path = page.locator('.highway.selectable[data-from="authoring"][data-to="model"]');
-          const tip = (await path.getAttribute("data-tip"))!.split("\n");
-          assert.deepEqual(tip, [
-            "Authoring needs Domain Modelling",
-            "Authoring to Domain Modelling: 5 relationships, 24 mentions",
-            "Domain Modelling to Authoring: 0 relationships, 2 mentions",
-          ]);
+          assert.equal(
+            await path.getAttribute("aria-label"),
+            "Context Relationship: Authoring needs Domain Modelling. Authoring to Domain Modelling: 5 relationships, 32 mentions. Domain Modelling to Authoring: 0 relationships, 0 mentions.",
+          );
           // The path carries the Context Relationship Metrics: for each direction an arrow and a count of
           // the Crossing Relationships, then a dashed arrow and a count of the Crossing Mentions.
           const metrics = page.locator('.highway-count[data-from="authoring"][data-to="model"]');
@@ -225,20 +225,23 @@ for (const [name, dir] of [
           );
           assert.deepEqual(
             ways.map(({ from, to, counts }) => [from, to, ...counts]),
-            [
-              ["authoring", "model", "5", "24"],
-              ["model", "authoring", "0", "2"],
-            ],
+            [["authoring", "model", "5", "32"]],
           );
-          // The arrows of one direction point the same way, and those of the other the opposite way.
-          const [forth = [], back = []] = ways.map(({ turns }) => turns);
-          assert.equal(forth[0], forth[1]);
-          assert.equal(Math.abs((back[0] ?? NaN) - (forth[0] ?? NaN)), 180);
-          assert.equal(await metrics.getAttribute("data-tip"), tip.join("\n"));
+          assert.equal(ways[0].turns[0], ways[0].turns[1]);
+          const angles = await page
+            .locator('.highway-count[data-from="authoring"][data-to="checking"] .metric-way .metric-arrow')
+            .evaluateAll((arrows) =>
+              arrows.map((arrow) => Number(/rotate\((-?[\d.]+)/.exec(arrow.getAttribute("transform") ?? "")?.[1])),
+            );
+          assert.equal(Math.abs(angles[2] - angles[0]), 180, "Arrows for both directions point opposite ways");
+          assert.deepEqual(await metrics.locator(".metric-name text").allTextContents(), [
+            "Authoring",
+            "Domain Modelling",
+          ]);
           // A direction that nothing crosses in has no row.
-          const oneWay = page.locator('.highway-count[data-from="exploration"][data-to="history"] .metric-way');
+          const oneWay = page.locator('.highway-count[data-from="history"][data-to="viewing"] .metric-way');
           assert.equal(await oneWay.count(), 1);
-          assert.equal(await oneWay.getAttribute("data-from"), "exploration");
+          assert.equal(await oneWay.getAttribute("data-from"), "viewing");
           // The path is wider the more Crossing Relationships cross between its two contexts.
           const drawnWidth = (from: string, to: string) =>
             page
@@ -246,28 +249,34 @@ for (const [name, dir] of [
               .first()
               .evaluate((line) => parseFloat(getComputedStyle(line).strokeWidth));
           assert.equal(await path.getAttribute("data-crossing"), "5");
-          assert.ok((await drawnWidth("authoring", "model")) > (await drawnWidth("exploration", "history")));
-          assert.ok((await drawnWidth("exploration", "history")) > (await drawnWidth("authoring", "history")));
+          assert.ok((await drawnWidth("authoring", "model")) > (await drawnWidth("history", "viewing")));
+          assert.ok((await drawnWidth("history", "viewing")) > (await drawnWidth("authoring", "history")));
           // The metrics are part of the map. With the whole map in view they are too small to read and are
           // not drawn, until the path is pointed at: then they come up at a size that can be read.
           assert.ok(await page.locator(".model-world:not(.term-scale)").isVisible());
           assert.ok(await metrics.isHidden());
-          const point = await path.locator(".edge-reach").evaluate((reach) => {
+          const points = await path.locator(".edge-reach").evaluate((reach) => {
             if (!(reach instanceof SVGPathElement)) throw new Error("The path has nothing to point at");
-            for (const t of [0.3, 0.7, 0.15, 0.85]) {
-              const pt = reach.getPointAtLength(reach.getTotalLength() * t).matrixTransform(reach.getScreenCTM()!);
-              if (document.elementFromPoint(pt.x, pt.y) === reach) return { x: pt.x, y: pt.y };
-            }
-            throw new Error("The path is covered");
+            return Array.from({ length: 19 }, (_, i) =>
+              reach.getPointAtLength((reach.getTotalLength() * (i + 1)) / 20).matrixTransform(reach.getScreenCTM()!),
+            )
+              .filter(({ x, y }) => document.elementFromPoint(x, y) === reach)
+              .map(({ x, y }) => ({ x, y }));
           });
-          await page.mouse.move(point.x, point.y);
-          await metrics.waitFor();
-          // They grow over a moment, so wait until they have.
-          const read = async () => ((await metrics.locator("> rect").boundingBox())?.height ?? 0) > 30;
-          for (let tries = 0; tries < 40 && !(await read()); tries++) await page.waitForTimeout(50);
-          assert.ok(await read(), "Metrics that are pointed at can be read");
-          await page.locator(".atlas-tip.wide").waitFor();
-          assert.equal(await page.locator(".atlas-tip").innerText(), tip.join("\n"));
+          assert.ok(points.length >= 2, "The connection has two points to hover over");
+          const first = points[0];
+          const last = points.at(-1)!;
+          await page.mouse.move(first.x, first.y + 4);
+          await page.locator(".highway-count.following").waitFor();
+          const card = (await metrics.locator("> rect").boundingBox())!;
+          assert.ok(card.height > 30, "Metrics that are pointed at can be read");
+          assert.ok(Math.abs(card.y - first.y) < 2, "The card touches the connection even with the pointer off centre");
+          await page.mouse.move(last.x, last.y + 4);
+          const moved = (await metrics.locator("> rect").boundingBox())!;
+          assert.ok(Math.abs(moved.x - card.x - (last.x - first.x)) < 2, "The card slides along the connection");
+          assert.ok(Math.abs(moved.y - last.y) < 2, "The card stays on the connection");
+          assert.ok(await page.locator(".atlas-tip").isHidden());
+          assert.equal(await path.locator(".crossing-flow").count(), 0, "Chevrons respect reduced motion");
           await path.focus();
           await page.keyboard.press("Enter");
           await page.locator(".highway.chosen").waitFor();
@@ -283,17 +292,16 @@ for (const [name, dir] of [
           await details.waitFor();
           assert.equal(await page.locator(".selection-kind > span").textContent(), "Context Relationship");
           assert.equal(await page.locator(".info-body h1").textContent(), "Authoring → Domain Modelling");
-          assert.equal(await page.locator(".selection-facts").textContent(), "5 relationships · 26 mentions");
+          assert.equal(await page.locator(".selection-facts").textContent(), "5 relationships · 32 mentions");
           assert.deepEqual(await details.locator("h2").allInnerTexts(), [
             "Authoring to Domain Modelling",
             "Domain Modelling to Authoring",
           ]);
           assert.deepEqual(await details.locator("summary").allInnerTexts(), [
             "5 Crossing Relationships",
-            "24 Crossing Mentions",
-            "2 Crossing Mentions",
+            "32 Crossing Mentions",
           ]);
-          assert.match(await details.innerText(), /A Translator produces a Clarity Domain Model/);
+          assert.match(await details.innerText(), /A Translator produces a Domain Model/);
           await page.keyboard.press("Escape");
           await page.locator(".highway.chosen").waitFor({ state: "detached" });
           assert.ok(await metrics.isHidden());
@@ -306,40 +314,105 @@ for (const [name, dir] of [
               .evaluateAll((all) => all.filter((el) => getComputedStyle(el).display === "none").length),
             0,
           );
-          // Beside the metrics stands the name of the context at an end, while that context is out of view.
-          await page.locator(".metric-name.shown").first().waitFor({ state: "attached" });
-          const named = await page.evaluate(() => {
-            const middle = { x: innerWidth / 2, y: innerHeight / 2 };
-            return Array.from(document.querySelectorAll(".metric-name.shown"), (label) => {
-              const context = label.getAttribute("data-context")!;
-              const box = document.querySelector(`.context-border[data-border="${context}"]`)!.getBoundingClientRect();
-              // The name is inside the one outline of the metrics it belongs to.
-              const pill = label.parentElement!.querySelector(":scope > rect")!.getBoundingClientRect();
-              const text = label.querySelector("text")!.getBoundingClientRect();
-              return {
-                says: label.textContent,
-                inPill:
-                  label.parentElement!.querySelectorAll("rect").length === 1 &&
-                  text.left >= pill.left &&
-                  text.right <= pill.right &&
-                  text.top >= pill.top - 1 &&
-                  text.bottom <= pill.bottom + 1,
-                inView: box.left < middle.x && box.right > middle.x && box.top < middle.y && box.bottom > middle.y,
-              };
-            });
-          });
-          assert.ok(named.length > 0);
-          assert.deepEqual(
-            named.filter(({ inView }) => inView),
-            [],
+          const namesFit = await page.locator(".highway-count").evaluateAll((cards) =>
+            cards.every((badge) => {
+              const names = Array.from(badge.querySelectorAll(".metric-name text"));
+              const box = badge.querySelector(":scope > rect")!.getBoundingClientRect();
+              return (
+                names.length === 2 &&
+                names.every((label) => {
+                  const text = label.getBoundingClientRect();
+                  return (
+                    text.width > 0 &&
+                    text.left >= box.left &&
+                    text.right <= box.right &&
+                    text.top >= box.top - 1 &&
+                    text.bottom <= box.bottom + 1
+                  );
+                })
+              );
+            }),
           );
-          assert.ok(named.every(({ says }) => site.model.contexts.some((context) => context.name === says)));
-          assert.deepEqual(
-            named.filter(({ inPill }) => !inPill),
-            [],
-          );
+          assert.ok(namesFit, "Both names fit inside the card at reading zoom");
           await metrics.dispatchEvent("click");
           await page.locator('.highway.chosen[data-from="authoring"][data-to="model"]').waitFor();
+        }));
+      test("Crossing markers sit on their boundaries and directional chevrons move on hover and selection", () =>
+        withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "no-preference" }, async ({ page, show }) => {
+          await show("", ".highway.selectable");
+          const route = page.locator('.highway.selectable[data-from="authoring"][data-to="model"]');
+          const ends = await route.evaluate((el) => {
+            if (!(el instanceof SVGGElement)) throw new Error("Expected a Context Relationship group");
+            const path = el.querySelector<SVGPathElement>(".edge-reach")!;
+            const length = path.getTotalLength();
+            const from = el.dataset.from!;
+            const to = el.dataset.to!;
+            return [
+              [from, to, 0, 1],
+              [to, from, length, length - 1],
+            ].map(([home, other, at, next]) => {
+              const point = path.getPointAtLength(Number(at));
+              const outside = path.getPointAtLength(Number(next));
+              const inside = new DOMPoint(2 * point.x - outside.x, 2 * point.y - outside.y);
+              const marker = document.querySelector<SVGCircleElement>(
+                `.junction[data-context="${home}"][data-to="${other}"]`,
+              )!;
+              const border = document.querySelector<SVGPathElement>(`.context-border[data-border="${home}"]`)!;
+              return (
+                Math.hypot(point.x - marker.cx.baseVal.value, point.y - marker.cy.baseVal.value) < 0.02 &&
+                border.isPointInFill(inside) &&
+                !border.isPointInFill(outside)
+              );
+            });
+          });
+          assert.deepEqual(ends, [true, true]);
+          const pointer = await route.locator(".edge-reach").evaluate((path) => {
+            if (!(path instanceof SVGPathElement)) throw new Error("Expected a Context Relationship path");
+            for (const part of [0.3, 0.7, 0.5]) {
+              const { x, y } = path
+                .getPointAtLength(part * path.getTotalLength())
+                .matrixTransform(path.getScreenCTM()!);
+              if (document.elementFromPoint(x, y) === path) return { x, y };
+            }
+            throw new Error("Expected a visible point on the connection");
+          });
+          await page.mouse.move(pointer.x, pointer.y);
+          const moving = route.locator(".crossing-chevron").first();
+          const position = () =>
+            moving.evaluate((el) => {
+              if (!(el instanceof SVGGraphicsElement)) throw new Error("Expected an SVG chevron");
+              const { e, f } = el.getCTM()!;
+              return [e, f];
+            });
+          const moves = async () => {
+            const initialPosition = await position();
+            await page.waitForFunction(([x, y]) => {
+              const arrow = document.querySelector<SVGGraphicsElement>(".crossing-chevron");
+              const at = arrow?.getCTM();
+              return !!at && Math.hypot(at.e - x, at.f - y) > 5;
+            }, initialPosition);
+          };
+          await moves();
+          await page.mouse.move(1, 1);
+          await moving.waitFor({ state: "detached" });
+          await page.mouse.click(pointer.x, pointer.y);
+          await page.mouse.move(1, 1);
+          await page.locator(".highway.chosen").waitFor();
+          await moves();
+          await page.waitForFunction(() => {
+            const path = document.querySelector<SVGPathElement>(".highway.chosen .edge-reach");
+            const card = document.querySelector(".highway-count.chosen > rect")?.getBoundingClientRect();
+            if (!path || !card) return false;
+            const middle = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
+            return Math.abs(card.top - middle.y) < 2;
+          });
+          const middle = await route.locator(".edge-reach").evaluate((path) => {
+            if (!(path instanceof SVGPathElement)) throw new Error("Expected a Context Relationship path");
+            const { x, y } = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
+            return { x, y };
+          });
+          await page.mouse.move(middle.x, middle.y);
+          await page.locator(".highway-count.chosen.following").waitFor();
         }));
       test("a Crossing opens to show the Outside Terms a Term uses, with each Definition in reach", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
@@ -388,6 +461,58 @@ for (const [name, dir] of [
           await tipped(page.locator(".info-heading"), "Previous selection").click();
           await card.click();
           await page.locator('.node.focus[data-node="model/bounded-context"]').waitFor();
+        }));
+      test("visibility shortcuts independently toggle Mentions and relationships to Outside Terms", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?term=authoring/neighbouring-context", ".node.focus");
+          const mentions = page.locator(".edge.crossing-path.mention").first();
+          const relationships = page.locator(".edge.crossing-path:not(.mention)").first();
+          await mentions.waitFor();
+          await relationships.waitFor();
+          await page.keyboard.press("m");
+          await mentions.waitFor({ state: "detached" });
+          assert.ok(await relationships.isVisible());
+          await page.keyboard.press("m");
+          await mentions.waitFor();
+          await page.keyboard.press("o");
+          await relationships.waitFor({ state: "detached" });
+          assert.ok(await mentions.isVisible());
+          await tipped(page, "Map preferences").click();
+          const toggle = page.getByLabel("Show Outside Term Relationships", { exact: true });
+          assert.equal(await toggle.isChecked(), false);
+          await toggle.check();
+          await relationships.waitFor();
+        }));
+      test("deprecated Terms are hidden by default and arrows step in Narrative Order", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await page.addInitScript(() => localStorage.setItem("clarity-order", "dependency"));
+          await show("#/explore?term=model/verb&nav=terms", '.node.focus[data-node="model/verb"]');
+          const deprecated = page.locator('.node[data-node="model/relation-type"]');
+          assert.equal(await deprecated.count(), 0);
+          assert.equal(
+            await page.locator(".context-tree").getByRole("link", { name: "Relation Type", exact: true }).count(),
+            0,
+          );
+          await page.locator(".explore-map").focus();
+          await page.keyboard.press("ArrowRight");
+          await page.locator('.node.focus[data-node="model/quantity"]').waitFor();
+          await page.keyboard.press("ArrowLeft");
+          await page.locator('.node.focus[data-node="model/verb"]').waitFor();
+          await tipped(page, "Map preferences").click();
+          const toggle = page.getByLabel("Show deprecated Terms", { exact: true });
+          assert.equal(await toggle.isChecked(), false);
+          await toggle.check();
+          await deprecated.waitFor({ state: "attached" });
+          await page.locator(".context-tree").getByRole("link", { name: "Relation Type", exact: true }).waitFor();
+          await tipped(page, "Map preferences").click();
+          await page.locator(".explore-map").focus();
+          await page.keyboard.press("ArrowRight");
+          await page.locator('.node.focus[data-node="model/relation-type"]').waitFor();
+          await show(termHash("model/verb"), ".view.term");
+          await page.keyboard.press("ArrowRight");
+          await page.waitForURL("**/#/term/model/relation-type");
+          await page.keyboard.press("ArrowLeft");
+          await page.waitForURL("**/#/term/model/verb");
         }));
       test("Visibility rules return control to the map on a phone", () =>
         withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async ({ page, show }) => {
@@ -522,7 +647,7 @@ for (const [name, dir] of [
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("", ".context-heading");
           const info = page.locator(".info-panel");
-          const bc = page.locator('.model-context[data-context="checking"]');
+          const bc = page.locator('.model-context[data-context="authoring"]');
           await bc.locator(".context-name").dblclick();
           await info.locator(".context-title").waitFor();
           await bc.locator(".group-name").first().dblclick();
@@ -892,7 +1017,11 @@ for (const [name, dir] of [
       test("Focus gives Term Relationships separate paths and clear labels for a Term, Group and Bounded Context", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
-          for (const selection of ["term=history/model-change", "context=model&group=Relationships", "context=model"]) {
+          for (const selection of [
+            "term=history/model-change",
+            "context=authoring&group=Translation",
+            "context=model",
+          ]) {
             await watched.show("#/explore?focus=1&panel=term&" + selection, ".explore-map.focused .edge.selectable");
             await pick(page, "Zoom to", "terms");
             await page.locator(".term-scale").waitFor();
@@ -1618,7 +1747,11 @@ for (const [name, dir] of [
           await page.addInitScript(() => localStorage.setItem("clarity:map-graphics", "svg"));
           await watched.show(reviewHash, ".node.focus");
           const terrain = page.locator(".map-terrain");
-          const original = await terrain.innerHTML();
+          const contours = () =>
+            terrain
+              .locator("path")
+              .evaluateAll((paths) => paths.map((path) => [path.getAttribute("d"), getComputedStyle(path).fill]));
+          const original = await contours();
           const booking = page.locator('.context-border[data-border="booking"]');
           const relief = await terrain.evaluate((svg) => {
             const outlines = svg.querySelectorAll<SVGPathElement>(".plateau-edge");
@@ -1665,7 +1798,10 @@ for (const [name, dir] of [
           assert.equal(await booking.getAttribute("d"), shape);
           await tipped(page, "Show Booking on map").click();
           await page.locator('.model-context[data-context="booking"][inert]').waitFor({ state: "detached" });
-          assert.ok((await terrain.innerHTML()) === original, "Restoring the context restores the same contours");
+          assert.ok(
+            JSON.stringify(await contours()) === JSON.stringify(original),
+            "Restoring the context restores the same contours",
+          );
         }));
       test("closed contours wrap around both sides of a group valley", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {

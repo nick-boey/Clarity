@@ -181,6 +181,28 @@ export function streets(obstacles) {
 const pairKey = (a, b) => JSON.stringify(a < b ? [a, b] : [b, a]);
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const outward = (g, pt) => (pt.x - g.x) * g.dx + (pt.y - g.y) * g.dy;
+
+/** Find where a route approaching its Bounded Context meets the terrain's rendered outline. */
+export function onBoundary(gate, plot) {
+  const probe = new DOMPoint(gate.x, gate.y);
+  const inside = (step) => {
+    probe.x = gate.x - step * gate.dx;
+    probe.y = gate.y - step * gate.dy;
+    return plot.plateau.isPointInFill(probe);
+  };
+  const { x, y } = middle(plot);
+  let outer = 0;
+  let inner = (gate.x - x) * gate.dx + (gate.y - y) * gate.dy;
+  if (inside(outer) || !inside(inner)) return gate;
+  while (inner - outer > 0.02) {
+    const midpoint = (inner + outer) / 2;
+    if (inside(midpoint)) inner = midpoint;
+    else outer = midpoint;
+  }
+  const offset = (inner + outer) / 2;
+  return { ...gate, x: gate.x - offset * gate.dx, y: gate.y - offset * gate.dy };
+}
+
 function gates(p, count) {
   const options = [];
   const c = middle(p);

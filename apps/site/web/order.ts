@@ -26,12 +26,20 @@ export function chosenOrder(): string {
   return ORDERS.includes(saved) ? saved : "narrative";
 }
 
-const stepOf = (app: App, term: Term): Step | null =>
-  step(termsInOrder(app.model, chosenOrder(), { context: term.context }), term.id);
+function stepOf(app: App, term: Term, order = chosenOrder(), shown?: (term: Term) => boolean): Step | null {
+  const ordered = termsInOrder(app.model, order, { context: term.context });
+  return step(shown ? ordered.filter((candidate) => candidate.id === term.id || shown(candidate)) : ordered, term.id);
+}
 
 /** The term a step leads to from one term in the chosen Order, or null at either end. */
-export function stepFrom(app: App, term: Term, by: 1 | -1): Term | null {
-  const at = stepOf(app, term);
+export function stepFrom(
+  app: App,
+  term: Term,
+  by: 1 | -1,
+  order?: string,
+  shown?: (term: Term) => boolean,
+): Term | null {
+  const at = stepOf(app, term, order, shown);
   return (by > 0 ? at?.next : at?.previous) ?? null;
 }
 

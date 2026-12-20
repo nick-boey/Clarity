@@ -198,11 +198,11 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
   return h(
     "section",
     { class: "group" },
-    groupHeading(group, terms),
+    context.groups.length ? groupHeading(group, terms) : null,
     groupDescription(app, context, group),
     graph.edges.length
       ? app.diagram(graph, {
-          label: `Term Relationships of the terms under ${group ?? "no group"}`,
+          label: `Term Relationships of the terms under ${group ?? context.name}`,
           caption: "Dashed boxes are terms from another group or context.",
           mermaid: () => termGraphMermaid(app.model, { context: context.id, ...(group ? { group } : {}) }),
         })
@@ -243,7 +243,7 @@ function sentenceGroup(app: App, context: Context, group: string | null, terms: 
   return h(
     "section",
     { class: "group" },
-    groupHeading(group, terms),
+    context.groups.length ? groupHeading(group, terms) : null,
     groupDescription(app, context, group),
     terms.some((t) => t.relations.length)
       ? h(

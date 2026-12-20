@@ -3293,7 +3293,19 @@ main:has(.explore) {
   stroke: var(--edge);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: calc(1.6 * var(--path-unit));
+  stroke-width: calc(2.1 * var(--path-unit));
+  pointer-events: none;
+}
+.explore-map .highway:has(.crossing-flow) .edge-way {
+  visibility: hidden;
+}
+.explore-map .highway .crossing-chevron {
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  vector-effect: non-scaling-stroke;
+  transform-origin: 0 0;
+  transform: scale(max(1, calc(0.9 * var(--badge-scale, 1))));
+  pointer-events: none;
 }
 .explore-map .highway-count rect {
   fill: var(--panel);
@@ -3342,10 +3354,6 @@ main:has(.explore) {
   transform-box: view-box;
   transform: scale(1.4);
 }
-/* The name of the context at an end of the metrics, shown while that context is out of view. */
-.explore-map .highway-count .metric-name:not(.shown) {
-  display: none;
-}
 .explore-map .highway-count .metric-divider {
   stroke: var(--line);
   stroke-width: 1;
@@ -3364,10 +3372,26 @@ main:has(.explore) {
 .explore-map .highway-count:is(.pointed, .focused, .chosen) {
   transform: scale(max(1.4, 1.15 * var(--badge-scale, 1)));
 }
+.explore-map .highway-count.chosen:not(.following) {
+  transform: scale(max(1.4, 1.15 * var(--badge-scale, 1))) translate(var(--metric-dock-x), var(--metric-dock-y));
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   .explore-map .highway-count {
     transition: transform 0.12s ease-out;
   }
+}
+.explore-map .highway-count.following {
+  pointer-events: none;
+  transform: scale(var(--metric-scale, 1));
+  transition: none;
+}
+.explore-map .crossing-summary-layer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 .explore-map .highway-count.chosen rect {
   stroke: var(--accent);

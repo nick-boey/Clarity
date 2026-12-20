@@ -401,7 +401,8 @@ export async function runCli({
         for (const group of order === "narrative" ? [...c.groups, null] : []) {
           const inGroup = narrativeOrder(model, { context: c.id, group });
           if (!inGroup.length) continue;
-          print(`\n## ${group ?? "(ungrouped)"}`);
+          const heading = group ?? (c.groups.length ? "(ungrouped)" : null);
+          print(heading ? `\n## ${heading}` : "");
           for (const t of inGroup) print(line(t, null));
         }
         // What the context takes from others, with each meaning read where it is defined, so the

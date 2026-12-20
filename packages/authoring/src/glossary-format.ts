@@ -713,16 +713,8 @@ export function readGlossary(
     );
   }
 
-  const ungrouped = terms.filter((t) => !t.group);
-  if (ungrouped.length && ungrouped.length === terms.length) {
-    report(
-      "warning",
-      "ungrouped-term",
-      `None of the ${terms.length} terms is under a "### Group" heading. Group them, so that a reader meets related terms together.`,
-      ungrouped[0].source.line,
-    );
-  } else {
-    for (const t of ungrouped)
+  if (parsed.groups.length) {
+    for (const t of terms.filter((term) => !term.group))
       report(
         "warning",
         "ungrouped-term",

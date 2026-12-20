@@ -13,6 +13,11 @@ const columns = [
   "Outside Focus",
   "Hover",
 ];
+const filters = [
+  ["deprecatedTerms", "Show deprecated Terms"],
+  ["mentions", "Show Mentions"],
+  ["outsideRelationships", "Show Outside Term Relationships"],
+];
 const bands = [".overview-scale", ":not(.overview-scale,.term-scale)", ".term-scale:not(.full-scale)", ".full-scale"];
 const rows = [
   [
@@ -108,6 +113,9 @@ const rows = [
 ];
 const defaults = {
   reclaimSingles: true,
+  deprecatedTerms: false,
+  mentions: true,
+  outsideRelationships: true,
   singles: columns.map(() => "Inherit"),
   contexts: ["Show", "Show", "Show", "Show", "Highlight", null, "Highlight", "Ghost", "Highlight"],
   borders: ["Show", "Show", "Show", "Show", "Highlight", null, "Highlight", "Ghost", null],
@@ -191,13 +199,25 @@ export function visibilityRules(root, model, outside, redraw) {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (typeof saved?.reclaimSingles === "boolean") rules.reclaimSingles = saved.reclaimSingles;
+    for (const [name] of filters) if (typeof saved?.[name] === "boolean") rules[name] = saved[name];
     for (const [id] of rows)
       rules[id].forEach((v, i) => {
         const next = saved?.[id]?.[i];
         if (v && choices(id, i).includes(next)) rules[id][i] = next;
       });
   } catch {}
+  const controls = filters.map(([name, label]) => {
+    const input = h("input", {
+      type: "checkbox",
+      onchange: () => {
+        rules[name] = input.checked;
+        apply(true, name === "deprecatedTerms");
+      },
+    });
+    return { name, label, input };
+  });
   function apply(save, layoutChanged = false) {
+    for (const { name, input } of controls) input.checked = rules[name];
     style.textContent = sheet(rules);
     outside.value =
       rules.terms[7] === "Hide"
@@ -352,7 +372,8 @@ export function visibilityRules(root, model, outside, redraw) {
           {
             class: "apply-rules",
             onclick: () => {
-              const layoutChanged = rules.reclaimSingles !== draft.reclaimSingles;
+              const layoutChanged =
+                rules.reclaimSingles !== draft.reclaimSingles || rules.deprecatedTerms !== draft.deprecatedTerms;
               rules = draft;
               dialog.close();
               apply(true, layoutChanged);
@@ -366,6 +387,10 @@ export function visibilityRules(root, model, outside, redraw) {
   }
   return {
     open,
+    controls,
+    toggle(name) {
+      controls.find((control) => control.name === name)?.input.click();
+    },
     get current() {
       return rules;
     },

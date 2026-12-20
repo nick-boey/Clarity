@@ -15,7 +15,7 @@ A first [Check](docs/checks.md) of code against the model works, and the [Skills
 
 The [Geographic Map View](website/src/content/docs/geographic-map-view.md) draws a landscape with fixed boundaries for contexts and groups. `clarity serve` and the published examples use the same map. An agent can link directly to a proposed term so the reader can check its meaning against its neighbours.
 
-![Exploration and its terms in the Geographic Map View](docs/screenshots/geographic-map-view.png)
+![Clarity’s domain model in the Geographic Map View](docs/screenshots/geographic-map-view.png)
 
 ## Using it in a repository
 
@@ -90,8 +90,7 @@ Clarity describes itself in the Glossary Format.
 | Authoring | [`packages/authoring`](packages/authoring/GLOSSARY.md) | How a model is written in files, and how those files are read. |
 | History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
 | Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
-| Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | Showing a model back so that it can be questioned. |
-| Exploration | [`apps/site`](apps/site/GLOSSARY.md) | How people explore a model and review proposals on the map. |
+| Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | How people and agents read, explore and question a model through its Views. |
 | Stewardship | [`packages/stewardship`](packages/stewardship/GLOSSARY.md) | Who decides what the words mean, and how people and agents change the model. |
 
 A term marked `proposed` is waiting for the owner's confirmation.

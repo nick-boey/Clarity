@@ -7,7 +7,7 @@ import { check } from "@clarity/checking";
 import { verbs } from "@clarity/model";
 import type { Finding, Model, Severity, Term } from "@clarity/model";
 import { contextMapMermaid } from "@clarity/viewing";
-import { load, startModel } from "../src/glossary-format.ts";
+import { load, readGlossary, startModel } from "../src/glossary-format.ts";
 
 const MAP = `# Shipping
 
@@ -80,6 +80,25 @@ const term = (m: Model, name: string): Term => {
   assert.ok(found, `there is no term "${name}"`);
   return found;
 };
+
+test("a glossary can list all its terms directly under Language", () => {
+  const glossary = readGlossary(routing([]).replace("### Routes\n\n", ""), "routing/GLOSSARY.md");
+  assert.deepEqual(glossary.groups, []);
+  assert.deepEqual(
+    glossary.terms.map(({ group }) => group),
+    [null, null],
+  );
+  assert.deepEqual(glossary.diagnostics, []);
+});
+
+test("a glossary with groups still reports terms outside them", () => {
+  const mixed = routing([])
+    .replace("### Routes\n\n", "")
+    .replace("**Leg**: One stretch", "### Routes\n\n**Leg**: One stretch");
+  const glossary = readGlossary(mixed, "routing/GLOSSARY.md");
+  assert.deepEqual(codes(glossary.diagnostics), ["ungrouped-term"]);
+  assert.match(glossary.diagnostics[0].message, /Itinerary/);
+});
 
 test("a key that is not reserved is a verb, and the item is a relation told by it", async () => {
   const { model: m, diagnostics } = await model([

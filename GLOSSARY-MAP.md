@@ -4,7 +4,7 @@ glossary-format: 3
 
 # Clarity
 
-Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into seven Bounded Contexts covering what a model is, how it is written, how it has changed, how it is checked, how it is shown, how people explore it, and who decides what its words mean.
+Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into six Bounded Contexts covering what a model is, how it is written, how it has changed, how it is checked, how people view and explore it, and who decides what its words mean.
 
 ## Contexts
 
@@ -13,7 +13,6 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - [History](packages/history/GLOSSARY.md) `history` (supporting)
 - [Checking](packages/checking/GLOSSARY.md) `checking` (core)
 - [Viewing](packages/viewing/GLOSSARY.md) `viewing` (core)
-- [Exploration](apps/site/GLOSSARY.md) `exploration` (core)
 - [Stewardship](packages/stewardship/GLOSSARY.md) `stewardship` (core)
 
 ## External systems
@@ -24,18 +23,16 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 
 ## Relationships
 
-- **Authoring -> Domain Modelling**: The Clarity Domain Model, which every Translator must produce exactly as Domain Modelling defines it, and the Port a Translator plugs into.
-- **Checking -> Domain Modelling**: The Clarity Domain Model that every Rule is applied to, and the Avoided Words and Deprecated Terms that a Check looks for.
-- **Viewing -> Domain Modelling**: The Clarity Domain Model in one published form, from which every View is drawn.
+- **Authoring -> Domain Modelling**: The Domain Model that the Glossary Format records.
+- **Checking -> Domain Modelling**: The Domain Model that every Rule is applied to, and the Avoided Words and Deprecated Terms that a Check looks for.
+- **Viewing -> Domain Modelling**: The Domain Model a View shows. Its Bounded Contexts, Groups, Terms and Term Relationships give the Model Map its regions and paths.
 - **Authoring -> Checking**: Findings, which Authoring delivers as Feedback at the Source Location of what each is about.
-- **Viewing -> Checking**: Findings, which a View shows beside the Term each is about and gathers into the Review Queue.
-- **History -> Domain Modelling**: The Clarity Domain Model, which every Revision is, and the Terms and Term Relationships that a Model Change is about.
+- **Checking -> Authoring**: The Clarity Domain Model format that Rules read.
+- **Viewing -> Authoring**: The Clarity Domain Model format that Views read.
+- **Viewing -> Checking**: Findings, which identify Terms and Bounded Contexts that need attention. A View shows them beside the Terms and gathers them into the Review Queue.
+- **History -> Domain Modelling**: The Domain Model as it stood at a Commit, and the Terms and Term Relationships that a Model Change is about.
 - **History -> Authoring**: The Translator, which reads the files of each commit into a Revision.
-- **Viewing -> History**: Lineages and their Model Changes, which a View shows as a Timeline, and Revision Comparisons.
-- **Exploration -> Domain Modelling**: Bounded Contexts, Groups, Terms and Term Relationships give the Model Map its regions and paths.
-- **Exploration -> Viewing**: The Geographic Map View presents the Review Queue, the Neighbourhood of a selected Term and its Timeline.
-- **Exploration -> Checking**: Findings identify the terms and contexts that need attention.
-- **Exploration -> History**: Model Changes supply the highlights and dated events for a selection.
+- **Viewing -> History**: Lineages, Model Changes and Revision Comparisons. A View shows changes in a Timeline and as highlights for a Selection.
 - **Stewardship -> Domain Modelling**: Terms and their Status, which a Domain Owner Confirms and an Agent may only Propose.
 - **Stewardship -> Authoring**: The Glossary Format, which every Skill writes in, and the Legacy Glossaries that Migrate brings into it.
 - **Stewardship -> Checking**: Findings, which a Skill must clear before it has finished.
@@ -43,8 +40,8 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - **Stewardship -> History**: Who Confirmed a Term, and when.
 - **Codebase -> Stewardship**: The language of the Domain Model, which Synchronise carries into the code.
 - **History -> Git**: Commits, each of which is read as one Revision. They are the only source of truth for the History.
-- **Checking -> Codebase**: The names used in code, which a Check Adapter turns from one programming language's conventions into plain words.
-- **Checking -> Linter**: The form of rule a Linter accepts, which a Check Adapter writes its rules in.
+- **Checking -> Codebase**: The names in code that a Check compares with the Terms of its Bounded Context.
+- **Checking -> Linter**: The form a Linter accepts when it carries out a Check.
 
 ## Left out
 
