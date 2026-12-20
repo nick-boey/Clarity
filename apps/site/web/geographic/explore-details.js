@@ -1,3 +1,4 @@
+import { crossingText, editing } from "../editing.ts";
 import { outsideTermsOf } from "@clarity/model";
 import { h } from "../dom.ts";
 import { linkTermNames, plural, prose, relationshipSentence, sentence, sourceRef, termLink } from "../ui.ts";
@@ -38,7 +39,9 @@ export function crossingDetails(app, from, to) {
     const { head, crossing } = relationshipSentence(app, relationship);
     body.append(
       h("p", { class: "area-summary" }, head),
-      crossing ? h("p", {}, linkTermNames(app, crossing, [from, to])) : null,
+      crossing || editing(app)
+        ? h("p", {}, crossingText(app, relationship, linkTermNames(app, crossing ?? "", [from, to]), true))
+        : null,
     );
   } else
     body.append(

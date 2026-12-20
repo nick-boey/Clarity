@@ -1,3 +1,5 @@
+import { definition, termName, editableSentence } from "./editing.ts";
+import { prosePattern } from "./definition.ts";
 // The pieces every view is built from: term links, badges, definitions with their mentions linked,
 // relations read back as sentences, lint findings and the raw source lines behind a Sentence.
 
@@ -181,8 +183,7 @@ export function termLink(
 export function prose(app: App, term: Pick<Term, "definition" | "mentions" | "context">): DocumentFragment {
   const mentions = new Map(term.mentions.map((m) => [key(m.text), m]));
   const out = frag();
-  const pattern =
-    /\*\*([^*]+)\*\*|`([^`]+)`|(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])|(?<!\w)_([^_\s][^_]*)_(?!\w)|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  const pattern = prosePattern;
   let cursor = 0;
   for (const match of term.definition.matchAll(pattern)) {
     if (match.index > cursor) out.append(term.definition.slice(cursor, match.index));
@@ -236,13 +237,18 @@ export function sentence(
   { qualify = true }: { qualify?: boolean } = {},
 ): HTMLSpanElement {
   const parts = relationSentenceParts(app.model, term, relation, { qualify });
-  return h(
-    "span",
-    { class: ["sentence", relation.target ? null : "broken"] },
-    parts.map((part) => {
-      const linked = part.term ? app.ix.termsById.get(part.term) : null;
-      return linked ? termLink(app, linked, { text: part.text }) : part.text;
-    }),
+  return editableSentence(
+    app,
+    term,
+    relation,
+    h(
+      "span",
+      { class: ["sentence", relation.target ? null : "broken"] },
+      parts.map((part) => {
+        const linked = part.term ? app.ix.termsById.get(part.term) : null;
+        return linked ? termLink(app, linked, { text: part.text }) : part.text;
+      }),
+    ),
   );
 }
 
@@ -474,7 +480,7 @@ export function termEntry(
     h(
       "header",
       { class: "entry-head" },
-      h("h4", {}, termLink(app, term)),
+      h("h4", {}, termName(app, term, termLink(app, term))),
       kindBadge(term.kind),
       statusBadge(term.status),
       showContext
@@ -500,7 +506,7 @@ export function termEntry(
       h("span", { class: "entry-source" }, sourceRef(app, term.source, { context: 8 })),
     ),
     replacement(app, term),
-    h("p", { class: "definition" }, prose(app, term)),
+    h("p", { class: "definition" }, definition(app, term, prose(app, term))),
     avoidLine(term),
     term.relations.length
       ? h(

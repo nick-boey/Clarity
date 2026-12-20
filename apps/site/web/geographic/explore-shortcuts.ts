@@ -2,6 +2,10 @@ import { h } from "../dom.ts";
 import { tool } from "./explore-icons.js";
 
 const shortcuts = [
+  ["E", "Switch View Mode and Edit Mode on the local Site"],
+  ["C then C / G / T / R", "Create a Bounded Context, Group, Term or Relationship"],
+  ["Delete / Backspace", "Delete the selection in Edit Mode"],
+  ["Ctrl/⌘ Z / Shift Z", "Undo or redo a change in Edit Mode"],
   ["W A S D", "Pan the map (focus the map canvas for S and D)"],
   ["− / =", "Zoom out / in"],
   ["[ / ]", "Frame the next level up / down and keep the selection"],

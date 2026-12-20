@@ -1,3 +1,4 @@
+import { crossingText, editing } from "../editing.ts";
 // The Context Map: the picture, each relationship as a sentence, and the contexts with what needs attention in each.
 
 import type { ContextRelationship } from "@clarity/model";
@@ -17,12 +18,12 @@ export function relationshipList(app: App, relationships: ContextRelationship[])
         "li",
         {},
         h("div", { class: "reading-row" }, head, h("span", { class: "reading-meta" }, sourceRef(app, r.source))),
-        crossing
+        crossing || editing(app)
           ? h(
               "p",
               { class: "crossing" },
               h("span", { class: "crossing-label" }, "Crosses the boundary"),
-              linkTermNames(app, crossing, [r.upstream, r.downstream]),
+              crossingText(app, r, linkTermNames(app, crossing ?? "", [r.upstream, r.downstream])),
             )
           : null,
       );

@@ -46,6 +46,17 @@ It never overwrites a file; `--dry-run` shows what it would write.
 
 Options go before or after the command: `clarity --model docs lint` and `clarity lint --model docs` are the same.
 
+### Editing the model locally
+
+Open `clarity serve` on localhost with a version 3 Glossary Map. **E** switches between View Mode and Edit Mode. **P** moves between Page and Map. Published examples stay read-only.
+
+- Select a Term name, Definition or Verb to type in place. On the Map, use Details. Press **Escape** or leave the field to save to the Working Copy. Git commits remain up to you.
+- In a Definition, type **@**, filter by name, then choose with the arrow keys and Enter. Escape closes the suggestions first. Bold text names a Term. Italic and inline code also work.
+- Choose **+** or press **C**, then **C** for a Bounded Context, **G** for a Group, **T** for a Term or **R** for a Relationship. New Terms are Proposed. Select two Terms on the Map or choose them from the list. Select either end of an existing Sentence to change its Terms or Quantity.
+- For a Context Relationship choose **Between Bounded Contexts** in the list and say what crosses the boundary. Check **Findings** beside **History** after making changes.
+- Outside a text field, **Delete** or **Backspace** asks to remove the selection. Deleting a Group removes its contents. Deleting a Bounded Context removes its Glossary file and Context Relationships. Resolve references from surviving Terms first.
+- **Ctrl/⌘ Z** undoes a saved command, including all affected files. **Ctrl/⌘ Shift Z** redoes it. Inside a field these shortcuts apply to the text. The Site keeps up to 100 commands in memory for the current session. Reloading the tab, restarting the server or changing the model externally can end that undo history.
+
 ### Versions
 
 The package has a version and so does the Glossary Format, and they are counted apart.

@@ -1,3 +1,4 @@
+import { definition as editDefinition, editableTerm } from "../editing.ts";
 import { changeLine, commitLink, fold, when } from "../changes.ts";
 import { h, frag } from "../dom.ts";
 import { termHref } from "../graphs.ts";
@@ -33,9 +34,9 @@ export function termView(app, id, outside) {
     pending.find((c) => c.kind === "term-redefined") ??
     committed?.findLast((c) => c.change.kind === "term-redefined")?.change;
   const namesakes = (app.sharedNames.get(term.name.toLowerCase()) ?? []).filter((t) => t !== term);
-  const definition = h("p", { class: "definition lede" }, prose(app, term));
+  const definition = h("p", { class: "definition lede" }, editDefinition(app, term, prose(app, term)));
   const comparison =
-    previous?.kind === "term-redefined" && previous.to === term.definition
+    !editableTerm(app, term) && previous?.kind === "term-redefined" && previous.to === term.definition
       ? compareDefinitions(app, term, definition, previous.from, pending.includes(previous))
       : null;
   return h(

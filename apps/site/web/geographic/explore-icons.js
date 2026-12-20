@@ -1,5 +1,9 @@
 import { h, s } from "../dom.ts";
 const icons = {
+  findings: "M12 3 2 21h20L12 3Z M12 10v4 M12 17v.1",
+  edit: "M4 16 17 3l4 4-13 13-5 1Z M14 6l4 4",
+  trash: "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
+  folder: "M2 5h8l2 3h10v12H2Z",
   groupBoundaries:
     "M3 8V5Q3 3 5 3H8 M16 3H19Q21 3 21 5V8 M21 16V19Q21 21 19 21H16 M8 21H5Q3 21 3 19V16 M7 9h4v6H7z M14 9h3v6h-3z",
   outsideRelationships: "M14 6V4H3v16h11v-2 M8 12h13 M17 8l4 4-4 4",

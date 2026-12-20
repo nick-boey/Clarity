@@ -1,3 +1,4 @@
+import { definition, termName } from "../editing.ts";
 // Everything the model says about one term, and the lines on disk that say it.
 
 import type { Relation, Source, Term } from "@clarity/model";
@@ -54,13 +55,13 @@ export function termView(app: App, id: string): HTMLDivElement | null {
     h(
       "h1",
       { class: term.status !== "accepted" ? term.status : null },
-      term.name,
+      termName(app, term),
       " ",
       kindBadge(term.kind),
       statusBadge(term.status),
     ),
     statusNotice(app, term),
-    h("p", { class: "definition lede" }, prose(app, term)),
+    h("p", { class: "definition lede" }, definition(app, term, prose(app, term))),
     avoidLine(term),
     h(
       "p",

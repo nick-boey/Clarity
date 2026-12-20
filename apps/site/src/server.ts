@@ -4,6 +4,8 @@
 // which a browser cannot run. Where the JavaScript comes from is not decided here: from-source.ts
 // makes it from the source on each request, and built.ts serves what the build made ahead of time.
 
+import { FORMAT } from "@clarity/authoring";
+import { Commands, snapshot, editableRevision } from "./commands.ts";
 import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
 import { createServer } from "node:http";
@@ -179,6 +181,7 @@ export async function startSite(
     diagnostics: [],
     error: null,
   };
+  const commands = format === FORMAT && ["127.0.0.1", "::1", "localhost"].includes(host) ? new Commands(root) : null;
   const clients = new Set<ServerResponse>();
 
   const broadcast = (event: string, data: ReloadEvent): void => {
@@ -197,7 +200,10 @@ export async function startSite(
         again = false;
         const started = performance.now();
         try {
+          delete state.revision;
+          const before = commands ? snapshot(root) : null;
           const { model, diagnostics } = await loadModel();
+          if (before) state.revision = await editableRevision(root, before);
           state.model = model;
           state.diagnostics = diagnostics ?? [];
           state.loadedAt = new Date().toISOString();
@@ -221,7 +227,18 @@ export async function startSite(
   const changed = (filename: string | null): void => {
     if (ignored(filename)) return;
     clearTimeout(timer);
-    timer = setTimeout(reload, DEBOUNCE_MS);
+    timer = setTimeout(() => {
+      // The watcher also sees our own atomic replacements and unrelated source changes.
+      // Repainting twice would discard the next field the author has already focused.
+      if (commands && state.revision) {
+        try {
+          if (snapshot(root).revision === state.revision) return;
+        } catch {
+          /* reload will show the error */
+        }
+      }
+      void reload();
+    }, DEBOUNCE_MS);
   };
   let stopWatching = () => {};
   try {
@@ -314,6 +331,33 @@ export async function startSite(
     return reading;
   };
 
+  let writing = false;
+  async function changeModel(req: IncomingMessage, res: ServerResponse) {
+    if (!commands || !state.revision) return send(res, 403, { error: "This model is read-only." });
+    if (req.headers["content-type"] !== "application/json") return send(res, 415, { error: "Expected JSON." });
+    try {
+      let body = "";
+      req.setEncoding("utf8");
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 65536) return send(res, 413, { error: "Change too large." });
+      }
+      const { revision, edit } = JSON.parse(body);
+      if (writing || revision !== state.revision)
+        return send(res, 409, { error: "The model changed. Reload before trying again." });
+      writing = true;
+      try {
+        const saved = await commands.run(revision, edit);
+        clearTimeout(timer);
+        await reload();
+        return send(res, 200, JSON.stringify({ revision: saved }));
+      } finally {
+        writing = false;
+      }
+    } catch (error) {
+      return send(res, 400, { error: thrown(error).message });
+    }
+  }
   const server = createServer((req, res) => {
     let url: URL;
     try {
@@ -322,6 +366,20 @@ export async function startSite(
       return send(res, 400, { error: "Bad request" });
     }
     const path = decodeURIComponent(url.pathname);
+    if (path === "/api/edit" || path === "/api/folders") {
+      const authority = req.headers.host;
+      const local = ["localhost", "127.0.0.1", "[::1]"].some((name) => authority === name + ":" + req.socket.localPort);
+      if (!commands || !local || (path === "/api/edit" && req.headers.origin !== "http://" + authority))
+        return send(res, 403, { error: "Only available on the local Site." });
+      if (path === "/api/edit" && req.method === "POST") return void changeModel(req, res);
+      if (path === "/api/folders" && req.method === "GET") {
+        try {
+          return send(res, 200, JSON.stringify(snapshot(root).folders));
+        } catch (error) {
+          return send(res, 400, { error: thrown(error).message });
+        }
+      }
+    }
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Read only" });
 
     if (path === "/api/model") return send(res, 200, state);

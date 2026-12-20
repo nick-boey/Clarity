@@ -19,6 +19,8 @@ export interface ModelPayload {
   modelDir: string;
   /** Counts the loads, so the front end can tell whether it has the latest. */
   version: number;
+  /** Only present on a writable local Site. */
+  revision?: string;
   /** When the model last loaded, as an ISO date. */
   loadedAt: string | null;
   loadMs: number | null;
