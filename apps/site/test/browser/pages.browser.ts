@@ -490,6 +490,41 @@ for (const [name, dir] of [
           await card.click();
           await page.locator('.node.focus[data-node="model/bounded-context"]').waitFor();
         }));
+      test("G lays out each context as a whole and restores the grouped layout", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=authoring", ".group-border");
+          const positions = () =>
+            page.locator('.node[data-node^="authoring/"]').evaluateAll((nodes) =>
+              nodes
+                .map((n) => {
+                  if (!(n instanceof SVGGraphicsElement)) throw new Error("Expected a Term card");
+                  const { e: x, f: y } = n.transform.baseVal.getItem(0).matrix;
+                  return { id: n.dataset.node, x, y };
+                })
+                .toSorted((a, b) => a.id!.localeCompare(b.id!)),
+            );
+          const grouped = await positions();
+          const toggle = page.getByLabel("Show group boundaries", { exact: true });
+          assert.ok(await toggle.isChecked());
+          await page.keyboard.press("g");
+          await page.locator(".group-border").first().waitFor({ state: "detached" });
+          assert.equal(await page.locator(".division,.group-heading").count(), 0);
+          assert.ok(await page.locator('.context-border[data-border="authoring"]').isVisible());
+          const flat = await positions();
+          assert.deepEqual(
+            flat.map((n) => n.id),
+            grouped.map((n) => n.id),
+          );
+          const offsets = flat.map((n, i) => [n.x - grouped[i].x, n.y - grouped[i].y].join(","));
+          assert.ok(new Set(offsets).size > 1, "The internal positions changed");
+          await page.reload();
+          await page.locator('.node[data-node="authoring/glossary-map"]').waitFor();
+          assert.ok(!(await toggle.isChecked()));
+          assert.equal(await page.locator(".group-border").count(), 0);
+          await page.keyboard.press("g");
+          await page.locator(".group-border").first().waitFor({ state: "attached" });
+          assert.deepEqual(await positions(), grouped);
+        }));
       test("visibility shortcuts independently toggle Mentions and relationships to Outside Terms", () =>
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?term=authoring/neighbouring-context", ".node.focus");
@@ -1668,7 +1703,7 @@ for (const [name, dir] of [
           await page.locator(".node.focus").waitFor();
           await page.keyboard.press("h");
           await page.locator(".node.focus.ghost").waitFor({ state: "attached" });
-          await page.keyboard.press("g");
+          await page.keyboard.press("Shift+g");
           await page.locator(".node.focus").waitFor({ state: "detached" });
           await page.keyboard.press("h");
           await page.locator(".node.focus").waitFor();

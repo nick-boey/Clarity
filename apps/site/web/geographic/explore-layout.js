@@ -160,14 +160,16 @@ function contextHeading(p) {
     height: 62,
   };
 }
-async function geography(app, graph, owner, folds, omitted) {
+async function geography(app, graph, owner, folds, omitted, groupBoundaries) {
   const membership = app.ix.termsById;
   const plots = [];
   for (const c of places(app.model)) {
     const rows = new Map();
     for (const n of graph.nodes) {
       if (owner.get(n.id) !== c.id || omitted.has(n.id)) continue;
-      const name = membership.get(n.id)?.group ?? "";
+      // One layout per context lets relationships across Groups influence both
+      // term placement and routing when the internal boundaries are off.
+      const name = groupBoundaries ? (membership.get(n.id)?.group ?? "") : "";
       if (!rows.has(name)) rows.set(name, new Set());
       rows.get(name).add(n.id);
     }
@@ -578,7 +580,13 @@ export function exploreMap(app, panel, state) {
     const area = relation ? undefined : state.area;
     // Remove both endpoints' references to hidden Terms before sizing even the
     // inline rows, empty Groups and paths between Bounded Contexts.
-    const { reclaimSingles: reclaim, deprecatedTerms, mentions, outsideRelationships } = state.visibility;
+    const {
+      reclaimSingles: reclaim,
+      deprecatedTerms,
+      mentions,
+      outsideRelationships,
+      groupBoundaries,
+    } = state.visibility;
     const revealed = [focus, ...(relation?.terms ?? [])].filter((id) => deprecated.has(id));
     const statusHidden = (id) => !deprecatedTerms && deprecated.has(id) && !revealed.includes(id);
     const available = reclaim ? reclaimSingleRelations(complete, singles, focus, relation) : complete;
@@ -661,10 +669,10 @@ export function exploreMap(app, panel, state) {
     if (options.has("compact")) {
       for (const { id } of graph.nodes) if (foldedTerm(id) !== id || inline.has(id)) omitted.add(id);
     }
-    const keyForLayout = JSON.stringify([settings, [...omitted]]);
+    const keyForLayout = JSON.stringify([settings, groupBoundaries, [...omitted]]);
     if (keyForLayout !== layoutKey) {
       layoutKey = keyForLayout;
-      ready = geography(app, graph, owner, folds, omitted);
+      ready = geography(app, graph, owner, folds, omitted, groupBoundaries);
     }
     const { plots, plan: planned, width, height } = await ready;
     if (token !== version) return;
@@ -779,7 +787,7 @@ export function exploreMap(app, panel, state) {
 
       obstacles.push(contextHeading(p));
       for (const g of p.groups) {
-        const groupGhost = groupHidden(p.id, g.name);
+        const groupGhost = groupBoundaries && groupHidden(p.id, g.name);
         if (groupGhost && !state.ghosts) continue;
         for (const n of g.graph.nodes) projected.set(n.id, foldedTerm(n.id));
         const cell = p.cells.get(g.id);
@@ -864,7 +872,11 @@ export function exploreMap(app, panel, state) {
           });
         }
         for (const n of g.graph.nodes) {
-          const hidden = ghost || groupGhost || nodeHidden(n.id);
+          const hidden =
+            ghost ||
+            groupGhost ||
+            nodeHidden(n.id) ||
+            (!groupBoundaries && groupHidden(p.id, app.ix.termsById.get(n.id)?.group ?? ""));
           if ((hidden && !state.ghosts) || inline.has(n.id)) continue;
           const pos = { ...n, ...shift(n, start) };
           const parent = foldedTerm(n.id);

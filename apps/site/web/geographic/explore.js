@@ -1410,7 +1410,7 @@ export function exploreView(app, fromPage) {
     const selectedGroup = area?.group ?? term?.group;
     const frames = [
       term && { term: term.id, group: selectedGroup },
-      selectedGroup && { group: selectedGroup },
+      visibility.current.groupBoundaries && selectedGroup && { group: selectedGroup },
       { context },
     ].filter(Boolean);
     const next = selectionScales.length + step;
@@ -1678,6 +1678,7 @@ export function exploreView(app, fromPage) {
     return { label, input };
   });
   const visibility = visibilityRules(root, model.name, outsideFocus, (layoutChanged) => {
+    if (layoutChanged) selectionScales.length = 0;
     if (!layoutChanged) redraw("keep");
     else if (related) focusRelation();
     else if (area) redraw(areaBounds(area.context, area.group));
@@ -2000,7 +2001,7 @@ export function exploreView(app, fromPage) {
     s: soloSelected,
     h: toggleSelectionVisibility,
     n: toggleNavigation,
-    g: toggleHiddenStyle,
+    g: () => visibility.toggle("groupBoundaries"),
     f: () => focusMode.click(),
     p: showPage,
     j: () => stepInOrder(1),
@@ -2030,6 +2031,7 @@ export function exploreView(app, fromPage) {
         action = () => camera.pan(...distance);
         repeats = true;
       } else if (shiftKey && key === "h") action = () => togglePanel("history");
+      else if (shiftKey && key === "g") action = toggleHiddenStyle;
       else if (shiftKey && key === "f") action = centreSelection;
       else if (canvas && key === "0" && !shiftKey) action = () => camera.fit("all");
       else if (!shiftKey || ["?", "+", "d", "s"].includes(key)) {
