@@ -61,11 +61,66 @@ function termLines(lines: string[], term: Term) {
   return { start, stop };
 }
 
+/** Replace the selected lines only. Textareas normalise newlines to LF. Keep the
+ * original terminators on the unchanged prefix, suffix and end of the selection. */
+function sourceChange(text: string, edit: Extract<GlossaryEdit, { kind: "source" }>) {
+  const { from, to, original } = edit;
+  const { lines } = fileLines(text);
+  if (
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    from < 1 ||
+    to < from ||
+    to > lines.length ||
+    typeof edit.text !== "string" ||
+    /[\r\0]/.test(edit.text)
+  )
+    throw new Error("Invalid source lines.");
+  const selected = lines.slice(from - 1, to);
+  if (selected.map((l) => l.text).join("\n") !== original)
+    throw new Error("These lines changed. Reopen the source before saving.");
+  const next = edit.text.split("\n");
+  const eol = selected.find((l) => l.eol)?.eol || lines.find((l) => l.eol)?.eol || "\n";
+  let suffix = 0;
+  while (suffix < next.length && suffix < selected.length && next.at(-1 - suffix) === selected.at(-1 - suffix)!.text)
+    suffix++;
+  const replacement = next
+    .map((value, i) => {
+      const old = i >= next.length - suffix ? selected[i + selected.length - next.length] : selected[i];
+      return value + (i === next.length - 1 ? selected.at(-1)!.eol : old?.eol || eol);
+    })
+    .join("");
+  const raw = (line: (typeof lines)[number]) => line.text + line.eol;
+  return (
+    lines
+      .slice(0, from - 1)
+      .map(raw)
+      .join("") +
+    replacement +
+    lines.slice(to).map(raw).join("")
+  );
+}
+
 export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promise<Map<string, string | null>> {
   const translated = await read(files);
   const { model } = normalise(translated.model);
   const mapText = files.read(MAP_FILE);
   if (!mapText || translated.formatVersion !== "3") throw new Error("Editing requires a Glossary Map in version 3.");
+  if (edit.kind === "source") {
+    const file = edit.file;
+    if (
+      typeof file !== "string" ||
+      file.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\")) ||
+      !translated.files.includes(file) ||
+      !(file === MAP_FILE || file === GLOSSARY_FILE || file.endsWith("/" + GLOSSARY_FILE))
+    )
+      throw new Error("Choose a Glossary or the Glossary Map of this model.");
+    const text = files.read(file);
+    if (text === null) throw new Error("The source file was removed.");
+    const changed = sourceChange(text, edit);
+    if (!changed.trim()) throw new Error("The source file cannot be empty.");
+    return new Map([[file, changed]]);
+  }
   const map = parseGlossaryMap(readFrontMatter(mapText, MAP_FILE).body, MAP_FILE, "3");
   const changes = new Map<string, string | null>();
   const homes = [...model.contexts, ...model.externalSystems];

@@ -48,6 +48,10 @@ function notice(text: string, error = false) {
 
   setTimeout(() => el.remove(), error ? 10000 : 1900);
 }
+// Opening the full file immediately after a blur must include the just-saved lines.
+export function pendingEdits() {
+  return queue;
+}
 function locked() {
   return pending > 0 || !!document.querySelector(".edit-dialog[open], .inline-field:focus, .map-pick");
 }
@@ -207,7 +211,6 @@ export function modeControls(app: App) {
         onclick: () => toggle(),
       },
       icon("edit"),
-      h("span", {}, on ? "Editing" : "Edit"),
     ),
     on
       ? h(

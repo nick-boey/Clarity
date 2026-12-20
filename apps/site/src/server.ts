@@ -4,14 +4,14 @@
 // which a browser cannot run. Where the JavaScript comes from is not decided here: from-source.ts
 // makes it from the source on each request, and built.ts serves what the build made ahead of time.
 
-import { FORMAT } from "@clarity/authoring";
-import { Commands, snapshot, editableRevision } from "./commands.ts";
+import { FORMAT, GLOSSARY_FILE, MAP_FILE } from "@clarity/authoring";
+import { Commands, snapshot, editableRevision, MAX_SOURCE_BYTES } from "./commands.ts";
 import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
-import { extname, join, resolve, sep } from "node:path";
+import { basename, extname, join, resolve, sep } from "node:path";
 import type { Finding, Model } from "@clarity/model";
 import type { ErrorPayload, HistoryPayload, ModelPayload, ReloadEvent, SourcePayload } from "../payload.ts";
 
@@ -44,7 +44,6 @@ const TYPES: Record<string, string> = {
 };
 
 const DEBOUNCE_MS = 100;
-const MAX_SOURCE_BYTES = 4 * 1024 * 1024;
 const MAX_SOURCE_LINES = 400;
 
 /** The real path of `relative` inside `root`, or null when it escapes `root` or is not a file. */
@@ -304,7 +303,9 @@ export async function startSite(
     if (statSync(path).size > MAX_SOURCE_BYTES)
       return { status: 413, body: { error: `${file} is too large to show.` } };
     const all = readFileSync(path, "utf8").split(/\r?\n/);
-    if (all.length > 1 && all.at(-1) === "") all.pop();
+    const full = query.get("full") === "1" && (file === MAP_FILE || basename(file) === GLOSSARY_FILE);
+    // A full-file editor needs the last empty line to preserve the final newline.
+    if (!full && all.length > 1 && all.at(-1) === "") all.pop();
     const number = (name: string): number | null => {
       const value = query.get(name);
       return value != null && /^\d+$/.test(value) ? Number(value) : null;
@@ -315,7 +316,10 @@ export async function startSite(
     let from = number("from") ?? (line != null ? line - context : 1);
     let to = number("to") ?? (line != null ? line + context : from + MAX_SOURCE_LINES - 1);
     from = Math.max(1, Math.min(from, all.length || 1));
-    to = Math.max(from, Math.min(to, all.length, from + MAX_SOURCE_LINES - 1));
+    if (full) {
+      from = 1;
+      to = all.length;
+    } else to = Math.max(from, Math.min(to, all.length, from + MAX_SOURCE_LINES - 1));
     const lines = all.slice(from - 1, to).map((text, i) => ({ n: from + i, text }));
     return { status: 200, body: { file, line, from, to, total: all.length, lines } };
   };
@@ -340,9 +344,12 @@ export async function startSite(
       req.setEncoding("utf8");
       for await (const chunk of req) {
         body += chunk;
-        if (body.length > 65536) return send(res, 413, { error: "Change too large." });
+        // The previous and new Markdown can each contain JSON escapes.
+        if (body.length > MAX_SOURCE_BYTES * 4 + 65536) return send(res, 413, { error: "Change too large." });
       }
       const { revision, edit } = JSON.parse(body);
+      if (edit?.kind === "source" && typeof edit.text === "string" && Buffer.byteLength(edit.text) > MAX_SOURCE_BYTES)
+        return send(res, 413, { error: "The source is too large to save." });
       if (writing || revision !== state.revision)
         return send(res, 409, { error: "The model changed. Reload before trying again." });
       writing = true;

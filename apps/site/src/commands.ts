@@ -7,6 +7,8 @@ import type { GlossaryEdit } from "@clarity/authoring/glossary-edit";
 import { check } from "@clarity/checking";
 import type { ModelFiles } from "@clarity/model";
 
+export const MAX_SOURCE_BYTES = 4 * 1024 * 1024;
+
 type Contents = Map<string, string | null>;
 function modelFiles(contents: Contents): ModelFiles {
   return {
@@ -139,16 +141,20 @@ export class Commands {
           (edit.kind !== "context" || path !== [edit.folder, GLOSSARY_FILE].filter(Boolean).join("/"))
         )
           throw new Error("Unknown file.");
+        if (edit.kind === "source" && value !== null && Buffer.byteLength(value) > MAX_SOURCE_BYTES)
+          throw new Error("The source is too large to save.");
         const previous = files.read(path);
         if (previous === value) changes.delete(path);
         else before.set(path, previous);
       }
       if (!changes.size) return revision;
       const next = modelFiles(new Map([...current.contents, ...changes]));
-      const errors = async (source: ModelFiles) =>
-        check(await read(source)).diagnostics.filter(
-          (d) => d.severity === "error" || d.code === "duplicate-annotation",
-        );
+      const errors = async (source: ModelFiles) => {
+        const loaded = await read(source);
+        if (edit.kind === "source" && loaded.formatVersion !== "3")
+          throw new Error("Editing requires a version 3 Glossary Map.");
+        return check(loaded).diagnostics.filter((d) => d.severity === "error" || d.code === "duplicate-annotation");
+      };
       const previous = await errors(files);
       for (const d of await errors(next)) {
         const match = previous.findIndex((old) => old.code === d.code && old.message === d.message);

@@ -247,3 +247,87 @@ test("edit Bounded Contexts and Groups, accept a proposal and move it from Page 
   assert.ok(order().includes("**Order**"));
   await watched.check("Term and Group changes");
 });
+
+test("Relationship source wraps and edits in Details, and the full Glossary opens in either mode", async (suite) => {
+  const model = fixture();
+  const file = "orders/GLOSSARY.md";
+  const original =
+    "# Orders\n\n## Language\n\n**Order**: A request.\n- _contains_: one or more **Item**\n\n**Item**: " +
+    "x".repeat(260) +
+    ".\n\n## Notes\n\n" +
+    ("Keep this prose. ".repeat(10) + "\n").repeat(410) +
+    "Beyond line 400.\n";
+  model.write({
+    "GLOSSARY-MAP.md":
+      "---\nglossary-format: 3\n---\n# Shop\n\n## Contexts\n\n- [Orders](orders/GLOSSARY.md) `orders`\n",
+    [file]: original,
+  });
+  const site = await model.serve();
+  const browser = await chromium.launch();
+  suite.after(async () => {
+    await browser.close();
+    await site.stop();
+    model.remove();
+  });
+  const watched = await openPage(browser, site, { viewport: { width: 1280, height: 870 }, reducedMotion: "reduce" });
+  const { page } = watched;
+  page.setDefaultTimeout(6000);
+  const onDisk = () => readFileSync(join(model.dir, file), "utf8");
+  const press = (key: string) => page.keyboard.press(key);
+  const save = async (key: string) => {
+    const [response] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/edit")), press(key)]);
+    assert.ok(response.ok(), await response.text());
+  };
+  await watched.show("#/explore?term=orders%2Forder&panel=term", ".selection-heading h1");
+  const toggle = page.locator(".edit-tools .mode-toggle");
+  assert.equal(await toggle.textContent(), "");
+  assert.equal(await page.getByText("Explore neighbours").count(), 0);
+  await page.locator(".edge-label.selectable.direct").filter({ hasText: "contains" }).first().click();
+  const source = page.locator(".relation-details .source-ref").first();
+  await source.locator(".source-button").click();
+  const lines = source.locator(".source-lines");
+  await lines.waitFor();
+  const fits = () =>
+    lines.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().right <= el.closest(".info-body")!.getBoundingClientRect().right + 1,
+    );
+  assert.ok(await fits());
+  assert.match(await lines.innerText(), /xxxxxxx/);
+  await source.locator(".source-full").click();
+  const dialog = page.locator(".source-dialog");
+  await dialog.locator(".source-line.hit").waitFor();
+  assert.match(await dialog.locator(".source-line.hit").innerText(), /contains/);
+  assert.equal(await dialog.locator("textarea").count(), 0);
+  await dialog.getByText("Beyond line 400.").waitFor();
+  await press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await toggle.click();
+  if (!(await source.evaluate((el) => el.classList.contains("open")))) await source.locator(".source-button").click();
+  const excerpt = source.getByLabel("Source Markdown");
+  const old = await excerpt.elementHandle();
+  assert.ok(await fits());
+  await excerpt.fill((await excerpt.inputValue()).replace("_contains_", "_includes_"));
+  await save("Escape");
+  await old.waitForElementState("hidden");
+  const edited = original.replace("_contains_", "_includes_");
+  assert.equal(onDisk(), edited);
+  await press("p");
+  const full = page.locator(".view.term .source-block .source-full");
+  await full.click();
+  const field = dialog.getByLabel("Full Markdown");
+  assert.equal(await field.inputValue(), edited);
+  await field.fill("Discard this");
+  await dialog.getByText("Cancel").click();
+  assert.equal(onDisk(), edited);
+  await full.click();
+  const next = edited.replace("Beyond line 400.", "Changed outside the model.");
+  await field.fill(next);
+  await save("Control+s");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(onDisk(), next);
+  await save("Control+z");
+  assert.equal(onDisk(), edited);
+  await watched.check("Source");
+});

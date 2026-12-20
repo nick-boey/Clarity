@@ -51,6 +51,7 @@ Options go before or after the command: `clarity --model docs lint` and `clarity
 Open `clarity serve` on localhost with a version 3 Glossary Map. **E** switches between View Mode and Edit Mode. **P** moves between Page and Map. Published examples stay read-only.
 
 - Select a Term name, Definition or Verb to type in place. On the Map, use Details. Press **Escape** or leave the field to save to the Working Copy. Git commits remain up to you.
+- Expand **Source** to read or edit the displayed Markdown. The file icon opens the full Glossary or Glossary Map at the selected line. Use **Save** (**Ctrl/⌘ S**) or **Cancel** there. Markdown edits apply literally. Use the Term name field to rename a Term and update its references together.
 - Edit a Bounded Context or Group by selecting its name or description. A Bounded Context keeps its folder and identifier when renamed.
 - Choose **Move…** beside a Term to select another Group, no Group, or another Bounded Context. The Site checks that the move preserves existing Mentions and Term Relationships. If you own the domain, choose **Accept** to change a Proposed Term to Accepted.
 - In a Definition, type **@**, filter by name, then choose with the arrow keys and Enter. Escape closes the suggestions first. Bold text names a Term. Italic and inline code also work.

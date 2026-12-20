@@ -1,4 +1,5 @@
 export type GlossaryEdit =
+  | { kind: "source"; file: string; from: number; to: number; original: string; text: string }
   | { kind: "renameContext"; context: string; name: string }
   | { kind: "renameGroup"; context: string; group: string; name: string }
   | { kind: "description"; context: string; group: string | null; description: string }

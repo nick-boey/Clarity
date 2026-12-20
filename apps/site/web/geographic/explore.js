@@ -1310,21 +1310,6 @@ export function exploreView(app, fromPage) {
           selected.status === "deprecated" ? "deprecated" : null,
         ),
         termActions(app, selected),
-        relations
-          ? h(
-              "button",
-              {
-                class: "explore-neighbours",
-                onclick: () => {
-                  focused = true;
-                  pressed(focusMode, true);
-
-                  choose(selected);
-                },
-              },
-              "Explore neighbours",
-            )
-          : null,
         termView(app, selected.id, termOutside(app, selected)),
         impact(app, selected, selected === linked),
       );
@@ -1612,8 +1597,7 @@ export function exploreView(app, fromPage) {
     if (app.past?.uncommitted.length) redraw(camera.ready() ? "keep" : selected ? "selection" : "all");
   });
   root.addEventListener("editmode", () => {
-    controls.querySelectorAll(".mode-toggle,.new-item").forEach((button) => button.remove());
-    controls.prepend(modeControls(app));
+    editTools.replaceChildren(modeControls(app));
     if (editing(app) && (selected || area || related || crossed)) {
       pane = "term";
       info.hidden = false;
@@ -1869,8 +1853,10 @@ export function exploreView(app, fromPage) {
     )
       help.hidden = settings.hidden = true;
   });
+  const editTools = h("div", { class: "edit-tools", role: "group", "aria-label": "Editing" }, modeControls(app));
   controls.append(
-    modeControls(app),
+    editTools,
+    editTools.childElementCount ? h("i") : null,
     zoomControl,
     fit,
     h("i"),

@@ -3,9 +3,10 @@ import { prosePattern } from "./definition.ts";
 // The pieces every view is built from: term links, badges, definitions with their mentions linked,
 // relations read back as sentences, lint findings and the raw source lines behind a Sentence.
 
-import type { ContextRelationship, Finding, Relation, Source, Term } from "@clarity/model";
+import type { ContextRelationship, Finding, Relation, Term } from "@clarity/model";
 import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarity/viewing";
-import { fetchSource } from "./data.ts";
+import { sourceRef } from "./source.ts";
+export { sourceLines, sourceFileButton, sourceRef } from "./source.ts";
 import type { App } from "./app.ts";
 import { h, frag } from "./dom.ts";
 import { contextHref, termHref } from "./graphs.ts";
@@ -18,15 +19,6 @@ export interface TermLinkOptions {
   from?: string | null;
   /** Whether the term's status is shown as a badge. */
   badge?: boolean;
-}
-
-/** Which lines of a model file to show: `context` lines either side of `line`, or the lines from `from` to `to`. */
-export interface SourceWindow {
-  file: string;
-  line?: number;
-  from?: number;
-  to?: number;
-  context?: number;
 }
 
 export const KIND_HELP: Record<string, string> = {
@@ -290,80 +282,6 @@ export function linkTermNames(app: App, text: string, contextIds: string[]): Doc
   }
   out.append(text.slice(cursor));
   return out;
-}
-
-/** The raw lines of a model file, fetched from /api/source. */
-export function sourceLines(app: App, { file, line, from, to, context }: SourceWindow): HTMLPreElement {
-  const pre = h("pre", { class: "source-lines" }, h("span", { class: "source-wait" }, " "));
-  const query = new URLSearchParams({ file });
-  if (line != null) query.set("line", String(line));
-  if (from != null) query.set("from", String(from));
-  if (to != null) query.set("to", String(to));
-  if (context != null) query.set("context", String(context));
-  void app.wait(
-    fetchSource(query)
-      .then((body) => {
-        const rows = body.lines;
-        while (rows.length > 1 && rows.at(-1)?.text.trim() === "" && rows.at(-1)?.n !== line) rows.pop();
-        pre.replaceChildren(
-          ...rows.map((row) =>
-            h(
-              "span",
-              { class: ["source-line", row.n === line ? "hit" : null] },
-              h("span", { class: "source-n" }, row.n),
-              h("span", { class: "source-text" }, row.text || " "),
-              "\n",
-            ),
-          ),
-        );
-      })
-      .catch((error: unknown) =>
-        pre.replaceChildren(
-          h(
-            "span",
-            { class: "source-error" },
-            `Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`,
-          ),
-        ),
-      ),
-  );
-  return pre;
-}
-
-/** "booking.yaml:12" as a button that unfolds the lines it points at, in place. */
-export function sourceRef(
-  app: App,
-  source: Source | null | undefined,
-  { context = 3, label: buttonLabel }: { context?: number; label?: string } = {},
-): HTMLSpanElement | null {
-  if (!source?.file) return null;
-  const label = `${source.file}${source.line ? `:${source.line}` : ""}`;
-  const id = `${app.route.path}|${label}`;
-  const holder = h("span", { class: "source-ref" });
-  const panel = h("div", { class: "source-inline" });
-  const button = h(
-    "button",
-    { type: "button", class: "source-button", title: "Show these lines as they are on disk", "aria-expanded": "false" },
-    buttonLabel ?? label,
-  );
-  const show = (open: boolean): void => {
-    button.setAttribute("aria-expanded", String(open));
-    holder.classList.toggle("open", open);
-    if (open) {
-      app.openSources.add(id);
-      panel.replaceChildren(
-        ...(buttonLabel ? [h("code", {}, label)] : []),
-        sourceLines(app, { file: source.file, line: source.line, context: source.line ? context : 20 }),
-      );
-    } else {
-      app.openSources.delete(id);
-      panel.replaceChildren();
-    }
-  };
-  button.addEventListener("click", () => show(button.getAttribute("aria-expanded") !== "true"));
-  holder.append(button, panel);
-  if (app.openSources.has(id)) show(true);
-  return holder;
 }
 
 /** A finding's message with the term it is about turned into a link, where the message names it. */

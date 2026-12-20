@@ -332,3 +332,63 @@ test("unrecognised prose and individual line endings survive declaration and Def
   await run({ kind: "definition", term: "orders/order", definition: "Goods." });
   assert.deepEqual(snapshot(root).contents, original);
 });
+
+test("source commands change just the selected lines, guard stale text and undo both kinds of file", async (t) => {
+  const { get, put, run } = setup(t);
+  const file = "orders/GLOSSARY.md";
+  const before = get(file).replace("Keep this.\r\n", "Keep this.\n<!-- unparsed -->");
+  put(file, before);
+  const edit = {
+    kind: "source",
+    file,
+    from: 5,
+    to: 6,
+    original: "**Order**: Goods someone\nhas ordered.",
+    text: "**Order**: A request.",
+  } as const;
+  await run(edit);
+  const changed = before.replace(edit.original.replace("\n", "\r\n"), edit.text);
+  assert.equal(get(file), changed);
+  await assert.rejects(run(edit), /lines changed/);
+  await run("undo");
+  assert.equal(get(file), before);
+  await run("redo");
+  assert.equal(get(file), changed);
+  const full = changed.replaceAll("\r\n", "\n");
+  await run({
+    ...edit,
+    from: 1,
+    to: full.split("\n").length,
+    original: full,
+    text: full.replace("A request.", "A request\nfor goods."),
+  });
+  assert.equal(get(file), changed.replace("A request.", "A request\r\nfor goods."));
+  const map = "GLOSSARY-MAP.md";
+  const original = get(map);
+  const replace = { ...edit, file: map, from: 1, to: original.split("\n").length, original };
+  await assert.rejects(run({ ...replace, text: original.replace("format: 3", "format: 2") }), /version 3/);
+  await run({ ...replace, text: original.replace("# Shop", "# Store") });
+  assert.equal(get(map), original.replace("# Shop", "# Store"));
+  await run("undo");
+  assert.equal(get(map), original);
+});
+
+test("source edits reject files outside the model, invalid ranges and new errors", async (t) => {
+  const { get, put, run } = setup(t);
+  const file = "orders/GLOSSARY.md";
+  const original = get(file);
+  const edit = {
+    kind: "source",
+    file,
+    from: 7,
+    to: 7,
+    original: "- _Kind_: entity",
+    text: "- _Kind_: entity\n- _Kind_: entity",
+  } as const;
+  put("shipping/GLOSSARY.md", original);
+  for (const path of ["../GLOSSARY.md", "shipping/GLOSSARY.md", "orders/README.md"])
+    await assert.rejects(run({ ...edit, file: path }), /Choose a Glossary/);
+  await assert.rejects(run({ ...edit, from: 0 }), /Invalid source/);
+  await assert.rejects(run(edit), /Kind|annotation/i);
+  assert.equal(get(file), original);
+});

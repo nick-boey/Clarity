@@ -3711,6 +3711,14 @@ main:has(.explore) {
   pointer-events: none;
 }
 
+.edit-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.edit-tools:empty {
+  display: none;
+}
 .map-actions :is(.mode-toggle, .new-item) {
   justify-content: center;
   min-height: 34px;
@@ -3720,18 +3728,19 @@ main:has(.explore) {
   font-weight: 550;
   color: var(--ink-2);
 }
-.map-actions .new-item {
-  margin-inline: 4px 8px;
-}
+
 .map-actions :is(.mode-toggle[aria-pressed="true"], .new-item, .mode-toggle:hover) {
   color: var(--accent);
   background: var(--accent-soft);
 }
-.compact .map-actions .mode-toggle span {
-  display: inline;
+.compact .edit-tools {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
 }
-.compact .map-actions .new-item::after {
-  content: "Create";
+.compact .edit-tools button {
+  min-height: 42px;
+  min-width: 42px;
 }
 
 /* Leave room for four panels alongside selection history and window controls. */

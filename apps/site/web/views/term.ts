@@ -17,6 +17,7 @@ import {
   prose,
   replacement,
   sentence,
+  sourceFileButton,
   sourceLines,
   sourceRef,
   statusBadge,
@@ -345,14 +346,19 @@ function sourcePanel(app: App, term: Term): HTMLElement {
     h(
       "div",
       { class: "source-block" },
-      h("div", { class: "source-file" }, `${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`),
+      h(
+        "div",
+        { class: "source-file" },
+        `${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`,
+        sourceFileButton(app, term.source),
+      ),
       sourceLines(app, { file: term.source.file, line: term.source.line, from: extent.from, to: extent.to }),
     ),
     [...elsewhere.values()].map((at) =>
       h(
         "div",
         { class: "source-block" },
-        h("div", { class: "source-file" }, `${at.file}:${at.line}`),
+        h("div", { class: "source-file" }, `${at.file}:${at.line}`, sourceFileButton(app, at)),
         sourceLines(app, { file: at.file, line: at.line, context: 1 }),
       ),
     ),
