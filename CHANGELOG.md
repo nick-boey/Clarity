@@ -11,6 +11,18 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
+## 0.6.0 (2026-12-20)
+
+Glossary Format: 3, 2, 1
+
+- On the Geographic Map, select a Bounded Context or Group to see separate counts for Crossing Relationships and Crossing Mentions. Hover over a solid or dashed bubble to trace arcs over the Term cards. Select the bubble to see its Outside Terms, then choose one to highlight just its local connections.
+- Select a Term to trace its connections to other contexts. Expand a Crossing to see additional Outside Terms. Hover over the path between contexts to see the totals for both directions as you move along it.
+- Press `O` to toggle relationships to Outside Terms and `M` to toggle Mentions independently. The toolbar shows which settings are on.
+- Group Boundaries start visible. Press `G` to hide them and lay out each Bounded Context as a whole. Use `Shift+G` to switch hidden contexts between Ghosts and Remove.
+- Use the left and right arrow keys to step through Terms in Narrative Order on the map or a Term page. Deprecated Terms are hidden on the map by default.
+- Folded neighbours stay interactive at low zoom and follow the visibility settings for the Neighbourhood.
+- A glossary with no Groups can now pass `clarity lint` without an `ungrouped-term` Warning. If the glossary has Groups, the warning still applies to Terms outside them. `clarity terms` omits the ungrouped heading when there are no Groups.
+
 ## 0.5.0 (2026-12-20)
 
 Glossary Format: 3, 2, 1
