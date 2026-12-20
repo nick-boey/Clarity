@@ -1,6 +1,5 @@
 // Keep control hints for keyboard users. Pointing at a bundle highlights
 // one existing label on the map, with Tab moving along the shared path.
-import { plural } from "../ui.ts";
 import { h } from "../dom.ts";
 
 export function installTips(root) {
@@ -39,18 +38,7 @@ export function installTips(root) {
     const text = target.dataset.tip;
     if (!text || target.textContent.trim() === text) return hide();
     tip.textContent = text;
-    tip.classList.toggle("crossing-tip", !!target.metrics);
-    if (target.metrics) {
-      tip.replaceChildren(h("strong", {}, text.split("\n")[0]));
-      if (!target.metrics.length) tip.append(h("div", {}, "No relationships or mentions"));
-      for (const row of target.metrics) {
-        tip.append(
-          h("div", {}, row.from + " → " + row.to),
-          h("span", {}, plural(row.relationships, "relationship") + " · " + plural(row.mentions, "mention")),
-        );
-      }
-    }
-    // A path between two contexts and an Outside Term say more than a name.
+    // An Outside Term says more than a name.
     tip.classList.toggle("wide", text.includes("\n"));
     tip.hidden = false;
     tip.style.transform = "";
@@ -104,7 +92,7 @@ export function installTips(root) {
   root.addEventListener("pointerover", (event) => {
     if (event.pointerType === "touch") return;
     const target = named(event.target);
-    if (!target?.bundle && !target?.matches(".highway, .highway-count, .outside-tip")) hide();
+    if (!target?.bundle && !target?.matches(".outside-tip")) hide();
     else if (target !== shown) show(target, event);
   });
   root.addEventListener("pointermove", (event) => {
@@ -129,6 +117,6 @@ export function installTips(root) {
   new MutationObserver(() => {
     if (!shown) return;
     if (!shown.isConnected) hide();
-    else if (!shown.bundle && !shown.metrics && shown.dataset.tip !== tip.textContent) show(shown);
+    else if (!shown.bundle && shown.dataset.tip !== tip.textContent) show(shown);
   }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-tip"] });
 }

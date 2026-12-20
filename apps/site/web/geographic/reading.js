@@ -61,10 +61,10 @@ export function termView(app, id, outside) {
         ? reference(app, "relations", "Term Relationship details", () =>
             h(
               "ol",
-              { class: "claims" },
-              term.relations.map((r) => claim(app, term, r, { qualify: true })),
+              { class: "reading-list" },
+              term.relations.map((r) => sentenceRow(app, term, r, { qualify: true })),
               inbound.map(({ from, relation }) =>
-                claim(app, from, relation, {
+                sentenceRow(app, from, relation, {
                   qualify: false,
                   from: from.context !== term.context ? from.context : null,
                 }),
@@ -206,20 +206,20 @@ export function relationDetails(app, relations, focus) {
     }),
   );
 }
-function claim(app, term, relation, { qualify, from }) {
+function sentenceRow(app, term, relation, { qualify, from }) {
   const origin = app.past ? relationOrigin(app.past, term, relation) : undefined;
   return h(
     "li",
     {},
     h(
       "div",
-      { class: "claim-line" },
+      { class: "reading-row" },
       sentence(app, term, relation, { qualify }),
       h(
         "span",
-        { class: "claim-meta" },
-        from ? h("span", { class: "claim-from" }, "from ", contextLink(app, from)) : null,
-        relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
+        { class: "reading-meta" },
+        from ? h("span", { class: "sentence-from" }, "from ", contextLink(app, from)) : null,
+        relation.type === "verb" ? null : h("span", { class: "relation-type" }, relation.type),
         origin?.added ? credit("Since ", origin.added) : null,
         origin?.changed ? credit("Changed ", origin.changed) : null,
         origin?.pending ? h("span", { class: "badge uncommitted" }, "not yet committed") : null,
@@ -303,21 +303,21 @@ function timeline(app, term) {
       committed.length || uncommitted.length
         ? h(
             "ol",
-            { class: "claims timeline" },
+            { class: "reading-list timeline" },
             uncommitted.map((change, i) =>
               h(
                 "li",
                 {},
                 h(
                   "div",
-                  { class: "claim-line" },
+                  { class: "reading-row" },
                   h("span", { class: "when" }, "Working Copy"),
                   changeLine(app, change, {
                     committed: false,
                     self: term.id,
                     key: `uncommitted|${i}`,
                   }),
-                  h("span", { class: "claim-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
+                  h("span", { class: "reading-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
                 ),
               ),
             ),
@@ -327,14 +327,14 @@ function timeline(app, term) {
                 {},
                 h(
                   "div",
-                  { class: "claim-line" },
+                  { class: "reading-row" },
                   when(commit),
                   changeLine(app, change, {
                     committed: true,
                     self: term.id,
                     key: `${commit.hash}|${committed.length - i}`,
                   }),
-                  h("span", { class: "claim-meta" }, commit.author, commitLink(commit)),
+                  h("span", { class: "reading-meta" }, commit.author, commitLink(commit)),
                 ),
               ),
             ),

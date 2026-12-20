@@ -138,7 +138,7 @@ function landscape(plots, mapWidth, mapHeight) {
     const row = Math.round((plot.y + plot.height / 2 + margin) / step);
     let i = row * cols + col;
     while (field[i + 1] <= 0) i++;
-    return closed(trace(i, 0));
+    return trace(i, 0);
   }
   return { contours, outline, grid: { field, cols, rows, step, margin } };
 }
@@ -194,7 +194,12 @@ export function drawPlateaus(terrain, plots, width, height) {
     );
   }
   for (const plot of plots) {
-    plot.outline = outline(plot);
+    const ring = outline(plot);
+    plot.outline = closed(ring);
+    plot.outlinePoints = ring.map((point) => {
+      const [x, y] = point.split(",").map(Number);
+      return { x, y };
+    });
     plot.plateau = s("path", { d: plot.outline, class: "plateau-edge" });
     terrain.append(plot.plateau);
   }

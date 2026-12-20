@@ -21,6 +21,7 @@ import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
 import { exploreView } from "./geographic/explore.js";
 import { isTyping } from "./geographic/explore-shortcuts.ts";
+import { stepFrom } from "./order.ts";
 import { installTermPreview } from "./geographic/term-preview.js";
 import { mountTerrain } from "./geographic/terrain.js";
 import { overview } from "./views/overview.ts";
@@ -755,6 +756,23 @@ document.addEventListener("keydown", (event) => {
   ) {
     event.preventDefault();
     if (!event.repeat) pageSwitch.link.click();
+    return;
+  }
+  if (
+    !explore &&
+    (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+    !event.shiftKey &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !isTyping(event.target) &&
+    isLoaded(app) &&
+    app.route.parts[0] === "term"
+  ) {
+    const term = app.ix.termsById.get(app.route.parts.slice(1).join("/"));
+    const next = term && stepFrom(app, term, event.key === "ArrowLeft" ? -1 : 1, "narrative");
+    event.preventDefault();
+    if (next && !event.repeat) go(termHref(next.id));
     return;
   }
   // J and K step through the terms in the chosen Order, on a page that shows one term.

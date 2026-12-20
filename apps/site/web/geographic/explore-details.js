@@ -159,7 +159,7 @@ export function areaDetails(app, area, visit, cross) {
     );
   }
   if (area.group) {
-    // Groups have no authored description. Show the actual statements about their terms.
+    // Use Sentences to show the Term Relationships in and around the Group.
     const ids = new Set(members.map((t) => t.id));
     const within = [],
       crossing = [];

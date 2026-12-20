@@ -163,7 +163,9 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
       world.classList.toggle("full-scale", scale >= 1);
       world.style.setProperty("--screen-unit", 1 / scale + "px");
       // Only the boundaries and the relations use the unit. The terrain has far more lines and none of them do.
-      for (const layer of world.querySelectorAll(":scope > :is(.context-borders, .model-drawing)")) {
+      for (const layer of world.querySelectorAll(
+        ":scope > :is(.context-borders, .model-drawing, .crossing-summary-layer)",
+      )) {
         layer.style.setProperty("--path-unit", 1 / scale + "px");
         layer.style.setProperty("--badge-scale", String(Math.max(0.5, 1 / scale)));
         layer.style.setProperty("--reading-scale", String(Math.max(1, 0.9 / scale)));
@@ -296,7 +298,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     const k = done ? 1 : 1 - Math.exp(-dt / 32);
     x += (target.x - x) * k;
     y += (target.y - y) * k;
-    scale += (target.scale - scale) * k;
+    scale = done ? target.scale : scale + (target.scale - scale) * k;
     if (done) {
       target = undefined;
       release();
@@ -317,7 +319,10 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     target.time = performance.now();
     if (!frameId) frameId = requestAnimationFrame(tick);
   }
-  function zoom(factor, cx, cy, immediate = false, absolute) {
+  function zoom(factor, cx, cy, immediate = false) {
+    zoomAt(factor, true, cx, cy, immediate);
+  }
+  function zoomAt(value, relative, cx, cy, immediate = false) {
     if (!initialized) return;
     if (!immediate) prepare();
     const space = cx === undefined ? (room ?? measureArea()) : null;
@@ -337,8 +342,8 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     cx ??= space.left + space.width / 2;
     cy ??= space.top + space.height / 2;
     const pos = immediate ? { x, y, scale } : target;
-    // A round trip through a zoom factor can leave 100% just below the full-scale threshold.
-    const next = Math.min(4, Math.max(Math.min(pos.scale, 0.04), absolute ?? pos.scale * factor));
+    const requested = relative ? pos.scale * value : value;
+    const next = Math.min(4, Math.max(Math.min(pos.scale, 0.04), requested));
     pos.x = cx + ((pos.x - cx) * next) / pos.scale;
     pos.y = cy + ((pos.y - cy) * next) / pos.scale;
     pos.scale = next;
@@ -594,7 +599,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     restore: (p) => {
       restore = p;
     },
-    zoomTo: (value) => zoom(1, undefined, undefined, false, value),
+    zoomTo: (value) => zoomAt(value, false),
     zoomBy: zoom,
     pan(dx, dy) {
       if (!initialized) return;

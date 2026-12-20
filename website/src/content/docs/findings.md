@@ -77,7 +77,7 @@ The glossary contains `## Terms` instead of `## Language`. Use the required head
 
 ### ungrouped-term
 
-A term sits directly under `## Language`. Add a third-level heading such as `### Itineraries` before it.
+A term sits directly under `## Language` in a glossary that uses Groups. Place it under the appropriate Group heading.
 
 ### duplicate-term
 

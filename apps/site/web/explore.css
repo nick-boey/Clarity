@@ -3313,7 +3313,19 @@ main:has(.explore) {
   stroke: var(--edge);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: calc(1.6 * var(--path-unit));
+  stroke-width: calc(2.1 * var(--path-unit));
+  pointer-events: none;
+}
+.explore-map .highway:has(.crossing-flow) .edge-way {
+  visibility: hidden;
+}
+.explore-map .highway .crossing-chevron {
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  vector-effect: non-scaling-stroke;
+  transform-origin: 0 0;
+  transform: scale(max(1, calc(0.9 * var(--badge-scale, 1))));
+  pointer-events: none;
 }
 .explore-map .highway-count rect {
   fill: var(--panel);
@@ -3362,10 +3374,6 @@ main:has(.explore) {
   transform-box: view-box;
   transform: scale(1.4);
 }
-/* The name of the context at an end of the metrics, shown while that context is out of view. */
-.explore-map .highway-count .metric-name:not(.shown) {
-  display: none;
-}
 .explore-map .highway-count .metric-divider {
   stroke: var(--line);
   stroke-width: 1;
@@ -3377,17 +3385,47 @@ main:has(.explore) {
 .explore-map .highway-count .metric-name .metric-arrow :is(line, polyline) {
   stroke: var(--context-colour);
 }
-.explore-map .model-world:not(.term-scale) .highway-count:not(.focused, .chosen) {
+.explore-map .model-world:not(.term-scale) .highway-count:not(.pointed, .focused, .chosen) {
   display: none;
 }
-/* Hover shows the counts in words. Keyboard focus and selection keep them on the path. */
-.explore-map .highway-count:is(.focused, .chosen) {
+/* Pointing at a path, or choosing it, brings its metrics up to a size that can be read. */
+.explore-map .highway-count:is(.pointed, .focused, .chosen) {
   transform: scale(max(1.4, 1.15 * var(--badge-scale, 1)));
+}
+.explore-map .highway-count.chosen:not(.following) {
+  transform: scale(max(1.4, 1.15 * var(--badge-scale, 1))) translate(var(--metric-dock-x), var(--metric-dock-y));
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .explore-map .highway-count {
     transition: transform 0.12s ease-out;
   }
+}
+.explore-map .highway-count:not(.following) .metric-description,
+.explore-map .highway-count.following.has-description :is(.metric-way, .metric-name) {
+  display: none;
+}
+.explore-map .highway-count.following.has-description > rect {
+  x: var(--card-x);
+  y: var(--card-y);
+  width: var(--card-width);
+  height: var(--card-height);
+}
+.explore-map .highway-count .metric-description text:nth-child(even) {
+  font-weight: 500;
+  fill: var(--ink-2);
+}
+.explore-map .highway-count.following {
+  pointer-events: none;
+  transform: scale(var(--metric-scale, 1));
+  transition: none;
+}
+.explore-map .crossing-summary-layer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 .explore-map .highway-count.chosen rect {
   stroke: var(--accent);
@@ -3423,23 +3461,6 @@ main:has(.explore) {
 }
 .atlas-tip.wide::first-line {
   font-weight: 650;
-}
-.atlas-tip.crossing-tip {
-  padding: 11px 15px;
-  line-height: 1.45;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.atlas-tip.crossing-tip strong {
-  font-size: 14px;
-}
-.atlas-tip.crossing-tip div {
-  margin-top: 7px;
-  font-weight: 600;
-}
-.atlas-tip.crossing-tip span {
-  opacity: 0.85;
 }
 .explore .outside-card {
   margin: 10px 0 14px;

@@ -181,6 +181,27 @@ export function streets(obstacles) {
 const pairKey = (a, b) => JSON.stringify(a < b ? [a, b] : [b, a]);
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const outward = (g, pt) => (pt.x - g.x) * g.dx + (pt.y - g.y) * g.dy;
+
+/** Find where a route approaching its Bounded Context meets the terrain's rendered outline. */
+export function onBoundary(gate, plot) {
+  const axis = gate.dx ? "x" : "y";
+  const across = gate.dx ? "y" : "x";
+  const direction = gate.dx || gate.dy;
+  const line = gate[across];
+  let outermost = -Infinity;
+  let from = plot.outlinePoints.at(-1);
+  // Use the same contour vertices as the border, including when WebGL draws the terrain.
+  for (const to of plot.outlinePoints) {
+    if (from[across] > line !== to[across] > line) {
+      const fraction = (line - from[across]) / (to[across] - from[across]);
+      const at = from[axis] + fraction * (to[axis] - from[axis]);
+      outermost = Math.max(outermost, direction * at);
+    }
+    from = to;
+  }
+  return Number.isFinite(outermost) ? { ...gate, [axis]: direction * outermost } : gate;
+}
+
 function gates(p, count) {
   const options = [];
   const c = middle(p);

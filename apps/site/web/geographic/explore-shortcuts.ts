@@ -7,12 +7,14 @@ const shortcuts = [
   ["[ / ]", "Frame the next level up / down and keep the selection"],
   ["Cmd/Ctrl + [ / ]", "Go to the previous / next selection"],
   ["K / J", "Step to the previous / next term in the chosen Order"],
+  ["← / →", "Step to the previous / next term in Narrative Order"],
+  ["M", "Show or hide Mentions"],
+  ["O", "Show or hide relationships to Outside Terms"],
   ["D", "Show or hide Details (Shift+D from the map canvas)"],
   ["Shift + H", "Show or hide History"],
   ["H", "Hide or show the selection"],
   ["N", "Show or hide navigation"],
   ["S", "Solo the selection or exit solo (Shift+S from the map canvas)"],
-  ["O", "Show or hide Outside Terms and their paths at the boundary"],
   ["G", "Switch between Ghosts and Remove"],
   ["F", "Toggle Focus and ghost terms and Term Relationships outside the neighbourhood"],
   ["Shift + F", "Centre the selection at the current zoom"],
@@ -20,7 +22,10 @@ const shortcuts = [
   ["P", "Switch between Map and Page View"],
   ["?", "Show keyboard shortcuts"],
   ["/", "Filter the navigation tree"],
-  ["Arrow keys / 0", "Pan / fit visible contexts when the map canvas has focus"],
+  [
+    "Arrow keys / 0",
+    "Pan / fit visible contexts when the map canvas has focus. Left and Right pan when no term is selected.",
+  ],
   ["Esc", "Close a dialog or clear the map selection"],
 ];
 

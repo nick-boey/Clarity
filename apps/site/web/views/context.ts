@@ -94,11 +94,7 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
             { class: "hint" },
             "Each term as the model defines it. Words in a definition that are themselves terms are links.",
           )
-        : h(
-            "p",
-            { class: "hint" },
-            "Every term relationship, read back as a plain sentence. Each one is a claim to confirm or dispute.",
-          ),
+        : h("p", { class: "hint" }, "Read each Term Relationship as a plain Sentence and decide whether it is true."),
       terms.length ? null : h("p", { class: "empty" }, "This context defines no terms yet."),
       groups.map(({ group, terms: inGroup }) =>
         mode === "glossary" ? glossaryGroup(app, context, group, inGroup) : sentenceGroup(app, context, group, inGroup),
@@ -202,11 +198,11 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
   return h(
     "section",
     { class: "group" },
-    groupHeading(group, terms),
+    context.groups.length ? groupHeading(group, terms) : null,
     groupDescription(app, context, group),
     graph.edges.length
       ? app.diagram(graph, {
-          label: `Term Relationships of the terms under ${group ?? "no group"}`,
+          label: `Term Relationships of the terms under ${group ?? context.name}`,
           caption: "Dashed boxes are terms from another group or context.",
           mermaid: () => termGraphMermaid(app.model, { context: context.id, ...(group ? { group } : {}) }),
         })
@@ -219,7 +215,7 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
   );
 }
 
-function claimRow(
+function sentenceRow(
   app: App,
   term: Term,
   relation: Relation,
@@ -230,12 +226,12 @@ function claimRow(
     {},
     h(
       "div",
-      { class: "claim-line" },
+      { class: "reading-row" },
       sentence(app, term, relation, { qualify }),
       h(
         "span",
-        { class: "claim-meta" },
-        relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
+        { class: "reading-meta" },
+        relation.type === "verb" ? null : h("span", { class: "relation-type" }, relation.type),
         sourceRef(app, relation.source ?? term.source),
       ),
     ),
@@ -247,13 +243,13 @@ function sentenceGroup(app: App, context: Context, group: string | null, terms: 
   return h(
     "section",
     { class: "group" },
-    groupHeading(group, terms),
+    context.groups.length ? groupHeading(group, terms) : null,
     groupDescription(app, context, group),
     terms.some((t) => t.relations.length)
       ? h(
           "ol",
-          { class: "claims" },
-          terms.flatMap((t) => t.relations.map((r) => claimRow(app, t, r))),
+          { class: "reading-list" },
+          terms.flatMap((t) => t.relations.map((r) => sentenceRow(app, t, r))),
         )
       : null,
     silent.length
@@ -269,10 +265,10 @@ function sentenceGroup(app: App, context: Context, group: string | null, terms: 
       (app.findingsByTerm.get(t.id) ?? []).some((d) => d.severity !== "info")
         ? h(
             "div",
-            { class: "claim-findings" },
+            { class: "sentence-findings" },
             h(
               "span",
-              { class: "claim-findings-term" },
+              { class: "sentence-findings-term" },
               termLink(app, t),
               " ",
               kindBadge(t.kind),
@@ -303,20 +299,20 @@ function fromOutside(app: App, context: Context): HTMLElement | null {
     h("p", { class: "hint" }, "Term relationships that terms of other contexts state to terms of ", context.name, "."),
     h(
       "ol",
-      { class: "claims" },
+      { class: "reading-list" },
       rows.map(({ term, relation }) =>
         h(
           "li",
           {},
           h(
             "div",
-            { class: "claim-line" },
+            { class: "reading-row" },
             sentence(app, term, relation, { qualify: false }),
             h(
               "span",
-              { class: "claim-meta" },
-              h("span", { class: "claim-from" }, "from ", contextLink(app, term.context)),
-              relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
+              { class: "reading-meta" },
+              h("span", { class: "sentence-from" }, "from ", contextLink(app, term.context)),
+              relation.type === "verb" ? null : h("span", { class: "relation-type" }, relation.type),
               sourceRef(app, relation.source ?? term.source),
             ),
           ),
