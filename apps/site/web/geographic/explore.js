@@ -334,6 +334,7 @@ export function exploreView(app, fromPage) {
     }
   } catch {}
   const workspace = {
+    refit: camera.refit,
     expandedCrossings: new Set(),
     toggleCrossing(key) {
       if (!workspace.expandedCrossings.delete(key)) workspace.expandedCrossings.add(key);
@@ -1677,13 +1678,41 @@ export function exploreView(app, fromPage) {
     });
     return { label, input };
   });
+  const filterButtons = h("div", { class: "map-filters", role: "group", "aria-label": "Map visibility" });
+  function syncFilters() {
+    for (const button of filterButtons.children) pressed(button, visibility.current[button.dataset.filter]);
+  }
   const visibility = visibilityRules(root, model.name, outsideFocus, (layoutChanged) => {
+    syncFilters();
     if (layoutChanged) selectionScales.length = 0;
     if (!layoutChanged) redraw("keep");
     else if (related) focusRelation();
     else if (area) redraw(areaBounds(area.context, area.group));
     else redraw(selected ? "selection" : "all");
   });
+  for (const [key, name] of [
+    ["G", "groupBoundaries"],
+    ["O", "outsideRelationships"],
+    ["M", "mentions"],
+  ]) {
+    const { label } = visibility.controls.find((control) => control.name === name);
+    filterButtons.append(
+      h(
+        "button",
+        {
+          type: "button",
+          class: "atlas-tool",
+          dataset: { filter: name, tip: label + " (" + key + ")" },
+          "aria-label": label + " (" + key + ")",
+          "aria-keyshortcuts": key,
+          title: label + " (" + key + ")",
+          onclick: () => visibility.toggle(name),
+        },
+        key,
+      ),
+    );
+  }
+  syncFilters();
   const openRules = () => {
     if (mobile.compact()) mobile.close();
     settings.hidden = true;
@@ -1788,6 +1817,7 @@ export function exploreView(app, fromPage) {
     mode,
     h("i"),
     previousView,
+    filterButtons,
     focusMode,
     changes,
     timeline.toggle,

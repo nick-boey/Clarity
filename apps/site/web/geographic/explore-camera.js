@@ -54,6 +54,17 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     });
   }
   function area() {
+    const space = available();
+    const tray = root.querySelector(".crossing-list:not([hidden])");
+    if (tray) {
+      Object.assign(tray.style, { left: space.left + "px", width: space.width + "px", top: space.top + "px" });
+      const inset = tray.offsetHeight + 10;
+      space.top += inset;
+      space.height = Math.max(80, space.height - inset);
+    }
+    return space;
+  }
+  function available() {
     const nav = root.querySelector(".explore-nav").getBoundingClientRect();
     const inspector = root.querySelector(".inspector").getBoundingClientRect();
     const bar = root.querySelector(".map-tools").getBoundingClientRect();
@@ -419,13 +430,9 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
         : extent(
             nodes.length
               ? nodes
-              : [
-                  ...contexts
-                    .filter((b) => b.dataset.context === where.context)
-                    .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
-                  // The open Crossings of a selected context belong in its frame.
-                  ...(where.terms ? [] : world.querySelectorAll(".node.crossing-summary")),
-                ],
+              : contexts
+                  .filter((b) => b.dataset.context === where.context)
+                  .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
             nodes.length ? 70 : 46,
           );
       world.classList.remove("measuring");

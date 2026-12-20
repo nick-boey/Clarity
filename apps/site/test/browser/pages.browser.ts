@@ -343,15 +343,45 @@ for (const [name, dir] of [
         }));
       test("a selected context summarises Outside Terms at each Crossing", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
-          await show("#/explore?context=authoring", ".node.crossing-summary");
+          await show("#/explore?context=authoring", ".crossing-summary");
           assert.equal(await page.locator(".edge.crossing-path").count(), 0);
-          const summary = page.locator('.node.crossing-summary[data-node="crossing:authoring:model"]');
-          assert.match((await summary.textContent()) ?? "", /Domain Modelling.*outside terms/);
+          const summary = page.locator('.crossing-summary[data-out="model"]');
+          assert.match((await summary.getAttribute("aria-label")) ?? "", /Domain Modelling.*outside terms/);
+          const match = page.locator('.node.crossing-match[data-node="authoring/neighbouring-context"]');
           await summary.hover();
-          await page.locator(".atlas-tip.wide").waitFor();
-          assert.match(await page.locator(".atlas-tip").innerText(), /Bounded Context/);
+          await match.waitFor();
+          await page.mouse.move(2, 2);
+          assert.equal(await match.count(), 0);
           await summary.click();
+          await page.locator(".crossing-terms").getByRole("button", { name: "Bounded Context", exact: true }).click();
+          await page.mouse.move(2, 2);
+          await match.waitFor();
+          assert.match(await page.locator(".crossing-caption").innerText(), /Neighbouring Context/);
+          assert.match(page.url(), /context=authoring/);
+          await page.keyboard.press("Escape");
+          assert.equal(await summary.getAttribute("aria-expanded"), "false");
+          await summary.click();
+          await page.locator(".crossing-caption button").click();
           await page.locator(".crossing-details").waitFor();
+        }));
+      test("phone Crossing summaries stay readable and leave space for the map", () =>
+        withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=viewing", ".crossing-summary");
+          const first = page.locator(".crossing-summary").first();
+          assert.ok(await first.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 13));
+          await first.click();
+          await page.locator(".crossing-item").first().waitFor();
+          assert.ok(await page.locator(".phone-zoom .map-filters").isVisible());
+          const tray = await page.locator(".crossing-list").boundingBox();
+          const marker = await page.locator(".crossing-marker").first().boundingBox();
+          assert.ok(tray && marker && tray.y + tray.height < marker.y);
+          await page.getByRole("button", { name: "More connected contexts" }).click();
+          assert.ok(
+            await page
+              .locator(".crossing-items")
+              .first()
+              .evaluate((el) => el.scrollLeft > 0),
+          );
         }));
       test("Crossing markers sit on their boundaries and directional chevrons move on hover and selection", () =>
         withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "no-preference" }, async ({ page, show }) => {
@@ -462,6 +492,9 @@ for (const [name, dir] of [
           await page
             .locator('.node.outside-term.mention-only[data-node="outside:authoring:model/domain-model"]')
             .waitFor();
+          assert.equal(await more.textContent(), "Hide 5 mentions");
+          await page.mouse.move(2, 2);
+          assert.equal(await page.locator(".edge-label.repeated-mention:visible").count(), 0);
           const link = page.locator("a.outside-tip").filter({ has: card });
           assert.match(
             (await link.getAttribute("data-tip"))!,
@@ -533,8 +566,11 @@ for (const [name, dir] of [
           const relationships = page.locator(".edge.crossing-path:not(.mention)").first();
           await mentions.waitFor();
           await relationships.waitFor();
+          const filters = page.locator(".map-filters");
+          assert.equal(await filters.locator('[aria-pressed="true"]').count(), 3);
           await page.keyboard.press("m");
           await mentions.waitFor({ state: "detached" });
+          assert.equal(await filters.locator('[data-filter="mentions"]').getAttribute("aria-pressed"), "false");
           assert.ok(await relationships.isVisible());
           await page.keyboard.press("m");
           await mentions.waitFor();
