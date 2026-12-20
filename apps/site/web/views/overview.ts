@@ -10,13 +10,13 @@ import { contextMapMermaid } from "@clarity/viewing";
 export function relationshipList(app: App, relationships: ContextRelationship[]): HTMLOListElement {
   return h(
     "ol",
-    { class: "claims relationships" },
+    { class: "reading-list relationships" },
     relationships.map((r) => {
       const { head, crossing } = relationshipSentence(app, r);
       return h(
         "li",
         {},
-        h("div", { class: "claim-line" }, head, h("span", { class: "claim-meta" }, sourceRef(app, r.source))),
+        h("div", { class: "reading-row" }, head, h("span", { class: "reading-meta" }, sourceRef(app, r.source))),
         crossing
           ? h(
               "p",
@@ -60,11 +60,7 @@ export function overview(app: App): HTMLDivElement {
       "section",
       {},
       h("h2", {}, "Relationships ", h("span", { class: "tally" }, model.contextRelationships.length)),
-      h(
-        "p",
-        { class: "hint" },
-        "Each line is a claim about how two parts of the business depend on each other. Read it aloud: is it true?",
-      ),
+      h("p", { class: "hint" }, "Each line describes what one Bounded Context needs from another."),
       model.contextRelationships.length
         ? relationshipList(app, model.contextRelationships)
         : h("p", { class: "empty" }, "No relationships between contexts are recorded."),

@@ -4,7 +4,7 @@ import { icon, tool } from "./explore-icons.js";
 import { picker } from "./explore-picker.js";
 const levels = ["Contexts", "Groups", "Terms"].map((text) => ({ value: text.toLowerCase(), text }));
 const key = (context, group) => JSON.stringify([context, group]);
-export function navigationLevels(model, homes, expanded, tree, selection, visit, draw, initial) {
+export function navigationLevels(model, homes, expanded, tree, selection, visit, draw, initial, shown) {
   const groups = new Map();
   for (const term of model.terms) {
     const id = key(term.context, term.group ?? "");
@@ -131,7 +131,7 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
     const list = h("div", { class: ["subgroups", includeTerms && "with-terms"] });
     const termsIn = (id) => {
       const terms = groups.get(id) ?? [];
-      return filter ? terms.filter((term) => filter.terms.has(term.id)) : terms;
+      return terms.filter((term) => (filter ? filter.terms.has(term.id) : term === selected || shown(term)));
     };
     if (includeTerms) list.append(...links(termsIn(key(context.id, "")), selected));
     for (const name of context.groups) {

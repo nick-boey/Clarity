@@ -22,7 +22,6 @@ import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
 import { animated, setAnimated, traceEdge, flowEdge } from "./explore-motion.ts";
 import { installTips } from "./explore-tips.js";
-import { installMetricNames } from "./metric-names.js";
 import { isTyping, mapDialogs } from "./explore-shortcuts.ts";
 import { stepFrom } from "../order.ts";
 const panes = {
@@ -264,7 +263,6 @@ export function exploreView(app, fromPage) {
   );
   root.append(map, nav, inspector, bar, noLayers);
   installTips(root);
-  installMetricNames(root, map);
 
   const fpsSetting = mapFps(root);
   const graphics = mapGraphics(root, map);
@@ -424,7 +422,18 @@ export function exploreView(app, fromPage) {
     autocomplete: "off",
   });
   const tree = h("div", { class: "context-tree", id: "explore-tree" });
-  const levels = navigationLevels(model, homes, expandedNav, tree, currentTerm, visit, drawNav, query.get("nav"));
+  const termsShown = (term) => visibility.current.deprecatedTerms || term.status !== "deprecated";
+  const levels = navigationLevels(
+    model,
+    homes,
+    expandedNav,
+    tree,
+    currentTerm,
+    visit,
+    drawNav,
+    query.get("nav"),
+    termsShown,
+  );
   // Going back and forward through what has been selected belongs with the rest of the navigation.
   const back = tool("back", "Previous term", () => navigate(-1));
   const forward = tool("forward", "Next term", () => navigate(1));
@@ -980,17 +989,17 @@ export function exploreView(app, fromPage) {
       },
       "Copy feedback",
     );
-    const statements = [
+    const sentences = [
       ...term.relations.map((r) => sentence(app, term, r)),
       ...(ix.incoming.get(term.id) ?? []).filter((i) => i.from !== term).map((i) => sentence(app, i.from, i.relation)),
     ];
     return frag(
-      statements.length
+      sentences.length
         ? h(
             "details",
             { class: "review-tools" },
-            h("summary", {}, "Sentences (" + statements.length + ")"),
-            statements.map((statement) => h("p", {}, statement)),
+            h("summary", {}, "Sentences (" + sentences.length + ")"),
+            sentences.map((renderedSentence) => h("p", {}, renderedSentence)),
           )
         : null,
       h("details", { class: "review-tools" }, h("summary", {}, "Feedback for an agent"), field, copy, message),
@@ -1226,10 +1235,10 @@ export function exploreView(app, fromPage) {
           app,
           related,
           related.length > 1
-            ? (sourceTerm, claim) => {
+            ? (sourceTerm, selectedRelation) => {
                 focused = true;
                 pressed(focusMode, true);
-                relate([{ relation: { term: sourceTerm.id, index: sourceTerm.relations.indexOf(claim) } }]);
+                relate([{ relation: { term: sourceTerm.id, index: sourceTerm.relations.indexOf(selectedRelation) } }]);
               }
             : undefined,
         ),
@@ -1640,7 +1649,10 @@ export function exploreView(app, fromPage) {
   const motionSetting = h("input", {
     type: "checkbox",
     checked: animated(),
-    onchange: () => setAnimated(motionSetting.checked),
+    onchange: () => {
+      setAnimated(motionSetting.checked);
+      if (crossed) redraw("keep");
+    },
   });
   const contextMap = h("a", { href: "#/overview" }, "Context Map");
   const verbs = h("a", { href: "#/verbs" }, "Verbs");
@@ -1686,6 +1698,7 @@ export function exploreView(app, fromPage) {
       "Applies to Terms and Term Relationships outside the selection. Ghosts stay visible but can’t be selected.",
     ),
     h("div", { class: "hidden-style" }, "Term Relationships", edges),
+    ...visibility.controls.map(({ label, input }) => h("label", {}, label, input)),
     h("div", { class: "hidden-style" }, "Labels", labels),
     h(
       "p",
@@ -1906,6 +1919,7 @@ export function exploreView(app, fromPage) {
       setting("Show minimap when zoomed in", miniSetting),
       setting("Show context borders", borderSetting),
       ...termSettings.map(({ label, input }) => setting(label, input)),
+      ...visibility.controls.map(({ label, input }) => setting(label, input)),
       setting("Animate movement and folds", motionSetting),
 
       ...selectChoices("Map graphics", graphics.setting.querySelector("select")),
@@ -1962,8 +1976,11 @@ export function exploreView(app, fromPage) {
       })),
     ];
   });
-  function stepInOrder(by) {
-    const next = selected && !area && !related && !crossed ? stepFrom(app, selected, by) : null;
+  const canStep = () => selected && !area && !related && !crossed;
+  function stepInOrder(by, order) {
+    const next = canStep()
+      ? stepFrom(app, selected, by, order, (term) => termsShown(term) && !hiddenTerms.has(term.id))
+      : null;
     if (next && !hidden.has(next.context)) choose(next);
   }
   const pan = { w: [0, 32], a: [32, 0], s: [0, -32], d: [-32, 0] };
@@ -1983,6 +2000,8 @@ export function exploreView(app, fromPage) {
     p: showPage,
     j: () => stepInOrder(1),
     k: () => stepInOrder(-1),
+    m: () => visibility.toggle("mentions"),
+    o: () => visibility.toggle("outsideRelationships"),
     "?": () => dialogs.showHelp(),
   };
   root.addEventListener("mapshortcut", ({ detail: event }) => {
@@ -2000,7 +2019,9 @@ export function exploreView(app, fromPage) {
       const canvas = target === map;
       const distance =
         !shiftKey && (key === "w" || key === "a" || canvas) ? (pan[key] ?? (canvas && arrows[event.key])) : null;
-      if (distance) {
+      if (!shiftKey && canStep() && (key === "arrowleft" || key === "arrowright")) {
+        action = () => stepInOrder(key === "arrowleft" ? -1 : 1, "narrative");
+      } else if (distance) {
         action = () => camera.pan(...distance);
         repeats = true;
       } else if (shiftKey && key === "h") action = () => togglePanel("history");

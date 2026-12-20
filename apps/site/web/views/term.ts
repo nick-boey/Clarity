@@ -78,7 +78,7 @@ export function termView(app: App, id: string): HTMLDivElement | null {
     append(grid, [
       h(
         "div",
-        { class: "term-claims" },
+        { class: "term-sentences" },
         h(
           "section",
           {},
@@ -86,8 +86,8 @@ export function termView(app: App, id: string): HTMLDivElement | null {
           term.relations.length
             ? h(
                 "ol",
-                { class: "claims" },
-                term.relations.map((r) => claim(app, term, r, { qualify: true })),
+                { class: "reading-list" },
+                term.relations.map((r) => sentenceRow(app, term, r, { qualify: true })),
               )
             : h("p", { class: "empty" }, "This term states no term relationship."),
         ),
@@ -98,9 +98,9 @@ export function termView(app: App, id: string): HTMLDivElement | null {
           inbound.length
             ? h(
                 "ol",
-                { class: "claims" },
+                { class: "reading-list" },
                 inbound.map(({ from, relation }) =>
-                  claim(app, from, relation, {
+                  sentenceRow(app, from, relation, {
                     qualify: false,
                     from: from.context !== term.context ? from.context : null,
                   }),
@@ -182,7 +182,7 @@ function statusNotice(app: App, term: Term): HTMLParagraphElement | null {
   return note;
 }
 
-function claim(
+function sentenceRow(
   app: App,
   term: Term,
   relation: Relation,
@@ -193,13 +193,13 @@ function claim(
     {},
     h(
       "div",
-      { class: "claim-line" },
+      { class: "reading-row" },
       sentence(app, term, relation, { qualify }),
       h(
         "span",
-        { class: "claim-meta" },
-        from ? h("span", { class: "claim-from" }, "from ", contextLink(app, from)) : null,
-        relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
+        { class: "reading-meta" },
+        from ? h("span", { class: "sentence-from" }, "from ", contextLink(app, from)) : null,
+        relation.type === "verb" ? null : h("span", { class: "relation-type" }, relation.type),
         sourceRef(app, relation.source ?? term.source),
       ),
     ),
@@ -279,17 +279,17 @@ function timeline(app: App, term: Term): HTMLElement | null {
     committed.length || uncommitted.length
       ? h(
           "ol",
-          { class: "claims timeline" },
+          { class: "reading-list timeline" },
           uncommitted.map((change, i) =>
             h(
               "li",
               {},
               h(
                 "div",
-                { class: "claim-line" },
+                { class: "reading-row" },
                 h("span", { class: "when" }, "Working Copy"),
                 changeLine(app, change, { committed: false, self: term.id, key: `uncommitted|${i}` }),
-                h("span", { class: "claim-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
+                h("span", { class: "reading-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
               ),
             ),
           ),
@@ -299,14 +299,14 @@ function timeline(app: App, term: Term): HTMLElement | null {
               {},
               h(
                 "div",
-                { class: "claim-line" },
+                { class: "reading-row" },
                 when(commit),
                 changeLine(app, change, {
                   committed: true,
                   self: term.id,
                   key: `${commit.hash}|${committed.length - i}`,
                 }),
-                h("span", { class: "claim-meta" }, commit.author, commitLink(commit)),
+                h("span", { class: "reading-meta" }, commit.author, commitLink(commit)),
               ),
             ),
           ),

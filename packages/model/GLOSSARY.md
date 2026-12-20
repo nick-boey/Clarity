@@ -1,19 +1,13 @@
 # Domain Modelling
 
-What a domain model is made of, and the one form of it that everything else in Clarity works on.
+What a domain model is made of and how its parts fit together.
 
 ## Language
-
-### The model
 
 **Domain Model**: What a team has agreed about its domain: its **Bounded Context**s, the **Term**s of each, the **Term Relationship**s between them and the **Context Map**. It is what Clarity exists to keep readable and correct.
 - _Avoid_: Ontology, Data model, Vocabulary
 - _has_: one or more **Bounded Context**
 - _has_: exactly one **Context Map**
-
-**Clarity Domain Model**: A **Domain Model** held in Clarity's own form, which is the same whichever **Authored Format** it was written in. Every **Rule** and every **View** works on this and never on the files. It is shortened to CDM.
-- _Avoid_: Clarity model, Intermediate representation, Normalised model
-- _Is a_: **Domain Model**
 
 **Bounded Context**: A part of a domain inside which every **Term** has exactly one meaning. The same word may be a different Term, with a different meaning, in another Bounded Context.
 - _Avoid_: Module, Area, Subdomain
@@ -23,8 +17,6 @@ What a domain model is made of, and the one form of it that everything else in C
 
 **Role**: Whether a **Bounded Context** is core to the business, supports it, or is generic and could be bought in.
 - _Avoid_: Tier, Importance
-
-### Terms
 
 **Term**: A word or phrase of the language of one **Bounded Context**, with a **Definition**. It is identified by its name within its context.
 - _Avoid_: Entry, Concept, Word
@@ -83,8 +75,6 @@ What a domain model is made of, and the one form of it that everything else in C
 - _Kind_: role
 - _stands in for_: exactly one **Term**
 
-### Relationships
-
 **Relationship**: An explicitly defined connection between either two **Term**s or two **Bounded Context**s. The first is a **Term Relationship** and the second a **Context Relationship**. Either is stated by the end that needs the other, and points at what is needed.
 - _Status_: proposed
 
@@ -106,19 +96,6 @@ What a domain model is made of, and the one form of it that everything else in C
 
 **Quantity**: How many of the **Term** it points at a **Term Relationship** allows: exactly one, at most one, any number, or one or more.
 - _Avoid_: Cardinality, Multiplicity
-
-### Orders
-
-**Order**: A sequence in which the **Term**s of one **Bounded Context**, or of one **Group**, are read one after another. From any Term, a reader steps to the next one or the previous one in an Order.
-- _has_: one or more **Term**
-
-**Narrative Order**: The **Order** in which the **Group**s of a **Bounded Context**, and the **Term**s of each, are written. It is chosen so that reading from top to bottom explains the context: the Term the context is about comes first, then what that Term is made of, then what is done with it. It is a judgement that cannot be worked out from the model.
-- _Is a_: **Order**
-
-**Dependency Order**: The **Order** that runs from the most primitive **Term** to the most advanced. It is worked out from the model: each Term comes after the Terms it depends on, which are those its **Definition** has a **Mention** of and the Term it is a kind or a state of. Where Terms depend on one another in a circle, the one the **Narrative Order** puts first comes after the others.
-- _Is a_: **Order**
-
-### The Context Map
 
 **Context Map**: The **Bounded Context**s and **External System**s of a **Domain Model**, and the **Context Relationship**s between them.
 - _has_: any number of **External System**
@@ -151,15 +128,6 @@ What a domain model is made of, and the one form of it that everything else in C
 - _Avoid_: Third party, Integration
 - _has_: any number of **Term**
 
-### Extending Clarity
-
-**Port**: A place where Clarity is built to be extended: one for reading a way of writing a model, one for showing a model, one for checking something against a model, and one for keeping a model's history. What passes through a Port is the **Clarity Domain Model**, **Finding**s about it, or the changes made to it.
-- _Avoid_: Plugin point, Hook, Extension point
-
-**Adapter**: Something plugged into a **Port** to do one job: a **Translator**, a **View Adapter**, a **Check Adapter** or a **Store Adapter**. Some are built into Clarity, and anyone can add others.
-- _Avoid_: Plugin, Extension, Driver
-- _plugs into_: exactly one **Port**
-
 ## Not modelled
 
 What was considered and deliberately left out. Each can be taken up later.
@@ -168,26 +136,9 @@ What was considered and deliberately left out. Each can be taken up later.
 
 ## From other contexts
 
-### Authoring
-
-- **Authored Format**
-- **Translator**
-
 ### History
 
 - **History**
-- **Store Adapter**
-
-### Checking
-
-- **Finding**
-- **Rule**
-- **Check Adapter**
-
-### Viewing
-
-- **View**
-- **View Adapter**
 
 ### Stewardship
 

@@ -19,9 +19,8 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Avoid_: Trunk, Log, Branch history
 - _has_: one or more **Commit**
 
-**Revision**: The **Clarity Domain Model** as it stood at one **Commit**, read by a **Translator** from the files of that commit. Only a Commit that changed the model's files gives a new Revision.
+**Revision**: The **Domain Model** as it stood at one **Commit**, read by a **Translator** from the files of that commit. Only a Commit that changed the model's files gives a new Revision.
 - _Avoid_: Version, Snapshot
-- _Is a_: **Clarity Domain Model** (Domain Modelling)
 - _comes from_: exactly one **Commit**
 
 **Unreadable**: Said of a **Revision** whose files the **Translator** could not read in full, because they were malformed or were written in a way Clarity no longer reads. No **Model Change** is worked out from or to an Unreadable Revision: the Revisions on either side of it are compared with each other instead.
@@ -29,9 +28,8 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: state
 - _State of_: **Revision**
 
-**Working Copy**: The **Clarity Domain Model** as its files stand now, including whatever has been changed and not yet committed. It is not a **Revision**, because no **Commit** holds it yet.
+**Working Copy**: The **Domain Model** as its files stand now, including whatever has been changed and not yet committed. It is not a **Revision**, because no **Commit** holds it yet.
 - _Avoid_: Draft, Uncommitted model, Dirty model
-- _Is a_: **Clarity Domain Model** (Domain Modelling)
 
 ### What changed
 
@@ -109,7 +107,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 
 ### Keeping it to hand
 
-**History Store**: A kept copy of the **Model Change**s of a **History**, in order, so that questions about the past can be answered without reading every commit again: how often a **Term** has changed, say, or when a **Term Relationship** first appeared. It holds nothing that cannot be rebuilt from the commits, and can be thrown away at any time. Keeping one is one of Clarity's **Port**s.
+**History Store**: A kept copy of the **Model Change**s of a **History**, in order, so that questions about the past can be answered without reading every commit again: how often a **Term** has changed, say, or when a **Term Relationship** first appeared. It holds nothing that cannot be rebuilt from the commits, and can be thrown away at any time.
 - _Avoid_: Event store, History cache, Database
 - _holds_: any number of **Model Change**
 - _has_: exactly one **Checkpoint**
@@ -128,17 +126,11 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: action
 - _works on_: exactly one **History Store**
 
-**Store Adapter**: The **Adapter** that keeps a **History Store** in one particular place, such as a file beside the repository or a database.
-- _Avoid_: Repository, Persistence layer, Backend
-- _Is a_: **Adapter** (Domain Modelling)
-- _holds_: exactly one **History Store**
-
 ## From other contexts
 
 ### Domain Modelling
 
 - **Domain Model**
-- **Clarity Domain Model**
 - **Bounded Context**
 - **Term**
 - **Definition**
@@ -153,8 +145,6 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - **Quantity**
 - **Context Relationship**
 - **External System**
-- **Port**
-- **Adapter**
 
 ### Authoring
 

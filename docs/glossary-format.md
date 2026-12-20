@@ -49,7 +49,7 @@ How a **Cargo** is to get where it is going.
 ```
 
 - The `#` heading is the name of the context, and the paragraph under it is its summary.
-- Terms live under `## Language`, in `### Group` sections.
+- Terms live under `## Language`. A glossary can list them directly there or put all of them under `### Group` headings.
 - A group may open with a description: a paragraph under its heading, before its first term, that says what its terms are about. Other terms may be named in **bold** in it. It is read from version 2; in version 1 it is reported as text that belongs to no term.
 - The groups, and the terms of each, are written in Narrative Order: what the context is about first, then what that is made of, then what is done with it. A term is written after a term it is tied to, or straight before the term that uses it.
 - A term is one paragraph: `**Name**: definition`. Other terms are named in **bold** in the definition, in the singular or the plural.
@@ -237,7 +237,7 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `unknown-map-section` | error | The map has a list under a heading that is not Contexts, To review, External systems, Relationships or Left out. |
 | `title-mismatch`, `summary-mismatch` | warning | The map and a glossary disagree about a context's name or summary. |
 | `no-language-section` | error | A glossary has no `## Language` heading. |
-| `ungrouped-term` | warning | A term is under no `### Group` heading. |
+| `ungrouped-term` | warning | A glossary uses `### Group` headings and a term is outside them. |
 | `annotation-layout` | warning | A key is on a plain line and not a list item. `_Avoid_` on a plain line, as older glossaries have it, is still read and is reported once for the file. |
 | `unknown-annotation` | error | A key is a slip in a reserved key. Either it is another spelling of one, such as `_is a kind of_`, or it looks like one and the line cannot be read as a term relationship, such as `_Staus_: proposed` or `_extends_: Loan`. A word such as `extends` on a line that reads as a term relationship is a verb, and is not reported. |
 | `duplicate-annotation` | error or warning | A key that may be written once is written twice, or the same term relationship is stated twice. |

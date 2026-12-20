@@ -48,7 +48,7 @@ The model asks for no Check, so none was run.
 `clarity contexts` lists context names, IDs, roles and term counts, followed by external systems.
 
 ```text
-Domain Modelling  (model, core, 26 terms)
+Domain Modelling  (model, core, 28 terms)
 ```
 
 ## map
@@ -56,8 +56,8 @@ Domain Modelling  (model, core, 26 terms)
 `clarity map` prints one sentence per relationship between contexts or external systems. Under each it counts what crosses the boundary each way: the relationships between terms, and the mentions in definitions that no relationship states.
 
 ```text wrap
-- Authoring needs Domain Modelling: The Clarity Domain Model, which every Translator must produce exactly as Domain Modelling defines it, and the Port a Translator plugs into.
-    Authoring to Domain Modelling: 5 relationships, 24 mentions; Domain Modelling to Authoring: 0 relationships, 2 mentions
+- Authoring needs Domain Modelling: The Domain Model that the Glossary Format records.
+    Authoring to Domain Modelling: 5 relationships, 32 mentions; Domain Modelling to Authoring: 0 relationships, 0 mentions
 ```
 
 ## crossing
@@ -65,10 +65,10 @@ Domain Modelling  (model, core, 26 terms)
 `clarity crossing checking model` shows what crosses between two contexts. It prints the map's sentence for the pair, then each way in turn: every relationship as a sentence, and every mention.
 
 ```text
-# Checking to Domain Modelling: 4 relationships, 11 mentions
+# Checking to Domain Modelling: 3 relationships, 14 mentions
 
 ## Relationships
-- A Rule works on a Clarity Domain Model (Domain Modelling).
+- A Rule works on a Domain Model (Domain Modelling).
 ```
 
 ## terms

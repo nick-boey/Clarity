@@ -4,7 +4,7 @@ import { animated, flowEdge, isMoving, moveTermFolds } from "./explore-motion.ts
 import { installPointers } from "./explore-pointers.js";
 import { termFolds, cardRows, decorateCards, drawFoldedTerms } from "./term-folds.js";
 import { focusRoutes } from "./focus-routes.js";
-import { streets, planHighways } from "./explore-routes.js";
+import { streets, planHighways, onBoundary } from "./explore-routes.js";
 import { crossingCount, crossingSummary, layoutCrossings, outsideId, pairKey, places } from "./crossings.js";
 import { h, s } from "../dom.ts";
 
@@ -39,8 +39,8 @@ function head(points) {
 }
 // Small chevrons along the straight stretches of a path, pointing the way its Relations run,
 // so the direction can be read where neither end is in sight.
-function waymarks(points, way, label, placed) {
-  const [gap, size, margin] = [230, 4.2, 34];
+function waymarks(points, way, label, placed, size = 4.2) {
+  const [gap, margin] = [230, 34];
   let d = "";
   for (let i = 1; i < points.length; i++) {
     const [a, b] = way > 0 ? [points[i - 1], points[i]] : [points[i], points[i - 1]];
@@ -288,14 +288,11 @@ function pointAlong(points, part) {
         x: points[i].x + dx * t,
         y: points[i].y + dy * t,
         angle: (Math.atan2(dy, dx) * 180) / Math.PI,
-        // How far the straight stretch runs on from the point, behind it and ahead of it.
-        before: left,
-        after: length - left,
       };
     }
     left -= length;
   }
-  return { ...points[0], angle: 0, before: 0, after: 0 };
+  return { ...points[0], angle: 0 };
 }
 const METRIC_ARROW = 14;
 const METRIC_ROW = 16;
@@ -314,16 +311,19 @@ const METRIC_PLACES = Array.from({ length: 21 }, (_, i) => 0.5 + (i % 2 ? 1 : -1
  * with an arrow and a count for the Crossing Relationships and a dashed arrow and a count for the
  * Crossing Mentions. `drawAt` puts it at a point, with each arrow pointing the way the path runs there.
  */
-function metrics(rows) {
-  const cells = rows.map(({ relationships, mentions }) => [String(relationships), String(mentions)]);
-  const widths = [0, 1].map((i) =>
-    Math.ceil(Math.max(0, ...cells.map((cell) => textWidth(cell[i], i ? "500 12px" : "650 12px")))),
+function metrics(rows, ends, kinds) {
+  const cells = rows.map((row) => kinds.map((kind) => String(row[kind])));
+  const widths = kinds.map((kind, i) =>
+    Math.ceil(Math.max(0, ...cells.map((cell) => textWidth(cell[i], kind === "mentions" ? "500 12px" : "650 12px")))),
   );
-  const width = rows.length
-    ? METRIC_PAD * 2 + METRIC_ARROW * 2 + widths[0] + widths[1] + METRIC_GAP + 4
-    : textWidth("0", "650 12px") + 14;
-  const height = Math.max(1, rows.length) * METRIC_ROW + 2;
-  function drawAt(at, ends) {
+  const countsWidth =
+    METRIC_PAD * 2 +
+    widths.reduce((sum, width) => sum + width + METRIC_ARROW + 2, 0) +
+    Math.max(0, kinds.length - 1) * METRIC_GAP;
+  const names = ends.map((end) => ({ ...end, width: METRIC_ARROW + 3 + Math.ceil(textWidth(end.name, "650 11px")) }));
+  const width = Math.max(countsWidth, ...names.map((name) => name.width + 2 * METRIC_PAD));
+  const height = (names.length + (kinds.length ? Math.max(1, rows.length) : 0)) * METRIC_ROW + 2;
+  function drawAt(at) {
     const left = at.x - width / 2;
     const top = at.y - height / 2;
     const badge = s(
@@ -331,15 +331,15 @@ function metrics(rows) {
       { class: "highway-count" },
       s("rect", { x: left, y: top, width, height, rx: Math.min(9, height / 2) }),
     );
-    if (!rows.length)
+    if (kinds.length && !rows.length)
       badge.append(
         s("text", { class: "none", x: at.x, y: at.y, "text-anchor": "middle", "dominant-baseline": "central" }, "0"),
       );
     for (const [r, row] of rows.entries()) {
-      const y = top + 1 + METRIC_ROW * (r + 0.5);
+      const y = top + 1 + METRIC_ROW * (r + 1.5);
       const line = s("g", { class: "metric-way", dataset: { from: row.from, to: row.to } });
-      let x = left + METRIC_PAD;
-      for (const [i, kind] of ["relationships", "mentions"].entries()) {
+      let x = at.x - countsWidth / 2 + METRIC_PAD;
+      for (const [i, kind] of kinds.entries()) {
         const centre = x + METRIC_ARROW / 2;
         line.append(
           s(
@@ -362,50 +362,20 @@ function metrics(rows) {
       }
       badge.append(line);
     }
-    // The name of the context at each end, for when that context is out of view. It joins the metrics in
-    // their one outline: at the end its arrows point to where the path runs straight for long enough at
-    // both ends, and in a row above and a row below where it does not. Whatever keeps the names in step
-    // with the view draws the outline round those that are shown.
     badge.style.transformOrigin = `${at.x}px ${at.y}px`;
-    badge.dataset.box = [left, top, width, height].join(" ");
-    const named = ends.map((end) => {
-      const turn = at.angle + end.turn;
-      const [dx, dy] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
-      const level = Math.abs(dx) >= Math.abs(dy);
-      const wide = 6 + METRIC_ARROW + 3 + Math.ceil(textWidth(end.name, "650 11px")) + 8;
-      const fits = end.room >= ((level ? width / 2 + wide : height / 2 + METRIC_ROW) + 8) * METRIC_SCALE;
-      return { ...end, turn, dx, dy, level, wide, fits };
-    });
-    const inLine = named.every((end) => end.fits);
-    for (const [i, end] of named.entries()) {
-      const { wide } = end;
-      // With room at both ends, a name stands at the end of the metrics that lies its way along the path:
-      // at a side where the path runs level, above or below where it runs upright. Without room, the
-      // names stand across the path, one on each side of the metrics.
-      const beside = end.level === inLine;
-      const first = inLine ? (beside ? end.dx < 0 : end.dy < 0) : !i;
-      const side = beside ? (first ? "left" : "right") : first ? "above" : "below";
-      const [cx, cy] = {
-        left: [left - wide / 2, at.y],
-        right: [left + width + wide / 2, at.y],
-        above: [at.x, top - METRIC_ROW / 2],
-        below: [at.x, top + height + METRIC_ROW / 2],
-      }[side];
-      const arrow = cx - wide / 2 + 6 + METRIC_ARROW / 2;
-      const edge = { left, right: left + width, above: top, below: top + height }[side];
+    for (const [i, end] of names.entries()) {
+      const edge = i === 0 ? top + METRIC_ROW + 1 : top + height - METRIC_ROW - 1;
+      const cy = edge + ((i === 0 ? -1 : 1) * METRIC_ROW) / 2;
+      const arrow = at.x - end.width / 2 + METRIC_ARROW / 2;
       badge.append(
         s(
           "g",
-          {
-            class: "metric-name",
-            dataset: { context: end.context, side, size: String(beside ? wide : METRIC_ROW), span: String(wide) },
-          },
-          beside
-            ? s("line", { class: "metric-divider", x1: edge, y1: top + 4, x2: edge, y2: top + height - 4 })
-            : s("line", { class: "metric-divider", x1: left + 6, y1: edge, x2: left + width - 6, y2: edge }),
+          { class: "metric-name", dataset: { context: end.context } },
+          (i === 0 || kinds.length > 0) &&
+            s("line", { class: "metric-divider", x1: left + 6, y1: edge, x2: left + width - 6, y2: edge }),
           s(
             "g",
-            { class: "metric-arrow", transform: `rotate(${end.turn} ${arrow} ${cy})` },
+            { class: "metric-arrow", transform: `rotate(${at.angle + end.turn} ${arrow} ${cy})` },
             s("line", { x1: arrow - 5.5, y1: cy, x2: arrow + 4.5, y2: cy }),
             s("polyline", { points: `${arrow + 2},${cy - 3.2} ${arrow + 5.5},${cy} ${arrow + 2},${cy + 3.2}` }),
           ),
@@ -417,6 +387,88 @@ function metrics(rows) {
   }
   return { width, height, drawAt };
 }
+
+/** Find the nearest spot on the drawn path, including its rounded corners. */
+function projectOnPath(path) {
+  const length = path.getTotalLength();
+  const steps = Math.max(1, Math.ceil(length / 8));
+  const step = length / steps;
+  const samples = Array.from({ length: steps + 1 }, (_, i) => path.getPointAtLength(i * step));
+  return (pointer) => {
+    let best = Infinity;
+    let along = 0;
+    let horizontal = true;
+    for (let i = 0; i < steps; i++) {
+      const start = samples[i];
+      const dx = samples[i + 1].x - start.x;
+      const dy = samples[i + 1].y - start.y;
+      const span = dx * dx + dy * dy;
+      if (!span) continue;
+      const ratio = Math.max(0, Math.min(1, ((pointer.x - start.x) * dx + (pointer.y - start.y) * dy) / span));
+      const distance = Math.hypot(pointer.x - start.x - ratio * dx, pointer.y - start.y - ratio * dy);
+      if (distance >= best) continue;
+      best = distance;
+      along = (i + ratio) * step;
+      horizontal = Math.abs(dx) >= Math.abs(dy);
+    }
+    return { point: path.getPointAtLength(along), horizontal };
+  };
+}
+
+function followPointer(count, at, badge, panel, overlay, project, event) {
+  const matrix = overlay.getScreenCTM();
+  if (!matrix?.a) return;
+  const box = panel.getBoundingClientRect();
+  const margin = 6;
+  const size = Math.min(1.15, (box.width - 2 * margin) / badge.width, (box.height - 2 * margin) / badge.height);
+  if (size <= 0) return;
+  const width = badge.width * size;
+  const height = badge.height * size;
+  const inverse = matrix.inverse();
+  const { point: crossing, horizontal } = project(new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse));
+  const { x, y } = crossing.matrixTransform(matrix);
+  const right = x + width <= box.right - margin;
+  const below = y + height <= box.bottom - margin;
+  const beside = horizontal ? x - width / 2 : x - (right ? 0 : width);
+  const across = horizontal ? y - (below ? 0 : height) : y - height / 2;
+  const left = Math.max(box.left + margin, Math.min(box.right - margin - width, beside));
+  const top = Math.max(box.top + margin, Math.min(box.bottom - margin - height, across));
+  const point = new DOMPoint(left + width / 2, top + height / 2).matrixTransform(inverse);
+  count.style.translate = `${point.x - at.x}px ${point.y - at.y}px`;
+  count.style.setProperty("--metric-scale", String(size / matrix.a));
+  count.classList.add("following");
+  if (count.parentElement !== overlay) overlay.append(count);
+}
+
+/** Let each chevron follow the same path as the Context Relationship. */
+function movingChevrons(points, directions, scale) {
+  const length = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0);
+  const screenLength = length * scale;
+  const duration = Math.max(0.65, screenLength / 65);
+  const count = Math.max(1, Math.min(24, Math.round(screenLength / (36 * directions.length))));
+  return s(
+    "g",
+    { class: "crossing-flow", "aria-hidden": "true" },
+    directions.flatMap((direction, lane) => {
+      const path = roundedPath(direction > 0 ? points : points.toReversed());
+      return Array.from({ length: count }, (_, i) =>
+        s(
+          "g",
+          {},
+          s("path", { class: "crossing-chevron", d: "M-7,-7 L0,0 L-7,7" }),
+          s("animateMotion", {
+            path,
+            dur: `${duration}s`,
+            begin: `${(-duration * (i + lane / directions.length)) / count}s`,
+            rotate: "auto",
+            repeatCount: "indefinite",
+          }),
+        ),
+      );
+    }),
+  );
+}
+
 /** Whether a box, given by its middle and its size, touches a straight stretch from one point to another. */
 function touches(box, a, b, margin = 0) {
   return (
@@ -440,7 +492,8 @@ export function exploreMap(app, panel, state) {
     height: "100%",
   });
   const terrain = s("svg", { class: "map-terrain", width: "100%", height: "100%", "aria-hidden": "true" });
-  shell.append(terrain, borders, drawing);
+  const overlay = s("svg", { class: "crossing-summary-layer", width: "100%", height: "100%", "aria-hidden": "true" });
+  shell.append(terrain, borders, drawing, overlay);
   panel.append(h("div", { class: "model-viewport" }, h("div", { class: "model-frame" }, shell)), description);
   const pointers = installPointers(app, panel, shell);
   const introductions = new Map();
@@ -461,6 +514,7 @@ export function exploreMap(app, panel, state) {
     );
   }
   const complete = termGraph(app.model, app.ix, { sentences: true });
+  const deprecated = new Set(app.model.terms.filter((term) => term.status === "deprecated").map((term) => term.id));
   const singles = singleRelationTerms(complete, app.ix.termsById);
   for (const node of complete.nodes) if (singles.has(node.id)) node.classes.push("single-relation-term");
   const owner = new Map(app.model.terms.map((t) => [t.id, t.context]));
@@ -485,8 +539,17 @@ export function exploreMap(app, panel, state) {
     const area = relation ? undefined : state.area;
     // Remove both endpoints' references to hidden Terms before sizing even the
     // inline rows, empty Groups and paths between Bounded Contexts.
-    const reclaim = state.visibility.reclaimSingles;
-    const graph = reclaim ? reclaimSingleRelations(complete, singles, focus, relation) : complete;
+    const { reclaimSingles: reclaim, deprecatedTerms, mentions, outsideRelationships } = state.visibility;
+    const revealed = [focus, ...(relation?.terms ?? [])].filter((id) => deprecated.has(id));
+    const statusHidden = (id) => !deprecatedTerms && deprecated.has(id) && !revealed.includes(id);
+    const available = reclaim ? reclaimSingleRelations(complete, singles, focus, relation) : complete;
+    const graph =
+      deprecatedTerms || !deprecated.size
+        ? available
+        : {
+            nodes: available.nodes.filter((node) => !statusHidden(node.id)),
+            edges: available.edges.filter((edge) => !statusHidden(edge.from) && !statusHidden(edge.to)),
+          };
     panel.classList.toggle("relation-focus", !!selection);
     panel.classList.toggle("single-relation", selection?.relations.length === 1);
     const chosen = (edge) =>
@@ -502,7 +565,7 @@ export function exploreMap(app, panel, state) {
     const relationEndpoints = state.soloingRelations
       ? new Set(graph.edges.filter((edge) => !relationHidden(edge)).flatMap((edge) => [edge.from, edge.to]))
       : null;
-    const nodeHidden = (id) => !relationEndpoints?.has(id) && termHidden(id);
+    const nodeHidden = (id) => statusHidden(id) || (!relationEndpoints?.has(id) && termHidden(id));
     // A Fold changes where a path ends, but the Selection still determines
     // which Relations to emphasise, even when its Term is inside a Fold.
     const subject = area ?? selected;
@@ -530,6 +593,7 @@ export function exploreMap(app, panel, state) {
     const settings = JSON.stringify([
       [...options],
       reclaim,
+      deprecatedTerms || revealed,
       reclaim && graph.nodes.filter((n) => singles.has(n.id)).map((n) => n.id),
     ]);
     if (settings !== optionsKey) {
@@ -563,7 +627,7 @@ export function exploreMap(app, panel, state) {
       layoutKey = keyForLayout;
       ready = geography(app, graph, owner, folds, omitted);
     }
-    const { plots, plan, width, height } = await ready;
+    const { plots, plan: planned, width, height } = await ready;
     if (token !== version) return;
     const shown = state.ghosts ? plots : plots.filter((p) => !contextHidden(p.id));
     const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
@@ -613,6 +677,14 @@ export function exploreMap(app, panel, state) {
     if (terrainChanged) {
       grid = drawPlateaus(terrain, shown, width, height);
       terrainPlots = shown;
+    }
+    const plotsById = new Map(plots.map((p) => [p.id, p]));
+    const plan = new Map();
+    for (const [key, route] of planned) {
+      if (contextHidden(route.from) || contextHidden(route.to)) continue;
+      const start = onBoundary(route.start, plotsById.get(route.from));
+      const end = onBoundary(route.end, plotsById.get(route.to));
+      plan.set(key, { ...route, start, end, points: [start, ...route.points.slice(1, -1), end] });
     }
     borders.replaceChildren();
     for (const [index, p] of plots.entries()) {
@@ -811,7 +883,7 @@ export function exploreMap(app, panel, state) {
       return !contextHidden(context) && !groupHidden(context, app.ix.termsById.get(id)?.group ?? "") && !nodeHidden(id);
     };
     for (const e of shownEdges) {
-      if (!crossesBoundary(e)) continue;
+      if (!outsideRelationships || !crossesBoundary(e)) continue;
       const side =
         chosen(e) || atFocus(e.from) || members.has(e.from) ? "from" : atFocus(e.to) || members.has(e.to) ? "to" : null;
       if (!side) continue;
@@ -822,7 +894,7 @@ export function exploreMap(app, panel, state) {
       entry.items.set(there, { term, mention: false });
       uses.push({ edge: e, side, home: entry.home });
     }
-    for (const id of relation ? [] : focus ? [focus] : members) {
+    for (const id of !mentions || relation ? [] : focus ? [focus] : members) {
       if (!projected.get(id) || !shownEnd(id)) continue;
       for (const target of summary.mentionsOf.get(id) ?? []) {
         if (!shownEnd(target.id)) continue;
@@ -843,12 +915,11 @@ export function exploreMap(app, panel, state) {
         });
       }
     }
-    const plotsById = new Map(plots.map((p) => [p.id, p]));
     const gateOf = (home, out) => {
       const path = plan.get(pairKey(home, out));
       if (path) return path.from === home ? path.start : path.end;
       const p = plotsById.get(home);
-      return { x: p.x + p.width + 58, y: p.y + p.height / 2, dx: 1, dy: 0 };
+      return onBoundary({ x: p.x + p.width + 58, y: p.y + p.height / 2, dx: 1, dy: 0 }, p);
     };
     const panels = layoutCrossings(openings.values(), gateOf, plotsById, contextHeading, homeName);
     const picks = new Map();
@@ -1164,12 +1235,11 @@ export function exploreMap(app, panel, state) {
     const junctions = s("g", { "aria-hidden": "true" });
     const picked = state.crossing;
     // Every path that is drawn, so that the metrics of one path need not cover another.
-    const tracks = [...plan]
-      .filter(([, { from, to }]) => ![from, to].some((id) => contextHidden(id)))
-      .map(([key, { points }]) => [key, points]);
+    const tracks = [...plan].map(([key, { points }]) => [key, points]);
     const standing = [];
     const names = plots.filter((p) => !contextHidden(p.id)).map(contextHeading);
     const counts = s("g", { class: "highway-counts", "aria-hidden": "true" });
+    let chosenCount;
     // The metrics are part of the map and grow and shrink with it. This is how large they are drawn on it.
     const reading = METRIC_SCALE;
     const widest = Math.max(
@@ -1178,9 +1248,8 @@ export function exploreMap(app, panel, state) {
         (entry) => (entry.forth?.relationships.length ?? 0) + (entry.back?.relationships.length ?? 0),
       ),
     );
+    const metricKinds = [outsideRelationships && "relationships", mentions && "mentions"].filter(Boolean);
     for (const [key, { from, to, points, start, end }] of plan) {
-      // A hidden context has no connections, even where it stays as a ghost.
-      if ([from, to].some((id) => contextHidden(id))) continue;
       const entry = summary.pairs.get(key);
       const open = openings.has(pair(from, to)) || openings.has(pair(to, from));
       const chosenPath = !!picked && pairKey(picked.from, picked.to) === key;
@@ -1204,11 +1273,15 @@ export function exploreMap(app, panel, state) {
         s("path", { d }),
       );
       // A Context Relationship points from the context that needs at the one that is needed.
-      if (relationship && !relationship.mutual) {
-        const chevrons = waymarks(points, relationship.downstream === from ? 1 : -1, null, placed);
+      const direction = !relationship || relationship.mutual ? 0 : relationship.downstream === from ? 1 : -1;
+      if (direction) {
+        const chevrons = waymarks(points, direction, null, placed, 7);
         if (chevrons) route.append(s("path", { class: "edge-way", d: chevrons }));
       }
       const [forth, back] = entry?.a === from ? [entry.forth, entry.back] : [entry?.back, entry?.forth];
+      const directions = direction
+        ? [direction]
+        : [1, -1].filter((sign) => relationship?.mutual || (sign > 0 ? forth : back));
       // The path is drawn wider the more Crossing Relationships it stands for, both ways together.
       const crossing = (forth?.relationships.length ?? 0) + (back?.relationships.length ?? 0);
       route.style.setProperty(
@@ -1233,10 +1306,17 @@ export function exploreMap(app, panel, state) {
             relationships: found?.relationships.length ?? 0,
             mentions: found?.mentions.length ?? 0,
           }))
-          .filter((row) => row.relationships + row.mentions);
+          .filter((row) => metricKinds.some((kind) => row[kind]));
         // The context that needs the other comes first, as it does where the path is told in words.
         if (relationship && !relationship.mutual && relationship.downstream !== from) rows.reverse();
-        const badge = metrics(rows);
+        const badge = metrics(
+          rows,
+          [
+            { context: from, name: homeName(from), turn: 180 },
+            { context: to, name: homeName(to), turn: 0 },
+          ],
+          metricKinds,
+        );
         // The metrics stand where they cover no other path's metrics, and as few other paths as may be.
         let at;
         let least = Infinity;
@@ -1259,9 +1339,9 @@ export function exploreMap(app, panel, state) {
           if (cost < least) [least, at] = [cost, { ...spot, ...box }];
         }
         standing.push(at);
-        route.append(s("path", { class: "edge-reach", d }));
+        const reach = s("path", { class: "edge-reach", d });
+        route.append(reach);
         route.classList.add("selectable");
-        route.dataset.tip = [note, way(from, to, forth), way(to, from, back)].join("\n");
         route.setAttribute("tabindex", "0");
         route.setAttribute("role", "button");
         route.setAttribute("aria-pressed", String(chosenPath));
@@ -1272,25 +1352,55 @@ export function exploreMap(app, panel, state) {
         const select = () => state.cross(from, to);
         route.addEventListener("click", select);
         // The metrics lie above every path, so that no path is drawn across them. They are chosen as the path is.
-        const count = badge.drawAt(at, [
-          { context: to, name: homeName(to), turn: 0, room: at.after },
-          { context: from, name: homeName(from), turn: 180, room: at.before },
-        ]);
+        const count = badge.drawAt(at);
         count.classList.toggle("open", open);
         count.classList.toggle("chosen", chosenPath);
-        Object.assign(count.dataset, { from, to, tip: route.dataset.tip });
-        count.addEventListener("click", select);
-        for (const el of [route, count]) {
-          el.addEventListener("pointerenter", () => {
-            // Metrics that are pointed at grow until they can be read, so they lie above the others.
-            if (counts.lastElementChild !== count) counts.append(count);
-            for (const part of [route, count]) part.classList.add("pointed");
-          });
-          el.addEventListener("pointerleave", () => [route, count].forEach((part) => part.classList.remove("pointed")));
+        if (chosenPath) {
+          chosenCount = count;
+          const horizontal = Math.abs(Math.cos((at.angle * Math.PI) / 180)) >= Math.SQRT1_2;
+          count.style.setProperty("--metric-dock-x", horizontal ? "0px" : `${badge.width / 2}px`);
+          count.style.setProperty("--metric-dock-y", horizontal ? `${badge.height / 2}px` : "0px");
         }
+        Object.assign(count.dataset, { from, to });
+        count.addEventListener("click", select);
+        let flow;
+        const animate = (pointed) => {
+          if (directions.length && (pointed || chosenPath) && animated()) {
+            if (!flow) route.append((flow = movingChevrons(points, directions, overlay.getScreenCTM()?.a || 1)));
+          } else if (flow) {
+            flow.remove();
+            flow = undefined;
+          }
+        };
+        animate(false);
+        let project;
+        const follow = (event) => {
+          if (event.pointerType === "touch" || event.buttons) return;
+          project ??= projectOnPath(reach);
+          followPointer(count, at, badge, panel, overlay, project, event);
+        };
+        for (const el of [route, count]) {
+          el.addEventListener("pointerenter", (event) => {
+            if (event.pointerType === "touch") return;
+            // Metrics that are pointed at grow until they can be read, so they lie above the others.
+            if (!chosenPath && counts.lastElementChild !== count) counts.append(count);
+            for (const part of [route, count]) part.classList.add("pointed");
+            if (el === route) follow(event);
+            animate(true);
+          });
+          el.addEventListener("pointerleave", () => {
+            for (const part of [route, count]) part.classList.remove("pointed");
+            count.classList.remove("following");
+            count.style.removeProperty("translate");
+            count.style.removeProperty("--metric-scale");
+            if (!chosenPath && count.parentElement === overlay && route.isConnected) counts.append(count);
+            animate(false);
+          });
+        }
+        route.addEventListener("pointermove", follow);
         route.addEventListener("focus", () => count.classList.toggle("focused", route.matches(":focus-visible")));
         route.addEventListener("blur", () => count.classList.remove("focused"));
-        counts.append(count);
+        if (!chosenPath) counts.append(count);
         route.addEventListener("keydown", (event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           if (event.defaultPrevented) return;
@@ -1305,6 +1415,7 @@ export function exploreMap(app, panel, state) {
         junctions.append(
           s("circle", {
             class: ["junction", ghost && "ghost", openings.has(pair(home, out)) && "open"],
+            dataset: { context: home, to: out },
             cx: gate.x,
             cy: gate.y,
             r: 9,
@@ -1318,8 +1429,8 @@ export function exploreMap(app, panel, state) {
     layer.append(counts);
     const activeFold = drawing.contains(document.activeElement) && document.activeElement?.dataset.foldKey;
     const before = drawing.firstElementChild;
+    overlay.replaceChildren(...(chosenCount ? [chosenCount] : []));
     drawing.replaceChildren(svg);
-    panel.dispatchEvent(new CustomEvent("metricsdrawn", { bubbles: true }));
     if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
 
     pointers(svg, drawn, bounds, focus, edgeElements);

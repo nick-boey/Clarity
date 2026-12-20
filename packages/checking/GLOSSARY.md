@@ -4,8 +4,6 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 
 ## Language
 
-### Findings
-
 **Finding**: One thing that is wrong, or that a person should look at, in a **Domain Model** or in something checked against it. It is an **Error**, a **Warning** or a **Note**, and it says where it applies.
 - _Avoid_: Diagnostic, Issue, Violation
 
@@ -26,25 +24,16 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 - _Avoid_: Info, Hint
 - _Is a_: **Finding**
 
-### Rules
-
-**Rule**: A test applied to a **Clarity Domain Model** that gives a **Finding** wherever it fails. A Rule is about the model and not its files, so it holds for every **Authored Format**.
+**Rule**: A test of a **Domain Model** itself. It reads the model in the **Clarity Domain Model** format and reports **Finding**s about what the model says, such as a **Term Relationship** that points to a missing **Term**. The same Rule applies across **Authored Format**s.
 - _Avoid_: Lint rule, Validation, Constraint
-- _works on_: **Clarity Domain Model** (Domain Modelling)
+- _works on_: **Domain Model** (Domain Modelling)
 - _produces_: any number of **Finding**
 
-### Checks
-
-**Check**: An automated test of something outside the **Domain Model**, at first a codebase, against that model: that the code uses no **Avoided Word** and no **Deprecated** **Term**, say. Clarity has a **Port** for Checks and one Check built in.
+**Check**: An automated test of something outside a **Domain Model** that uses the model as its reference. It reports **Finding**s about what it examines, such as an **Avoided Word** or a **Deprecated** **Term** used in code.
 - _Avoid_: Scan, Conformance test, Gate
 - _produces_: any number of **Finding**
 - _works on_: any number of **Context Scope**
-- _works on_: exactly one **Clarity Domain Model** (Domain Modelling)
-
-**Check Adapter**: The **Adapter** that carries out a **Check** for one programming language or tool. It either runs the Check itself and returns **Finding**s, or writes rules for a linter to enforce in its place.
-- _Avoid_: Checker, Scanner, Linter plugin
-- _Is a_: **Adapter** (Domain Modelling)
-- _carries out_: **Check**
+- _uses_: exactly one **Domain Model** (Domain Modelling)
 
 **Context Scope**: The code that the language of one **Bounded Context** applies to: the directory its **Glossary** sits in, and everything below it. It is what tells a **Check** which code to hold to which words.
 - _Avoid_: Code owner, Path mapping
@@ -55,18 +44,16 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 ### Domain Modelling
 
 - **Domain Model**
-- **Clarity Domain Model**
 - **Bounded Context**
 - **Term**
 - **Avoided Word**
 - **Deprecated**
 - **Term Relationship**
-- **Port**
-- **Adapter**
 
 ### Authoring
 
 - **Authored Format**
+- **Clarity Domain Model**
 - **Glossary**
 
 ### Stewardship

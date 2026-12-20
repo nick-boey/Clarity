@@ -74,14 +74,14 @@ describe("the History of a model with commits and changes not yet committed", ()
 
   test("a term's Timeline tells its changes, and marks the one not yet committed", async () => {
     const { page } = watched;
-    await watched.show(`${termHash("tracking/dwell-time")}?at=timeline`, ".view.term .claims.timeline");
-    const changes = page.locator(".claims.timeline > li");
+    await watched.show(`${termHash("tracking/dwell-time")}?at=timeline`, ".view.term .reading-list.timeline");
+    const changes = page.locator(".reading-list.timeline > li");
     assert.equal(await changes.count(), 2);
     // Each says who made it.
     for (const text of await changes.allInnerTexts()) assert.match(text, /Ada/);
 
-    await watched.show(termHash("tracking/quay-time"), ".view.term .claims.timeline");
-    assert.equal(await page.locator(".claims.timeline .badge.uncommitted").innerText(), "not yet committed");
+    await watched.show(termHash("tracking/quay-time"), ".view.term .reading-list.timeline");
+    assert.equal(await page.locator(".reading-list.timeline .badge.uncommitted").innerText(), "not yet committed");
     await watched.check("at the end");
   });
 });

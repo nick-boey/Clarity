@@ -215,7 +215,7 @@ function sharedSection(app: App, shared: Term[][]): HTMLDivElement[] {
             t.relations.length
               ? h(
                   "ul",
-                  { class: "claims compact" },
+                  { class: "reading-list compact" },
                   t.relations.map((r) => h("li", {}, sentence(app, t, r))),
                 )
               : null,

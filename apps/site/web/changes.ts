@@ -142,7 +142,7 @@ function statusMark(status: string): HTMLSpanElement {
 export function changeList(app: App, changes: ModelChange[], options: ChangeOptions): HTMLUListElement {
   return h(
     "ul",
-    { class: "claims compact" },
+    { class: "reading-list compact" },
     changes.map((change, i) => h("li", {}, changeLine(app, change, { ...options, key: `${options.key}|${i}` }))),
   );
 }
