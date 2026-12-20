@@ -261,7 +261,6 @@ export function drawFoldedTerms(svg, placeholders, nodes, terms, options) {
     const body = drawNode(pos);
     body.removeAttribute("data-node");
     body.removeAttribute("transform");
-    body.classList.toggle("adjacent", !!pos.localNeighbour);
     decorateCards(new Map([[id, body]]), new Map([[id, pos]]), terms, new Map(), options);
     placeholder.append(body);
     layer.append(placeholder);

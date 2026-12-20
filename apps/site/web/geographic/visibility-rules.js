@@ -19,6 +19,7 @@ const filters = [
   ["outsideRelationships", "Show Outside Term Relationships"],
 ];
 const bands = [".overview-scale", ":not(.overview-scale,.term-scale)", ".term-scale:not(.full-scale)", ".full-scale"];
+const termAndNeighbours = ".focus,.adjacent,.folded-term.local-neighbour > .node";
 const rows = [
   [
     "contexts",
@@ -64,7 +65,7 @@ const rows = [
     "terms",
     "Terms",
     ".node",
-    ".node:is(.focus,.adjacent)",
+    `.node:is(${termAndNeighbours})`,
     ".node.endpoint",
     ".node.member",
     ".node.outside",
@@ -74,7 +75,7 @@ const rows = [
     "singles",
     "Single-relationship Terms",
     ".node.single-relation-term",
-    ".node.single-relation-term:is(.focus,.adjacent)",
+    `.node.single-relation-term:is(${termAndNeighbours})`,
     ".node.single-relation-term.endpoint",
     ".node.single-relation-term.member",
     ".node.single-relation-term.outside",
@@ -175,10 +176,10 @@ function sheet(rules) {
         filter: ${filter};
       }`);
       // Keep distant ghost cards from intercepting a click on a heading.
-      if ((id === "terms" || id === "singles") && i < 4 && ghost)
-        css[i].push(
-          `${match}:not(.focus,.endpoint,.member,.adjacent), ${match}:not(.focus,.endpoint,.member,.adjacent) * {pointer-events:none!important}`,
-        );
+      if ((id === "terms" || id === "singles") && i < 4 && ghost) {
+        const distant = `${match}:not(${termAndNeighbours},.endpoint,.member)`;
+        css[i].push(`${distant}, ${distant} * {pointer-events:none!important}`);
+      }
       if (id === "labels" && i === 3)
         css[i].push(scope + ":where(.focus-enabled) :where(.full-scale .edge-label){visibility:hidden!important}");
     });
