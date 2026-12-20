@@ -345,24 +345,55 @@ for (const [name, dir] of [
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?context=authoring", ".crossing-marker");
           assert.equal(await page.locator(".edge.crossing-path").count(), 0);
-          const bubble = page.locator('.crossing-marker[data-out="model"]');
+          const bubble = page.locator('.crossing-marker.relationship[data-out="model"]');
+          const mentions = page.locator('.crossing-marker.mention[data-out="model"]');
+          const arcs = page.locator(".crossing-arc");
+          assert.equal(await arcs.count(), 0);
+          assert.equal(await mentions.locator(":scope > text").textContent(), "24");
           assert.match(
             (await bubble.getAttribute("aria-label")) ?? "",
-            /Domain Modelling, 5 relationships, .*9 outside terms/,
+            /Domain Modelling, 5 relationships, 4 outside terms/,
           );
           assert.equal(await page.locator(".crossing-list").isVisible(), false);
           assert.equal(await bubble.locator(":scope > text").textContent(), "5");
           const match = page.locator('.node.crossing-match[data-node="authoring/neighbouring-context"]');
+          const inner = await bubble.locator("circle").boundingBox();
+          const outer = await mentions.locator("circle").boundingBox();
+          assert.ok(inner && outer && outer.x + outer.width < inner.x);
           await bubble.locator("circle").hover();
+          assert.ok((await arcs.count()) > 1);
           await match.waitFor();
           assert.equal(await page.locator(".crossing-item").count(), 0);
           await page.mouse.move(2, 2);
           assert.equal(await match.count(), 0);
+          assert.equal(await arcs.count(), 0);
+          await mentions.locator("circle").click();
+          await page.mouse.move(2, 2);
+          assert.ok((await page.locator(".crossing-arc.mention").count()) > 1);
+          assert.equal(await page.locator(".crossing-arc.relationship").count(), 0);
+          const start = await arcs
+            .first()
+            .locator(".arc-line")
+            .evaluate((el) => {
+              if (!(el instanceof SVGPathElement)) throw new Error("Expected an arc");
+              const p = el.getPointAtLength(0).matrixTransform(el.getScreenCTM()!);
+              return { x: p.x, y: p.y };
+            });
+          const origin = await mentions.locator("circle").boundingBox();
+          assert.ok(
+            origin &&
+              Math.abs(start.x - origin.x - origin.width / 2) < 1 &&
+              Math.abs(start.y - origin.y - origin.height / 2) < 1,
+          );
+          assert.equal(await page.locator(".crossing-item.mention-only").count(), 8);
           await bubble.locator(".crossing-name").click();
+          assert.equal(await page.locator(".crossing-item.mention-only").count(), 0);
           await page.locator(".crossing-list").getByRole("button", { name: "Bounded Context", exact: true }).click();
           await page.mouse.move(2, 2);
           await match.waitFor();
           assert.match(await page.locator(".crossing-caption").innerText(), /Neighbouring Context/);
+          assert.equal(await arcs.count(), 1);
+          assert.equal(await arcs.first().getAttribute("data-local"), "authoring/neighbouring-context");
           assert.match(page.url(), /context=authoring/);
           await page.keyboard.press("Escape");
           assert.equal(await bubble.getAttribute("aria-expanded"), "false");
@@ -374,10 +405,11 @@ for (const [name, dir] of [
       test("phone Crossing bubbles open and close the Outside Terms row", () =>
         withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?context=viewing", ".crossing-marker");
-          const first = page.locator(".crossing-marker").first();
+          const first = page.locator('.crossing-marker.relationship[data-out="model"]');
           assert.equal(await page.locator(".crossing-list").isVisible(), false);
           assert.equal(await first.locator(":scope > text").textContent(), "11");
-          assert.equal(await page.locator('.crossing-marker[data-out="authoring"] > text').textContent(), "0");
+          assert.equal(await page.locator('.crossing-marker.mention[data-out="authoring"] > text').textContent(), "1");
+          assert.equal(await page.locator('.crossing-marker.relationship[data-out="authoring"]').count(), 0);
           await page.keyboard.press("m");
           assert.equal(await first.locator(":scope > text").textContent(), "11");
           assert.equal(await page.locator('.crossing-marker[data-out="authoring"]').count(), 0);
@@ -575,6 +607,13 @@ for (const [name, dir] of [
       test("visibility shortcuts independently toggle Mentions and relationships to Outside Terms", () =>
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?term=authoring/neighbouring-context", ".node.focus");
+          assert.equal(await page.locator(".crossing-arc").count(), 2);
+          await page.locator(".crossing-marker.mention circle").click();
+          await page.mouse.move(2, 2);
+          assert.equal(await page.locator(".crossing-arc").count(), 1);
+          assert.equal(await page.locator(".crossing-item.mention-only").count(), 5);
+          await page.keyboard.press("Escape");
+          assert.equal(await page.locator(".crossing-arc").count(), 2);
           await page.locator(".crossing-more").click();
           const mentions = page.locator(".edge.crossing-path.mention").first();
           const relationships = page.locator(".edge.crossing-path:not(.mention)").first();
@@ -586,12 +625,15 @@ for (const [name, dir] of [
           assert.equal(await filters.locator('[aria-pressed="true"]').count(), 3);
           await page.keyboard.press("m");
           await mentions.waitFor({ state: "detached" });
+          assert.equal(await page.locator(".crossing-arc.mention,.crossing-marker.mention").count(), 0);
           assert.equal(await filters.locator('[data-filter="mentions"]').getAttribute("aria-pressed"), "false");
           assert.ok(await relationships.isVisible());
           await page.keyboard.press("m");
           await mentions.waitFor();
           await page.keyboard.press("o");
           await relationships.waitFor({ state: "detached" });
+          assert.equal(await page.locator(".crossing-arc.relationship,.crossing-marker.relationship").count(), 0);
+          assert.equal(await page.locator(".crossing-arc.mention").count(), 1);
           assert.ok(await mentions.isVisible());
           await tipped(page, "Map preferences").click();
           const toggle = page.getByLabel("Show Outside Term Relationships", { exact: true });

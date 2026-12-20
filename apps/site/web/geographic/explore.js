@@ -334,7 +334,7 @@ export function exploreView(app, fromPage) {
     }
   } catch {}
   const workspace = {
-    refit: () => camera.fit(areaBounds(area.context, area.group)),
+    refit: () => camera.fit(area ? areaBounds(area.context, area.group) : "selection"),
     expandedCrossings: new Set(),
     toggleCrossing(key) {
       if (!workspace.expandedCrossings.delete(key)) workspace.expandedCrossings.add(key);

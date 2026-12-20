@@ -158,6 +158,7 @@ function contextHeading(p) {
     x: p.x,
     y: p.y - 104,
     width: textWidth(p.name, "650 38px") + 84,
+    headingWidth: textWidth(p.name, "650 18px") + 12,
     height: 62,
   };
 }
@@ -933,19 +934,30 @@ export function exploreMap(app, panel, state) {
           home,
           out,
           items: new Map(),
-          relationships: 0,
-          mentions: 0,
+          groups: new Map(),
           expanded: state.expandedCrossings.has(pair(focus, out)),
         });
       return openings.get(key);
     };
     function addOutside(entry, term, local, mention, sentence) {
-      if (!entry.items.has(term.id)) entry.items.set(term.id, { term, mention, local: new Set(), sentences: [] });
-      if (mention) entry.mentions++;
-      else entry.relationships++;
-      const item = entry.items.get(term.id);
+      // A term can be related to one local term and mentioned by another.
+      // Keep the two sets independent, with a single card in the term view.
+      const kind = mention ? "mention" : "relationship";
+      if (!entry.groups.has(kind))
+        entry.groups.set(kind, {
+          home: entry.home,
+          out: entry.out,
+          kind,
+          items: new Map(),
+          count: 0,
+        });
+      const group = entry.groups.get(kind);
+      group.count++;
+      if (!group.items.has(term.id)) group.items.set(term.id, { term, mention, local: new Set(), sentences: [] });
+      const item = group.items.get(term.id);
       item.local.add(projected.get(local));
       item.sentences.push(sentence);
+      if (!entry.items.has(term.id)) entry.items.set(term.id, item);
     }
     const shownEnd = (id) => {
       const context = owner.get(id);
@@ -1516,20 +1528,15 @@ export function exploreMap(app, panel, state) {
     if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
 
     const placeNames = summaries(
-      area && !picked
-        ? [...openings.values()].toSorted(
-            (a, b) =>
-              b.relationships - a.relationships ||
-              b.items.size - a.items.size ||
-              homeName(a.out).localeCompare(homeName(b.out)),
-          )
-        : [],
+      (area || focus) && !picked ? [...openings.values()].flatMap((entry) => [...entry.groups.values()]) : [],
       svg,
       nodes,
       gateOf,
       homeName,
-      area,
+      area ?? focus,
       obstacles,
+      bounds,
+      focus,
     );
     pointers(svg, drawn, bounds, focus, edgeElements);
     panel.dataset.level = level;

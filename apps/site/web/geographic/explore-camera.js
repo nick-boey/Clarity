@@ -447,6 +447,16 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
         max = 1.23;
       }
     }
+    // Outside bubbles stay at reading size at every zoom. Reserve space
+    // only along the sides where a second bubble extends past the boundary.
+    if (typeof where === "object" && !where.relation && !where.selection) {
+      const sides = new Set(Array.from(world.querySelectorAll(".crossing-marker.mention"), (el) => el.dataset.side));
+      const inset = (side) => (sides.has(side) ? (side === "top" ? 20 : 33) : 0);
+      space.left += inset("left");
+      space.top += inset("top");
+      space.width = Math.max(80, space.width - inset("left") - inset("right"));
+      space.height = Math.max(80, space.height - inset("top") - inset("bottom"));
+    }
     scale = where?.scale ?? Math.min(max, space.width / bounds.width, space.height / bounds.height);
     if (where?.relation && scale < 0.9)
       scale = Math.min(

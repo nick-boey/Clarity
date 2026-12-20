@@ -3560,9 +3560,6 @@ main:has(.explore) {
   overflow: auto;
   line-height: 1.45;
 }
-.compact .crossing-caption span {
-  height: 4.35em;
-}
 .crossing-caption button {
   min-height: 32px;
   min-width: 32px;
@@ -3587,8 +3584,10 @@ main:has(.explore) {
   background: var(--forest);
   color: var(--panel);
 }
-.crossing-marker {
+.crossing-badge {
   transform: scale(var(--badge-scale, 1));
+}
+.crossing-marker {
   cursor: pointer;
   pointer-events: visiblePainted;
 }
@@ -3663,4 +3662,51 @@ main:has(.explore) {
   .compact .phone-zoom .zoom-control input {
     width: 54px;
   }
+}
+
+.crossing-marker.mention circle {
+  fill: var(--panel);
+  stroke: var(--forest);
+  stroke-dasharray: 3 2;
+}
+.crossing-marker.mention text {
+  fill: var(--forest);
+}
+.crossing-marker.mention:is(.expanded, .crossing-match) circle {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.crossing-marker.mention:is(.expanded, .crossing-match) text {
+  fill: var(--accent);
+}
+.crossing-arcs {
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  color: var(--accent);
+}
+.crossing-arc .arc-halo {
+  stroke: var(--panel);
+  stroke-width: calc(5 * var(--path-unit));
+}
+.crossing-arc .arc-line {
+  stroke: currentColor;
+  stroke-width: calc(2 * var(--path-unit));
+}
+.crossing-arc.mention .arc-line {
+  stroke-dasharray: calc(4 * var(--path-unit)) calc(4 * var(--path-unit));
+}
+.crossing-arc circle {
+  fill: currentColor;
+  r: calc(3 * var(--path-unit));
+}
+/* Keep individual paths available from the Outside Term card and keyboard
+   without leaving invisible click targets across the map. */
+.explore-map.term-selection .graph:has(.crossing-arc) .crossing-path:not(.hot, :focus-visible),
+.explore-map.term-selection .graph:has(.crossing-arc):has(.node.focus:hover) .crossing-path {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.explore-map.term-selection .graph:has(.crossing-arc) .crossing-path:not(.hot, :focus-visible) * {
+  pointer-events: none;
 }

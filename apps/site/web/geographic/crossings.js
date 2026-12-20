@@ -115,11 +115,10 @@ export function layoutCrossings(openings, gateOf, plotsById, headingOf, nameOf) 
     const width = column * columns + GAP * (columns - 1);
     const height = HEADING + Math.ceil(cells / columns) * (CARD + GAP) - GAP;
     const box = { x: gate.x - width / 2, y: gate.y - height / 2, width, height };
+    const gap = shown.some((item) => item.mention) ? 66 : 32;
     if (gate.dx) {
-      // Stay clear of the next context along.
-      const inset = Math.max(14, width - 195);
-      box.x = gate.dx > 0 ? gate.x - inset : gate.x + inset - width;
-    } else box.y = gate.dy > 0 ? gate.y - 14 : gate.y + 14 - height;
+      box.x = gate.dx > 0 ? gate.x + gap : gate.x - gap - width;
+    } else box.y = gate.dy > 0 ? gate.y + gap : gate.y - gap - height;
     // The name of a context is written above it, so a Crossing on the northern side keeps clear of it.
     const name = headingOf(plot);
     if (gate.dy < 0 && box.x < name.x + name.width + 14 && box.x + box.width > name.x - 14)
