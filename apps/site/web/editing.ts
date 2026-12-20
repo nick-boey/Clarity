@@ -7,7 +7,7 @@ import { definitionEditor } from "./definition.ts";
 import { contextHref, termHref } from "./graphs.ts";
 import { icon } from "./geographic/explore-icons.js";
 import { isTyping } from "./geographic/explore-shortcuts.ts";
-import { createDialog, relationshipDialog, pickTerm, cancelPick } from "./create.ts";
+import { moveDialog, createDialog, relationshipDialog, pickTerm, cancelPick } from "./create.ts";
 import { published } from "./data.ts";
 
 let enabled = false;
@@ -74,6 +74,10 @@ function destination(app: App, edit: GlossaryEdit) {
   switch (edit.kind) {
     case "context":
       return context(slug(edit.name));
+    case "move":
+      return target(edit.context + "/" + edit.term.split("/").at(-1));
+    case "renameGroup":
+      return context(edit.context, edit.name);
     case "group":
       return context(edit.context, edit.group);
     case "term":
@@ -127,7 +131,9 @@ export function submit(app: App, edit: GlossaryEdit | "undo" | "redo", dialog?: 
                   }
                 : {}),
             }
-          : edit;
+          : typeof edit !== "string" && "group" in edit && edit.group
+            ? { ...edit, group: renamed.get("group/" + edit.context + "/" + edit.group) ?? edit.group }
+            : edit;
       const response = await fetch("/api/edit", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -138,6 +144,9 @@ export function submit(app: App, edit: GlossaryEdit | "undo" | "redo", dialog?: 
       let route = after;
       if (typeof edit !== "string" && edit.kind === "rename") {
         renamed.set(edit.term, edit.term.split("/")[0] + "/" + slug(edit.name));
+      }
+      if (typeof edit !== "string" && edit.kind === "renameGroup") {
+        renamed.set("group/" + edit.context + "/" + edit.group, edit.name);
       }
       if (action) {
         renamed.clear();
@@ -293,7 +302,7 @@ export function removal(app: App, edit: GlossaryEdit, label: string, selected = 
           ).length;
           detail =
             (edit.kind === "deleteContext"
-              ? "This deletes the entire Glossary file, its Groups and its Context Relationships."
+              ? "This deletes the entire Glossary file, including other Markdown, its Groups and its Context Relationships."
               : "This deletes the Group and its contents.") +
             " Terms removed: " +
             count +
@@ -357,7 +366,53 @@ export function definition(app: App, t: Term, original: DocumentFragment) {
   if (!editableTerm(app, t)) return original;
   return definitionEditor(app, t, (value) => submit(app, { kind: "definition", term: t.id, ...value })).host;
 }
-export function areaRemoval(app: App, id: string, group?: string | null, selected = false) {
+export function termActions(app: App, term: Term) {
+  if (!editableTerm(app, term)) return null;
+  return h(
+    "span",
+    { class: "term-actions" },
+    h("button", { type: "button", title: "Move " + term.name, onclick: () => moveDialog(app, term) }, "Move…"),
+    term.status === "proposed"
+      ? h(
+          "button",
+          {
+            type: "button",
+            class: "accept-term",
+            title: "Accept " + term.name,
+            onclick: () => submit(app, { kind: "accept", term: term.id }),
+          },
+          "Accept",
+        )
+      : null,
+  );
+}
+export function contextNameField(app: App, id: string, name: string, group = false, selected = false) {
+  if (!editing(app) || !app.ix.contextsById.has(id)) return name;
+  const field = inline(group ? "Group name" : "Bounded Context name", name, (value) =>
+    submit(
+      app,
+      group
+        ? { kind: "renameGroup", context: id, group: name, name: value }
+        : { kind: "renameContext", context: id, name: value },
+    ),
+  );
+  return frag(field, areaRemoval(app, id, group ? name : null, selected));
+}
+export function descriptionField(app: App, id: string, group: string | null = null) {
+  const context = app.ix.contextsById.get(id);
+  if (!editing(app) || !context) return null;
+  const text = group ? (context.groupDescriptions?.[group] ?? "") : context.summary;
+  const label = group ? "Group description" : "Bounded Context description";
+  const { host } = definitionEditor(
+    app,
+    { definition: text, context: id, mentions: [] },
+    ({ definition: description }) => submit(app, { kind: "description", context: id, group, description }),
+    label,
+  );
+  host.classList.add("description-field");
+  return host;
+}
+function areaRemoval(app: App, id: string, group?: string | null, selected = false) {
   const home = app.ix.contextsById.get(id);
   if (!home) return null;
   return removal(
@@ -418,14 +473,15 @@ export function editableSentence(app: App, term: Term, r: Relation, span: HTMLSp
   );
   return span;
 }
-export function crossingText(app: App, r: ContextRelationship, original: Node | string, selected = false) {
+export function crossingText(app: App, r: ContextRelationship, original: Node | string) {
   if (!editing(app)) return original;
   const { downstream, upstream } = r;
-  return frag(
-    inline("What crosses the boundary", r.description, (description) =>
-      submit(app, { kind: "crossing", description, downstream, upstream, mutual: !!r.mutual }),
-    ),
-    removal(app, { kind: "deleteCrossing", upstream, downstream }, "Context Relationship", selected),
+  return inline("What crosses the boundary", r.description, (description) =>
+    submit(app, { kind: "crossing", description, downstream, upstream, mutual: !!r.mutual }),
   );
+}
+export function crossingRemoval(app: App, r: ContextRelationship, selected = false) {
+  const { upstream, downstream } = r;
+  return removal(app, { kind: "deleteCrossing", upstream, downstream }, "Context Relationship", selected);
 }
 export { pickTerm };

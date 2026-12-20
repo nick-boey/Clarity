@@ -1,4 +1,4 @@
-import { areaRemoval, editing } from "../editing.ts";
+import { contextNameField, descriptionField, editing } from "../editing.ts";
 // One Bounded Context: its place on the map, then its language, as a glossary or as bare sentences.
 
 import { outsideTermsOf } from "@clarity/model";
@@ -49,8 +49,10 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
       h("a", { href: "#/" }, model.name),
       external ? " / External System" : " / Bounded Context",
     ),
-    h("h1", {}, context.name, areaRemoval(app, id), " ", roleBadge(context.role)),
-    context.summary ? h("p", { class: "lede" }, context.summary) : null,
+    h("h1", {}, contextNameField(app, id, context.name), " ", roleBadge(context.role)),
+    context.summary || (editing(app) && !external)
+      ? h("p", { class: "lede" }, descriptionField(app, id) ?? context.summary)
+      : null,
     h(
       "p",
       { class: "facts" },
@@ -170,8 +172,7 @@ function groupHeading(app: App, id: string, group: string | null, terms: Term[])
   return h(
     "h3",
     { class: "group-title", id: anchorId(group ?? "ungrouped") },
-    group ?? "Ungrouped",
-    group ? areaRemoval(app, id, group) : null,
+    group ? contextNameField(app, id, group, true) : "Ungrouped",
     " ",
     h("span", { class: "tally" }, terms.length),
   );
@@ -182,6 +183,8 @@ function groupHeading(app: App, id: string, group: string | null, terms: Term[])
  * context where it has one, or else in the first context that does.
  */
 function groupDescription(app: App, context: Context, group: string | null): HTMLParagraphElement | null {
+  const field = group && descriptionField(app, context.id, group);
+  if (field) return h("p", { class: "group-description" }, field);
   const text = group === null ? undefined : context.groupDescriptions?.[group];
   if (!text) return null;
   const named = (name: string): Term | undefined => {

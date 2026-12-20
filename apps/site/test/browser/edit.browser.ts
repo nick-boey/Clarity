@@ -148,7 +148,7 @@ test("create in a filtered folder, add a Group, then choose both ends of a Term 
   await page.locator(".edge-label.selectable.direct").filter({ hasText: "contains" }).first().click();
   await page.locator(".relation-details").waitFor();
   await press("e");
-  await page.locator(".relation-sentence [data-selected-removal]").waitFor();
+  await page.locator(".selection-heading h1 [data-selected-removal]").waitFor();
   await press("Backspace");
   await dialog.getByText("Cancel").click();
   await press("p");
@@ -167,4 +167,83 @@ test("create in a filtered folder, add a Group, then choose both ends of a Term 
   await page.locator(".term-sentences .sentence").first().waitFor({ state: "detached" });
   assert.doesNotMatch(readFileSync(file, "utf8"), /_includes_/);
   await watched.check("creating and deleting");
+});
+
+test("edit Bounded Contexts and Groups, accept a proposal and move it from Page and Map Details", async (suite) => {
+  const fixtureModel = fixture();
+  fixtureModel.write({
+    "GLOSSARY-MAP.md":
+      "---\nglossary-format: 3\n---\n# Shop\n\n## Contexts\n\n- [Orders](orders/GLOSSARY.md) `orders`\n- [Shipping](shipping/GLOSSARY.md) `shipping`\n\n## Relationships\n\n- **Shipping -> Orders**: Delivery requests.\n",
+    "orders/GLOSSARY.md":
+      "# Orders\n\n## Language\n\n### Open\n\n**Order**: A request.\n- _Status_: proposed\n\n### Completed\n",
+    "shipping/GLOSSARY.md": "# Shipping\n\n## Language\n\n### Dispatch\n\n**Parcel**: A package.\n",
+  });
+  const site = await fixtureModel.serve();
+  const browser = await chromium.launch();
+  suite.after(async () => {
+    await browser.close();
+    await site.stop();
+    fixtureModel.remove();
+  });
+  const watched = await openPage(browser, site, { viewport: { width: 1440, height: 950 }, reducedMotion: "reduce" });
+  const { page } = watched;
+  const press = (key: string) => page.keyboard.press(key);
+  const save = async (act: () => Promise<void>) => {
+    const [response] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/edit")), act()]);
+    assert.ok(response.ok(), await response.text());
+  };
+  const change = async (label: string, text: string) => {
+    const control = page.getByRole("textbox", { name: label, exact: true }).first();
+    const old = await control.elementHandle();
+    await control.fill(text);
+    await save(() => press("Escape"));
+    await old.waitForElementState("hidden");
+  };
+  const order = () => readFileSync(join(fixtureModel.dir, "orders/GLOSSARY.md"), "utf8");
+  await watched.show("#/context/orders", ".view.context");
+  await press("e");
+  await change("Bounded Context name", "Purchases");
+  await change("Bounded Context description", "Requests from customers.");
+  await change("Group name", "Pending");
+  await change("Group description", "Under review.");
+  assert.match(order(), /# Purchases\s+Requests from customers\.\s+## Language\s+### Pending\s+Under review\./);
+  assert.equal(await page.locator(".relationships .sentence [data-removal]").count(), 1);
+  assert.equal(await page.locator(".crossing [data-removal]").count(), 0);
+  await press("p");
+  await page.locator(".selection-heading h1").filter({ hasText: "Pending" }).waitFor();
+  await change("Group description", "Waiting for payment.");
+  assert.ok(order().includes("Waiting for payment."));
+  await watched.show("#/explore?context=orders&panel=term", ".selection-heading .context-title");
+  await change("Bounded Context name", "Sales");
+  assert.ok(order().startsWith("# Sales"));
+  await watched.show("#/explore?term=orders%2Forder&panel=term", ".selection-heading h1");
+  const accept = page.getByRole("button", { name: "Accept", exact: true });
+  await save(() => accept.click());
+  await accept.waitFor({ state: "detached" });
+  assert.ok(order().includes("_Status_: accepted"));
+  const move = async (group: string, context?: string) => {
+    await page.getByRole("button", { name: "Move…" }).first().click();
+    const dialog = page.getByRole("dialog");
+    if (context) await dialog.getByLabel("Bounded Context").selectOption(context);
+    await dialog.getByLabel("Group").selectOption(group);
+    await save(() => dialog.getByRole("button", { name: "Move", exact: true }).click());
+    await dialog.waitFor({ state: "detached" });
+  };
+  await move("Completed");
+  assert.match(order(), /### Completed\s+\*\*Order\*\*/);
+  await page.locator(".selection-heading").getByText("Completed").waitFor();
+  await press("p");
+  await page.locator(".view.term").waitFor();
+  await move("Dispatch", "shipping");
+  await page.waitForURL(/term\/shipping\/order/);
+  assert.ok(!order().includes("**Order**"));
+  await page
+    .locator(".view.term .source-block")
+    .getByText(/A request/)
+    .first()
+    .waitFor();
+  await save(() => press("Control+z"));
+  await page.waitForURL(/term\/orders\/order/);
+  assert.ok(order().includes("**Order**"));
+  await watched.check("Term and Group changes");
 });

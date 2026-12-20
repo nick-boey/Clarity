@@ -204,3 +204,131 @@ test("a Group command skips fenced examples and honours the Group's heading and 
   await run("undo");
   assert.equal(get(path), before);
 });
+
+test("context and Group changes replace their own text and keep paths, ids, map prose and unrelated Markdown", async (t) => {
+  const { get, put, run, root } = setup(t);
+  const path = "orders/GLOSSARY.md",
+    map = "GLOSSARY-MAP.md";
+  const custom = "## Notes\n\nOrders\n\n```markdown\n### Orders\n- _holds_: **Order** (Orders)\n```\n";
+  put(
+    map,
+    get(map).replace("`orders`", "`orders` (core) — Our orders.") +
+      "\n- [Shipping](shipping/GLOSSARY.md) `shipping`\n\n## Relationships\n\n- **Shipping → Orders**: Orders sent.\n\n## Notes\n\n<!-- Orders -->\n",
+  );
+  put(
+    path,
+    "# Orders\n\nOur orders.\n\n## Language\n\n#### Open\n\nWaiting for\nconfirmation.\n\n**Order**: A request.\n\n" +
+      custom,
+  );
+  put(
+    "shipping/GLOSSARY.md",
+    "# Shipping\n\n## Language\n\n**Parcel**: A parcel.\n- _holds_: **Order** (Orders)\n\n## From other contexts\n\n### Orders\n\n- **Order**: the Orders note\n\n" +
+      custom,
+  );
+  const before = snapshot(root).contents;
+  await run({ kind: "renameContext", context: "orders", name: "Purchasing" });
+  assert.match(get(map), /\[Purchasing\]\(orders\/GLOSSARY.md\) `orders` \(core\) — Our orders\./);
+  assert.match(get(map), /Shipping → Purchasing\*\*: Orders sent\./);
+  assert.ok(get(map).endsWith("<!-- Orders -->\n"));
+  assert.ok(get(path).startsWith("# Purchasing\n"));
+  assert.match(get("shipping/GLOSSARY.md"), /\*\*Order\*\* \(Purchasing\)/);
+  assert.ok(get("shipping/GLOSSARY.md").includes("### Purchasing\n\n- **Order**: the Orders note"));
+  assert.ok(get("shipping/GLOSSARY.md").endsWith(custom));
+  await run({ kind: "description", context: "orders", group: null, description: "Purchases." });
+  assert.ok(get(map).includes("(core) — Purchases."));
+  assert.ok(get(path).includes("# Purchasing\n\nPurchases."));
+  await run({ kind: "renameGroup", context: "orders", group: "Open", name: "Pending" });
+  await run({ kind: "description", context: "orders", group: "Pending", description: "Awaiting payment." });
+  assert.ok(get(path).includes("#### Pending\n\nAwaiting payment.\n\n**Order**"));
+  assert.ok(get(path).endsWith(custom));
+  await run({ kind: "description", context: "orders", group: "Pending", description: "" });
+  assert.ok(!get(path).includes("Awaiting payment."));
+  for (let i = 0; i < 5; i++) await run("undo");
+  assert.deepEqual(snapshot(root).contents, before);
+});
+
+test("accept changes only the proposed Status and is reversible", async (t) => {
+  const { get, put, run } = setup(t);
+  const path = "orders/GLOSSARY.md";
+  const before = get(path).replace("- _Kind_", "* _Status_: proposed  \r\n- _Kind_") + "\n<!-- Keep proposed -->\n";
+  put(path, before);
+  await run({ kind: "accept", term: "orders/order" });
+  assert.equal(get(path), before.replace("_Status_: proposed", "_Status_: accepted"));
+  await assert.rejects(run({ kind: "accept", term: "orders/order" }), /Proposed/);
+  await run("undo");
+  assert.equal(get(path), before);
+});
+
+test("move carries annotations and retargets relationships and mentions in both directions without rebuilding declarations", async (t) => {
+  const { run, root, get, put } = setup(t);
+  await run({ kind: "context", folder: "shipping", name: "Shipping", summary: "How orders travel." });
+  await run({ kind: "group", context: "orders", group: "Pending" });
+  await run({ kind: "group", context: "shipping", group: "Dispatch" });
+  await run({ kind: "term", context: "orders", group: null, name: "Receipt", definition: "Evidence of an **Order**." });
+  await run({
+    kind: "relationship",
+    term: "orders/order",
+    target: "orders/receipt",
+    verb: "has",
+    quantity: "exactly one",
+  });
+  await run({ kind: "relationship", term: "orders/receipt", target: "orders/order", verb: "records", quantity: "" });
+  const before = snapshot(root).contents;
+  await run({ kind: "move", term: "orders/receipt", context: "orders", group: "Pending" });
+  assert.match(get("orders/GLOSSARY.md"), /### Pending\s+\*\*Receipt\*\*/);
+  await run({ kind: "move", term: "orders/receipt", context: "shipping", group: "Dispatch" });
+  assert.match(get("orders/GLOSSARY.md"), /exactly one \*\*Receipt\*\* \(Shipping\)/);
+  assert.match(
+    get("shipping/GLOSSARY.md"),
+    /### Dispatch\s+\*\*Receipt\*\*: Evidence of an \*\*Order\*\*\.\n- _Status_: proposed\n- _records_: \*\*Order\*\* \(Orders\)/,
+  );
+  assert.ok(get("orders/GLOSSARY.md").includes("Keep this."));
+  assert.match(get("orders/GLOSSARY.md"), /### Shipping\s+- \*\*Receipt\*\*/);
+  assert.match(get("shipping/GLOSSARY.md"), /### Orders\s+- \*\*Order\*\*/);
+  const moved = snapshot(root).contents;
+  await run("undo");
+  await run("undo");
+  assert.deepEqual(snapshot(root).contents, before);
+  await run("redo");
+  await run("redo");
+  assert.deepEqual(snapshot(root).contents, moved);
+  const opaque = "<!-- keep this -->\n\nOrders notes.\n\n```md\n### Orders\n```\n";
+  const path = "shipping/GLOSSARY.md";
+  put(path, get(path) + opaque);
+  await run({ kind: "definition", term: "shipping/receipt", definition: "Evidence." });
+  assert.ok(get(path).endsWith(opaque));
+  await run({ kind: "move", term: "shipping/receipt", context: "orders", group: null });
+  assert.ok(get(path).endsWith(opaque));
+  assert.doesNotMatch(get(path), /- \*\*Order\*\*/);
+  assert.doesNotMatch(get("orders/GLOSSARY.md"), /\*\*Receipt\*\* \(Shipping\)/);
+});
+
+test("a move refuses collisions and any change in what an existing Mention means", async (t) => {
+  const { run, root } = setup(t);
+  await run({ kind: "context", folder: "shipping", name: "Shipping", summary: "" });
+  await run({ kind: "term", context: "shipping", group: null, name: "Order", definition: "The order of dispatch." });
+  await run({ kind: "term", context: "orders", group: null, name: "Receipt", definition: "Evidence of an **Order**." });
+  const before = snapshot(root).contents;
+  await assert.rejects(run({ kind: "move", term: "orders/order", context: "shipping", group: null }), /already exists/);
+  await assert.rejects(run({ kind: "move", term: "orders/receipt", context: "shipping", group: null }), /refers to/);
+  assert.deepEqual(snapshot(root).contents, before);
+});
+
+test("unrecognised prose and individual line endings survive declaration and Definition changes", async (t) => {
+  const { run, root, put, get } = setup(t);
+  const path = "orders/GLOSSARY.md";
+  const plain = "# Orders\r\n\r\n## Language\r\n\r\n**Order**: Goods.\r\n- _Kind_: entity\n";
+  const extra =
+    "\n## From other contexts\n\n### Shipping\n\n<!-- human note -->\r\n\nSee the warehouse.\r\n\n## Journal\n\nNo newline at the end";
+  await run({ kind: "context", folder: "shipping", name: "Shipping", summary: "" });
+  await run({ kind: "term", context: "shipping", group: null, name: "Parcel", definition: "A package." });
+  put(path, plain + extra);
+  const original = snapshot(root).contents;
+  await run({ kind: "definition", term: "orders/order", definition: "A request." });
+  assert.equal(get(path), plain.replace("Goods.", "A request.") + extra);
+  await run({ kind: "definition", term: "orders/order", definition: "A **Parcel**.", mentions: ["shipping/parcel"] });
+  assert.ok(get(path).includes("<!-- human note -->\r\n\nSee the warehouse.\r\n- **Parcel**"));
+  assert.ok(get(path).endsWith("## Journal\n\nNo newline at the end"));
+  await run({ kind: "definition", term: "orders/order", definition: "Goods." });
+  assert.deepEqual(snapshot(root).contents, original);
+});

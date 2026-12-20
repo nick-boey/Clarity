@@ -1,4 +1,4 @@
-import { crossingText, editing } from "../editing.ts";
+import { descriptionField, crossingText, editing } from "../editing.ts";
 import { outsideTermsOf } from "@clarity/model";
 import { h } from "../dom.ts";
 import { linkTermNames, plural, prose, relationshipSentence, sentence, sourceRef, termLink } from "../ui.ts";
@@ -40,7 +40,7 @@ export function crossingDetails(app, from, to) {
     body.append(
       h("p", { class: "area-summary" }, head),
       crossing || editing(app)
-        ? h("p", {}, crossingText(app, relationship, linkTermNames(app, crossing ?? "", [from, to]), true))
+        ? h("p", {}, crossingText(app, relationship, linkTermNames(app, crossing ?? "", [from, to])))
         : null,
     );
   } else
@@ -117,8 +117,19 @@ export function areaDetails(app, area, visit, cross) {
   const context = ix.homesById.get(area.context);
   const members = model.terms.filter((t) => t.context === context.id && (!area.group || t.group === area.group));
   const head = h("section", { class: "area-details" });
-  if (!area.group && context.summary)
-    head.append(h("p", { class: "area-summary" }, linkTermNames(app, context.summary, [context.id])));
+  const description = area.group ? context.groupDescriptions?.[area.group] : context.summary;
+  const field = descriptionField(app, context.id, area.group);
+  if (field || description)
+    head.append(
+      h(
+        "p",
+        { class: "area-summary" },
+        field ??
+          (area.group
+            ? prose(app, { definition: description, context: context.id, mentions: [] })
+            : linkTermNames(app, description, [context.id])),
+      ),
+    );
   if (!area.group && members.length) {
     const connections = (term) => term.relations.length + (ix.incoming.get(term.id)?.length ?? 0);
     const accepted = members.filter((term) => term.status === "accepted");

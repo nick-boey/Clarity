@@ -1,4 +1,4 @@
-import { definition, termName, editableSentence } from "./editing.ts";
+import { definition, termName, termActions, editableSentence } from "./editing.ts";
 import { prosePattern } from "./definition.ts";
 // The pieces every view is built from: term links, badges, definitions with their mentions linked,
 // relations read back as sentences, lint findings and the raw source lines behind a Sentence.
@@ -483,6 +483,7 @@ export function termEntry(
       h("h4", {}, termName(app, term, termLink(app, term))),
       kindBadge(term.kind),
       statusBadge(term.status),
+      termActions(app, term),
       showContext
         ? h(
             "span",

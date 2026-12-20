@@ -2775,3 +2775,37 @@ a.order-step:hover,
     max-width: 96vw;
   }
 }
+.term-actions {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  vertical-align: middle;
+  margin-inline: 6px;
+}
+.explore .term-actions {
+  margin: 0 8px 8px 0;
+}
+.term-actions button {
+  font: 550 13px/1.4 var(--sans, system-ui);
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink-2);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.term-actions .accept-term {
+  color: var(--forest);
+  background: var(--sunken);
+}
+.term-actions button:hover {
+  border-color: currentColor;
+  color: var(--accent);
+}
+.description-field .tiptap:has(> br:only-child)::before,
+.description-field .tiptap:empty::before {
+  content: "Add a description…";
+  color: var(--ink-3);
+  font-style: italic;
+  pointer-events: none;
+}

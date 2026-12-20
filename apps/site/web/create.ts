@@ -162,6 +162,35 @@ export function createDialog(app: App) {
   });
   show();
 }
+function groupSelect(
+  app: App,
+  form: HTMLElement,
+  context: HTMLSelectElement,
+  initial: { context?: string; group?: string | null },
+) {
+  const group = select(form, "Group", []);
+  const populate = () =>
+    group.replaceChildren(
+      h("option", { value: "" }, "No group"),
+      ...(app.ix.contextsById.get(context.value)?.groups ?? []).map((g) =>
+        h("option", { selected: context.value === initial.context && initial.group === g }, g),
+      ),
+    );
+  context.addEventListener("change", populate);
+  populate();
+  return group;
+}
+export function moveDialog(app: App, term: Term) {
+  const { form, show } = modal("Move " + term.name);
+  const context = select(
+    form,
+    "Bounded Context",
+    app.model.contexts.map((c) => [c.id, c.name]),
+    term.context,
+  );
+  const group = groupSelect(app, form, context, term);
+  show("Move", () => ({ kind: "move", term: term.id, context: context.value, group: group.value || null }), app);
+}
 async function newItem(app: App, key: string) {
   const { form, show, warning } = modal("New " + kinds.find(([k]) => k === key)![1]);
   const name = input(form, "Name");
@@ -182,16 +211,7 @@ async function newItem(app: App, key: string) {
     show("Create", () => ({ kind: "group", group: name.value, context: context.value }), app);
     return;
   }
-  const group = select(form, "Group", []);
-  const populate = () =>
-    group.replaceChildren(
-      h("option", { value: "" }, "No group"),
-      ...(app.ix.contextsById.get(context.value)?.groups ?? []).map((g) =>
-        h("option", { selected: context.value === initial.context && initial.group === g }, g),
-      ),
-    );
-  context.addEventListener("change", populate);
-  populate();
+  const group = groupSelect(app, form, context, initial);
   const editor = definitionEditor(app);
   field(form, "Definition", editor.host);
   form.append(h("small", {}, "Type @ to mention a Term. New Terms are Proposed."));

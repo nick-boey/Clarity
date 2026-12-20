@@ -1,4 +1,4 @@
-import { definition as editDefinition, editableTerm } from "../editing.ts";
+import { termActions, definition as editDefinition, editableTerm } from "../editing.ts";
 import { changeLine, commitLink, fold, when } from "../changes.ts";
 import { h, frag } from "../dom.ts";
 import { termHref } from "../graphs.ts";
@@ -468,6 +468,7 @@ export function proposalBody(app, term) {
     h(
       "div",
       { class: "proposal-actions" },
+      termActions(app, term),
       h(
         "a",
         {

@@ -1,4 +1,4 @@
-import { crossingText, editing } from "../editing.ts";
+import { crossingRemoval, crossingText, editing } from "../editing.ts";
 // The Context Map: the picture, each relationship as a sentence, and the contexts with what needs attention in each.
 
 import type { ContextRelationship } from "@clarity/model";
@@ -14,6 +14,8 @@ export function relationshipList(app: App, relationships: ContextRelationship[])
     { class: "reading-list relationships" },
     relationships.map((r) => {
       const { head, crossing } = relationshipSentence(app, r);
+      const remove = crossingRemoval(app, r);
+      if (remove) head.append(remove);
       return h(
         "li",
         {},

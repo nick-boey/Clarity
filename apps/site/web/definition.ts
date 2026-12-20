@@ -21,7 +21,8 @@ const emphasis = Italic.extend({ addAttributes: () => ({ delimiter: { default: "
 
 export const prosePattern =
   /\*\*([^*]+)\*\*|`([^`]+)`|(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])|(?<!\w)_([^_\s][^_]*)_(?!\w)|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
-function content(app: App, term?: Term) {
+type Prose = Pick<Term, "definition" | "context" | "mentions">;
+function content(app: App, term?: Prose) {
   const nodes: JSONContent[] = [];
   const text = term?.definition ?? "";
   let cursor = 0;
@@ -75,7 +76,12 @@ class DefinitionField extends HTMLElement {
 }
 customElements.define("clarity-definition", DefinitionField);
 
-export function definitionEditor(app: App, term?: Term, save?: (value: ReturnType<typeof readDefinition>) => void) {
+export function definitionEditor(
+  app: App,
+  term?: Prose,
+  save?: (value: ReturnType<typeof readDefinition>) => void,
+  label = "Definition",
+) {
   const host = new DefinitionField();
   host.className = "definition-editor";
   const list = h("div", { class: "mention-list", role: "listbox", "aria-label": "Terms" });
@@ -142,7 +148,7 @@ export function definitionEditor(app: App, term?: Term, save?: (value: ReturnTyp
     enableInputRules: false,
     enablePasteRules: false,
     editorProps: {
-      attributes: { role: "textbox", "aria-label": "Definition", class: "inline-field" },
+      attributes: { role: "textbox", "aria-label": label, class: "inline-field" },
       transformPastedText: (text) => text.replace(/\s+/g, " "),
       handleKeyDown(view, event) {
         if (event.isComposing) return false;

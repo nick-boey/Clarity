@@ -1,4 +1,12 @@
-import { areaRemoval, editing, modeControls, pickTerm, termName } from "../editing.ts";
+import {
+  contextNameField,
+  crossingRemoval,
+  termActions,
+  editing,
+  modeControls,
+  pickTerm,
+  termName,
+} from "../editing.ts";
 import { findingsPanel } from "../views/findings.ts";
 import { visibilityRules } from "./visibility-rules.js";
 import { slug } from "@clarity/model";
@@ -1223,7 +1231,10 @@ export function exploreView(app, fromPage) {
         heading(
           found.relationship ? "Context Relationship" : "Crossing",
           [place(crossed.from), place(crossed.to)],
-          crossingTitle(app, crossed.from, crossed.to),
+          frag(
+            crossingTitle(app, crossed.from, crossed.to),
+            found.relationship && crossingRemoval(app, found.relationship, true),
+          ),
           [
             plural(found.out.relationships.length + found.back.relationships.length, "relationship"),
             plural(found.out.mentions.length + found.back.mentions.length, "mention"),
@@ -1270,14 +1281,14 @@ export function exploreView(app, fromPage) {
           ? heading(
               "Group",
               [place(context.id)],
-              frag(area.group, areaRemoval(app, context.id, area.group, true)),
+              contextNameField(app, context.id, area.group, true, true),
               [plural(members.length, "term")],
               "group-title",
             )
           : heading(
               context.external ? "External System" : "Bounded Context",
               [],
-              frag(context.name, areaRemoval(app, context.id, null, true)),
+              contextNameField(app, context.id, context.name, false, true),
               [
                 context.role,
                 plural(members.length, "term"),
@@ -1298,6 +1309,7 @@ export function exploreView(app, fromPage) {
           [selected.kind, selected.status !== "accepted" && selected.status, plural(relations, "relationship")],
           selected.status === "deprecated" ? "deprecated" : null,
         ),
+        termActions(app, selected),
         relations
           ? h(
               "button",
@@ -1370,8 +1382,13 @@ export function exploreView(app, fromPage) {
     info.querySelector(".review-progress")?.remove();
     const progress = reviewControls();
     if (progress) body.before(progress);
-    if (related?.length === 1 && pane === "term")
-      body.querySelector(".relation-sentence [data-removal]")?.setAttribute("data-selected-removal", "");
+    if (related?.length === 1 && pane === "term") {
+      const remove = body.querySelector(".relation-sentence [data-removal]");
+      if (remove) {
+        remove.setAttribute("data-selected-removal", "");
+        body.querySelector(".selection-heading h1").append(remove);
+      }
+    }
     infoBody = body;
     drawRail();
     decorate();
