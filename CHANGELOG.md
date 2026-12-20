@@ -11,6 +11,17 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
+## 0.7.0 (2026-12-20)
+
+Glossary Format: 3, 2, 1
+
+- Run `clarity serve` locally with a version 3 Glossary Map and press `E` to enter Edit Mode. Edit text in Page View or in Details on the Geographic Map. Press Escape or leave a field to save to the Working Copy. Published examples stay read-only.
+- Press `C`, then `C`, `G`, `T` or `R` to create a Bounded Context, Group, Term or Relationship. Choose a folder for a new Glossary. On the Map, select two Terms to relate them.
+- Type `@` in a Definition to find and mention a Term. Rename a Term and update its references together, move it between Groups or Bounded Contexts, or accept a Proposed Term.
+- Open the Findings Panel beside History to see current Findings and follow them to the model.
+- Expand Source to read or edit the displayed Markdown. The file icon opens the full Glossary or Glossary Map at the selected line. The Site checks changes before saving and refuses to overwrite a file that changed on disk.
+- Press Delete or Backspace outside a text field to remove the selection after confirmation. Use Ctrl/⌘ Z to undo a saved change and Ctrl/⌘ Shift Z to redo it, including changes across files.
+
 ## 0.6.0 (2026-12-20)
 
 Glossary Format: 3, 2, 1
