@@ -1708,7 +1708,7 @@ export function exploreView(app, fromPage) {
           title: label + " (" + key + ")",
           onclick: () => visibility.toggle(name),
         },
-        key,
+        icon(name),
       ),
     );
   }

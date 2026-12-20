@@ -3485,7 +3485,6 @@ main:has(.explore) {
 
 /* Crossings keep their screen size as the landscape zooms. */
 .explore .crossing-list {
-  container-type: inline-size;
   margin: 0;
   position: absolute;
   z-index: 1;
@@ -3523,45 +3522,16 @@ main:has(.explore) {
   font-weight: 600;
   white-space: nowrap;
 }
-/* Keep small sets in view together. On phones page through whole names. */
-@container (min-width: 620px) {
-  .crossing-list > .crossing-row .crossing-items:not(:has(:nth-child(7))) {
-    flex-wrap: wrap;
-  }
-}
-@container (max-width: 460px) {
-  .crossing-list > .crossing-row .crossing-items {
-    scroll-snap-type: x mandatory;
-  }
-  .crossing-items .crossing-summary {
-    flex-basis: 100%;
-    scroll-snap-align: start;
-  }
-}
 .crossing-items button:focus-visible {
   outline-offset: -2px;
 }
-.crossing-list button:is(:hover, :focus-visible),
-.crossing-summary[aria-expanded="true"] {
+.crossing-list button:is(:hover, :focus-visible) {
   background: var(--sage);
   color: var(--forest);
-}
-.crossing-summary b {
-  display: grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--forest);
-  color: var(--panel);
-  font-size: 11px;
 }
 .crossing-list .atlas-icon {
   width: 14px;
   height: 14px;
-}
-.crossing-summary[aria-expanded="true"] svg {
-  transform: rotate(180deg);
 }
 .crossing-scroll {
   display: grid;
@@ -3579,18 +3549,24 @@ main:has(.explore) {
   display: none;
 }
 .crossing-caption {
-  border-top: 1px solid var(--line);
-  margin: 4px 5px 0;
+  margin: 0 5px;
   padding: 6px 2px;
   justify-content: space-between;
 }
 .crossing-caption span {
+  flex: 1;
   height: 2.9em;
   align-content: center;
   overflow: auto;
   line-height: 1.45;
 }
+.compact .crossing-caption span {
+  height: 4.35em;
+}
 .crossing-caption button {
+  min-height: 32px;
+  min-width: 32px;
+  justify-content: center;
   display: flex;
   align-items: center;
   white-space: nowrap;
@@ -3615,6 +3591,13 @@ main:has(.explore) {
   transform: scale(var(--badge-scale, 1));
   cursor: pointer;
   pointer-events: visiblePainted;
+}
+.crossing-marker:focus {
+  outline: none;
+}
+.crossing-marker:focus-visible circle {
+  stroke: var(--ink);
+  stroke-width: 3;
 }
 .crossing-marker circle {
   fill: var(--forest);
@@ -3663,8 +3646,6 @@ main:has(.explore) {
 .explore .map-filters .atlas-tool {
   min-width: 30px;
   height: 30px;
-  font-size: 12px;
-  font-weight: 700;
   color: var(--ink-3);
 }
 .explore .map-filters .atlas-tool[aria-pressed="true"] {

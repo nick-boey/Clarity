@@ -1,5 +1,9 @@
 import { h, s } from "../dom.ts";
 const icons = {
+  groupBoundaries:
+    "M3 8V5Q3 3 5 3H8 M16 3H19Q21 3 21 5V8 M21 16V19Q21 21 19 21H16 M8 21H5Q3 21 3 19V16 M7 9h4v6H7z M14 9h3v6h-3z",
+  outsideRelationships: "M14 6V4H3v16h11v-2 M8 12h13 M17 8l4 4-4 4",
+  mentions: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 8v6a2.5 2.5 0 0 0 5 0v-2a9 9 0 1 0-4 7.5",
   map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16",
   page: "M5 3a1 1 0 0 1 1-1h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z M14 2v6h5 M9 12h6 M9 16h6",
   focus: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",

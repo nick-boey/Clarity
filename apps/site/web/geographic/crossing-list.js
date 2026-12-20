@@ -49,15 +49,13 @@ export function crossingList(root, refit, cross) {
   return (entries, svg, nodes, gateOf, nameOf, scope, obstacles) => {
     tray.replaceChildren();
     close = undefined;
-    tray.hidden = !entries.length;
+    tray.hidden = true;
     if (!entries.length) {
       expanded = pinned = undefined;
       return undefined;
     }
-    const markers = s("g", { class: "crossing-markers", "aria-hidden": "true" });
+    const markers = s("g", { class: "crossing-markers" });
     svg.append(markers);
-    const detail = h("div", { class: "crossing-terms", hidden: true });
-    const summaries = [];
     const controls = new Map();
     function highlight(entry, item) {
       for (const el of svg.querySelectorAll(".crossing-match")) el.classList.remove("crossing-match");
@@ -81,19 +79,19 @@ export function crossingList(root, refit, cross) {
       selected = entry;
       active = undefined;
       expanded = entry && JSON.stringify([scope, entry.out]);
-      detail.replaceChildren();
-      detail.hidden = !entry;
-      for (const [target, { button, marker }] of controls) {
-        button.setAttribute("aria-expanded", String(target === entry));
+      tray.replaceChildren();
+      tray.hidden = !entry;
+      for (const [target, { marker }] of controls) {
+        marker.setAttribute("aria-expanded", String(target === entry));
         marker.classList.toggle("expanded", target === entry);
       }
       close = entry
         ? () => {
-            const button = controls.get(entry).button;
+            const { marker } = controls.get(entry);
             pinned = undefined;
             show();
             refit();
-            button.focus({ preventScroll: true });
+            marker.focus({ preventScroll: true });
           }
         : undefined;
       if (!entry) return restore();
@@ -121,15 +119,16 @@ export function crossingList(root, refit, cross) {
         buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(items[i] === item)));
         status.textContent = item
           ? plural(item.local.size, "local term") + " · " + item.sentences.join(" ")
-          : controls.get(entry).button.title;
+          : controls.get(entry).description;
         restore();
       }
-      detail.append(
+      tray.append(
         h(
           "div",
           { class: "crossing-caption" },
           status,
           h("button", { type: "button", onclick: () => cross(entry.home, entry.out) }, "Full details", icon("next")),
+          h("button", { type: "button", "aria-label": "Close Outside Terms", onclick: close }, icon("close")),
         ),
         row("outside terms", buttons),
       );
@@ -156,7 +155,7 @@ export function crossingList(root, refit, cross) {
       const { x, y } = gateOf(entry.home, entry.out);
       const marker = s(
         "g",
-        { class: "crossing-marker" },
+        { class: "crossing-marker", role: "button", tabindex: 0, "aria-label": description, "data-out": entry.out },
         s("title", {}, description),
         label,
         s("circle", { r: radius }),
@@ -167,33 +166,23 @@ export function crossingList(root, refit, cross) {
       const toggle = () => {
         pinned = undefined;
         show(selected === entry ? undefined : entry);
-        button.scrollIntoView({ inline: "nearest", block: "nearest" });
         refit();
       };
-      const button = h(
-        "button",
-        {
-          class: "crossing-summary",
-          type: "button",
-          dataset: { out: entry.out },
-          "aria-label": description,
-          title: description,
-          onclick: toggle,
-        },
-        h("b", {}, count),
-        h("span", {}, name),
-        icon("down"),
-      );
       marker.addEventListener("click", (event) => {
         event.preventDefault();
         toggle();
       });
-      controls.set(entry, { marker, button });
+      marker.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
+        toggle();
+        if (selected) tray.querySelector(".crossing-item").focus({ preventScroll: true });
+      });
+      controls.set(entry, { marker, description });
       preview(marker, entry);
-      preview(button, entry);
-      summaries.push(button);
     }
-    tray.append(row("connected contexts", summaries), detail);
     show(entries.find((entry) => JSON.stringify([scope, entry.out]) === expanded));
     return (x, y, scale, space) => positionNames(labels, obstacles, x, y, scale, space);
   };
