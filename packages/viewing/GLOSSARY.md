@@ -73,6 +73,18 @@ How people and agents read, explore and question a domain model through its view
 - _Is a_: **View**
 - _shows_: at most one **Selection**
 
+**View Mode**: The way a person reads the **Site** and follows a **Selection** without changing the model’s files.
+- _Status_: proposed
+- _belongs to_: exactly one **Site**
+
+**Edit Mode**: The way a person changes the model’s files directly in the **Page View** or the details of the **Geographic Map View**. They can change a **Term** in place and add or remove a **Bounded Context**, **Group**, Term or **Term Relationship**.
+- _Status_: proposed
+- _belongs to_: exactly one **Site**
+
+**Findings Panel**: The part of the **Site** where a person can see each current **Finding** and follow it to the part of the model it concerns, in **View Mode** or **Edit Mode**.
+- _Status_: proposed
+- _shows_: any number of **Finding** (Checking)
+
 **Bounded Context Boundaries**: The fixed outer outlines of the **Bounded Context**s on a **Geographic Map View**. Each outline encloses the space where that context’s terms have their meaning. It stays in place when the context folds.
 - _Status_: proposed
 
