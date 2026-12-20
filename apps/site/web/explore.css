@@ -917,6 +917,7 @@ main:has(.explore) {
   top: 50%;
   transform: translate(-50%, -50%);
 }
+.explore-map.region-selection .terrace.in-focus .group-heading,
 .explore-map .term-scale .group-heading {
   left: var(--label-x);
   top: var(--label-y);
@@ -3223,13 +3224,17 @@ main:has(.explore) {
 }
 .explore-map .graph .node.crossing-heading .name {
   fill: var(--forest);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 .explore-map .graph .node:is(.crossing-heading, .crossing-more) {
   cursor: pointer;
+  pointer-events: visiblePainted;
+}
+.explore-map .model-drawing svg.graph {
+  overflow: visible;
 }
 .explore-map .graph .node.outside-term rect {
   fill: light-dark(#eef4ee, #25322c);
@@ -3251,8 +3256,8 @@ main:has(.explore) {
   rx: 15px;
 }
 .explore-map .graph .node.crossing-more .name {
-  fill: var(--ink-3);
-  font-size: 12px;
+  fill: var(--forest);
+  font-size: 14px;
   font-weight: 560;
 }
 .explore-map .graph .node.crossing-more:hover .name,
@@ -3381,6 +3386,20 @@ main:has(.explore) {
     transition: transform 0.12s ease-out;
   }
 }
+.explore-map .highway-count:not(.following) .metric-description,
+.explore-map .highway-count.following.has-description :is(.metric-way, .metric-name) {
+  display: none;
+}
+.explore-map .highway-count.following.has-description > rect {
+  x: var(--card-x);
+  y: var(--card-y);
+  width: var(--card-width);
+  height: var(--card-height);
+}
+.explore-map .highway-count .metric-description text:nth-child(even) {
+  font-weight: 500;
+  fill: var(--ink-2);
+}
 .explore-map .highway-count.following {
   pointer-events: none;
   transform: scale(var(--metric-scale, 1));
@@ -3462,4 +3481,232 @@ main:has(.explore) {
 }
 .explore .crossing-details details {
   margin-bottom: 10px;
+}
+
+/* Crossings keep their screen size as the landscape zooms. */
+.explore .crossing-list {
+  margin: 0;
+  position: absolute;
+  z-index: 1;
+  padding: 5px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.explore:is(.maximized, [data-drawer]) .crossing-list {
+  display: none;
+}
+.crossing-row,
+.crossing-items,
+.crossing-caption,
+.map-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.crossing-items {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  flex: 1;
+}
+.crossing-items button {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.crossing-items button:focus-visible {
+  outline-offset: -2px;
+}
+.crossing-list button:is(:hover, :focus-visible) {
+  background: var(--sage);
+  color: var(--forest);
+}
+.crossing-list .atlas-icon {
+  width: 14px;
+  height: 14px;
+}
+.crossing-scroll {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 36px;
+  flex: none;
+  border-radius: 7px;
+}
+.crossing-scroll:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.crossing-row:not(.overflow) .crossing-scroll {
+  display: none;
+}
+.crossing-caption {
+  margin: 0 5px;
+  padding: 6px 2px;
+  justify-content: space-between;
+}
+.crossing-caption span {
+  flex: 1;
+  height: 2.9em;
+  align-content: center;
+  overflow: auto;
+  line-height: 1.45;
+}
+.crossing-caption button {
+  min-height: 32px;
+  min-width: 32px;
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--forest);
+  font-weight: 650;
+  padding: 4px;
+}
+.crossing-items .crossing-item {
+  border: 1px solid var(--line);
+  background: var(--sunken);
+  font-weight: 500;
+}
+.crossing-items .mention-only {
+  border: 1px dashed var(--forest);
+  background: var(--panel);
+}
+.crossing-items .crossing-item[aria-pressed="true"] {
+  background: var(--forest);
+  color: var(--panel);
+}
+.crossing-badge {
+  transform: scale(var(--badge-scale, 1));
+}
+.crossing-marker {
+  cursor: pointer;
+  pointer-events: visiblePainted;
+}
+.crossing-marker:focus {
+  outline: none;
+}
+.crossing-marker:focus-visible circle {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.crossing-marker circle {
+  fill: var(--forest);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.crossing-marker text {
+  font-size: 12px;
+  fill: var(--panel);
+  font-weight: 700;
+}
+.crossing-name rect {
+  fill: var(--panel);
+  stroke: var(--line);
+}
+.crossing-name text {
+  fill: var(--forest);
+  font-weight: 650;
+}
+.crossing-marker:is(.expanded, .crossing-match) circle {
+  fill: var(--accent);
+}
+.explore-map .graph.preview-crossing .node.member:not(.crossing-match) {
+  opacity: 0.28 !important;
+}
+.explore-map .graph.preview-crossing .node.crossing-match rect {
+  stroke: var(--accent);
+  stroke-width: calc(2 * var(--path-unit));
+  fill: var(--accent-soft);
+}
+.explore-map .graph.preview-crossing .edge:not(.hot) {
+  opacity: 0.22 !important;
+}
+.explore-map:is(.term-selection, .region-selection) .highway-count.open:not(.pointed, .chosen, .focused) {
+  display: none;
+}
+.explore-map[data-labels="auto"] .edge-label.repeated-mention:not(.hot, .bundle-current, :hover) {
+  visibility: hidden !important;
+}
+.map-filters {
+  gap: 2px;
+  padding: 2px;
+  background: var(--sunken);
+  border-radius: 9px;
+}
+.explore .map-filters .atlas-tool {
+  min-width: 30px;
+  height: 30px;
+  color: var(--ink-3);
+}
+.explore .map-filters .atlas-tool[aria-pressed="true"] {
+  background: var(--forest);
+  color: var(--panel);
+}
+.explore .map-filters .atlas-tool:hover {
+  outline: 2px solid var(--forest);
+  outline-offset: 1px;
+}
+.compact .phone-zoom .map-filters {
+  margin-left: 4px;
+}
+@media (max-width: 360px) {
+  .compact .phone-zoom .zoom-control input {
+    width: 54px;
+  }
+}
+
+.crossing-marker.mention circle {
+  fill: var(--panel);
+  stroke: var(--forest);
+  stroke-dasharray: 3 2;
+}
+.crossing-marker.mention text {
+  fill: var(--forest);
+}
+.crossing-marker.mention:is(.expanded, .crossing-match) circle {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.crossing-marker.mention:is(.expanded, .crossing-match) text {
+  fill: var(--accent);
+}
+.crossing-arcs {
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  color: var(--accent);
+}
+.crossing-arc .arc-halo {
+  stroke: var(--panel);
+  stroke-width: calc(5 * var(--path-unit));
+}
+.crossing-arc .arc-line {
+  stroke: currentColor;
+  stroke-width: calc(2 * var(--path-unit));
+}
+.crossing-arc.mention .arc-line {
+  stroke-dasharray: calc(4 * var(--path-unit)) calc(4 * var(--path-unit));
+}
+.crossing-arc circle {
+  fill: currentColor;
+  r: calc(3 * var(--path-unit));
+}
+/* Keep individual paths available from the Outside Term card and keyboard
+   without leaving invisible click targets across the map. */
+.explore-map.term-selection .graph:has(.crossing-arc) .crossing-path:not(.hot, :focus-visible),
+.explore-map.term-selection .graph:has(.crossing-arc):has(.node.focus:hover) .crossing-path {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.explore-map.term-selection .graph:has(.crossing-arc) .crossing-path:not(.hot, :focus-visible) * {
+  pointer-events: none;
 }

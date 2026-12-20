@@ -7,6 +7,7 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   const info = root.querySelector(".info-panel");
   const inspector = info.parentElement;
   const controls = root.querySelector(".map-tools");
+  const filters = controls.querySelector(".map-filters");
   const settings = root.querySelector(".atlas-settings");
   const name = h("span");
   const browse = tool("down", "Browse model", () => open("browse"));
@@ -125,7 +126,7 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
     close();
     root.classList.toggle("compact", small);
     if (small) {
-      zoomTools.prepend(zoomControl);
+      zoomTools.prepend(filters, zoomControl);
       nav.classList.remove("folded");
       settings.hidden = true;
       controls.append(settings);
@@ -136,6 +137,7 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
     } else {
       settings.hidden = true;
       controls.querySelector(".map-actions").prepend(zoomControl);
+      controls.querySelector('[data-tip="Focus"]').before(filters);
       root.append(settings);
     }
     if (root.isConnected) onLayout();

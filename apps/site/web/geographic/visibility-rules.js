@@ -15,11 +15,12 @@ const columns = [
 ];
 const filters = [
   ["deprecatedTerms", "Show deprecated Terms"],
+  ["groupBoundaries", "Show group boundaries"],
   ["mentions", "Show Mentions"],
   ["outsideRelationships", "Show Outside Term Relationships"],
 ];
 const bands = [".overview-scale", ":not(.overview-scale,.term-scale)", ".term-scale:not(.full-scale)", ".full-scale"];
-const termAndNeighbours = ".focus,.adjacent,.folded-term.local-neighbour > .node";
+const termAndNeighbours = ".focus,.adjacent,.crossing-heading,.crossing-more,.folded-term.local-neighbour > .node";
 const rows = [
   [
     "contexts",
@@ -115,6 +116,7 @@ const rows = [
 const defaults = {
   reclaimSingles: true,
   deprecatedTerms: false,
+  groupBoundaries: true,
   mentions: true,
   outsideRelationships: true,
   singles: columns.map(() => "Inherit"),
@@ -212,7 +214,7 @@ export function visibilityRules(root, model, outside, redraw) {
       type: "checkbox",
       onchange: () => {
         rules[name] = input.checked;
-        apply(true, name === "deprecatedTerms");
+        apply(true, name === "deprecatedTerms" || name === "groupBoundaries");
       },
     });
     return { name, label, input };
@@ -374,7 +376,9 @@ export function visibilityRules(root, model, outside, redraw) {
             class: "apply-rules",
             onclick: () => {
               const layoutChanged =
-                rules.reclaimSingles !== draft.reclaimSingles || rules.deprecatedTerms !== draft.deprecatedTerms;
+                rules.groupBoundaries !== draft.groupBoundaries ||
+                rules.reclaimSingles !== draft.reclaimSingles ||
+                rules.deprecatedTerms !== draft.deprecatedTerms;
               rules = draft;
               dialog.close();
               apply(true, layoutChanged);

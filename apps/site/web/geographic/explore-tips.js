@@ -21,7 +21,14 @@ export function installTips(root) {
     cursor = -1;
     tip.hidden = true;
   }
-  function show(target) {
+  let width, height;
+  function follow({ clientX, clientY }) {
+    // Keep a steady offset until the card would leave the viewport.
+    const x = Math.max(6, Math.min(clientX + 16, innerWidth - width - 6));
+    const y = clientY + 18 + height <= innerHeight - 6 ? clientY + 18 : Math.max(6, clientY - height - 18);
+    tip.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }
+  function show(target, pointer) {
     hide();
     shown = target;
     if (target.bundle) {
@@ -34,6 +41,14 @@ export function installTips(root) {
     // An Outside Term says more than a name.
     tip.classList.toggle("wide", text.includes("\n"));
     tip.hidden = false;
+    tip.style.transform = "";
+    if (pointer) {
+      tip.style.top = tip.style.left = "0";
+      width = tip.offsetWidth;
+      height = tip.offsetHeight;
+      follow(pointer);
+      return;
+    }
     const box = target.getBoundingClientRect();
     const above = box.top - tip.offsetHeight - 8;
     tip.style.top =
@@ -78,7 +93,10 @@ export function installTips(root) {
     if (event.pointerType === "touch") return;
     const target = named(event.target);
     if (!target?.bundle && !target?.matches(".outside-tip")) hide();
-    else if (target !== shown) show(target);
+    else if (target !== shown) show(target, event);
+  });
+  root.addEventListener("pointermove", (event) => {
+    if (!tip.hidden && event.pointerType !== "touch" && !event.buttons && tip.style.transform) follow(event);
   });
   root.addEventListener("pointerleave", hide);
   root.addEventListener("focusin", (event) => {

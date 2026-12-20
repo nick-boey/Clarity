@@ -1,7 +1,7 @@
 import { h, s } from "../dom.ts";
 import { animated, setMoving } from "./explore-motion.ts";
 export function mapCamera(root, panel, setZoom, onZoom, save) {
-  let world;
+  let world, placeNames;
   let scale = 1,
     x = 0,
     y = 0,
@@ -54,6 +54,17 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     });
   }
   function area() {
+    const space = available();
+    const tray = root.querySelector(".crossing-list:not([hidden])");
+    if (tray) {
+      Object.assign(tray.style, { left: space.left + "px", width: space.width + "px", top: space.top + "px" });
+      const inset = tray.offsetHeight + 10;
+      space.top += inset;
+      space.height = Math.max(80, space.height - inset);
+    }
+    return space;
+  }
+  function available() {
     const nav = root.querySelector(".explore-nav").getBoundingClientRect();
     const inspector = root.querySelector(".inspector").getBoundingClientRect();
     const bar = root.querySelector(".map-tools").getBoundingClientRect();
@@ -136,6 +147,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     if (!world?.isConnected) return;
     const a = room ?? measureArea();
     if (layout) plots();
+    if (layout || scale !== strokeScale || !moving) placeNames?.(x, y, scale, a);
     const hideMini =
       (width * scale < a.width * 1.15 && height * scale < a.height * 1.15) ||
       a.short ||
@@ -419,13 +431,9 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
         : extent(
             nodes.length
               ? nodes
-              : [
-                  ...contexts
-                    .filter((b) => b.dataset.context === where.context)
-                    .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
-                  // The open Crossings of a selected context belong in its frame.
-                  ...(where.terms ? [] : world.querySelectorAll(".node.outside-term")),
-                ],
+              : contexts
+                  .filter((b) => b.dataset.context === where.context)
+                  .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
             nodes.length ? 70 : 46,
           );
       world.classList.remove("measuring");
@@ -438,6 +446,16 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
         bounds = extent([focus, ...neighbours], root.classList.contains("compact") ? 12 : 36);
         max = 1.23;
       }
+    }
+    // Outside bubbles stay at reading size at every zoom. Reserve space
+    // only along the sides where a second bubble extends past the boundary.
+    if (typeof where === "object" && !where.relation && !where.selection) {
+      const sides = new Set(Array.from(world.querySelectorAll(".crossing-marker.mention"), (el) => el.dataset.side));
+      const inset = (side) => (sides.has(side) ? (side === "top" ? 20 : 33) : 0);
+      space.left += inset("left");
+      space.top += inset("top");
+      space.width = Math.max(80, space.width - inset("left") - inset("right"));
+      space.height = Math.max(80, space.height - inset("top") - inset("bottom"));
     }
     scale = where?.scale ?? Math.min(max, space.width / bounds.width, space.height / bounds.height);
     if (where?.relation && scale < 0.9)
@@ -468,7 +486,8 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   }
   // Keep the disclosure under the pointer when compacting moves its plot.
   let anchor;
-  function place(el) {
+  function place(el, names) {
+    placeNames = names;
     world = el;
     if (anchor) {
       const next = world.querySelector(anchor.selector)?.getBoundingClientRect();

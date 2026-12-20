@@ -268,6 +268,10 @@ for (const [name, dir] of [
           const last = points.at(-1)!;
           await page.mouse.move(first.x, first.y + 4);
           await page.locator(".highway-count.following").waitFor();
+          assert.deepEqual(await metrics.locator(".metric-description text").allTextContents(), [
+            "Authoring → Domain Modelling",
+            "5 relationships · 32 mentions",
+          ]);
           const card = (await metrics.locator("> rect").boundingBox())!;
           assert.ok(card.height > 30, "Metrics that are pointed at can be read");
           assert.ok(Math.abs(card.y - first.y) < 2, "The card touches the connection even with the pointer off centre");
@@ -336,6 +340,106 @@ for (const [name, dir] of [
           assert.ok(namesFit, "Both names fit inside the card at reading zoom");
           await metrics.dispatchEvent("click");
           await page.locator('.highway.chosen[data-from="authoring"][data-to="model"]').waitFor();
+        }));
+      test("a selected context shows Outside Terms only when a Crossing is opened", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=authoring", ".crossing-marker");
+          assert.equal(await page.locator(".edge.crossing-path").count(), 0);
+          const bubble = page.locator('.crossing-marker.relationship[data-out="model"]');
+          const mentions = page.locator('.crossing-marker.mention[data-out="model"]');
+          const arcs = page.locator(".crossing-arc");
+          assert.equal(await arcs.count(), 0);
+          assert.equal(await mentions.locator(":scope > text").textContent(), "24");
+          assert.match(
+            (await bubble.getAttribute("aria-label")) ?? "",
+            /Domain Modelling, 5 relationships, 4 outside terms/,
+          );
+          assert.equal(await page.locator(".crossing-list").isVisible(), false);
+          assert.equal(await bubble.locator(":scope > text").textContent(), "5");
+          const match = page.locator('.node.crossing-match[data-node="authoring/neighbouring-context"]');
+          const inner = await bubble.locator("circle").boundingBox();
+          const outer = await mentions.locator("circle").boundingBox();
+          assert.ok(inner && outer && outer.x + outer.width < inner.x);
+          await bubble.locator("circle").hover();
+          assert.ok((await arcs.count()) > 1);
+          const overlay = page.locator(".graph > .nodes ~ .crossing-arcs");
+          assert.equal(await overlay.evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+          assert.equal(await page.locator(".crossing-arcs + .crossing-markers").count(), 1);
+          await match.waitFor();
+          assert.equal(await page.locator(".crossing-item").count(), 0);
+          await page.mouse.move(2, 2);
+          assert.equal(await match.count(), 0);
+          assert.equal(await arcs.count(), 0);
+          await mentions.locator("circle").click();
+          await page.mouse.move(2, 2);
+          assert.ok((await page.locator(".crossing-arc.mention").count()) > 1);
+          assert.equal(await page.locator(".crossing-arc.relationship").count(), 0);
+          // A single parabola from the left boundary has linear horizontal
+          // travel and reaches above the straight line at its midpoint.
+          for (const path of await arcs.locator(".arc-line").all()) {
+            const d = (await path.getAttribute("d"))!;
+            assert.match(d, /^M[^A-Za-z]+Q[^A-Za-z]+$/);
+            const [x, y, controlX, controlY, endX, endY] = d.slice(1).split(/[ Q]+/).map(Number);
+            assert.ok(Math.abs(controlX - (x + endX) / 2) < 0.001);
+            assert.ok(controlY < (y + endY) / 2);
+          }
+          const start = await arcs
+            .first()
+            .locator(".arc-line")
+            .evaluate((el) => {
+              if (!(el instanceof SVGPathElement)) throw new Error("Expected an arc");
+              const p = el.getPointAtLength(0).matrixTransform(el.getScreenCTM()!);
+              return { x: p.x, y: p.y };
+            });
+          const origin = await mentions.locator("circle").boundingBox();
+          assert.ok(
+            origin &&
+              Math.abs(start.x - origin.x - origin.width / 2) < 1 &&
+              Math.abs(start.y - origin.y - origin.height / 2) < 1,
+          );
+          assert.equal(await page.locator(".crossing-item.mention-only").count(), 8);
+          await bubble.locator(".crossing-name").click();
+          assert.equal(await page.locator(".crossing-item.mention-only").count(), 0);
+          await page.locator(".crossing-list").getByRole("button", { name: "Bounded Context", exact: true }).click();
+          await page.mouse.move(2, 2);
+          await match.waitFor();
+          assert.match(await page.locator(".crossing-caption").innerText(), /Neighbouring Context/);
+          assert.equal(await arcs.count(), 1);
+          assert.equal(await arcs.first().getAttribute("data-local"), "authoring/neighbouring-context");
+          assert.match(page.url(), /context=authoring/);
+          await page.keyboard.press("Escape");
+          assert.equal(await bubble.getAttribute("aria-expanded"), "false");
+          assert.equal(await page.locator(".crossing-list").isVisible(), false);
+          await bubble.press("Enter");
+          await page.getByRole("button", { name: "Full details" }).click();
+          await page.locator(".crossing-details").waitFor();
+        }));
+      test("phone Crossing bubbles open and close the Outside Terms row", () =>
+        withPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=viewing", ".crossing-marker");
+          const first = page.locator('.crossing-marker.relationship[data-out="model"]');
+          assert.equal(await page.locator(".crossing-list").isVisible(), false);
+          assert.equal(await first.locator(":scope > text").textContent(), "11");
+          assert.equal(await page.locator('.crossing-marker.mention[data-out="authoring"] > text').textContent(), "1");
+          assert.equal(await page.locator('.crossing-marker.relationship[data-out="authoring"]').count(), 0);
+          await page.keyboard.press("m");
+          assert.equal(await first.locator(":scope > text").textContent(), "11");
+          assert.equal(await page.locator('.crossing-marker[data-out="authoring"]').count(), 0);
+          await page.keyboard.press("m");
+          await page.locator('.crossing-marker[data-out="authoring"]').waitFor({ state: "attached" });
+          await first.locator("circle").click();
+          await page.locator(".crossing-item").first().waitFor();
+          assert.ok(await page.locator(".phone-zoom .map-filters").isVisible());
+          const tray = await page.locator(".crossing-list").boundingBox();
+          const marker = await page.locator(".crossing-marker").first().boundingBox();
+          assert.ok(tray && marker && tray.y + tray.height < marker.y);
+          await page.getByRole("button", { name: "More outside terms" }).click();
+          await page.waitForFunction(() => (document.querySelector(".crossing-items")?.scrollLeft ?? 0) > 0);
+          await page.getByRole("button", { name: "Close Outside Terms" }).click();
+          assert.equal(await page.locator(".crossing-list").isVisible(), false);
+          await first.locator("circle").click();
+          await first.locator("circle").click();
+          assert.equal(await page.locator(".crossing-list").isVisible(), false);
         }));
       test("Crossing markers sit on their boundaries and directional chevrons move on hover and selection", () =>
         withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "no-preference" }, async ({ page, show }) => {
@@ -431,6 +535,14 @@ for (const [name, dir] of [
           await path.waitFor();
           assert.equal(await page.locator(`.edge[data-from="${term}"][data-to="model/bounded-context"]`).count(), 0);
           assert.equal(await page.locator('.node.adjacent[data-node="model/bounded-context"]').count(), 0);
+          const more = page.locator(".node.crossing-more");
+          assert.equal(await more.textContent(), "+ 5 mentions");
+          assert.equal(await page.locator(".edge.crossing-path.mention").count(), 0);
+          await page.keyboard.press("o");
+          await card.waitFor({ state: "detached" });
+          assert.equal(await page.locator(".edge.crossing-path").count(), 0);
+          await page.keyboard.press("o");
+          await more.click();
           // A Term the Definition only mentions has a card too, on a dotted path.
           await page
             .locator(`.edge.crossing-path.mention[data-from="${term}"][data-to="outside:authoring:model/domain-model"]`)
@@ -438,6 +550,9 @@ for (const [name, dir] of [
           await page
             .locator('.node.outside-term.mention-only[data-node="outside:authoring:model/domain-model"]')
             .waitFor();
+          assert.equal(await more.textContent(), "Hide 5 mentions");
+          await page.mouse.move(2, 2);
+          assert.equal(await page.locator(".edge-label.repeated-mention:visible").count(), 0);
           const link = page.locator("a.outside-tip").filter({ has: card });
           assert.match(
             (await link.getAttribute("data-tip"))!,
@@ -449,7 +564,9 @@ for (const [name, dir] of [
           assert.equal(await panel.locator("h2").textContent(), "From other contexts");
           assert.match(await panel.locator(".outside-card").first().innerText(), /Domain Modelling/);
           // The whole path is chosen from the heading of the Crossing.
-          await heading.dispatchEvent("click");
+          await more.click();
+          await page.locator(".edge.crossing-path.mention").first().waitFor({ state: "detached" });
+          await heading.click();
           const chosen = page.locator('.highway.chosen[data-from="authoring"][data-to="model"]');
           await chosen.waitFor();
           await page.locator(".crossing-details").waitFor();
@@ -464,20 +581,71 @@ for (const [name, dir] of [
           await card.click();
           await page.locator('.node.focus[data-node="model/bounded-context"]').waitFor();
         }));
+      test("G lays out each context as a whole and restores the grouped layout", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=authoring", ".group-border");
+          const positions = () =>
+            page.locator('.node[data-node^="authoring/"]').evaluateAll((nodes) =>
+              nodes
+                .map((n) => {
+                  if (!(n instanceof SVGGraphicsElement)) throw new Error("Expected a Term card");
+                  const { e: x, f: y } = n.transform.baseVal.getItem(0).matrix;
+                  return { id: n.dataset.node, x, y };
+                })
+                .toSorted((a, b) => a.id!.localeCompare(b.id!)),
+            );
+          const grouped = await positions();
+          const toggle = page.getByLabel("Show group boundaries", { exact: true });
+          assert.ok(await toggle.isChecked());
+          await page.keyboard.press("g");
+          await page.locator(".group-border").first().waitFor({ state: "detached" });
+          assert.equal(await page.locator(".division,.group-heading").count(), 0);
+          assert.ok(await page.locator('.context-border[data-border="authoring"]').isVisible());
+          const flat = await positions();
+          assert.deepEqual(
+            flat.map((n) => n.id),
+            grouped.map((n) => n.id),
+          );
+          const offsets = flat.map((n, i) => [n.x - grouped[i].x, n.y - grouped[i].y].join(","));
+          assert.ok(new Set(offsets).size > 1, "The internal positions changed");
+          await page.reload();
+          await page.locator('.node[data-node="authoring/glossary-map"]').waitFor();
+          assert.ok(!(await toggle.isChecked()));
+          assert.equal(await page.locator(".group-border").count(), 0);
+          await page.keyboard.press("g");
+          await page.locator(".group-border").first().waitFor({ state: "attached" });
+          assert.deepEqual(await positions(), grouped);
+        }));
       test("visibility shortcuts independently toggle Mentions and relationships to Outside Terms", () =>
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?term=authoring/neighbouring-context", ".node.focus");
+          assert.equal(await page.locator(".crossing-arc").count(), 2);
+          await page.locator(".crossing-marker.mention circle").click();
+          await page.mouse.move(2, 2);
+          assert.equal(await page.locator(".crossing-arc").count(), 1);
+          assert.equal(await page.locator(".crossing-item.mention-only").count(), 5);
+          await page.keyboard.press("Escape");
+          assert.equal(await page.locator(".crossing-arc").count(), 2);
+          await page.locator(".crossing-more").click();
           const mentions = page.locator(".edge.crossing-path.mention").first();
           const relationships = page.locator(".edge.crossing-path:not(.mention)").first();
           await mentions.waitFor();
           await relationships.waitFor();
+          const filters = page.locator(".map-filters");
+          assert.equal(await filters.locator("button svg").count(), 3);
+          assert.equal(await filters.textContent(), "");
+          assert.equal(await filters.locator('[aria-pressed="true"]').count(), 3);
           await page.keyboard.press("m");
           await mentions.waitFor({ state: "detached" });
+          assert.equal(await page.locator(".crossing-arc.mention,.crossing-marker.mention").count(), 0);
+          assert.equal(await filters.locator('[data-filter="mentions"]').getAttribute("aria-pressed"), "false");
           assert.ok(await relationships.isVisible());
           await page.keyboard.press("m");
           await mentions.waitFor();
           await page.keyboard.press("o");
           await relationships.waitFor({ state: "detached" });
+          assert.equal(await page.locator(".crossing-arc.relationship,.crossing-marker.relationship").count(), 0);
+          assert.equal(await page.locator(".crossing-arc.mention").count(), 1);
           assert.ok(await mentions.isVisible());
           await tipped(page, "Map preferences").click();
           const toggle = page.getByLabel("Show Outside Term Relationships", { exact: true });
@@ -777,6 +945,10 @@ for (const [name, dir] of [
           await term.waitFor({ state: "detached" });
           assert.equal(await height(), compactHeight);
           await includeSingleRelations(page);
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold types").check();
+          await tipped(page, "Map preferences").click();
           await placeholder.waitFor({ state: "attached" });
           assert.ok((await height()) > compactHeight);
           await page.reload();
@@ -797,6 +969,10 @@ for (const [name, dir] of [
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("", ".context-heading");
           await includeSingleRelations(page);
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold types").check();
+          await tipped(page, "Map preferences").click();
           await pick(page, "Zoom to", "domain");
           await page.locator(".overview-scale").waitFor();
           const control = page.getByRole("button", { name: "Types of Model Change" });
@@ -966,7 +1142,9 @@ for (const [name, dir] of [
           const { page } = watched;
           await watched.show("#/explore?term=booking/cargo&focus=1&panel=term", ".node.focus");
           await includeSingleRelations(page);
-          assert.equal(await page.locator(".term-settings input:checked").count(), 6);
+          assert.equal(await page.locator(".term-settings input:checked").count(), 4);
+          assert.ok(!(await page.getByLabel("Fold types").isChecked()));
+          assert.ok(!(await page.getByLabel("Fold states").isChecked()));
           assert.ok(!(await page.getByLabel("Reclaim space for folded Terms").isChecked()));
           await tipped(page, "Map preferences").click();
           await page.getByText("Term cards", { exact: true }).click();
@@ -1631,7 +1809,7 @@ for (const [name, dir] of [
           await page.locator(".node.focus").waitFor();
           await page.keyboard.press("h");
           await page.locator(".node.focus.ghost").waitFor({ state: "attached" });
-          await page.keyboard.press("g");
+          await page.keyboard.press("Shift+g");
           await page.locator(".node.focus").waitFor({ state: "detached" });
           await page.keyboard.press("h");
           await page.locator(".node.focus").waitFor();
@@ -2163,6 +2341,10 @@ for (const [name, dir] of [
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?term=booking/booking&panel=term", ".node.focus");
           await includeSingleRelations(page);
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold states").check();
+          await tipped(page, "Map preferences").click();
           const art = (loc: Locator) =>
             loc.evaluate((el) => Array.from(el.querySelectorAll("rect,text,path"), (n) => n.outerHTML));
           const folded = await art(page.locator('.folded-term[data-term="booking/cancelled"]'));

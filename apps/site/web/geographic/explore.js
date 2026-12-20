@@ -325,7 +325,7 @@ export function exploreView(app, fromPage) {
   });
   previousView.hidden = true;
   const optionsKey = "clarity:term-options:" + model.name;
-  const options = new Set(Object.keys(termOptions).filter((key) => key !== "compact"));
+  const options = new Set(["kinds", "identifiers", "parts", "preview"]);
   try {
     const saved = JSON.parse(sessionStorage.getItem(optionsKey) ?? "null");
     if (Array.isArray(saved)) {
@@ -334,6 +334,12 @@ export function exploreView(app, fromPage) {
     }
   } catch {}
   const workspace = {
+    refit: () => camera.fit(area ? areaBounds(area.context, area.group) : "selection"),
+    expandedCrossings: new Set(),
+    toggleCrossing(key) {
+      if (!workspace.expandedCrossings.delete(key)) workspace.expandedCrossings.add(key);
+      redraw("selection");
+    },
     get relationSelection() {
       return related ? visibilitySelection() : undefined;
     },
@@ -394,9 +400,9 @@ export function exploreView(app, fromPage) {
     },
     relate,
     cross,
-    place(world) {
+    place(world, placeNames) {
       decorate();
-      return camera.place(world);
+      return camera.place(world, placeNames);
     },
   };
   const renderMap = exploreMap(app, map, workspace);
@@ -1405,7 +1411,7 @@ export function exploreView(app, fromPage) {
     const selectedGroup = area?.group ?? term?.group;
     const frames = [
       term && { term: term.id, group: selectedGroup },
-      selectedGroup && { group: selectedGroup },
+      visibility.current.groupBoundaries && selectedGroup && { group: selectedGroup },
       { context },
     ].filter(Boolean);
     const next = selectionScales.length + step;
@@ -1672,12 +1678,41 @@ export function exploreView(app, fromPage) {
     });
     return { label, input };
   });
+  const filterButtons = h("div", { class: "map-filters", role: "group", "aria-label": "Map visibility" });
+  function syncFilters() {
+    for (const button of filterButtons.children) pressed(button, visibility.current[button.dataset.filter]);
+  }
   const visibility = visibilityRules(root, model.name, outsideFocus, (layoutChanged) => {
+    syncFilters();
+    if (layoutChanged) selectionScales.length = 0;
     if (!layoutChanged) redraw("keep");
     else if (related) focusRelation();
     else if (area) redraw(areaBounds(area.context, area.group));
     else redraw(selected ? "selection" : "all");
   });
+  for (const [key, name] of [
+    ["G", "groupBoundaries"],
+    ["O", "outsideRelationships"],
+    ["M", "mentions"],
+  ]) {
+    const { label } = visibility.controls.find((control) => control.name === name);
+    filterButtons.append(
+      h(
+        "button",
+        {
+          type: "button",
+          class: "atlas-tool",
+          dataset: { filter: name, tip: label + " (" + key + ")" },
+          "aria-label": label + " (" + key + ")",
+          "aria-keyshortcuts": key,
+          title: label + " (" + key + ")",
+          onclick: () => visibility.toggle(name),
+        },
+        icon(name),
+      ),
+    );
+  }
+  syncFilters();
   const openRules = () => {
     if (mobile.compact()) mobile.close();
     settings.hidden = true;
@@ -1782,6 +1817,7 @@ export function exploreView(app, fromPage) {
     mode,
     h("i"),
     previousView,
+    filterButtons,
     focusMode,
     changes,
     timeline.toggle,
@@ -1995,7 +2031,7 @@ export function exploreView(app, fromPage) {
     s: soloSelected,
     h: toggleSelectionVisibility,
     n: toggleNavigation,
-    g: toggleHiddenStyle,
+    g: () => visibility.toggle("groupBoundaries"),
     f: () => focusMode.click(),
     p: showPage,
     j: () => stepInOrder(1),
@@ -2025,6 +2061,7 @@ export function exploreView(app, fromPage) {
         action = () => camera.pan(...distance);
         repeats = true;
       } else if (shiftKey && key === "h") action = () => togglePanel("history");
+      else if (shiftKey && key === "g") action = toggleHiddenStyle;
       else if (shiftKey && key === "f") action = centreSelection;
       else if (canvas && key === "0" && !shiftKey) action = () => camera.fit("all");
       else if (!shiftKey || ["?", "+", "d", "s"].includes(key)) {
