@@ -980,17 +980,17 @@ export function exploreView(app, fromPage) {
       },
       "Copy feedback",
     );
-    const statements = [
+    const sentences = [
       ...term.relations.map((r) => sentence(app, term, r)),
       ...(ix.incoming.get(term.id) ?? []).filter((i) => i.from !== term).map((i) => sentence(app, i.from, i.relation)),
     ];
     return frag(
-      statements.length
+      sentences.length
         ? h(
             "details",
             { class: "review-tools" },
-            h("summary", {}, "Sentences (" + statements.length + ")"),
-            statements.map((statement) => h("p", {}, statement)),
+            h("summary", {}, "Sentences (" + sentences.length + ")"),
+            sentences.map((renderedSentence) => h("p", {}, renderedSentence)),
           )
         : null,
       h("details", { class: "review-tools" }, h("summary", {}, "Feedback for an agent"), field, copy, message),
@@ -1226,10 +1226,10 @@ export function exploreView(app, fromPage) {
           app,
           related,
           related.length > 1
-            ? (sourceTerm, claim) => {
+            ? (sourceTerm, selectedRelation) => {
                 focused = true;
                 pressed(focusMode, true);
-                relate([{ relation: { term: sourceTerm.id, index: sourceTerm.relations.indexOf(claim) } }]);
+                relate([{ relation: { term: sourceTerm.id, index: sourceTerm.relations.indexOf(selectedRelation) } }]);
               }
             : undefined,
         ),

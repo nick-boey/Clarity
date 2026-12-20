@@ -1,5 +1,5 @@
 // The pieces every view is built from: term links, badges, definitions with their mentions linked,
-// relations read back as sentences, lint findings and the raw source lines behind a claim.
+// relations read back as sentences, lint findings and the raw source lines behind a Sentence.
 
 import type { ContextRelationship, Finding, Relation, Source, Term } from "@clarity/model";
 import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarity/viewing";
@@ -505,7 +505,7 @@ export function termEntry(
     term.relations.length
       ? h(
           "ul",
-          { class: "claims compact" },
+          { class: "reading-list compact" },
           term.relations.map((r) => h("li", {}, sentence(app, term, r))),
         )
       : null,

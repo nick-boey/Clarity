@@ -56,19 +56,19 @@ export function verbsView(app: App): HTMLDivElement {
           : null,
         h(
           "ul",
-          { class: "claims" },
+          { class: "reading-list" },
           told(v.verb).map(({ term, relation }) =>
             h(
               "li",
               {},
               h(
                 "div",
-                { class: "claim-line" },
+                { class: "reading-row" },
                 sentence(app, term, relation),
                 h(
                   "span",
-                  { class: "claim-meta" },
-                  h("span", { class: "claim-from" }, "from ", contextLink(app, term.context)),
+                  { class: "reading-meta" },
+                  h("span", { class: "sentence-from" }, "from ", contextLink(app, term.context)),
                   sourceRef(app, relation.source ?? term.source),
                 ),
               ),
