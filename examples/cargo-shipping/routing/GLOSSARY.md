@@ -62,3 +62,27 @@ How each Cargo will travel: the planned chain of Legs over scheduled Voyages tha
 **Misrouted**: A **Cargo** whose **Itinerary** no longer passes **Satisfies**, usually because of **Change Destination**. Here the plan itself is wrong; compare **Misdirected**, where the plan is sound but the cargo has strayed from it.
 - _Kind_: state
 - _State of_: **Cargo** (Booking)
+
+## From other contexts
+
+### Booking
+
+- **Cargo**
+- **Route Specification**
+- **Origin**
+- **Destination**
+- **Arrival Deadline**
+- **Change Destination**
+
+### Voyage Scheduling
+
+- **Voyage**
+- **Carrier Movement**
+
+### Tracking
+
+- **Misdirected**
+
+### Locations
+
+- **Location**

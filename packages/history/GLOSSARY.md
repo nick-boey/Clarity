@@ -35,7 +35,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 
 ### What changed
 
-**Model Change**: One difference between two **Revision**s: a **Term** added, renamed, redefined, moved to another **Bounded Context** or given a new **Status**, or a **Relation** added or removed. Every difference between two Revisions is one Model Change or another, so that nothing changes unrecorded. In a **History**, each Model Change lies between a Revision and the one before it, and carries the **Commit** it was made in, and so who made it and when.
+**Model Change**: One difference between two **Revision**s: a **Term** added, renamed, redefined, moved to another **Bounded Context** or given a new **Status**, or a **Term Relationship** added or removed. Every difference between two Revisions is one Model Change or another, so that nothing changes unrecorded. In a **History**, each Model Change lies between a Revision and the one before it, and carries the **Commit** it was made in, and so who made it and when.
 - _Avoid_: Diff, Delta, Edit
 - _Kind_: event
 - _comes from_: at most one **Commit**
@@ -82,21 +82,24 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: event
 - _Is a_: **Model Change**
 
-### Changes to a Relation and to the map
+### Changes to a Term Relationship and to the map
 
-**Relation Added**: A **Relation** that was not in the **Revision** before. A Relation counts as the same one for as long as it runs between the same two **Lineage**s with the same **Verb**, so renaming a **Term** adds no Relations. The first Relation Added is when a Relation was introduced.
+**Term Relationship Added**: A **Term Relationship** that was not in the **Revision** before. A Term Relationship counts as the same one for as long as it runs between the same two **Lineage**s with the same **Verb**, so renaming a **Term** adds no Term Relationships. The first Term Relationship Added is when a Term Relationship was introduced.
+- _Renamed from_: Relation Added
 - _Kind_: event
 - _Is a_: **Model Change**
 
-**Relation Removed**: A **Relation** taken out of the model.
+**Term Relationship Removed**: A **Term Relationship** taken out of the model.
+- _Renamed from_: Relation Removed
 - _Kind_: event
 - _Is a_: **Model Change**
 
-**Relation Reworded**: The **Verb** of a **Relation** changed. It is read where one **Commit** takes one Relation away and puts one in between the same two **Term**s, so that settling on fewer Verbs does not make old Relations look new.
+**Term Relationship Reworded**: The **Verb** of a **Term Relationship** changed. It is read where one **Commit** takes one Term Relationship away and puts one in between the same two **Term**s, so that settling on fewer Verbs does not make old Term Relationships look new.
+- _Renamed from_: Relation Reworded
 - _Kind_: event
 - _Is a_: **Model Change**
 
-**Quantity Changed**: The **Quantity** of a **Relation** changed, added or taken away.
+**Quantity Changed**: The **Quantity** of a **Term Relationship** changed, added or taken away.
 - _Kind_: event
 - _Is a_: **Model Change**
 
@@ -106,7 +109,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 
 ### Keeping it to hand
 
-**History Store**: A kept copy of the **Model Change**s of a **History**, in order, so that questions about the past can be answered without reading every commit again: how often a **Term** has changed, say, or when a **Relation** first appeared. It holds nothing that cannot be rebuilt from the commits, and can be thrown away at any time. Keeping one is one of Clarity's **Port**s.
+**History Store**: A kept copy of the **Model Change**s of a **History**, in order, so that questions about the past can be answered without reading every commit again: how often a **Term** has changed, say, or when a **Term Relationship** first appeared. It holds nothing that cannot be rebuilt from the commits, and can be thrown away at any time. Keeping one is one of Clarity's **Port**s.
 - _Avoid_: Event store, History cache, Database
 - _holds_: any number of **Model Change**
 - _has_: exactly one **Checkpoint**
@@ -129,3 +132,31 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Avoid_: Repository, Persistence layer, Backend
 - _Is a_: **Adapter** (Domain Modelling)
 - _holds_: exactly one **History Store**
+
+## From other contexts
+
+### Domain Modelling
+
+- **Domain Model**
+- **Clarity Domain Model**
+- **Bounded Context**
+- **Term**
+- **Definition**
+- **Avoided Word**
+- **Former Name**
+- **Group**
+- **Kind**
+- **Status**
+- **Replacement**
+- **Term Relationship**
+- **Verb**
+- **Quantity**
+- **Context Relationship**
+- **External System**
+- **Port**
+- **Adapter**
+
+### Authoring
+
+- **Repository**
+- **Translator**

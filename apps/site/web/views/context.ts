@@ -1,5 +1,6 @@
 // One Bounded Context: its place on the map, then its language, as a glossary or as bare sentences.
 
+import { outsideTermsOf } from "@clarity/model";
 import type { Context, ContextRelationship, Relation, Term } from "@clarity/model";
 import type { App } from "../app.ts";
 import { h } from "../dom.ts";
@@ -25,8 +26,11 @@ import { relationshipList } from "./overview.ts";
 
 export function contextView(app: App, id: string): HTMLDivElement | null {
   const { model, route } = app;
-  const context = app.ix.contextsById.get(id);
-  if (!context) return null;
+  // An External System that has Terms is read as a context is, and is not one of the model's own.
+  const home = app.ix.homesById.get(id);
+  if (!home) return null;
+  const external = !app.ix.contextsById.has(id);
+  const context: Context = { ...home, role: "role" in home ? home.role : null };
   const terms = model.terms.filter((t) => t.context === id);
   const stats = app.contextStats.get(id)!;
   const mode = route.query.get("view") === "sentences" ? "sentences" : "glossary";
@@ -38,7 +42,12 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   return h(
     "div",
     { class: "view context" },
-    h("p", { class: "eyebrow" }, h("a", { href: "#/" }, model.name), " / Bounded Context"),
+    h(
+      "p",
+      { class: "eyebrow" },
+      h("a", { href: "#/" }, model.name),
+      external ? " / External System" : " / Bounded Context",
+    ),
     h("h1", {}, context.name, " ", roleBadge(context.role)),
     context.summary ? h("p", { class: "lede" }, context.summary) : null,
     h(
@@ -88,7 +97,7 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
         : h(
             "p",
             { class: "hint" },
-            "Every relation between terms, read back as a plain sentence. Each one is a claim to confirm or dispute.",
+            "Every term relationship, read back as a plain sentence. Each one is a claim to confirm or dispute.",
           ),
       terms.length ? null : h("p", { class: "empty" }, "This context defines no terms yet."),
       groups.map(({ group, terms: inGroup }) =>
@@ -96,6 +105,53 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
       ),
       mode === "sentences" ? fromOutside(app, context) : null,
     ),
+    outsideTerms(app, context),
+  );
+}
+
+/** The Outside Terms of a context: each Term it takes from another, with the Definition that context gives it. */
+function outsideTerms(app: App, context: Context): HTMLElement | null {
+  const uses = outsideTermsOf(app.model, context.id);
+  if (!uses.length) return null;
+  const sources = [...new Set(uses.map((use) => use.term.context))];
+  return h(
+    "section",
+    { class: "outside-terms" },
+    h("h2", {}, "From other contexts ", h("span", { class: "tally" }, uses.length)),
+    h(
+      "p",
+      { class: "hint" },
+      "Terms that ",
+      context.name,
+      " uses and another context defines. Each Definition is the one its own context gives.",
+    ),
+    sources.map((source) => {
+      const taken = uses.filter((use) => use.term.context === source);
+      return h(
+        "section",
+        { class: "group" },
+        h("h3", { class: "group-title" }, contextLink(app, source), " ", h("span", { class: "tally" }, taken.length)),
+        h(
+          "div",
+          { class: "entries" },
+          taken.map(({ term, note }) =>
+            h(
+              "article",
+              { class: ["entry", "outside-entry", term.status !== "accepted" ? term.status : null] },
+              h(
+                "header",
+                { class: "entry-head" },
+                h("h4", {}, termLink(app, term)),
+                kindBadge(term.kind),
+                statusBadge(term.status),
+              ),
+              h("p", { class: "definition" }, prose(app, term)),
+              note ? h("p", { class: "outside-note" }, h("strong", {}, `In ${context.name}: `), note) : null,
+            ),
+          ),
+        ),
+      );
+    }),
   );
 }
 
@@ -150,7 +206,7 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
     groupDescription(app, context, group),
     graph.edges.length
       ? app.diagram(graph, {
-          label: `Relations of the terms under ${group ?? "no group"}`,
+          label: `Term Relationships of the terms under ${group ?? "no group"}`,
           caption: "Dashed boxes are terms from another group or context.",
           mermaid: () => termGraphMermaid(app.model, { context: context.id, ...(group ? { group } : {}) }),
         })
@@ -204,7 +260,7 @@ function sentenceGroup(app: App, context: Context, group: string | null, terms: 
       ? h(
           "p",
           { class: "silent" },
-          "No relations declared by: ",
+          "No term relationship stated by: ",
           silent.map((t, i) => [i ? ", " : null, termLink(app, t)]),
           ".",
         )
@@ -244,7 +300,7 @@ function fromOutside(app: App, context: Context): HTMLElement | null {
     "section",
     { class: "group" },
     h("h3", { class: "group-title" }, "Said by other contexts ", h("span", { class: "tally" }, rows.length)),
-    h("p", { class: "hint" }, "Relations that terms of other contexts declare on terms of ", context.name, "."),
+    h("p", { class: "hint" }, "Term relationships that terms of other contexts state to terms of ", context.name, "."),
     h(
       "ol",
       { class: "claims" },

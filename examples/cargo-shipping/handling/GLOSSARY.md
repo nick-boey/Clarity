@@ -46,9 +46,10 @@ What has actually been done to each Cargo on the quay. Handling turns the report
 - _Is a_: **Handling Event**
 - _is from_: exactly one **Voyage** (Voyage Scheduling)
 
-**Customs**: The **Handling Event** in which the customs authority of a country releases a **Cargo** or orders it held at the **Port**.
+**Customs**: The **Handling Event** in which the customs authority of a country releases a **Cargo** or orders it held at the **Port**. It records a **Release Notice** or a **Hold Notice** as the authority sent it.
 - _Kind_: event
 - _Is a_: **Handling Event**
+- _records_: at most one **Hold Notice** (Customs Authority)
 
 **Claim**: The **Handling Event** in which a **Cargo** is collected at its **Destination** by the **Customer** or by someone they have named. It is the last event in a **Handling History**.
 - _Avoid_: Pickup, Delivery, Collection
@@ -76,3 +77,30 @@ What has actually been done to each Cargo on the quay. Handling turns the report
 - _Kind_: action
 - _checks_: exactly one **Handling Report**
 - _produces_: **Handling Event**
+
+## From other contexts
+
+### Booking
+
+- **Cargo**
+- **Tracking ID**
+- **Origin**
+- **Destination**
+- **Customer**
+
+### Voyage Scheduling
+
+- **Voyage**
+- **Voyage Number**
+- **Vessel**
+
+### Locations
+
+- **Location**
+- **Port**
+- **Terminal**
+
+### Customs Authority
+
+- **Hold Notice**
+- **Release Notice**

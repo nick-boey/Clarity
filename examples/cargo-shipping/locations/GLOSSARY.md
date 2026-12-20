@@ -34,3 +34,17 @@ The places the business talks about and how they are identified. It is a small s
 
 **Time Zone**: The local clock that applies at a **Location**. Every time shown to a person is given in the Time Zone of the Location it concerns.
 - _Kind_: value
+
+## From other contexts
+
+### Booking
+
+- **Cargo**
+
+### Voyage Scheduling
+
+- **Vessel**
+
+### Handling
+
+- **Handling Report**

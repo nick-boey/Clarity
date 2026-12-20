@@ -41,7 +41,7 @@ The design work is the Review's. An owner goes through one context at a time: ea
 
 ## Maintain
 
-When the language changes, edit the glossary first. Use `clarity rename` for a new name with the same meaning; it adds `_Renamed from_`. If the old term remains in use but should be phased out, mark it `deprecated` and name its replacement.
+When the language changes, edit the glossary first. Use `clarity rename` for a new name with the same meaning; it adds `_Renamed from_`. If the old term remains in use but should be phased out, mark it `deprecated` and name its replacement. When a term comes to use a term of another context, run `clarity declare` so that the glossary lists it under `## From other contexts`.
 
 ```markdown
 **Stop**: A scheduled visit to a port.
@@ -55,6 +55,6 @@ Look up the accepted term with `clarity term "Port Call"`. Find uses of Stop in 
 
 ## Review
 
-Run `clarity review routing` and `clarity sentences routing`. Take one unreviewed or proposed term, held-back warning or doubtful sentence at a time. For example, “Can an itinerary have no legs?” Record the answer in the glossary. An owner can reword a proposal, accept it or remove it.
+Run `clarity review routing` and `clarity sentences routing`. Take one unreviewed or proposed term, held-back warning or doubtful sentence at a time. Read the terms the context takes from outside, and [what crosses each boundary](/Clarity/boundaries/), with `clarity terms routing` and `clarity crossing routing voyages`. For example, “Can an itinerary have no legs?” Record the answer in the glossary. An owner can reword a proposal, accept it or remove it.
 
 Finish each task with `clarity lint`. Resolve the errors and warnings introduced by the change. Check `clarity comparison` before committing and use [History](/Clarity/history/) to see who recorded a decision.

@@ -3,20 +3,13 @@
 
 import {
   CARDINALITIES,
-  DOWNSTREAM_PATTERNS,
-  GUARDED_PATTERNS,
   KINDS,
-  PATTERNS,
   RELATION_TYPES,
   ROLES,
-  SEPARATE_WAYS,
   STATUSES,
-  SYMMETRIC_PATTERNS,
-  UNKNOWN_PATTERN,
   UNREVIEWED,
-  isOneWay,
+  homeName,
   narrativeOrder,
-  patternMeant,
 } from "@clarity/model";
 import type { Finding, Model, Relation, Severity, Source, Term } from "@clarity/model";
 
@@ -24,7 +17,7 @@ type Between = (a: string, b: string) => boolean;
 
 const says = (relation: Relation): string => (relation.type === "verb" ? relation.verb : null) ?? relation.type;
 
-export function applyRules(model: Model, areRelated: Between, areApart: Between = () => false): Finding[] {
+export function applyRules(model: Model, areRelated: Between): Finding[] {
   const diagnostics: Finding[] = [];
   const report = (
     severity: Severity,
@@ -48,11 +41,8 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
   };
 
   const byId = new Map(model.terms.map((t) => [t.id, t]));
-  const contextName = (id: string): string => model.contexts.find((c) => c.id === id)?.name ?? id;
-  const unrelated = (a: string, b: string): string =>
-    areApart(a, b)
-      ? "the Context Map says the two contexts go separate ways"
-      : "the Context Map does not relate the two contexts";
+  const contextName = (id: string): string => homeName(model, id);
+  const unrelated = "the Context Map does not relate the two contexts";
 
   for (const context of model.contexts) {
     if (context.role && !ROLES.includes(context.role)) {
@@ -65,125 +55,13 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       );
     }
   }
-  const endName = (id: string): string => model.externalSystems.find((x) => x.id === id)?.name ?? contextName(id);
-  for (const r of model.contextRelationships) {
-    const has = (pattern: string): boolean => r.patterns.includes(pattern);
-    const up = endName(r.upstream);
-    const down = endName(r.downstream);
-    if (
-      has(SEPARATE_WAYS) &&
-      model.contextRelationships.some(
-        (o) =>
-          !o.patterns.includes(SEPARATE_WAYS) &&
-          [o.upstream, o.downstream].includes(r.upstream) &&
-          [o.upstream, o.downstream].includes(r.downstream),
-      )
-    ) {
-      report(
-        "warning",
-        "contradictory-relationship",
-        `${up} and ${down} are said to go separate ways, and another relationship joins them. One of the two is wrong.`,
-        null,
-        r.source,
-      );
-    }
-    if (has(UNKNOWN_PATTERN)) {
-      report(
-        "warning",
-        "unknown-pattern",
-        `${up} and ${down} are related, and how they work together is marked unknown. A Domain Owner has yet to choose the pattern.`,
-        null,
-        r.source,
-      );
-    }
-    for (const pattern of r.patterns.length ? r.patterns : [null]) {
-      if (pattern && PATTERNS.includes(pattern)) continue;
-      const meant = pattern ? patternMeant(pattern) : null;
-      // A word that names no pattern is kept as the owners wrote it, for a Domain Owner to settle in a
-      // Review. Only a slip in spelling, or a pattern left out, is an Error.
-      if (pattern && meant?.how !== "spelling") {
-        report(
-          "warning",
-          "unrecognised-pattern",
-          `${up} and ${down} work together by "${pattern}", which is not a pattern. A Domain Owner has yet to choose the one it stands for${meant ? `: the nearest is "${meant.pattern}"` : ""}. The patterns are ${PATTERNS.join(", ")}.`,
-          null,
-          r.source,
-        );
-        continue;
-      }
-      const advice =
-        meant?.how === "spelling"
-          ? `write it "${meant.pattern}". Each pattern is spelt one way: ${PATTERNS.join(", ")}.`
-          : meant
-            ? `that is not a pattern. The nearest is "${meant.pattern}"; if that is not what is meant, use one of ${PATTERNS.join(", ")}.`
-            : `use one of ${PATTERNS.join(", ")}.`;
-      report(
-        "error",
-        "invalid-value",
-        `The relationship ${r.upstream} -> ${r.downstream} has pattern "${pattern}"; ${advice}`,
-        null,
-        r.source,
-      );
-    }
-
-    // The patterns of one relationship must fit together: each speaks for a different part of it.
-    const disagree = (severity: "error" | "warning", message: string): void => {
-      const text = `${up} and ${down}: ${message}`;
-      if (severity === "error") report("error", "patterns-disagree", text, null, r.source);
-      else report("warning", "patterns-disagree", text, null, r.source);
-    };
-    const symmetric = r.patterns.filter((p) => SYMMETRIC_PATTERNS.includes(p));
-    const receiving = r.patterns.filter((p) => DOWNSTREAM_PATTERNS.includes(p));
-    if (symmetric.length && r.patterns.length > 1) {
-      disagree(
-        "error",
-        `"${symmetric[0]}" speaks for both ends and stands alone, and the relationship also has "${r.patterns.find((p) => p !== symmetric[0])}". Keep one or the other.`,
-      );
-    }
-    if (receiving.length > 1) {
-      disagree(
-        "error",
-        `"conformist" says ${down} takes the language of ${up} as it is, and "anticorruption-layer" says it translates it. Keep the one that is true.`,
-      );
-    }
-    if (has("customer-supplier") && has("conformist")) {
-      disagree(
-        "error",
-        `"customer-supplier" says ${down} has a say in what ${up} provides, and "conformist" says it has none. Keep the one that is true.`,
-      );
-    }
-    if (has("customer-supplier") && has("open-host-service")) {
-      disagree(
-        "warning",
-        `"open-host-service" says ${up} offers the same to everyone, and "customer-supplier" says it plans around what ${down} needs. Check that both are true.`,
-      );
-    }
-    if (has("customer-supplier") && has("anticorruption-layer")) {
-      disagree(
-        "warning",
-        `"customer-supplier" says ${down} has a say in what ${up} provides, and "anticorruption-layer" says it must still translate it. Check that both are true.`,
-      );
-    }
-    for (const pattern of r.patterns) {
-      if (!GUARDED_PATTERNS.includes(pattern) || model.allowedPatterns.includes(pattern)) continue;
-      report(
-        "warning",
-        "pattern-not-allowed",
-        `${up} and ${down} have the pattern "${pattern}", which ties the two so closely that neither can change alone. If that is meant, the model says so once: this format writes "allow-patterns: ${[...model.allowedPatterns, pattern].join(", ")}" in the front matter of its map. Otherwise choose a pattern that has an upstream end.`,
-        null,
-        r.source,
-      );
-    }
-  }
-
-  // A relation is stated by the context that needs the other's word, so it points upstream.
+  // A relationship is stated by the context that needs the other's words, so it points upstream.
   // Contexts joined only one way, with these two the other way round, are listed here.
   const flows = new Set<string>();
   const bothWays = new Set<string>();
   for (const r of model.contextRelationships) {
-    if (r.patterns.includes(SEPARATE_WAYS)) continue;
-    if (isOneWay(r)) flows.add(`${r.upstream}|${r.downstream}`);
-    else bothWays.add(`${r.upstream}|${r.downstream}`).add(`${r.downstream}|${r.upstream}`);
+    if (r.mutual) bothWays.add(`${r.upstream}|${r.downstream}`).add(`${r.downstream}|${r.upstream}`);
+    else flows.add(`${r.upstream}|${r.downstream}`);
   }
   /** Whether the Context Map has `from` only upstream of `to`, so that `from` should not need the words of `to`. */
   const pointsDownstream = (from: string, to: string): boolean =>
@@ -264,7 +142,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "error",
           "invalid-value",
-          `"${term.name}" has a relation of type "${relation.type}"; use one of ${RELATION_TYPES.join(", ")}.`,
+          `"${term.name}" has a term relationship of type "${relation.type}"; use one of ${RELATION_TYPES.join(", ")}.`,
           term,
           at,
         );
@@ -302,7 +180,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "warning",
           "unrelated-mention",
-          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but ${unrelated(term.context, target.context)}.`,
+          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but ${unrelated}.`,
           term,
           at,
         );
@@ -310,8 +188,8 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       if (pointsDownstream(term.context, target.context)) {
         report(
           "warning",
-          "relation-points-downstream",
-          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but the Context Map has ${contextName(term.context)} upstream of ${contextName(target.context)}, so it should not need that context's words. State the relation from "${target.name}", or change the pattern if each context does depend on the other.`,
+          "relationship-points-downstream",
+          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but the Context Map says ${contextName(target.context)} needs ${contextName(term.context)} and not the other way round, so ${contextName(term.context)} should not need that context's words. State the relationship from "${target.name}", or say in the Context Map that each context needs the other.`,
           term,
           at,
         );
@@ -320,6 +198,8 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
 
     for (const mention of term.mentions) {
       const target = mention.target ? byId.get(mention.target) : undefined;
+      // A name the context has not declared as an Outside Term is reported where names are resolved.
+      if (!target && mention.undeclared?.length) continue;
       if (!target) {
         report(
           "warning",
@@ -341,7 +221,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "warning",
           "unrelated-mention",
-          `The definition of "${term.name}" (${contextName(term.context)}) mentions "${target.name}" (${contextName(target.context)}), but ${unrelated(term.context, target.context)}.`,
+          `The definition of "${term.name}" (${contextName(term.context)}) mentions "${target.name}" (${contextName(target.context)}), but ${unrelated}.`,
           term,
         );
       }
@@ -366,7 +246,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "warning",
           "orphan-term",
-          `"${term.name}" (${contextName(term.context)}) takes part in no relation and no definition mentions it.`,
+          `"${term.name}" (${contextName(term.context)}) takes part in no term relationship and no definition mentions it.`,
           term,
         );
       } else orphans.set(term.context, [...(orphans.get(term.context) ?? []), term]);
@@ -381,7 +261,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
     report(
       "warning",
       "orphan-term",
-      `${contextName(context)} states no relation yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
+      `${contextName(context)} states no term relationship yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
       null,
       model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
       context,
@@ -440,7 +320,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
     if (state.get(id) === "done") return;
     if (state.get(id) === "open") {
       const loop = [...path.slice(path.indexOf(id)), id].map((x) => byId.get(x)?.name ?? x).join(" -> ");
-      report("error", "is-a-cycle", `is-a relations form a loop: ${loop}.`, byId.get(id));
+      report("error", "is-a-cycle", `is-a term relationships form a loop: ${loop}.`, byId.get(id));
       return;
     }
     state.set(id, "open");

@@ -1,19 +1,19 @@
 ---
-title: Relations
+title: Relationships between terms
 description: Connect terms in a glossary and read them back as sentences.
 tableOfContents: false
 ---
 
 import Diagram from "../../components/Diagram.astro";
 
-A relation says how two terms are connected. In the cargo shipping example, an itinerary has one or more legs.
+A term relationship says how two terms are connected. In the cargo shipping example, an itinerary has one or more legs.
 
 <div class="pair">
 <section>
 
-## Writing a relation
+## Writing a relationship
 
-Put the relation directly below the definition of **Itinerary**. Write the verb in italics and the target term in bold.
+Put the relationship directly below the definition of **Itinerary**. Write the verb in italics and the target term in bold.
 
 ```markdown title="routing/GLOSSARY.md" wrap
 **Itinerary**: A plan for moving cargo.
@@ -27,7 +27,7 @@ Put the relation directly below the definition of **Itinerary**. Write the verb 
 
 ## Reading it back
 
-Run this command in the repository from [Your first model](/Clarity/first-model/). It prints each relation in the Routing glossary as a sentence.
+Run this command in the repository from [Your first model](/Clarity/first-model/). It prints each term relationship in the Routing glossary as a sentence.
 
 ```sh title="Terminal" wrap
 npx clarity-ddd sentences routing
@@ -62,4 +62,6 @@ If a term belongs to another context, add the context name in parentheses. A Leg
 - _is sailed on_: exactly one **Voyage** (Voyage Scheduling)
 ```
 
-[Open Routing in the cargo example](/Clarity/examples/cargo/#/explore?context=routing) to see the other relations.
+Routing must also declare Voyage at the end of its glossary, under `## From other contexts`. Run `clarity declare` to write that list. See [Across a boundary](/Clarity/boundaries/).
+
+[Open Routing in the cargo example](/Clarity/examples/cargo/#/explore?context=routing) to see the other relationships.

@@ -106,7 +106,7 @@ test("each commit that changed the model is a revision, with what it changed and
   assert.equal(history.lineages.size, 3);
 });
 
-test("a lineage follows a term through a rename, and renaming adds no relations", async () => {
+test("a lineage follows a term through a rename, and renaming adds no term relationships", async () => {
   const repo = repository();
   start(repo);
   repo.commit("Call it a Leg", routing(ITINERARY.replace("Stretch", "Leg"), STRETCH.replace("Stretch", "Leg")));

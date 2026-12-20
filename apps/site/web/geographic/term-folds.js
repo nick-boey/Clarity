@@ -16,9 +16,11 @@ const rowHeight = 28;
 // The authored Relation stays intact. Only the map interprets these verbs.
 // In particular, a Value's name alone never makes it an identifier.
 function foldFor(term, relation, target) {
+  // A Term folds only under a Term of its own context: what it takes from another is shown at a Crossing.
+  if (term.context !== target.context) return undefined;
   if (relation.type === "is-a") return [target, term, "specialisations"];
   if (relation.type === "state-of") return [target, term, "states"];
-  if (term.context !== target.context || relation.type !== "verb") return undefined;
+  if (relation.type !== "verb") return undefined;
   const verb = relation.verb.toLowerCase();
   if (verb === "is part of" && term.kind === "value" && target.kind === "entity") return [target, term, "parts"];
   if (term.kind !== "entity" || target.kind !== "value") return undefined;

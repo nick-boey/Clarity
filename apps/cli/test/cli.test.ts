@@ -33,7 +33,7 @@ test("--version prints the version of the package and the format versions it rea
   assert.ok(typeof manifest === "object" && manifest !== null && "version" in manifest);
   const { out, code } = clarity(tmpdir(), "--version");
   assert.equal(code, 0);
-  assert.deepEqual(out.trim().split("\n"), [`clarity ${String(manifest.version)}`, "Glossary Format 2, 1"]);
+  assert.deepEqual(out.trim().split("\n"), [`clarity ${String(manifest.version)}`, "Glossary Format 3, 2, 1"]);
 });
 
 test("the help text shows init, --version and that options go either side of the command", () => {
@@ -75,7 +75,7 @@ test("init in an empty repository starts a model that lints with no errors and n
   assert.equal(init.code, 0, init.err);
   assert.match(init.out, /^Wrote GLOSSARY-MAP\.md\nWrote GLOSSARY\.md\n/);
   const map = readFileSync(join(dir, "GLOSSARY-MAP.md"), "utf8");
-  assert.match(map, /^---\nglossary-format: 2\n---\n\n# Corner Shop\n/);
+  assert.match(map, /^---\nglossary-format: 3\n---\n\n# Corner Shop\n/);
   assert.match(map, /^- \[Corner Shop\]\(GLOSSARY\.md\) `corner-shop`$/m);
   assert.match(readFileSync(join(dir, "GLOSSARY.md"), "utf8"), /^\*\*Example Term\*\*: /m);
   const lint = clarity(dir, "lint");

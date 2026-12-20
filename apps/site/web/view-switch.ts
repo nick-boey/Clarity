@@ -23,7 +23,7 @@ export function mapHref(route: Route, ix: Index): string {
     return "#/explore?" + new URLSearchParams({ term: id, panel: "term" });
   }
   if (kind === "context") {
-    const context = ix.contextsById.get(id);
+    const context = ix.homesById.get(id);
     if (context) {
       const group = context.groups.find((name) => anchorId(name) === route.query.get("at"));
       return "#/explore?" + new URLSearchParams({ context: id, ...(group ? { group } : {}) });

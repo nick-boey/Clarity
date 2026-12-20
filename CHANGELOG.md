@@ -2,23 +2,38 @@
 
 What changed in each release of Clarity, newest first.
 
-Every entry states the versions of [the Glossary Format](docs/glossary-format.md) that release reads, on a line of its own: `Glossary Format: 1`.
+Every entry states the versions of [the Glossary Format](docs/glossary-format.md) that release reads, on a line of its own: `Glossary Format: 2, 1`.
 A repository that keeps its model in the format needs to know when that changes, so the release workflow refuses a release whose entry does not say, and the notes of each release open with whether it changed.
 
 How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 ## Unreleased
 
-Glossary Format: 1, 2
+Glossary Format: 3, 2, 1
 
-- Version 2 of the Glossary Format adds the map's `## To review` section and the status `unreviewed`. A map that states `glossary-format: 1` and uses either is told to state 2. `clarity init` now writes version 2. Models in version 1 are read as before.
+Versions 2 and 3 of the Glossary Format. Version 3 changes how a Context Relationship is written, so run `clarity upgrade` to rewrite a version 1 or version 2 model as version 3. Versions 1 and 2 are still read, so the History reaches back past the change, and each is reported as an `old-format-version` Warning. `clarity init` writes version 3.
+
+- Version 2 of the Glossary Format adds the map's `## To review` section and the status `unreviewed`. A map that states `glossary-format: 1` and uses either is told to state 2 or later. Models in version 1 are read as before.
 - A group may open with a description, from version 2: a paragraph under its `###` heading, before its first term. The local site shows it under the group's heading, with the terms it names in bold linked.
-- A word in place of a pattern that names none, such as `(translation)`, is kept as written and reported as an `unrecognised-pattern` Warning that names the nearest pattern, until a Domain Owner chooses. A slip in spelling a pattern is still an Error.
+- In a version 1 or version 2 map, a word in place of a pattern that names none, such as `(translation)`, is reported as an `unrecognised-pattern` Warning.
 - The Migrate Skill reviews the diff of every file it changed before it finishes, and accounts for every removed line. It may script the mechanical part, or hand each glossary to a subagent.
 - A term may be `_Status_: unreviewed`: brought in by Migrate and not yet considered by a Domain Owner. A Review takes each out of that state. An Unreviewed term in a context that is not under review is an `unreviewed-term` Warning.
 - The map has a `## To review` section, written like `## Contexts`, for the contexts still under Review after a migration. They are read like any other. Their Design Warnings (`orphan-term`, `narrative-break`, `unrelated-mention` and the rest about how the model is designed rather than how its files are written) are held back, and `clarity lint` gives one `under-review` Note for each context instead. When a context has no Unreviewed term and no Design Warning left, a `review-finished` Note says its line can move to `## Contexts`.
 - `clarity review [context]` lists Unreviewed terms, counted by context or listed for the one named, and the Design Warnings held back for each context under review.
 - The Migrate Skill brings every Legacy Glossary in at once and decides nothing about what the words mean: it keeps the owners' words, groups, order and split into contexts, marks every term `unreviewed` and lists every context under `## To review`. Applying the Admission Rule, relating terms and choosing the Narrative Order move to the Review Skill, which now moves a finished context out of `## To review`.
+- A Context Relationship has no pattern. It is written from the context that needs to the context that is needed, with a note: `- **Routing -> Voyages**: Voyages and their schedules.` `<->` joins two contexts that each need the other. `→` and `↔` are read too.
+- `shared-kernel`, `partnership` and `unknown` in a version 1 or version 2 map become `<->`, and `separate-ways` becomes no relationship. `allow-patterns` is gone. The findings `unknown-pattern`, `patterns-disagree`, `pattern-not-allowed` and `contradictory-relationship` are gone, and `pattern-written` reports a pattern in a version 3 map.
+- A glossary declares the terms it uses from other contexts under `## From other contexts`, by name, under the context each comes from, with an optional note. A name is looked for among a context's own terms and the terms it declares, and nowhere else. `clarity declare` writes the list from what the glossaries use.
+- `clarity lint` reports `dangling-outside-term` and `ambiguous-outside-term` as Errors, and `undeclared-outside-term`, `unused-outside-term`, `duplicate-outside-term` and `redundant-outside-term` as Warnings.
+- An external system may have terms: list it in the map as a link to a glossary. Contexts declare and use its terms as they do another context's. `unused-external-term` reports a term of an external system that nothing uses.
+- `clarity crossing <context> <other>` lists the relationships and the mentions that cross between two contexts, each way. `clarity map` counts them under each Context Relationship, and `clarity terms <context>` lists the context's Outside Terms with their definitions.
+- `relation-points-downstream` is now `relationship-points-downstream`.
+- In the JSON from `clarity export`, a context relationship has `mutual` in place of `patterns`, the model has `outsideTerms` in place of `allowedPatterns`, an external system has `groups`, and a mention that points at a term the context does not declare has `undeclared`.
+- The Geographic Map View draws no term relationship across a boundary. One path joins each pair of contexts that have something between them. It carries the Context Relationship Metrics, which are the number of Crossing Relationships and of Crossing Mentions in each direction, each with an arrow that points that way, and it is wider the more Crossing Relationships cross between the two. The metrics show from 50% zoom, and come up at a readable size when the path is pointed at or chosen. They name the context at an end of the path while it is out of view. Choosing it shows the Context Relationship with the Crossing Relationships and Crossing Mentions of each direction. A Crossing opens for the chosen term, group or context and shows the terms of the other context as cards, each with its definition. Bundled Relations are gone, and a term folds only under a term of its own context.
+- An external system that has terms is drawn as an island of its own in the Geographic Map View, and has a page in the Page View. A context's page lists its Outside Terms with their definitions.
+- The cargo shipping example gives the Customs Authority a glossary.
+- The Site and the command line say Term Relationship where they said Relation: in headings, labels, findings and the words for a Model Change. The names of findings, the kinds of Model Change and the keys of the JSON are unchanged.
+- In Clarity's own model, a Relation is now a Term Relationship, and it and a Context Relationship are each a Relationship. Pattern and Bundled Relations are gone. Crossing Relationship, Crossing Mention, Outside Term and Crossing are new.
 
 ## 0.4.1 (2026-12-19)
 

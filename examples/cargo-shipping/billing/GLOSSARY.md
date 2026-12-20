@@ -70,3 +70,17 @@ What is owed for moving Cargo and by whom. Billing prices each Booking from the 
 - _Status_: deprecated
 - _Kind_: value
 - _Is a_: **Charge**
+
+## From other contexts
+
+### Booking
+
+- **Booking**
+- **Cargo**
+- **Origin**
+- **Destination**
+- **Customer**
+
+### Handling
+
+- **Unload**

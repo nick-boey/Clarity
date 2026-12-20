@@ -17,7 +17,7 @@ How a domain model is written down in files, and how those files become the one 
 - _has_: one or more **Glossary**
 - _has_: exactly one **Glossary Map**
 
-**Glossary**: The file that holds the language of one **Bounded Context**: its **Term**s, each with its **Definition**. It is kept beside the code of that context. A Glossary with no **Relation** in it is still a valid one.
+**Glossary**: The file that holds the language of one **Bounded Context**: its **Term**s, each with its **Definition**. It is kept beside the code of that context. A Glossary with no **Term Relationship** in it is still a valid one.
 - _Avoid_: Dictionary, Context file
 
 **Glossary Map**: The file that names a **Domain Model**, lists its **Glossary** files and holds its **Context Map**.
@@ -40,7 +40,7 @@ How a domain model is written down in files, and how those files become the one 
 - _has_: one or more **Glossary**
 - _points at_: any number of **Neighbouring Context**
 
-**Neighbouring Context**: A **Bounded Context** of the same **Domain Model** whose **Glossary** is kept in another **Repository**. A **Glossary Map** names it, and says which Repository holds it, so that a **Relation** or a **Context Relationship** can point at it. Unlike an **External System** it has **Term**s; they are kept elsewhere.
+**Neighbouring Context**: A **Bounded Context** of the same **Domain Model** whose **Glossary** is kept in another **Repository**. A **Glossary Map** names it, and says which Repository holds it, so that a **Term Relationship** or a **Context Relationship** can point at it. Unlike an **External System**, what its **Term**s mean is settled inside the Domain Model; they are kept elsewhere.
 - _Avoid_: Remote context, Foreign context, Imported context
 - _Status_: proposed
 - _Is a_: **Bounded Context** (Domain Modelling)
@@ -52,7 +52,7 @@ How a domain model is written down in files, and how those files become the one 
 - _works on_: one or more **Model Part**
 - _produces_: **Clarity Domain Model** (Domain Modelling)
 
-**Reserved Key**: One of the seven keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. A list item with any other key is a **Relation**, and the key is its **Verb**.
+**Reserved Key**: One of the seven keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. A list item with any other key is a **Term Relationship**, and the key is its **Verb**.
 - _Avoid_: Keyword, Built-in key
 
 ### Translation
@@ -81,3 +81,30 @@ How a domain model is written down in files, and how those files become the one 
 **Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what lets a rename be made everywhere at once, and what would let a model be moved from one format to another. A Translator need not have one.
 - _Avoid_: Generator, Exporter, Serialiser
 - _works on_: exactly one **Authored Format**
+
+## From other contexts
+
+### Domain Modelling
+
+- **Domain Model**
+- **Clarity Domain Model**
+- **Bounded Context**
+- **Term**
+- **Definition**
+- **Term Relationship**
+- **Verb**
+- **Context Map**
+- **Context Relationship**
+- **External System**
+- **Adapter**
+
+### History
+
+- **Revision**
+- **Unreadable**
+
+### Checking
+
+- **Finding**
+- **Error**
+- **Warning**

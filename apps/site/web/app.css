@@ -2499,3 +2499,10 @@ a.order-step:hover,
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* What a context says of a Term it takes from another, beneath the Definition its own context gives. */
+.outside-entry .outside-note {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 0.94em;
+}

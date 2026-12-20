@@ -413,9 +413,13 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
         : extent(
             nodes.length
               ? nodes
-              : contexts
-                  .filter((b) => b.dataset.context === where.context)
-                  .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
+              : [
+                  ...contexts
+                    .filter((b) => b.dataset.context === where.context)
+                    .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
+                  // The open Crossings of a selected context belong in its frame.
+                  ...(where.terms ? [] : world.querySelectorAll(".node.outside-term")),
+                ],
             nodes.length ? 70 : 46,
           );
       world.classList.remove("measuring");

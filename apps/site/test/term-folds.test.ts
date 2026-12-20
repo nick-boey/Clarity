@@ -43,12 +43,16 @@ test("composition is explicit unless the reader previews single Values", () => {
   assert.equal(cards(["preview"], [["cargo", "has", "specification", "1..*"]]).inline.size, 0);
 });
 
-test("nested types reveal the selected Term and leave cycles unfolded", () => {
+test("nested types reveal the selected Term, stop at the context's edge and leave cycles unfolded", () => {
   const hierarchy = [
     ["id", "is-a", "specification"],
-    ["specification", "is-a", "other"],
+    ["specification", "is-a", "cargo"],
   ];
-  assert.equal(cards(["specialisations"], hierarchy).projected("id"), "other");
+  assert.equal(cards(["specialisations"], hierarchy).projected("id"), "cargo");
   assert.equal(cards(["specialisations"], hierarchy, "id").projected("id"), "id");
-  assert.equal(cards(["specialisations"], [...hierarchy, ["other", "is-a", "id"]]).cards.size, 0);
+  assert.equal(cards(["specialisations"], [...hierarchy, ["cargo", "is-a", "id"]]).cards.size, 0);
+  // A Term folds only under a Term of its own context.
+  const crossing = [hierarchy[0], ["specification", "is-a", "other"]];
+  assert.equal(cards(["specialisations"], crossing).projected("id"), "specification");
+  assert.equal(cards(["specialisations"], crossing).projected("specification"), "specification");
 });

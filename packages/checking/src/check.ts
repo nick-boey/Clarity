@@ -31,7 +31,7 @@ export const DESIGN_WARNINGS: readonly string[] = [
   "ungrouped-term",
   "uses-deprecated",
   "deprecated-without-replacement",
-  "relation-points-downstream",
+  "relationship-points-downstream",
   "renamed-from-current",
 ];
 
@@ -42,8 +42,8 @@ export function check({ model: raw, diagnostics: fromTranslator }: Translated): 
   /** The Design Warnings about contexts under Review, held back from `diagnostics`. */
   heldBack: Finding[];
 } {
-  const { model, diagnostics, areRelated, areApart } = normalise(raw);
-  const all = [...fromTranslator, ...diagnostics, ...applyRules(model, areRelated, areApart)];
+  const { model, diagnostics, areRelated } = normalise(raw);
+  const all = [...fromTranslator, ...diagnostics, ...applyRules(model, areRelated)];
   const { shown, heldBack } = holdBack(model, all);
   for (const list of [shown, heldBack])
     list.sort(

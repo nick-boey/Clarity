@@ -4,7 +4,7 @@ import { icon, tool } from "./explore-icons.js";
 import { picker } from "./explore-picker.js";
 const levels = ["Contexts", "Groups", "Terms"].map((text) => ({ value: text.toLowerCase(), text }));
 const key = (context, group) => JSON.stringify([context, group]);
-export function navigationLevels(model, expanded, tree, selection, visit, draw, initial) {
+export function navigationLevels(model, homes, expanded, tree, selection, visit, draw, initial) {
   const groups = new Map();
   for (const term of model.terms) {
     const id = key(term.context, term.group ?? "");
@@ -79,7 +79,7 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
     }
   }
   const allExpanded = () =>
-    model.contexts
+    homes
       .filter(hasChildren)
       .every(
         (c) =>
@@ -91,7 +91,7 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
       expanded.clear();
       if (showTerms()) opened.clear();
     } else {
-      for (const context of model.contexts.filter(hasChildren)) {
+      for (const context of homes.filter(hasChildren)) {
         expanded.add(context.id);
         if (showTerms()) for (const group of context.groups) showGroup(context.id, group);
       }
@@ -99,7 +99,7 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
     draw();
   });
   function updateDisclosure() {
-    const available = model.contexts.some(hasChildren);
+    const available = homes.some(hasChildren);
     const all = available && allExpanded();
     const label = all
       ? showTerms()

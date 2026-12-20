@@ -2,6 +2,7 @@
 //
 //   GLOSSARY-MAP.md             the domain, its contexts, external systems and Context Map
 //   <context>/GLOSSARY.md       the terms of one Bounded Context, kept beside that context's code
+//   <anywhere>/GLOSSARY.md      the terms of an External System, where the map names one for it
 //
 // A term is a paragraph, `**Term**: definition`, and under it a list with one fact per item:
 //
@@ -13,6 +14,18 @@
 // Seven keys are reserved: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. Any other key is a
 // verb of the model's own, and the item is a relation told by that verb. The format is specified
 // in docs/glossary-format.md.
+//
+// After its terms a glossary declares the Outside Terms it takes from other contexts, by name:
+//
+//   ## From other contexts
+//
+//   ### Voyage Scheduling
+//
+//   - **Voyage**
+//   - **Port Call**: Here, only one where cargo is loaded or unloaded.
+//
+// A name in bold that is neither a term of the glossary's own context nor declared there points at
+// nothing. What a declared term means is read from the context that defines it.
 //
 // The structure (headings, terms, definitions, `_Key_: value` lines) is read by the shared parser
 // in glossary-md.ts. This file gives the keys their meaning and reports what only this
@@ -27,6 +40,7 @@ import type {
   RawContextRelationship,
   RawExternalSystem,
   RawModel,
+  RawOutsideTerm,
   RawRelation,
   RawTerm,
   ModelFiles,
@@ -36,12 +50,12 @@ import type {
   Translated,
   Translator,
 } from "@clarity/model";
-import { GUARDED_PATTERNS, PATTERNS, UNREVIEWED, patternMeant, slug } from "@clarity/model";
-import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
+import { UNREVIEWED, slug } from "@clarity/model";
+import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter, writesPatterns } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
-import { rename } from "./writer.ts";
+import { declareOutsideTerms, rename, upgrade } from "./writer.ts";
 
-export { fileLines, rename } from "./writer.ts";
+export { declareOutsideTerms, fileLines, rename, upgrade } from "./writer.ts";
 
 export type { LineSource, Section, SectionLine } from "./glossary-md.ts";
 
@@ -50,7 +64,9 @@ export const GLOSSARY_FILE = "GLOSSARY.md";
 
 export const FORMAT = "Glossary Format";
 /** The editions of the format this Translator reads, newest first. A map states its own in its front matter. */
-export const FORMAT_VERSIONS: readonly string[] = ["2", "1"];
+export const FORMAT_VERSIONS: readonly string[] = ["3", "2", "1"];
+/** The heading of the section of a glossary that declares its Outside Terms. */
+export const OUTSIDE_TERMS_SECTION = "From other contexts";
 /**
  * What each edition added to the one before it. Version 2 added the map's "## To review" section
  * and the status "unreviewed": a model that states version 1 and uses either is told to state 2.
@@ -337,7 +353,7 @@ export function parseRelationValue(value: string): RelationValue {
     return {
       problem: {
         code: "malformed-relation",
-        message: `It names ${bold.length} terms (${bold.map((b) => b[0]).join(", ")}). One relation per line: repeat the key on a line of its own for each.`,
+        message: `It names ${bold.length} terms (${bold.map((b) => b[0]).join(", ")}). One term relationship per line: repeat the key on a line of its own for each.`,
       },
     };
   }
@@ -648,7 +664,7 @@ export function readGlossary(
         report(
           "warning",
           "duplicate-annotation",
-          `"${t.name}" states the same relation twice (also on line ${seenRelations.get(written)}).`,
+          `"${t.name}" states the same term relationship twice (also on line ${seenRelations.get(written)}).`,
           a.line,
         );
         continue;
@@ -895,9 +911,10 @@ function unknownMapSections(text: string, file: string, diagnostics: Finding[], 
  * the text never hides that a boundary is crossed.
  */
 function finish(model: ReadModel, diagnostics: Finding[]): Translated {
-  const byContext = new Map<string, Set<string>>(model.contexts.map((c) => [c.id, new Set()]));
+  const homes = [...model.contexts, ...model.externalSystems];
+  const byContext = new Map<string, Set<string>>(homes.map((c) => [c.id ?? "", new Set()]));
   for (const t of model.terms) byContext.get(t.context)?.add(key(t.name));
-  const nameOf = (id: string): string => model.contexts.find((c) => c.id === id)?.name ?? id;
+  const nameOf = (id: string): string => homes.find((c) => c.id === id)?.name ?? id;
   for (const term of model.terms) {
     for (const relation of term.relations) {
       if (!relation.written) continue;
@@ -918,6 +935,76 @@ function finish(model: ReadModel, diagnostics: Finding[]): Translated {
     }
   }
   return { model, diagnostics };
+}
+
+const OUTSIDE_ITEM = /^[-*+]\s+\*\*(.+?)\*\*\s*(?::\s*(.*))?$/;
+
+/** Whether a `##` section of a glossary is the one that declares its Outside Terms. */
+export const declaresOutsideTerms = (section: Section): boolean => key(section.title) === key(OUTSIDE_TERMS_SECTION);
+
+/**
+ * The Outside Terms a glossary declares under "## From other contexts": a "### Context" heading
+ * for each context it takes words from, and under it a list item for each term, by name in bold,
+ * with a note after a colon where the word is narrowed here.
+ */
+export function outsideTermsDeclared(
+  sections: Section[],
+  file: string,
+  context: string,
+  diagnostics: Finding[],
+): RawOutsideTerm[] {
+  const out: RawOutsideTerm[] = [];
+  const found = sections.filter(declaresOutsideTerms);
+  if (found.length > 1) {
+    diagnostics.push({
+      severity: "warning",
+      code: "syntax",
+      message: `There are ${found.length} "## ${OUTSIDE_TERMS_SECTION}" sections (also on line ${found[0].line}). Keep one.`,
+      file,
+      line: found[1].line,
+    });
+  }
+  for (const section of found) {
+    let from: string | null = null;
+    for (const { text, line } of section.lines) {
+      const trimmed = text.trim();
+      const heading = /^#{3,6}\s+(.*)$/.exec(trimmed);
+      if (heading) {
+        from = heading[1].trim();
+        continue;
+      }
+      if (!/^[-*+]\s/.test(trimmed)) continue; // prose between the lists is allowed
+      const item = OUTSIDE_ITEM.exec(trimmed);
+      if (!item) {
+        diagnostics.push({
+          severity: "error",
+          code: "syntax",
+          message: `An Outside Term is written: - **Name**, or - **Name**: how the word is narrowed here.`,
+          file,
+          line,
+        });
+        continue;
+      }
+      if (from === null) {
+        diagnostics.push({
+          severity: "error",
+          code: "syntax",
+          message: `"${item[1]}" is under no "### Context" heading, so it does not say which context it comes from.`,
+          file,
+          line,
+        });
+        continue;
+      }
+      out.push({
+        context,
+        from,
+        name: item[1].trim(),
+        ...(item[2]?.trim() ? { note: item[2].trim() } : {}),
+        source: { file, line },
+      });
+    }
+  }
+  return out;
 }
 
 /** Flag what a "## Relationships" section says that no relation line says. */
@@ -953,7 +1040,7 @@ function checkProse(
       diagnostics.push({
         severity: "warning",
         code: "prose-relationship",
-        message: `"${s.sentence}" joins ${p.subject} and ${p.object}, but only in prose: no relation line says so. Under **${p.subject}**, perhaps: ${p.suggestion}`,
+        message: `"${s.sentence}" joins ${p.subject} and ${p.object}, but only in prose: no term relationship says so. Under **${p.subject}**, perhaps: ${p.suggestion}`,
         file,
         line: s.line,
       });
@@ -964,7 +1051,7 @@ function checkProse(
     diagnostics.push({
       severity: "info",
       code: "prose-relationship",
-      message: `${covered} of the ${sentences.length} sentences under "## ${first.title}" repeat what relation lines already state. They can be deleted: "clarity sentences" prints them from the relations.`,
+      message: `${covered} of the ${sentences.length} sentences under "## ${first.title}" repeat what term relationships already state. They can be deleted: "clarity sentences" prints them from the relations.`,
       file,
       line: first.line,
     });
@@ -1027,40 +1114,8 @@ function checksAsked(entries: Map<string, { value: string; line: number }>): Che
   });
 }
 
-/** The key in the map's front matter that names the guarded patterns the model allows, separated by commas. */
-export const ALLOW_PATTERNS_KEY = "allow-patterns";
-
-/**
- * The patterns a map's front matter allows: `allow-patterns: shared-kernel`. Only a guarded
- * pattern needs allowing, so any other word there is reported.
- */
-function patternsAllowed(entries: Map<string, { value: string; line: number }>, diagnostics: Finding[]): string[] {
-  const allowed = entries.get(ALLOW_PATTERNS_KEY);
-  if (!allowed) return [];
-  const patterns: string[] = [];
-  for (const written of allowed.value.split(",").map((p) => p.trim())) {
-    if (!written) continue;
-    if (GUARDED_PATTERNS.includes(written)) {
-      patterns.push(written);
-      continue;
-    }
-    const meant = patternMeant(written);
-    const guarded = GUARDED_PATTERNS.map((p) => `"${p}"`).join(" and ");
-    diagnostics.push({
-      severity: "error",
-      code: "invalid-value",
-      message:
-        meant && GUARDED_PATTERNS.includes(meant.pattern)
-          ? `"${ALLOW_PATTERNS_KEY}" names "${written}"; write it "${meant.pattern}".`
-          : PATTERNS.includes(written)
-            ? `"${ALLOW_PATTERNS_KEY}" names "${written}", which needs no allowing. Only ${guarded} do: take it out.`
-            : `"${ALLOW_PATTERNS_KEY}" names "${written}", which is not a pattern that can be allowed. Those are ${guarded}.`,
-      file: MAP_FILE,
-      line: allowed.line,
-    });
-  }
-  return patterns;
-}
+/** A key of format version 1, in the map's front matter, that named the patterns a model allowed. */
+const ALLOW_PATTERNS_KEY = "allow-patterns";
 
 /** The directories below the top that have a map of their own, and so hold another model. */
 function nestedModels(paths: string[]): string[] {
@@ -1106,6 +1161,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
   const glossaries = findGlossaries(source.paths());
   const mapText = source.read(MAP_FILE);
   let listed: ListedContext[];
+  let systems: ListedContext[] = [];
   let excluded: string[] = [];
   let formatVersion = FORMAT_VERSIONS[0];
   let checks: CheckAsked[] = [];
@@ -1113,9 +1169,13 @@ export async function read(source: ModelFiles): Promise<Loaded> {
   if (mapText !== null) {
     const front = readFrontMatter(mapText, MAP_FILE);
     checks = checksAsked(front.entries);
-    model.allowedPatterns = patternsAllowed(front.entries, diagnostics);
     const text = front.body;
-    const map = parseGlossaryMap(text, MAP_FILE);
+    // A version this Clarity does not know is reported below, and the files are read as the newest.
+    const readAs = (version?: string): string | undefined =>
+      version === undefined ? undefined : FORMAT_VERSIONS.includes(version) ? version : FORMAT_VERSIONS[0];
+    let map = parseGlossaryMap(text, MAP_FILE, readAs(front.entries.get(FORMAT_VERSION_KEY)?.value));
+    if (!front.entries.has(FORMAT_VERSION_KEY) && map.versionInBody)
+      map = parseGlossaryMap(text, MAP_FILE, readAs(map.versionInBody.value));
     diagnostics.push(...front.diagnostics, ...map.diagnostics);
     if (map.versionInBody) {
       diagnostics.push({
@@ -1139,9 +1199,27 @@ export async function read(source: ModelFiles): Promise<Loaded> {
         line: stated.line,
       });
     }
+    formatVersion = map.version;
+    if (formatVersion !== FORMAT_VERSIONS[0]) {
+      diagnostics.push({
+        severity: "warning",
+        code: "old-format-version",
+        message: `The model is written in format version ${formatVersion}. Version ${FORMAT_VERSIONS[0]} writes a relationship from the context that needs to the one that is needed, with no pattern, and has each glossary declare the terms it takes from other contexts. "clarity upgrade" rewrites the files.`,
+        file: MAP_FILE,
+        ...(stated ? { line: stated.line } : {}),
+      });
+    } else if (front.entries.has(ALLOW_PATTERNS_KEY)) {
+      diagnostics.push({
+        severity: "warning",
+        code: "pattern-written",
+        message: `"${ALLOW_PATTERNS_KEY}" is not read: a relationship has no pattern. Take the line out.`,
+        file: MAP_FILE,
+        line: front.entries.get(ALLOW_PATTERNS_KEY)!.line,
+      });
+    }
     model.name = map.name ?? undefined;
     model.summary = map.summary;
-    model.externalSystems = map.externalSystems;
+    model.externalSystems = map.externalSystems.map(({ path: _path, ...system }) => ({ ...system, groups: [] }));
     model.contextRelationships = map.contextRelationships;
     // Version 1 has no "To review": its contexts are reported there, and read as any other.
     listed = map.contexts.map(({ underReview, ...c }) => ({
@@ -1149,6 +1227,9 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       ...(underReview && formatVersion !== "1" ? { underReview } : {}),
       path: posix.normalize(c.path.replace(/#.*$/, "")),
     }));
+    systems = map.externalSystems.flatMap((s) =>
+      s.path === undefined ? [] : [{ ...s, role: null, path: posix.normalize(s.path.replace(/#.*$/, "")) }],
+    );
   } else {
     // No map: every glossary found is a context, named by its H1. Enough to read old files with.
     diagnostics.push({
@@ -1214,9 +1295,35 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       ...(entry.source ? { source: entry.source } : {}),
     });
   }
+  // An external system that has terms keeps them in a glossary of its own, which the map names.
+  const systemIds = new Set<string>();
+  for (const entry of systems) {
+    if (seenIds.has(entry.id)) {
+      diagnostics.push({
+        severity: "error",
+        code: "duplicate-context",
+        message: `The map lists \`${entry.id}\` twice (also on line ${seenIds.get(entry.id)?.source?.line}).`,
+        file: MAP_FILE,
+        line: entry.source?.line,
+      });
+      continue;
+    }
+    seenIds.set(entry.id, entry);
+    systemIds.add(entry.id);
+    const raw = source.read(entry.path);
+    if (raw === null)
+      diagnostics.push({
+        severity: "error",
+        code: "glossary-missing",
+        message: `The map lists ${entry.name} at ${entry.path}, and there is no such file.`,
+        file: MAP_FILE,
+        line: entry.source?.line,
+      });
+    files.push({ entry, text: raw === null ? null : glossaryText(raw, entry.path, diagnostics) });
+  }
   for (const path of glossaries) {
     if (excluded.some((out) => path === out || path.startsWith(`${out}/`))) continue;
-    if (!listed.some((entry) => entry.path === path)) {
+    if (!listed.some((entry) => entry.path === path) && !systems.some((entry) => entry.path === path)) {
       diagnostics.push({
         severity: "warning",
         code: "glossary-unlisted",
@@ -1227,17 +1334,21 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     }
   }
 
+  const homes = [...model.contexts, ...model.externalSystems];
   const contextId = (name: string): string | null =>
-    model.contexts.find((c) => key(c.name) === key(name) || key(c.id) === key(name))?.id ?? null;
-  const contextNames = model.contexts.map((c) => c.name);
+    homes.find((c) => key(c.name ?? "") === key(name) || key(c.id ?? "") === key(name))?.id ?? null;
+  const contextNames = homes.map((c) => c.name ?? "");
   const sectionsToCheck: {
     sections: Section[];
     file: string;
     context: string;
   }[] = [];
+  const outside: RawOutsideTerm[] = [];
   for (const { entry, text } of files) {
     if (text === null) continue;
-    const context = model.contexts.find((c) => c.id === entry.id);
+    const context = systemIds.has(entry.id)
+      ? model.externalSystems.find((s) => s.id === entry.id)
+      : model.contexts.find((c) => c.id === entry.id);
     if (!context) continue;
     const glossary = readGlossary(text, entry.path, {
       contextId,
@@ -1249,7 +1360,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       diagnostics.push({
         severity: "warning",
         code: "title-mismatch",
-        message: `${entry.path} has no "# " heading. The map calls this context "${entry.name}", so it should begin "# ${entry.name}".`,
+        message: `${entry.path} has no "# " heading. The map calls it "${entry.name}", so it should begin "# ${entry.name}".`,
         file: entry.path,
         line: 1,
       });
@@ -1258,7 +1369,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       diagnostics.push({
         severity: "warning",
         code: "title-mismatch",
-        message: `The heading is "# ${glossary.title}" but the map calls this context "${entry.name}". The map's name is the one used; make the two agree.`,
+        message: `The heading is "# ${glossary.title}" but the map calls it "${entry.name}". The map's name is the one used; make the two agree.`,
         file: entry.path,
         line: titleLine,
       });
@@ -1304,6 +1415,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
         });
       model.terms.push({ ...term, context: entry.id });
     }
+    outside.push(...outsideTermsDeclared(glossary.sections, entry.path, entry.id, diagnostics));
     sectionsToCheck.push({
       sections: glossary.sections,
       file: entry.path,
@@ -1318,14 +1430,17 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     .toSorted((a, b) => (pathOf.get(a.term.context) ?? "").localeCompare(pathOf.get(b.term.context) ?? "") || a.i - b.i)
     .map(({ term }) => term);
   for (const { sections, file, context } of sectionsToCheck) checkProse(sections, file, context, model, diagnostics);
+  // Format versions 1 and 2 declared no Outside Terms, and with no map there is nothing to declare them against.
+  if (mapText !== null && !writesPatterns(formatVersion)) model.outsideTerms = outside;
 
   return {
     ...finish(model, diagnostics),
     formatVersion,
     files: [...(mapText !== null ? [MAP_FILE] : []), ...files.filter((f) => f.text !== null).map((f) => f.entry.path)],
-    // A context's code is whatever lies in the directory its glossary sits in, and below it.
+    // A context's code is whatever lies in the directory its glossary sits in, and below it. An
+    // external system has no code here, and so no scope.
     scopes: files
-      .filter((f) => f.text !== null)
+      .filter((f) => f.text !== null && !systemIds.has(f.entry.id))
       .map(({ entry }) => ({
         context: entry.id,
         dir: entry.path.includes("/") ? posix.dirname(entry.path) : "",
@@ -1480,7 +1595,7 @@ export const translator: Translator = {
   read,
   holdsModel,
   modelRoots,
-  writer: { rename },
+  writer: { rename, upgrade, declareOutsideTerms },
   versions: FORMAT_VERSIONS,
   start: (dir, options) => startModel(filesOnDisk(dir), options),
 };

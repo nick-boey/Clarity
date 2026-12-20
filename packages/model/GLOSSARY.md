@@ -6,7 +6,7 @@ What a domain model is made of, and the one form of it that everything else in C
 
 ### The model
 
-**Domain Model**: What a team has agreed about its domain: its **Bounded Context**s, the **Term**s of each, the **Relation**s between them and the **Context Map**. It is what Clarity exists to keep readable and correct.
+**Domain Model**: What a team has agreed about its domain: its **Bounded Context**s, the **Term**s of each, the **Term Relationship**s between them and the **Context Map**. It is what Clarity exists to keep readable and correct.
 - _Avoid_: Ontology, Data model, Vocabulary
 - _has_: one or more **Bounded Context**
 - _has_: exactly one **Context Map**
@@ -83,10 +83,15 @@ What a domain model is made of, and the one form of it that everything else in C
 - _Kind_: role
 - _stands in for_: exactly one **Term**
 
-### Relations
+### Relationships
 
-**Relation**: A statement that one **Term** is related to another, made by the Term it starts from and readable as a sentence. It says that the Term is a kind of the other, that it is a state of the other, or that it is related to the other in the way a **Verb** says.
-- _Avoid_: Association, Link, Relationship
+**Relationship**: An explicitly defined connection between either two **Term**s or two **Bounded Context**s. The first is a **Term Relationship** and the second a **Context Relationship**. Either is stated by the end that needs the other, and points at what is needed.
+- _Status_: proposed
+
+**Term Relationship**: A **Relationship** between two **Term**s: a statement that one Term is related to another, made by the Term it starts from and readable as a sentence. It says that the Term is a kind of the other, that it is a state of the other, or that it is related to the other in the way a **Verb** says.
+- _Avoid_: Association, Link
+- _Renamed from_: Relation
+- _Is a_: **Relationship**
 - _points at_: exactly one **Term**
 - _has_: at most one **Verb**
 - _has_: at most one **Quantity**
@@ -94,12 +99,12 @@ What a domain model is made of, and the one form of it that everything else in C
 **Verb**: The domain's own words for how one **Term** is related to another, such as "is sailed on". A **Domain Model** may use any Verb it needs. The fewer it uses, and the more evenly, the easier it is to read, so the Verbs in use are listed for a team to merge over time.
 - _Avoid_: Label, Role name, Predicate
 
-**Relation Type**: Which of a fixed list of things a **Relation** says. The list is no longer fixed: beyond "is a kind of" and "is a state of", a Relation says whatever its **Verb** says.
+**Relation Type**: Which of a fixed list of things a **Term Relationship** says. The list is no longer fixed: beyond "is a kind of" and "is a state of", a Term Relationship says whatever its **Verb** says.
 - _Avoid_: Relation kind, Arrow
 - _Status_: deprecated
 - _Replaced by_: **Verb**
 
-**Quantity**: How many of the **Term** it points at a **Relation** allows: exactly one, at most one, any number, or one or more.
+**Quantity**: How many of the **Term** it points at a **Term Relationship** allows: exactly one, at most one, any number, or one or more.
 - _Avoid_: Cardinality, Multiplicity
 
 ### Orders
@@ -119,17 +124,32 @@ What a domain model is made of, and the one form of it that everything else in C
 - _has_: any number of **External System**
 - _has_: any number of **Context Relationship**
 
-**Context Relationship**: A statement that one **Bounded Context** depends on another, or on an **External System**, with one or more **Pattern**s and a note of what crosses the boundary. The end that is depended on is called upstream. A Bounded Context that every other depends on has one Context Relationship with each of them.
+**Context Relationship**: A **Relationship** between two **Bounded Context**s, or between a Bounded Context and an **External System**: a statement that one needs words of the other, with a note of what crosses the boundary. It is stated from the end that needs to the end that is needed, which is called upstream, so it points the same way as the **Crossing Relationship**s and **Crossing Mention**s it sums up. Where each end needs the other, one Context Relationship says so for both. A Bounded Context that every other needs has one Context Relationship with each of them.
 - _Avoid_: Dependency, Coupling
-- _has_: one or more **Pattern**
+- _Is a_: **Relationship**
 - _has_: one or more **Bounded Context**
 - _has_: at most one **External System**
 
-**Pattern**: The named way in which the two ends of a **Context Relationship** work together, such as customer and supplier, conformist, anticorruption layer or shared kernel. Some Patterns speak for one end only: open host service and published language say what the upstream end offers, and conformist and anticorruption layer say how the downstream end receives it. So a Context Relationship may have one for each end, and the Patterns it has must fit together. Shared kernel and partnership have no upstream end and tie two Bounded Contexts closely, so each is reported as a **Warning** unless the **Domain Model** says it is allowed. One Pattern, separate ways, records the opposite: that two Bounded Contexts are deliberately left unconnected. Two contexts with no Context Relationship at all have simply not been thought about yet. A Context Relationship that is known to exist, and whose Pattern nobody has yet decided, is marked unknown and reported as a **Warning** until one is chosen. A word written in place of a Pattern that names none, such as translation, is kept as it was written and reported as a **Warning** in the same way, until a **Domain Owner** chooses the Pattern it stands for.
-- _Avoid_: Integration style
+**Crossing Relationship**: A **Term Relationship** between **Term**s of two different **Bounded Context**s. It is stated in the Bounded Context that needs the other's word.
+- _Status_: proposed
+- _Is a_: **Term Relationship**
 
-**External System**: Something outside the **Domain Model** that a **Bounded Context** exchanges information with. It has no **Term**s of its own.
+**Crossing Mention**: A **Mention** of a **Term** of another **Bounded Context**, by a Term that states no **Term Relationship** to it.
+- _Status_: proposed
+- _Is a_: **Mention**
+
+**Context Relationship Metrics**: The numbers that say how much crosses between two **Bounded Context**s: how many **Crossing Relationship**s and how many **Crossing Mention**s there are, in each direction. They are counted from what the **Term**s of the two state, so they are there whether or not the **Context Map** has a **Context Relationship** between the two.
+- _counts_: any number of **Crossing Relationship**
+- _counts_: any number of **Crossing Mention**
+
+**Outside Term**: A **Term** of another **Bounded Context**, or of an **External System**, that a Bounded Context uses in a **Crossing Relationship** or a **Crossing Mention**. A Bounded Context declares each of its Outside Terms by name, under the context it comes from, and may add a note that says how the word is narrowed there. What the Term means is read from the context that defines it, so nothing is copied. A name that is neither a Term of the Bounded Context nor one of its declared Outside Terms points at nothing.
+- _Status_: proposed
+- _Kind_: role
+- _points at_: exactly one **Term**
+
+**External System**: Something outside the **Domain Model** that a **Bounded Context** exchanges information with. It may have **Term**s: the words the model takes from it, written down as they are used outside, where their meaning is settled. For **Mention**s and **Term Relationship**s it otherwise acts as a Bounded Context does.
 - _Avoid_: Third party, Integration
+- _has_: any number of **Term**
 
 ### Extending Clarity
 
@@ -144,4 +164,34 @@ What a domain model is made of, and the one form of it that everything else in C
 
 What was considered and deliberately left out. Each can be taken up later.
 
-- **Aggregate**: Evans's boundary around things that are changed together and reached only through one of them. Clarity has no word for it. A Relation with the Verb "has" says that one Term has another, and says nothing about which owns which. It will be taken up when a model needs to say that.
+- **Aggregate**: Evans's boundary around things that are changed together and reached only through one of them. Clarity has no word for it. A Term Relationship with the Verb "has" says that one Term has another, and says nothing about which owns which. It will be taken up when a model needs to say that.
+
+## From other contexts
+
+### Authoring
+
+- **Authored Format**
+- **Translator**
+
+### History
+
+- **History**
+- **Store Adapter**
+
+### Checking
+
+- **Finding**
+- **Rule**
+- **Check Adapter**
+
+### Viewing
+
+- **View**
+- **View Adapter**
+
+### Stewardship
+
+- **Domain Owner**
+- **Legacy Glossary**
+- **Migrate**
+- **Review**

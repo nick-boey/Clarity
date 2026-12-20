@@ -2,7 +2,6 @@
 // and draws it. The scoping follows contextMapMermaid and termGraphMermaid in the Viewing package,
 // so the picture in the browser and the Mermaid text from the CLI show the same things.
 
-import { SYMMETRIC_PATTERNS } from "@clarity/model";
 import type { Index, Model, Term } from "@clarity/model";
 import { contextRelationshipSentence, relationSentence, relationSentenceParts } from "@clarity/viewing";
 
@@ -97,16 +96,13 @@ export function contextMapGraph(model: Model, { focus }: { focus?: string } = {}
         });
       }
     }
+    // The arrow points at what is needed, as a term's relationships do.
     edges.push({
-      from: r.upstream,
-      to: r.downstream,
-      label: r.patterns.join(", ") || "?",
-      arrow: !r.patterns.some((p) => SYMMETRIC_PATTERNS.includes(p)),
-      classes: [
-        r.patterns.some((p) => p === "anticorruption-layer" || p === "separate-ways" || p === "unknown")
-          ? "dashed"
-          : null,
-      ],
+      from: r.downstream,
+      to: r.upstream,
+      label: r.mutual ? "need each other" : "needs",
+      arrow: !r.mutual,
+      classes: [],
       title: contextRelationshipSentence(model, r),
     });
   }
@@ -145,7 +141,7 @@ export function termGraph(
     nodes.push({
       id: t.id,
       label: t.name,
-      sub: elsewhere ? (ix.contextsById.get(t.context)?.name ?? t.context) : outside && t.group ? t.group : null,
+      sub: elsewhere ? (ix.homesById.get(t.context)?.name ?? t.context) : outside && t.group ? t.group : null,
       href: termHref(t.id),
       classes: [
         "term",
@@ -172,7 +168,7 @@ export function termGraph(
           label: r.targetText ?? "?",
           sub: "not a term",
           classes: ["missing"],
-          title: "This relation's target does not resolve to a term.",
+          title: "This term relationship points at nothing the model defines.",
         });
       } else {
         to = target.id;

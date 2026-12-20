@@ -127,7 +127,13 @@ main:has(.explore) {
   display: none;
 }
 .explore-map.edges-selected
-  :is(.highways, .junction, .edge:not(.direct, .area-route), .edge-label:not(.direct, .area-route)) {
+  :is(
+    .highway:not(.open, .chosen),
+    .highway-count:not(.open, .chosen),
+    .junction,
+    .edge:not(.direct, .area-route),
+    .edge-label:not(.direct, .area-route)
+  ) {
   display: none;
 }
 .explore-map.group-mode .graph:not(.has-hot) .node:not(.in-group) {
@@ -972,7 +978,7 @@ main:has(.explore) {
 }
 .explore-map .highways path {
   fill: none;
-  stroke: light-dark(#b0cbbb, #385747);
+  stroke: light-dark(#7ea08d, #4f7561);
   stroke-linejoin: round;
   stroke-linecap: round;
   stroke-width: calc(4 * var(--path-unit));
@@ -2554,10 +2560,6 @@ main:has(.explore) {
   margin-top: 18px;
 }
 
-.explore-map .highways .centre-line {
-  stroke: var(--edge);
-  stroke-width: calc(1.5 * var(--path-unit));
-}
 .explore-map .highways,
 .explore-map .junction {
   pointer-events: none;
@@ -2585,10 +2587,7 @@ main:has(.explore) {
 .area-selected .explore-map .graph:not(.has-hot) .edge:not(.area-route) {
   opacity: 0.27;
 }
-.area-selected .explore-map .highways {
-  opacity: 0.56;
-}
-.explore-map .graph:has(.edge.hot, .edge.pointed) .highways {
+.explore-map .graph:has(.edge.hot, .edge.pointed) :is(.highways, .highway-counts) {
   opacity: 0.15;
 }
 /* A hidden context stays in the landscape, with no interactive targets. */
@@ -3213,4 +3212,230 @@ main:has(.explore) {
   padding: 8px 12px;
   line-height: 1.5;
   color: var(--ink-2);
+}
+
+/* A Crossing: where the path between two contexts meets the outline of one of them. When it opens,
+   it lists the Outside Terms the Selection uses, so no Term Relationship is drawn across. */
+.explore-map .graph .node.crossing-heading rect {
+  fill: var(--panel);
+  stroke: none;
+  opacity: 0.86;
+}
+.explore-map .graph .node.crossing-heading .name {
+  fill: var(--forest);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.explore-map .graph .node:is(.crossing-heading, .crossing-more) {
+  cursor: pointer;
+}
+.explore-map .graph .node.outside-term rect {
+  fill: light-dark(#eef4ee, #25322c);
+  stroke: var(--forest);
+  stroke-dasharray: 5 3;
+  stroke-width: 1.4;
+}
+.explore-map .graph .node.outside-term.mention-only rect {
+  fill: var(--panel);
+  stroke-dasharray: 2 3;
+}
+.explore-map .graph .node.outside-term.mention-only .name {
+  font-weight: 500;
+}
+.explore-map .graph .node.crossing-more rect {
+  fill: var(--panel);
+  stroke: var(--forest);
+  stroke-dasharray: 2 3;
+  rx: 15px;
+}
+.explore-map .graph .node.crossing-more .name {
+  fill: var(--ink-3);
+  font-size: 12px;
+  font-weight: 560;
+}
+.explore-map .graph .node.crossing-more:hover .name,
+.explore-map .graph .node.crossing-heading:hover .name {
+  fill: var(--accent);
+}
+.explore-map .graph .edge.mention path:not(.edge-reach, .path-casing) {
+  stroke-dasharray: 2 4;
+}
+.explore-map .crossing-lead {
+  fill: none;
+  stroke: var(--forest);
+  stroke-dasharray: 2 4;
+  stroke-width: calc(1.2 * var(--path-unit));
+}
+.explore-map .junction.open {
+  display: none;
+}
+/* The one path between two contexts. It is chosen as a whole. */
+.explore-map .highways .highway.selectable {
+  pointer-events: auto;
+}
+.explore-map .highways .highway.unstated > path:not(.edge-reach, .edge-way) {
+  stroke-dasharray: 6 7;
+}
+.explore-map
+  .highways
+  .highway:is(.chosen, .open, .pointed, :hover, :focus-visible)
+  > path:not(.edge-reach, .edge-way) {
+  stroke: light-dark(#5c8570, #6c9a82);
+}
+.explore-map .highways .highway.chosen > path:not(.edge-reach, .edge-way) {
+  stroke: var(--accent);
+  opacity: 0.8;
+}
+.explore-map .highways .highway .edge-way {
+  fill: none;
+  stroke: var(--edge);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: calc(1.6 * var(--path-unit));
+}
+.explore-map .highway-count rect {
+  fill: var(--panel);
+  stroke: var(--forest);
+  stroke-width: 1;
+}
+.explore-map .highway-count text {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+/* The Context Relationship Metrics: a solid arrow counts Crossing Relationships, a dashed one Crossing Mentions. */
+.explore-map .highway-count .metric-arrow :is(line, polyline) {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.explore-map .highway-count .metric-mentions text {
+  fill: var(--ink-3);
+  font-weight: 500;
+}
+.explore-map .highway-count .metric-mentions .metric-arrow :is(line, polyline) {
+  stroke: var(--ink-3);
+  stroke-width: 1.3;
+}
+.explore-map .highway-count .metric-mentions .metric-arrow line {
+  stroke-dasharray: 2.2 2.4;
+}
+.explore-map .highway-count .none {
+  opacity: 0.38;
+}
+/* A path is wider the more Crossing Relationships cross between its two contexts. */
+.explore-map .highways .highway > path:not(.edge-reach, .edge-way) {
+  stroke-width: calc(var(--crossing-width, 4) * var(--path-unit));
+}
+.explore-map .graph .highway.selectable .edge-reach {
+  stroke-width: calc(max(16, var(--crossing-width, 4) + 8) * var(--path-unit));
+}
+/* The metrics are part of the map and grow and shrink with it. Below half size they are too small to read and are not drawn. */
+.explore-map .highway-count {
+  pointer-events: auto;
+  cursor: pointer;
+  /* Each grows about its own middle, which the drawing states, so a name beside it does not move it. */
+  transform-box: view-box;
+  transform: scale(1.4);
+}
+/* The name of the context at an end of the metrics, shown while that context is out of view. */
+.explore-map .highway-count .metric-name:not(.shown) {
+  display: none;
+}
+.explore-map .highway-count .metric-divider {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.explore-map .highway-count .metric-name text {
+  fill: var(--context-colour);
+  font-size: 11px;
+}
+.explore-map .highway-count .metric-name .metric-arrow :is(line, polyline) {
+  stroke: var(--context-colour);
+}
+.explore-map .model-world:not(.term-scale) .highway-count:not(.pointed, .focused, .chosen) {
+  display: none;
+}
+/* Pointing at a path, or choosing it, brings its metrics up to a size that can be read. */
+.explore-map .highway-count:is(.pointed, .focused, .chosen) {
+  transform: scale(max(1.4, 1.15 * var(--badge-scale, 1)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .explore-map .highway-count {
+    transition: transform 0.12s ease-out;
+  }
+}
+.explore-map .highway-count.chosen rect {
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+.explore-map .highway:focus-visible {
+  outline: none;
+}
+.explore-map .highway-count.focused rect {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+/* An External System that has Terms is an island apart from the Bounded Contexts. */
+.map-terrain .plateau-edge.external-system {
+  fill: light-dark(#e9edf2, #232a31);
+}
+.explore-map .context-borders .external-system .context-border {
+  stroke-dasharray: 3 6;
+}
+.explore-map .model-context.external-system .context-name::before {
+  content: "External System";
+  display: block;
+  font-size: 0.34em;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.atlas-tip.wide {
+  max-width: min(380px, 90vw);
+  white-space: pre-line;
+  font-weight: 480;
+}
+.atlas-tip.wide::first-line {
+  font-weight: 650;
+}
+.explore .outside-card {
+  margin: 10px 0 14px;
+  padding-left: 10px;
+  border-left: 2px dashed var(--forest);
+}
+.explore .outside-card h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 2px;
+  font-size: 14px;
+}
+.explore .outside-card h3 small,
+.explore .outside-terms summary small {
+  color: var(--ink-3);
+  font-weight: 450;
+}
+.explore .outside-terms summary small {
+  margin-left: 8px;
+}
+.explore .outside-card p {
+  margin: 2px 0;
+}
+.explore .outside-card .outside-note,
+.explore .outside-card .outside-use {
+  font-size: 0.93em;
+}
+.explore .crossing-count {
+  color: var(--ink-3);
+  font-size: 0.93em;
+  margin: 0 0 6px;
+}
+.explore .crossing-details details {
+  margin-bottom: 10px;
 }

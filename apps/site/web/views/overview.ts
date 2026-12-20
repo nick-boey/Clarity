@@ -139,7 +139,17 @@ export function overview(app: App): HTMLDivElement {
           h(
             "dl",
             { class: "externals" },
-            model.externalSystems.map((x) => [h("dt", {}, x.name), h("dd", {}, x.summary, " ", neighbours(app, x.id))]),
+            model.externalSystems.map((x) => [
+              h("dt", {}, contextLink(app, x.id)),
+              h(
+                "dd",
+                {},
+                x.summary,
+                " ",
+                x.groups.length ? plural(app.contextStats.get(x.id)?.terms ?? 0, "term") + ". " : null,
+                neighbours(app, x.id),
+              ),
+            ]),
           ),
         )
       : null,

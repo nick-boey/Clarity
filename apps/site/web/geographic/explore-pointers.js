@@ -215,7 +215,7 @@ export function installPointers(app, panel, world) {
         const id = start ? pair.to : pair.from;
         const term = app.ix.termsById.get(id);
         if (!term) continue;
-        const context = app.ix.contextsById.get(term.context)?.name ?? term.context;
+        const context = app.ix.homesById.get(term.context)?.name ?? term.context;
         signs.push({
           edge,
           exit,
