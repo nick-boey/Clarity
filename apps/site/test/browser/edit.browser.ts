@@ -152,15 +152,17 @@ test("create in a filtered folder, add a Group, then choose both ends of a Term 
   await press("Backspace");
   await dialog.getByText("Cancel").click();
   await press("p");
-  const verb = page.getByRole("textbox", { name: "Verb", exact: true });
+  // Map Details also has a Verb field while the Term page is loading.
+  const verb = page.locator(".term-sentences").getByRole("textbox", { name: "Verb", exact: true });
   await verb.fill("includes");
-  await press("Escape");
+  const [saved] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/edit")), press("Escape")]);
+  assert.ok(saved.ok(), await saved.text());
+  assert.match(readFileSync(file, "utf8"), /_includes_: one or more/);
   await page
     .locator(".source-block")
     .getByText(/_includes_/)
     .first()
     .waitFor();
-  assert.match(readFileSync(file, "utf8"), /_includes_: one or more/);
   await page.locator(".term-sentences .sentence").first().focus();
   await press("Delete");
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
