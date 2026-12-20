@@ -248,8 +248,7 @@ for (const [name, dir] of [
           assert.equal(await path.getAttribute("data-crossing"), "5");
           assert.ok((await drawnWidth("authoring", "model")) > (await drawnWidth("exploration", "history")));
           assert.ok((await drawnWidth("exploration", "history")) > (await drawnWidth("authoring", "history")));
-          // The metrics are part of the map. With the whole map in view they are too small to read and are
-          // not drawn, until the path is pointed at: then they come up at a size that can be read.
+          // At overview scale one readable tooltip follows the pointer without a second badge.
           assert.ok(await page.locator(".model-world:not(.term-scale)").isVisible());
           assert.ok(await metrics.isHidden());
           const point = await path.locator(".edge-reach").evaluate((reach) => {
@@ -261,13 +260,18 @@ for (const [name, dir] of [
             throw new Error("The path is covered");
           });
           await page.mouse.move(point.x, point.y);
-          await metrics.waitFor();
-          // They grow over a moment, so wait until they have.
-          const read = async () => ((await metrics.locator("> rect").boundingBox())?.height ?? 0) > 30;
-          for (let tries = 0; tries < 40 && !(await read()); tries++) await page.waitForTimeout(50);
-          assert.ok(await read(), "Metrics that are pointed at can be read");
+          assert.ok(await metrics.isHidden());
           await page.locator(".atlas-tip.wide").waitFor();
-          assert.equal(await page.locator(".atlas-tip").innerText(), tip.join("\n"));
+          const tooltip = page.locator(".atlas-tip");
+          assert.equal(await tooltip.locator("strong").innerText(), tip[0]);
+          assert.deepEqual(await tooltip.locator("span").allTextContents(), [
+            "5 relationships · 24 mentions",
+            "0 relationships · 2 mentions",
+          ]);
+          const initial = await tooltip.boundingBox();
+          await page.mouse.move(point.x + 3, point.y);
+          const moved = await tooltip.boundingBox();
+          assert.ok(initial && moved && Math.abs(moved.x - initial.x - 3) < 1);
           await path.focus();
           await page.keyboard.press("Enter");
           await page.locator(".highway.chosen").waitFor();
@@ -341,6 +345,18 @@ for (const [name, dir] of [
           await metrics.dispatchEvent("click");
           await page.locator('.highway.chosen[data-from="authoring"][data-to="model"]').waitFor();
         }));
+      test("a selected context summarises Outside Terms at each Crossing", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=authoring", ".node.crossing-summary");
+          assert.equal(await page.locator(".edge.crossing-path").count(), 0);
+          const summary = page.locator('.node.crossing-summary[data-node="crossing:authoring:model"]');
+          assert.match((await summary.textContent()) ?? "", /Domain Modelling.*outside terms/);
+          await summary.hover();
+          await page.locator(".atlas-tip.wide").waitFor();
+          assert.match(await page.locator(".atlas-tip").innerText(), /Bounded Context/);
+          await summary.click();
+          await page.locator(".crossing-details").waitFor();
+        }));
       test("a Crossing opens to show the Outside Terms a Term uses, with each Definition in reach", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
           const term = "authoring/neighbouring-context";
@@ -356,6 +372,14 @@ for (const [name, dir] of [
           await path.waitFor();
           assert.equal(await page.locator(`.edge[data-from="${term}"][data-to="model/bounded-context"]`).count(), 0);
           assert.equal(await page.locator('.node.adjacent[data-node="model/bounded-context"]').count(), 0);
+          const more = page.locator(".node.crossing-more");
+          assert.equal(await more.textContent(), "+ 5 mentions");
+          assert.equal(await page.locator(".edge.crossing-path.mention").count(), 0);
+          await page.keyboard.press("o");
+          await card.waitFor({ state: "detached" });
+          assert.equal(await page.locator(".edge.crossing-path").count(), 0);
+          await page.keyboard.press("o");
+          await more.click();
           // A Term the Definition only mentions has a card too, on a dotted path.
           await page
             .locator(`.edge.crossing-path.mention[data-from="${term}"][data-to="outside:authoring:model/domain-model"]`)
@@ -374,7 +398,9 @@ for (const [name, dir] of [
           assert.equal(await panel.locator("h2").textContent(), "From other contexts");
           assert.match(await panel.locator(".outside-card").first().innerText(), /Domain Modelling/);
           // The whole path is chosen from the heading of the Crossing.
-          await heading.dispatchEvent("click");
+          await more.click();
+          await page.locator(".edge.crossing-path.mention").first().waitFor({ state: "detached" });
+          await heading.click();
           const chosen = page.locator('.highway.chosen[data-from="authoring"][data-to="model"]');
           await chosen.waitFor();
           await page.locator(".crossing-details").waitFor();
@@ -650,6 +676,10 @@ for (const [name, dir] of [
           await term.waitFor({ state: "detached" });
           assert.equal(await height(), compactHeight);
           await includeSingleRelations(page);
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold types").check();
+          await tipped(page, "Map preferences").click();
           await placeholder.waitFor({ state: "attached" });
           assert.ok((await height()) > compactHeight);
           await page.reload();
@@ -670,6 +700,10 @@ for (const [name, dir] of [
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("", ".context-heading");
           await includeSingleRelations(page);
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold types").check();
+          await tipped(page, "Map preferences").click();
           await pick(page, "Zoom to", "domain");
           await page.locator(".overview-scale").waitFor();
           const control = page.getByRole("button", { name: "Types of Model Change" });
@@ -835,7 +869,9 @@ for (const [name, dir] of [
           const { page } = watched;
           await watched.show("#/explore?term=booking/cargo&focus=1&panel=term", ".node.focus");
           await includeSingleRelations(page);
-          assert.equal(await page.locator(".term-settings input:checked").count(), 6);
+          assert.equal(await page.locator(".term-settings input:checked").count(), 4);
+          assert.ok(!(await page.getByLabel("Fold types").isChecked()));
+          assert.ok(!(await page.getByLabel("Fold states").isChecked()));
           assert.ok(!(await page.getByLabel("Reclaim space for folded Terms").isChecked()));
           await tipped(page, "Map preferences").click();
           await page.getByText("Term cards", { exact: true }).click();
@@ -2021,6 +2057,10 @@ for (const [name, dir] of [
         withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("#/explore?term=booking/booking&panel=term", ".node.focus");
           await includeSingleRelations(page);
+          await tipped(page, "Map preferences").click();
+          await page.getByText("Term cards", { exact: true }).click();
+          await page.getByLabel("Fold states").check();
+          await tipped(page, "Map preferences").click();
           const art = (loc: Locator) =>
             loc.evaluate((el) => Array.from(el.querySelectorAll("rect,text,path"), (n) => n.outerHTML));
           const folded = await art(page.locator('.folded-term[data-term="booking/cancelled"]'));

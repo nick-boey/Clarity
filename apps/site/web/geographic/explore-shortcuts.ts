@@ -12,6 +12,7 @@ const shortcuts = [
   ["H", "Hide or show the selection"],
   ["N", "Show or hide navigation"],
   ["S", "Solo the selection or exit solo (Shift+S from the map canvas)"],
+  ["O", "Show or hide Outside Terms and their paths at the boundary"],
   ["G", "Switch between Ghosts and Remove"],
   ["F", "Toggle Focus and ghost terms and Term Relationships outside the neighbourhood"],
   ["Shift + F", "Centre the selection at the current zoom"],

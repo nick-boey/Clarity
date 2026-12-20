@@ -317,7 +317,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     target.time = performance.now();
     if (!frameId) frameId = requestAnimationFrame(tick);
   }
-  function zoom(factor, cx, cy, immediate = false) {
+  function zoom(factor, cx, cy, immediate = false, absolute) {
     if (!initialized) return;
     if (!immediate) prepare();
     const space = cx === undefined ? (room ?? measureArea()) : null;
@@ -337,7 +337,8 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     cx ??= space.left + space.width / 2;
     cy ??= space.top + space.height / 2;
     const pos = immediate ? { x, y, scale } : target;
-    const next = Math.min(4, Math.max(Math.min(pos.scale, 0.04), pos.scale * factor));
+    // A round trip through a zoom factor can leave 100% just below the full-scale threshold.
+    const next = Math.min(4, Math.max(Math.min(pos.scale, 0.04), absolute ?? pos.scale * factor));
     pos.x = cx + ((pos.x - cx) * next) / pos.scale;
     pos.y = cy + ((pos.y - cy) * next) / pos.scale;
     pos.scale = next;
@@ -418,7 +419,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
                     .filter((b) => b.dataset.context === where.context)
                     .flatMap((b) => [b, ...b.querySelectorAll(".context-heading")]),
                   // The open Crossings of a selected context belong in its frame.
-                  ...(where.terms ? [] : world.querySelectorAll(".node.outside-term")),
+                  ...(where.terms ? [] : world.querySelectorAll(".node.crossing-summary")),
                 ],
             nodes.length ? 70 : 46,
           );
@@ -593,7 +594,7 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
     restore: (p) => {
       restore = p;
     },
-    zoomTo: (value) => zoom(value / (target?.scale ?? scale)),
+    zoomTo: (value) => zoom(1, undefined, undefined, false, value),
     zoomBy: zoom,
     pan(dx, dy) {
       if (!initialized) return;

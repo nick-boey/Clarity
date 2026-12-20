@@ -917,6 +917,7 @@ main:has(.explore) {
   top: 50%;
   transform: translate(-50%, -50%);
 }
+.explore-map.region-selection .terrace.in-focus .group-heading,
 .explore-map .term-scale .group-heading {
   left: var(--label-x);
   top: var(--label-y);
@@ -3223,13 +3224,32 @@ main:has(.explore) {
 }
 .explore-map .graph .node.crossing-heading .name {
   fill: var(--forest);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 .explore-map .graph .node:is(.crossing-heading, .crossing-more) {
   cursor: pointer;
+  pointer-events: visiblePainted;
+}
+.explore-map .model-drawing svg.graph {
+  overflow: visible;
+}
+.explore-map .graph .node.crossing-summary .name {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 18px;
+}
+.explore-map .graph .node.crossing-summary rect {
+  fill: var(--panel);
+  stroke: var(--forest);
+  stroke-width: 2;
+  opacity: 1;
+}
+.explore-map .graph .node.crossing-summary .sub {
+  fill: var(--ink);
+  font-size: 15px;
 }
 .explore-map .graph .node.outside-term rect {
   fill: light-dark(#eef4ee, #25322c);
@@ -3251,8 +3271,8 @@ main:has(.explore) {
   rx: 15px;
 }
 .explore-map .graph .node.crossing-more .name {
-  fill: var(--ink-3);
-  font-size: 12px;
+  fill: var(--forest);
+  font-size: 14px;
   font-weight: 560;
 }
 .explore-map .graph .node.crossing-more:hover .name,
@@ -3357,11 +3377,11 @@ main:has(.explore) {
 .explore-map .highway-count .metric-name .metric-arrow :is(line, polyline) {
   stroke: var(--context-colour);
 }
-.explore-map .model-world:not(.term-scale) .highway-count:not(.pointed, .focused, .chosen) {
+.explore-map .model-world:not(.term-scale) .highway-count:not(.focused, .chosen) {
   display: none;
 }
-/* Pointing at a path, or choosing it, brings its metrics up to a size that can be read. */
-.explore-map .highway-count:is(.pointed, .focused, .chosen) {
+/* Hover shows the counts in words. Keyboard focus and selection keep them on the path. */
+.explore-map .highway-count:is(.focused, .chosen) {
   transform: scale(max(1.4, 1.15 * var(--badge-scale, 1)));
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -3403,6 +3423,23 @@ main:has(.explore) {
 }
 .atlas-tip.wide::first-line {
   font-weight: 650;
+}
+.atlas-tip.crossing-tip {
+  padding: 11px 15px;
+  line-height: 1.45;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-tip.crossing-tip strong {
+  font-size: 14px;
+}
+.atlas-tip.crossing-tip div {
+  margin-top: 7px;
+  font-weight: 600;
+}
+.atlas-tip.crossing-tip span {
+  opacity: 0.85;
 }
 .explore .outside-card {
   margin: 10px 0 14px;

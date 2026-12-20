@@ -327,7 +327,7 @@ export function exploreView(app, fromPage) {
   });
   previousView.hidden = true;
   const optionsKey = "clarity:term-options:" + model.name;
-  const options = new Set(Object.keys(termOptions).filter((key) => key !== "compact"));
+  const options = new Set(["kinds", "identifiers", "parts", "preview"]);
   try {
     const saved = JSON.parse(sessionStorage.getItem(optionsKey) ?? "null");
     if (Array.isArray(saved)) {
@@ -335,7 +335,23 @@ export function exploreView(app, fromPage) {
       for (const key of saved) if (Object.hasOwn(termOptions, key)) options.add(key);
     }
   } catch {}
+  const outsideSetting = h("input", {
+    type: "checkbox",
+    checked: true,
+    onchange: () => {
+      if (area) redraw(areaBounds(area.context, area.group));
+      else if (selected && !related && !crossed) redraw("selection");
+    },
+  });
   const workspace = {
+    get showOutside() {
+      return outsideSetting.checked;
+    },
+    expandedCrossings: new Set(),
+    toggleCrossing(key) {
+      if (!workspace.expandedCrossings.delete(key)) workspace.expandedCrossings.add(key);
+      redraw("selection");
+    },
     get relationSelection() {
       return related ? visibilitySelection() : undefined;
     },
@@ -1693,6 +1709,7 @@ export function exploreView(app, fromPage) {
       "Auto shows labels on hover and for the selection. With Focus off, it shows all labels from 100% zoom.",
     ),
     h("label", {}, "Show minimap when zoomed in", miniSetting),
+    h("label", {}, "Show Outside Terms (O)", outsideSetting),
     h("label", {}, "Show context borders", borderSetting),
     h("div", { class: "hidden-style" }, h("span", {}, "Hidden contexts"), hiddenStyle),
     h("label", {}, "Animate movement and folds", motionSetting),
@@ -1978,6 +1995,7 @@ export function exploreView(app, fromPage) {
     s: soloSelected,
     h: toggleSelectionVisibility,
     n: toggleNavigation,
+    o: () => outsideSetting.click(),
     g: toggleHiddenStyle,
     f: () => focusMode.click(),
     p: showPage,

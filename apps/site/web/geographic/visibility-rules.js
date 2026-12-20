@@ -59,7 +59,7 @@ const rows = [
     "terms",
     "Terms",
     ".node",
-    ".node:is(.focus,.adjacent)",
+    ".node:is(.focus,.adjacent,.crossing-heading,.crossing-more)",
     ".node.endpoint",
     ".node.member",
     ".node.outside",
@@ -169,7 +169,7 @@ function sheet(rules) {
       // Keep distant ghost cards from intercepting a click on a heading.
       if ((id === "terms" || id === "singles") && i < 4 && ghost)
         css[i].push(
-          `${match}:not(.focus,.endpoint,.member,.adjacent), ${match}:not(.focus,.endpoint,.member,.adjacent) * {pointer-events:none!important}`,
+          `${match}:not(.focus,.endpoint,.member,.adjacent,.crossing-heading,.crossing-more), ${match}:not(.focus,.endpoint,.member,.adjacent,.crossing-heading,.crossing-more) * {pointer-events:none!important}`,
         );
       if (id === "labels" && i === 3)
         css[i].push(scope + ":where(.focus-enabled) :where(.full-scale .edge-label){visibility:hidden!important}");

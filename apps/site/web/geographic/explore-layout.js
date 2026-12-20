@@ -803,14 +803,22 @@ export function exploreMap(app, panel, state) {
     const uses = [];
     const opening = (home, out) => {
       const key = pair(home, out);
-      if (!openings.has(key)) openings.set(key, { home, out, items: new Map() });
+      if (!openings.has(key))
+        openings.set(key, {
+          home,
+          out,
+          items: new Map(),
+          summary: !!area,
+          expanded: state.expandedCrossings.has(pair(focus, out)),
+        });
       return openings.get(key);
     };
     const shownEnd = (id) => {
       const context = owner.get(id);
       return !contextHidden(context) && !groupHidden(context, app.ix.termsById.get(id)?.group ?? "") && !nodeHidden(id);
     };
-    for (const e of shownEdges) {
+    const showOutside = state.showOutside || relation;
+    for (const e of showOutside ? shownEdges : []) {
       if (!crossesBoundary(e)) continue;
       const side =
         chosen(e) || atFocus(e.from) || members.has(e.from) ? "from" : atFocus(e.to) || members.has(e.to) ? "to" : null;
@@ -820,9 +828,9 @@ export function exploreMap(app, panel, state) {
       if (!term || !projected.get(here)) continue;
       const entry = opening(owner.get(here), owner.get(there));
       entry.items.set(there, { term, mention: false });
-      uses.push({ edge: e, side, home: entry.home });
+      if (!area) uses.push({ edge: e, side, home: entry.home });
     }
-    for (const id of relation ? [] : focus ? [focus] : members) {
+    for (const id of relation || !showOutside ? [] : focus ? [focus] : members) {
       if (!projected.get(id) || !shownEnd(id)) continue;
       for (const target of summary.mentionsOf.get(id) ?? []) {
         if (!shownEnd(target.id)) continue;
@@ -857,7 +865,10 @@ export function exploreMap(app, panel, state) {
       obstacles.push(crossing.heading);
       owners.set(crossing.heading.id, crossing.home);
       picks.set(crossing.heading.id, open);
-      scene.nodes.push({ ...crossing.heading, classes: ["crossing-heading"] });
+      scene.nodes.push({
+        ...crossing.heading,
+        classes: ["crossing-heading", area ? "member" : "local-neighbour", area && "crossing-summary"],
+      });
       for (const card of crossing.cards) {
         const { term } = card;
         const at = { id: card.id, x: card.x, y: card.y, width: card.width, height: card.height };
@@ -890,8 +901,8 @@ export function exploreMap(app, panel, state) {
       }
       if (crossing.more) {
         obstacles.push(crossing.more);
-        picks.set(crossing.more.id, open);
-        scene.nodes.push({ ...crossing.more, label: "+ " + crossing.more.count + " more", classes: ["crossing-more"] });
+        picks.set(crossing.more.id, () => state.toggleCrossing(pair(focus, crossing.out)));
+        scene.nodes.push({ ...crossing.more, classes: ["crossing-more", "local-neighbour"] });
       }
     }
     const { connect, labelBox } = streets(obstacles);
@@ -1069,6 +1080,7 @@ export function exploreMap(app, panel, state) {
       }
       const pick = picks.get(node.id);
       if (!pick) continue;
+      if (node.expanded !== undefined) el.setAttribute("aria-expanded", String(node.expanded));
       el.setAttribute("role", "button");
       el.setAttribute("tabindex", "0");
       el.addEventListener("click", pick);
@@ -1168,7 +1180,7 @@ export function exploreMap(app, panel, state) {
       .filter(([, { from, to }]) => ![from, to].some((id) => contextHidden(id)))
       .map(([key, { points }]) => [key, points]);
     const standing = [];
-    const names = plots.filter((p) => !contextHidden(p.id)).map(contextHeading);
+    const names = [...plots.filter((p) => !contextHidden(p.id)).map(contextHeading), ...panels.map((p) => p.box)];
     const counts = s("g", { class: "highway-counts", "aria-hidden": "true" });
     // The metrics are part of the map and grow and shrink with it. This is how large they are drawn on it.
     const reading = METRIC_SCALE;
@@ -1276,6 +1288,11 @@ export function exploreMap(app, panel, state) {
           { context: to, name: homeName(to), turn: 0, room: at.after },
           { context: from, name: homeName(from), turn: 180, room: at.before },
         ]);
+        route.metrics = count.metrics = rows.map((row) => ({
+          ...row,
+          from: homeName(row.from),
+          to: homeName(row.to),
+        }));
         count.classList.toggle("open", open);
         count.classList.toggle("chosen", chosenPath);
         Object.assign(count.dataset, { from, to, tip: route.dataset.tip });
@@ -1317,9 +1334,11 @@ export function exploreMap(app, panel, state) {
     layer.append(junctions);
     layer.append(counts);
     const activeFold = drawing.contains(document.activeElement) && document.activeElement?.dataset.foldKey;
+    const activeCrossing = document.activeElement?.matches(".crossing-more") && document.activeElement.dataset.node;
     const before = drawing.firstElementChild;
     drawing.replaceChildren(svg);
     panel.dispatchEvent(new CustomEvent("metricsdrawn", { bubbles: true }));
+    if (activeCrossing) nodes.get(activeCrossing)?.focus({ preventScroll: true });
     if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
 
     pointers(svg, drawn, bounds, focus, edgeElements);

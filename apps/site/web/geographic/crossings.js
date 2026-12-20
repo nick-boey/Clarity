@@ -68,12 +68,10 @@ const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
 export const crossingCount = (crossing) =>
   count(crossing.relationships.length, "relationship") + ", " + count(crossing.mentions.length, "mention");
 
-const HEADING = 24;
-const CARD = 30;
+const CROSSING_LIMIT = 3;
+const HEADING = 30;
+const CARD = 34;
 const GAP = 6;
-/** The most Outside Terms one open Crossing lists before it says how many more there are. */
-export const CROSSING_LIMIT = 8;
-
 /**
  * Where each open Crossing is drawn: a heading that names the other context, then a card for each
  * Outside Term. It starts where the path meets the outline and grows away from the context, so it
@@ -82,13 +80,29 @@ export const CROSSING_LIMIT = 8;
  */
 export function layoutCrossings(openings, gateOf, plotsById, headingOf, nameOf) {
   const panels = [];
-  for (const { home, out, items } of openings) {
+  for (const { home, out, items, summary, expanded } of openings) {
     const plot = plotsById.get(home);
     if (!plot || !items.size) continue;
     const gate = gateOf(home, out);
     const shown = [...items.values()].toSorted((a, b) => Number(a.mention) - Number(b.mention));
-    const listed = shown.length > CROSSING_LIMIT ? shown.slice(0, CROSSING_LIMIT - 1) : shown;
-    const more = shown.length - listed.length;
+    // Keep direct relationships visible ahead of mentions. A context or group
+    // has one entry per destination, with the individual paths left to term selection.
+    const compact = !summary && shown.length > CROSSING_LIMIT;
+    const listed = summary
+      ? []
+      : compact && !expanded
+        ? shown.filter((item) => !item.mention).slice(0, CROSSING_LIMIT)
+        : shown;
+    const hidden = shown.slice(listed.length);
+    const preview = summary ? shown : hidden;
+    const names = preview.slice(0, 8).map((item) => item.term.name);
+    if (preview.length > names.length) names.push("+" + (preview.length - names.length) + " more");
+    const more = !compact
+      ? null
+      : expanded
+        ? "Show fewer"
+        : "+ " + count(hidden.length, hidden.every((item) => item.mention) ? "mention" : "term");
+    const sub = summary ? count(shown.length, "outside term") : null;
     const title = nameOf(out);
     const cells = listed.length + (more ? 1 : 0);
     // Above and below a context there is more room across than down.
@@ -96,13 +110,13 @@ export function layoutCrossings(openings, gateOf, plotsById, headingOf, nameOf) 
     const column = Math.min(
       250,
       Math.max(
-        120,
-        (textWidth(title, "650 11px") + 30) / columns,
+        summary ? 186 : 144,
+        (textWidth(summary ? title : title.toUpperCase(), summary ? "650 18px" : "650 14px") + 32) / columns,
         ...listed.map((item) => Math.ceil(textWidth(item.term.name, "600 14px")) + 28),
       ),
     );
     const width = column * columns + GAP * (columns - 1);
-    const height = HEADING + Math.ceil(cells / columns) * (CARD + GAP) - GAP;
+    const height = summary ? 50 : HEADING + Math.ceil(cells / columns) * (CARD + GAP) - GAP;
     const box = { x: gate.x - width / 2, y: gate.y - height / 2, width, height };
     if (gate.dx) {
       // Stay clear of the next context along.
@@ -120,6 +134,8 @@ export function layoutCrossings(openings, gateOf, plotsById, headingOf, nameOf) 
       box,
       title,
       listed,
+      preview: names.join(", "),
+      sub,
       more,
       column,
       columns,
@@ -144,7 +160,7 @@ export function layoutCrossings(openings, gateOf, plotsById, headingOf, nameOf) 
       }
     }
   }
-  return panels.map(({ home, out, gate, box, title, listed, more, column, columns }) => {
+  return panels.map(({ home, out, gate, box, title, listed, preview, sub, more, column, columns }) => {
     const cell = (index) => ({
       x: box.x + (index % columns) * (column + GAP),
       y: box.y + HEADING + Math.floor(index / columns) * (CARD + GAP),
@@ -161,9 +177,26 @@ export function layoutCrossings(openings, gateOf, plotsById, headingOf, nameOf) 
       out,
       gate,
       box,
-      heading: { id: crossingHeadingId(home, out), label: title, x: box.x, y: box.y, width: box.width, height: 20 },
+      heading: {
+        id: crossingHeadingId(home, out),
+        label: title,
+        sub,
+        outside: sub ? { tip: title + " · " + sub + "\n" + preview } : undefined,
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: sub ? box.height : HEADING - GAP,
+      },
       cards: listed.map((item, index) => ({ ...item, id: outsideId(home, item.term.id), ...cell(index) })),
-      more: more ? { id: crossingHeadingId(home, out) + ":more", count: more, ...cell(listed.length) } : null,
+      more: more
+        ? {
+            id: crossingHeadingId(home, out) + ":more",
+            label: more,
+            expanded: !preview,
+            outside: preview ? { tip: title + "\n" + preview } : undefined,
+            ...cell(listed.length),
+          }
+        : null,
       // A Crossing that had to move keeps a line back to where its path meets the outline.
       lead: moved ? [gate, nearest] : null,
     };
