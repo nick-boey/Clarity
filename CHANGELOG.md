@@ -11,7 +11,13 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
-Versions 2 and 3 of the Glossary Format. Version 3 changes how a Context Relationship is written, so run `clarity upgrade` to rewrite a version 1 or version 2 model as version 3. Versions 1 and 2 are still read, so the History reaches back past the change, and each is reported as an `old-format-version` Warning. `clarity init` writes version 3.
+## 0.5.0 (2026-12-20)
+
+Glossary Format: 3, 2, 1
+
+Versions 2 and 3 of the Glossary Format. Version 3 changes how a Context Relationship is written, so run `clarity upgrade` to rewrite a version 1 or version 2 model as version 3. It turns each relationship to point at what is needed, takes the patterns out, and writes the terms each glossary uses from other contexts under `## From other contexts`. Versions 1 and 2 are still read, so the History reaches back past the change, and each is reported as an `old-format-version` Warning. `clarity init` writes version 3.
+
+This release changes what `clarity lint` reports. A model that passed gets the `old-format-version` Warning until it is upgraded. In a version 3 model, a pattern in brackets is a `pattern-written` Error, and an Outside Term that is declared but names no term is a `dangling-outside-term` Error. A check that names `relation-points-downstream` must name `relationship-points-downstream`.
 
 - Version 2 of the Glossary Format adds the map's `## To review` section and the status `unreviewed`. A map that states `glossary-format: 1` and uses either is told to state 2 or later. Models in version 1 are read as before.
 - A group may open with a description, from version 2: a paragraph under its `###` heading, before its first term. The local site shows it under the group's heading, with the terms it names in bold linked.
@@ -33,7 +39,10 @@ Versions 2 and 3 of the Glossary Format. Version 3 changes how a Context Relatio
 - An external system that has terms is drawn as an island of its own in the Geographic Map View, and has a page in the Page View. A context's page lists its Outside Terms with their definitions.
 - The cargo shipping example gives the Customs Authority a glossary.
 - The Site and the command line say Term Relationship where they said Relation: in headings, labels, findings and the words for a Model Change. The names of findings, the kinds of Model Change and the keys of the JSON are unchanged.
-- In Clarity's own model, a Relation is now a Term Relationship, and it and a Context Relationship are each a Relationship. Pattern and Bundled Relations are gone. Crossing Relationship, Crossing Mention, Outside Term and Crossing are new.
+- The Geographic Map View shows Bounded Contexts, Groups or Terms in detail according to the zoom. Select a Term to frame it with its neighbours, and double-click it to open Details. Outside Focus, the rest of the map stays in view, ghosted.
+- Under Map preferences, Advanced visibility rules set what the map shows, ghosts, highlights or hides at each zoom and for each selection. Start from Default, Quiet overview or Early detail.
+- A Term with a single Term Relationship gives up its space on the map by default, and comes back while it is selected. Turn Reclaim space off to keep such Terms in view.
+- In Clarity's own model, a Relation is now a Term Relationship, and it and a Context Relationship are each a Relationship. Pattern and Bundled Relations are gone. Crossing Relationship, Crossing Mention, Outside Term, Crossing and Context Relationship Metrics are new.
 
 ## 0.4.1 (2026-12-19)
 
