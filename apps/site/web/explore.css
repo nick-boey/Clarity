@@ -383,7 +383,6 @@ main:has(.explore) {
   font-weight: 600;
   align-self: stretch;
 }
-.tree-label,
 :is(.explore-nav, .top) :is(.group-name, .nav-term) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -391,6 +390,8 @@ main:has(.explore) {
 }
 .tree-label {
   min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .tree-row .solo {
   grid-column: 3;
