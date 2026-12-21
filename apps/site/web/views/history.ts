@@ -71,7 +71,7 @@ export function historyView(app: App, linkedHistory?: URLSearchParams): HTMLDivE
     revisions,
     query,
     () => show(true),
-    (id) => app.ix.contextsById.get(id)?.name ?? id,
+    (id) => app.ix.homesById.get(id)?.name ?? id,
   );
   const filters = historyFilters(app, past, query, () => scope(true));
   const results = h("div", { class: "history-results" });
@@ -201,7 +201,7 @@ function mostChanged(app: App, past: Past, entries: StoredRevision[]): HTMLEleme
     .toSorted((a, b) => b.n - a.n || a.term.name.localeCompare(b.term.name))
     .slice(0, MOST_CHANGED);
   if (!ranked.length) return null;
-  const contextName = (id: string): string => app.ix.contextsById.get(id)?.name ?? id;
+  const contextName = (id: string): string => app.ix.homesById.get(id)?.name ?? id;
   return fold(
     app,
     "most-changed",

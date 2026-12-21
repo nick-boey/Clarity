@@ -1,4 +1,5 @@
-# Cuts a release from main: checks, builds, publishes to npm, and creates the GitHub release.
+# Cuts a release from main: checks, builds, stages the package on npm, and creates the GitHub release.
+# A staged version is installable only once the owner approves it on npm, with 2FA.
 # docs/ci.md says how to use it and what the owner sets up first.
 #
 # It runs only when a person starts it, and it publishes only when they tick "publish".
@@ -109,12 +110,12 @@ jobs:
     environment: release
     permissions:
       contents: write # to create the tag and the GitHub release
-      id-token: write # to prove to npm which workflow is publishing (trusted publishing)
+      id-token: write # to prove to npm which workflow is staging (trusted publishing)
     env:
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      # No code from the repository runs in this job: it publishes the file the build job packed.
+      # No code from the repository runs in this job: it stages the file the build job packed.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -123,17 +124,19 @@ jobs:
         with:
           node-version-file: release/node-version
           registry-url: https://registry.npmjs.org
-      - name: Publish to npm, with provenance
+      - name: Stage on npm, with provenance
         id: npm
-        # A run that published and then failed is run again, and must not stop here.
+        # A run that staged and then failed is run again once the version is approved, and must not stop here.
+        # The trusted publisher on npm allows staging only: a person approves the version on npm, with 2FA.
         run: |
           name=$(cat release/package-name)
           if npm view "$name@$VERSION" version > /dev/null 2>&1; then
-            echo "$name $VERSION is already on npm, so it is not published again."
+            echo "$name $VERSION is already on npm, so it is not staged again."
             echo "published=before" >> "$GITHUB_OUTPUT"
           else
-            npm publish release/*.tgz --provenance --access public
-            echo "published=now" >> "$GITHUB_OUTPUT"
+            # "./" makes npm read a file: "release/x.tgz" alone is read as a GitHub repository.
+            npm stage publish ./release/*.tgz --provenance --access public
+            echo "published=staged" >> "$GITHUB_OUTPUT"
           fi
       - name: Create the tag and the GitHub release
         id: release
@@ -144,11 +147,18 @@ jobs:
           --title "v$VERSION"
           --notes-file release/notes.md
       - name: Say what was released
+        env:
+          NPM: ${{ steps.npm.outputs.published }}
         run: |
+          name=$(cat release/package-name)
           {
             echo "### Released $VERSION"
             echo
-            echo "- npm: \`$(cat release/package-name)@$VERSION\`"
+            if [ "$NPM" = staged ]; then
+              echo "- npm: \`$name@$VERSION\` is staged. **Approve it to make it installable:** on npmjs.com, the package's Staged Packages tab, or \`npm stage approve\` with the id \`npm stage list $name\` gives."
+            else
+              echo "- npm: \`$name@$VERSION\` was already on npm."
+            fi
             echo "- GitHub: the tag \`v$VERSION\` and its release"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Say what failed, and the cure
@@ -160,11 +170,14 @@ jobs:
             echo "### The release of $VERSION did not finish"
             echo
             if [ -z "$NPM" ]; then
-              echo "Nothing was published: npm did not accept the package, and no tag or GitHub release was created."
+              echo "Nothing was staged: npm did not accept the package, and no tag or GitHub release was created."
               echo "Mend what the failing step reports, then run Release again with the same version."
+            elif [ "$NPM" = staged ]; then
+              echo "**The package is staged on npm, and the tag and the GitHub release were not created.**"
+              echo "Approve the staged version on npm first. A version on npm cannot be published again or replaced."
+              echo "Then run Release again with the same version and \"publish\" ticked: it leaves npm alone and creates the tag and the release."
             else
               echo "**The package is on npm, and the tag and the GitHub release were not created.**"
-              echo "A version on npm cannot be published again or replaced."
               echo "Run Release again with the same version and \"publish\" ticked: it leaves npm alone and creates the tag and the release."
             fi
           } >> "$GITHUB_STEP_SUMMARY"

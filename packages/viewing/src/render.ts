@@ -1,9 +1,9 @@
 // Plain-text and Mermaid renderings of the model, shared by the CLI and the local site.
 // The central idea: every relation can be read back as a sentence a domain expert can dispute.
 
-import { SEPARATE_WAYS, SYMMETRIC_PATTERNS, index } from "@clarity/model";
+import { ORDERS, homeName, index, step, termsInOrder } from "@clarity/model";
 import type { ModelChange, RelationRef } from "@clarity/history/changes";
-import type { ContextRelationship, Model, Relation, Term } from "@clarity/model";
+import type { ContextRelationship, Model, Relation, Step, Term } from "@clarity/model";
 
 /** One piece of a sentence. A piece that names a term or an end of a relationship says which. */
 export interface SentencePart {
@@ -80,40 +80,27 @@ export function relationSentence(
   }
 }
 
-/** "Booking supplies Routing (customer-supplier): Cargo and its Route Specification." */
+/** "Routing needs Booking: Cargo and its Route Specification." */
 export function contextRelationshipSentence(model: Model, r: ContextRelationship): string {
-  const name = (id: string): string =>
-    model.contexts.find((c) => c.id === id)?.name ?? model.externalSystems.find((s) => s.id === id)?.name ?? id;
   const what = r.description ? `: ${r.description}` : "";
-  const up = name(r.upstream);
-  const down = name(r.downstream);
-  switch (r.pattern) {
-    case "customer-supplier":
-      return `${up} supplies ${down} (customer-supplier)${what}`;
-    case "conformist":
-      return `${down} conforms to ${up} (conformist)${what}`;
-    case "anticorruption-layer":
-      return `${down} translates what ${up} provides (anticorruption layer)${what}`;
-    case "open-host-service":
-      return `${up} offers an open host service that ${down} uses${what}`;
-    case "published-language":
-      return `${up} publishes a language that ${down} reads${what}`;
-    case "shared-kernel":
-      return `${up} and ${down} share a kernel${what}`;
-    case "partnership":
-      return `${up} and ${down} are partners${what}`;
-    case "separate-ways":
-      return `${up} and ${down} go separate ways${what}`;
-    case "unknown":
-      return `${up} and ${down} are related in a way not yet decided${what}`;
-    default:
-      return `${up} -> ${down} (${r.pattern})${what}`;
-  }
+  const up = homeName(model, r.upstream);
+  const down = homeName(model, r.downstream);
+  return r.mutual ? `${down} and ${up} need each other${what}` : `${down} needs ${up}${what}`;
+}
+
+/** What each of ORDERS is called. */
+export const ORDER_NAMES: Record<string, string> = { narrative: "Narrative Order", dependency: "Dependency Order" };
+
+/** "Narrative Order, 5 of 29 in Domain Modelling: after Role, before Definition." */
+export function orderLine(order: string, at: Step, scope: string): string {
+  const around = [at.previous ? `after ${at.previous.name}` : null, at.next ? `before ${at.next.name}` : null];
+  const where = around.filter(Boolean).join(", ") || "the only term";
+  return `${ORDER_NAMES[order] ?? order}, ${at.position} of ${at.of} in ${scope}: ${where}.`;
 }
 
 /** Everything known about one term, as text an agent or a person can read in a terminal. */
 export function termCard(model: Model, term: Term): string {
-  const { termsById, contextsById, incoming, mentionedBy, replaces } = index(model);
+  const { termsById, homesById: contextsById, incoming, mentionedBy, replaces } = index(model);
   const context = contextsById.get(term.context);
   const lines: string[] = [];
   const flags = [term.kind, term.status !== "accepted" ? term.status.toUpperCase() : null].filter(Boolean).join(", ");
@@ -130,7 +117,7 @@ export function termCard(model: Model, term: Term): string {
   const replaced = replaces.get(term.id) ?? [];
   if (replaced.length) lines.push("", `  Replaces: ${replaced.map((t) => t.name).join(", ")}`);
   if (term.relations.length) {
-    lines.push("", "  Relations:");
+    lines.push("", "  Term Relationships:");
     for (const relation of term.relations) lines.push(`    - ${relationSentence(model, term, relation)}`);
   }
   const inbound = incoming.get(term.id) ?? [];
@@ -148,6 +135,13 @@ export function termCard(model: Model, term: Term): string {
       `  Also mentioned by: ${mentioners.map((t) => (t.context === term.context ? t.name : `${t.name} [${contextsById.get(t.context)?.name}]`)).join(", ")}`,
     );
   }
+  if (context) {
+    lines.push("", "  Orders:");
+    for (const order of ORDERS) {
+      const at = step(termsInOrder(model, order, { context: context.id }), term.id);
+      if (at) lines.push(`    - ${orderLine(order, at, context.name)}`);
+    }
+  }
   if (term.source?.file)
     lines.push("", `  Source: ${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`);
   return lines.join("\n");
@@ -162,15 +156,8 @@ export function contextMapMermaid(model: Model): string {
   for (const c of model.contexts) lines.push(`  ${mermaidId(c.id)}["${mermaidText(c.name)}"]:::${c.role ?? "context"}`);
   for (const s of model.externalSystems) lines.push(`  ${mermaidId(s.id)}(["${mermaidText(s.name)}"]):::external`);
   for (const r of model.contextRelationships) {
-    const arrow =
-      r.pattern === SEPARATE_WAYS
-        ? "-.-"
-        : SYMMETRIC_PATTERNS.includes(r.pattern ?? "")
-          ? "<-->"
-          : r.pattern === "anticorruption-layer"
-            ? "-.->"
-            : "-->";
-    lines.push(`  ${mermaidId(r.upstream)} ${arrow}|"${mermaidText(r.pattern)}"| ${mermaidId(r.downstream)}`);
+    // The arrow points at what is needed, as a term's relationships do.
+    lines.push(`  ${mermaidId(r.downstream)} ${r.mutual ? "<-->" : "-->"} ${mermaidId(r.upstream)}`);
   }
   lines.push("  classDef core stroke-width:3px", "  classDef external stroke-dasharray: 4 3");
   return lines.join("\n");
@@ -262,18 +249,17 @@ export function relationSentenceParts(
 
 /**
  * `contextRelationshipSentence` cut into parts, so a view can link the two ends:
- * [{ text: "Booking", end: "booking" }, { text: " supplies " }, { text: "Routing", end: "routing" },
- *  { text: " (customer-supplier)" }, { text: ": Cargo and its Route Specification", description: true }].
+ * [{ text: "Routing", end: "routing" }, { text: " needs " }, { text: "Booking", end: "booking" },
+ *  { text: ": Cargo and its Route Specification", description: true }].
  */
 export function contextRelationshipSentenceParts(model: Model, r: ContextRelationship): SentencePart[] {
   const sentence = contextRelationshipSentence(model, r);
   const what = r.description ? `: ${r.description}` : "";
   const head = what ? sentence.slice(0, sentence.length - what.length) : sentence;
-  const name = (id: string): string =>
-    model.contexts.find((c) => c.id === id)?.name ?? model.externalSystems.find((s) => s.id === id)?.name ?? id;
+  const name = (id: string): string => homeName(model, id);
   // Mark each end where its name first stands in the head, the earlier one first.
   const ends: { at: number; text: string; end: string }[] = [];
-  for (const id of [r.upstream, r.downstream]) {
+  for (const id of [r.downstream, r.upstream]) {
     let at = head.indexOf(name(id));
     const first = ends[0];
     if (first && at >= 0 && at < first.at + first.text.length && at + name(id).length > first.at)
@@ -359,9 +345,9 @@ const CHANGE_LABELS: Record<ModelChange["kind"], [one: string, many: string]> = 
   "term-redefined": ["term redefined", "terms redefined"],
   "status-changed": ["status changed", "statuses changed"],
   "term-amended": ["term amended", "terms amended"],
-  "relation-added": ["relation added", "relations added"],
-  "relation-removed": ["relation removed", "relations removed"],
-  "relation-reworded": ["relation reworded", "relations reworded"],
+  "relation-added": ["term relationship added", "term relationships added"],
+  "relation-removed": ["term relationship removed", "term relationships removed"],
+  "relation-reworded": ["term relationship reworded", "term relationships reworded"],
   "quantity-changed": ["quantity changed", "quantities changed"],
   "context-map-changed": ["change to the context map", "changes to the context map"],
 };

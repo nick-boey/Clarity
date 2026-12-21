@@ -119,7 +119,7 @@ export function mapTimeline(app, root, refit) {
   root.addEventListener("pointerdown", (event) => {
     if (event.target instanceof Element && !event.target.closest(".time-card,.time-point")) dismiss();
   });
-  const contextName = (id) => app.ix.contextsById.get(id)?.name ?? id;
+  const contextName = (id) => app.ix.homesById.get(id)?.name ?? id;
   function overview(moment) {
     const added = moment.changes.find((c) => c.kind === "term-added");
     if (added) return (moment.commit ? "First recorded in " : "New in ") + contextName(added.context);
@@ -180,12 +180,8 @@ export function mapTimeline(app, root, refit) {
       popup.style.top = compact ? bounds.bottom + 12 + "px" : "auto";
       popup.style.maxHeight = compact ? Math.max(90, innerHeight - bounds.bottom - 30) + "px" : "";
     }
-    button.addEventListener("pointerenter", () => {
-      if (!pinned) show();
-    });
-    button.addEventListener("focus", show);
-    button.addEventListener("pointerleave", () => {
-      if (!button.matches(":focus-visible")) leave();
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible")) show();
     });
     button.addEventListener("blur", () => {
       pinned = false;
@@ -207,8 +203,7 @@ export function mapTimeline(app, root, refit) {
     });
     return button;
   }
-  function draw(past, term, revisions) {
-    const { recorded, pending } = events(past, term.id, revisions);
+  function draw(past, { recorded, pending }) {
     const history = past.history;
     const times = history.revisions.map((r) => Date.parse(r.commit.time)).filter(Number.isFinite);
     const span = times.length ? { start: Math.min(...times), end: Math.max(...times) } : null;
@@ -275,6 +270,7 @@ export function mapTimeline(app, root, refit) {
     };
     render();
   }
+  let explicit;
   function load(term) {
     dismiss();
 
@@ -283,22 +279,24 @@ export function mapTimeline(app, root, refit) {
     source = past;
     selected = term;
     title.textContent = term?.name ?? "Timeline";
-    title.title = title.textContent;
+
     count.textContent = "";
     draft.hidden = true;
     scale.hidden = true;
     track.textContent = term ? "Reading history…" : "Select a term";
+    const changes = term && past?.history ? events(past, term.id, past.history.revisions) : undefined;
+    strip.hidden = !(explicit ?? (changes && (changes.recorded.length > 1 || changes.pending.length > 0)));
+    toggle.setAttribute("aria-expanded", String(!strip.hidden));
     if (!term || !past || strip.hidden) return;
     const history = past.history;
     if (!history) {
       track.textContent = "No Git history available";
       return;
     }
-    draw(past, term, history.revisions);
+    draw(past, changes);
   }
   const toggle = tool("history", "Timeline", () => {
-    strip.hidden = !strip.hidden;
-    toggle.setAttribute("aria-expanded", String(!strip.hidden));
+    explicit = strip.hidden;
     load(selected);
     refit();
   });
@@ -310,6 +308,15 @@ export function mapTimeline(app, root, refit) {
   return {
     strip,
     toggle,
+    choices: () =>
+      Array.from(range.options, (option) => ({
+        name: "Timeline range — " + option.text,
+        detail: option.selected ? "Setting · Current" : "Setting",
+        run: () => {
+          range.value = option.value;
+          render();
+        },
+      })),
     select(term) {
       if (selected !== term || source !== app.past) load(term);
     },

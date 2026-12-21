@@ -19,7 +19,7 @@ const model = (terms: RawTerm[], more: Partial<RawModel> = {}): Model =>
       { id: "routing", name: "Routing", role: "core" },
       { id: "voyages", name: "Voyages", role: "supporting" },
     ],
-    contextRelationships: [{ upstream: "voyages", downstream: "routing", pattern: "customer-supplier" }],
+    contextRelationships: [{ upstream: "voyages", downstream: "routing" }],
     terms,
     ...more,
   }).model;
@@ -83,7 +83,7 @@ test("a term under the same name in another context has moved", () => {
   });
 });
 
-test("a new verb between the same two terms is the relation reworded, and a new quantity is said apart", () => {
+test("a new verb between the same two terms is the term relationship reworded, and a new quantity is said apart", () => {
   const before = model([term("Itinerary", { relations: [has("Leg", { cardinality: "1" })] }), term("Leg")]);
   const after = model([
     term("Itinerary", { relations: [{ type: "verb", label: "is made of", target: "Leg", cardinality: "1..*" }] }),
@@ -142,7 +142,7 @@ test("the context map's contexts, external systems and relationships are compare
       { id: "booking", name: "Booking", role: "core" },
     ],
     externalSystems: [{ id: "customs", name: "Customs" }],
-    contextRelationships: [{ upstream: "customs", downstream: "booking", pattern: "conformist" }],
+    contextRelationships: [{ upstream: "customs", downstream: "booking" }],
   });
   const changes = compare(before, after).changes.filter((c) => c.kind === "context-map-changed");
   assert.deepEqual(
@@ -152,8 +152,8 @@ test("the context map's contexts, external systems and relationships are compare
       "context Booking added",
       "context Voyages removed",
       "external-system Customs added",
-      "relationship Customs → Booking (conformist) added",
-      "relationship Voyages → Routing (customer-supplier) removed",
+      "relationship Booking -> Customs added",
+      "relationship Routing -> Voyages removed",
     ],
   );
 });
@@ -268,7 +268,6 @@ test("a description in the context map that differs only by the name of a rename
       {
         upstream: "voyages",
         downstream: "routing",
-        pattern: "customer-supplier",
         description: `Routing builds every ${name} on a Voyage.${note}`,
       },
     ],
@@ -281,7 +280,7 @@ test("a description in the context map that differs only by the name of a rename
     kind: "context-map-changed",
     what: "relationship",
     change: "changed",
-    subject: "Voyages → Routing (customer-supplier)",
+    subject: "Routing -> Voyages",
     fields: [
       {
         field: "description",

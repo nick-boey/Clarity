@@ -1,5 +1,15 @@
 import { h, s } from "../dom.ts";
 const icons = {
+  logo: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  source: "M14 2H5v20h14V7l-5-5Zm0 0v6h5M10 12l-2 2 2 2m4-4 2 2-2 2",
+  findings: "M12 3 2 21h20L12 3Z M12 10v4 M12 17v.1",
+  edit: "M4 16 17 3l4 4-13 13-5 1Z M14 6l4 4",
+  trash: "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
+  folder: "M2 5h8l2 3h10v12H2Z",
+  groupBoundaries:
+    "M3 8V5Q3 3 5 3H8 M16 3H19Q21 3 21 5V8 M21 16V19Q21 21 19 21H16 M8 21H5Q3 21 3 19V16 M7 9h4v6H7z M14 9h3v6h-3z",
+  outsideRelationships: "M14 6V4H3v16h11v-2 M8 12h13 M17 8l4 4-4 4",
+  mentions: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 8v6a2.5 2.5 0 0 0 5 0v-2a9 9 0 1 0-4 7.5",
   map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16",
   page: "M5 3a1 1 0 0 1 1-1h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z M14 2v6h5 M9 12h6 M9 16h6",
   focus: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
@@ -8,9 +18,9 @@ const icons = {
   forward: "M5 12h14 M12 5l7 7-7 7",
   link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
   settings: "M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4v4m9 2v4M6 16v4",
-  logo: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
   nav: "M4 3h16q1 0 1 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 1-2z M9 3v18",
   search: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M16 16l6 6",
+  filter: "M4 5h16l-6 7v6l-4 2v-8z",
   eye: "M2 12Q12 -3 22 12 12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   hidden: "M3 3l18 18 M9 5q7-2 13 7l-3 4 M5 8l-3 4q6 9 13 7 M10 10a3 3 0 0 0 4 4",
   unfoldList: "M6 9l6-6 6 6M6 15l6 6 6-6",

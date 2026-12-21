@@ -3,7 +3,7 @@ title: Commands
 description: Arguments, flags and sample output for each Clarity command.
 ---
 
-This page writes the command as `clarity`. Type `npx clarity` if you [installed it in a repository](/Clarity/install/). Run `clarity help` for the command list. The sample output comes from Clarity’s own model.
+This page writes the command as `clarity`. Type `npx clarity` if you [installed it in a repository](/Clarity/install/), and `npx clarity-ddd` if you didn’t. Run `clarity help` for the command list. The sample output comes from Clarity’s own model.
 
 ```text
 Usage: clarity <command> [options]
@@ -48,20 +48,32 @@ The model asks for no Check, so none was run.
 `clarity contexts` lists context names, IDs, roles and term counts, followed by external systems.
 
 ```text
-Domain Modelling  (model, core, 26 terms)
+Domain Modelling  (model, core, 28 terms)
 ```
 
 ## map
 
-`clarity map` prints one sentence per relationship between contexts or external systems.
+`clarity map` prints one sentence per relationship between contexts or external systems. Under each it counts what crosses the boundary each way: the relationships between terms, and the mentions in definitions that no relationship states.
 
 ```text wrap
-- Authoring conforms to Domain Modelling (conformist): The Clarity Domain Model, which every Translator must produce exactly as Domain Modelling defines it, and the Port a Translator plugs into.
+- Authoring needs Domain Modelling: The Domain Model that the Glossary Format records.
+    Authoring to Domain Modelling: 5 relationships, 32 mentions; Domain Modelling to Authoring: 0 relationships, 0 mentions
+```
+
+## crossing
+
+`clarity crossing checking model` shows what crosses between two contexts. It prints the map's sentence for the pair, then each way in turn: every relationship as a sentence, and every mention.
+
+```text
+# Checking to Domain Modelling: 3 relationships, 14 mentions
+
+## Relationships
+- A Rule works on a Domain Model (Domain Modelling).
 ```
 
 ## terms
 
-`clarity terms [context]` lists terms in their glossary groups. Omit the context to include them all. The first lines of `clarity terms history` are:
+`clarity terms [context]` lists terms in their glossary groups, in Narrative Order. Omit the context to include them all. After a context's own terms it lists the Outside Terms the context takes from others, each with its definition, so you can read the context without leaving it. Add `--order dependency` to list each context's terms in Dependency Order, from the most primitive to the most advanced, each with its group in brackets. The first lines of `clarity terms history` are:
 
 ```text
 # History
@@ -71,7 +83,7 @@ Domain Modelling  (model, core, 26 terms)
 
 ## term
 
-`clarity term Revision -c history` shows the definition, relations and mentions. Use `-c` or `--context` to distinguish names shared by multiple contexts. Use `--json` for matching term records.
+`clarity term Revision -c history` shows the definition, term relationships and mentions. Use `-c` or `--context` to distinguish names shared by multiple contexts. Use `--json` for matching term records.
 
 ```text
 Revision  [History / Reading the past]  (concept)
@@ -79,7 +91,7 @@ Revision  [History / Reading the past]  (concept)
 
 ## sentences
 
-`clarity sentences [context]` reads each relation back in words. Try `clarity sentences history`.
+`clarity sentences [context]` reads each term relationship back in words. Try `clarity sentences history`.
 
 ```text
 # History
@@ -100,7 +112,7 @@ Deprecated (1)
 `clarity verbs` counts uses of each verb. Add a verb to see all its uses, for example `clarity verbs "comes from"`. Add `--json` for an array of verbs.
 
 ```text
-16 verbs tell 83 relations; 5 are used once.
+18 verbs tell 114 term relationships; 6 are used once.
 ```
 
 ## mermaid
@@ -139,7 +151,7 @@ To publish a browsable copy with history, you need a [checkout of Clarity](/Clar
 `clarity history --limit 1` shows the latest revision. Omit `--limit <n>` for the full list. Use `--changes` for individual changes, `--branch <name>` to follow another branch, or `--rebuild` to reread the commits. `--json` emits the full history, including lineages, regardless of the display limit.
 
 ```text
-    93 terms added, 116 relations added, 26 changes to the context map
+    93 terms added, 116 term relationships added, 26 changes to the context map
 ```
 
 ## timeline
@@ -160,10 +172,26 @@ Nothing in the model changed.
 
 ## rename
 
-`clarity rename Leg Passage` gives a term a new name everywhere the model uses it: its definition, the relations that point at it and each mention in bold. It adds a `_Renamed from_` line, so the term's history carries on. Use `-c` or `--context` when several contexts share the name, and `--dry-run` to see what would change without changing anything. Plain-word uses are listed for you to check by hand.
+`clarity rename Leg Passage` gives a term a new name everywhere the model uses it: its definition, the term relationships that point at it and each mention in bold. It adds a `_Renamed from_` line, so the term's history carries on. Use `-c` or `--context` when several contexts share the name, and `--dry-run` to see what would change without changing anything. Plain-word uses are listed for you to check by hand.
 
 ```text
 Renamed "Leg" to "Passage" in Routing: 12 lines in 2 files.
+```
+
+## declare
+
+`clarity declare` writes into each glossary the Outside Terms its context uses, under `## From other contexts`. It adds the terms the context relates to or mentions and has not declared, and takes out those it no longer uses. A note you wrote after a term is kept. Use `--dry-run` to see what would change.
+
+```text
+Declared the Outside Terms each context uses: 1 file.
+```
+
+## upgrade
+
+`clarity upgrade` rewrites a model written in format version 1 or 2 as version 3. The map states the new version and writes each relationship from the context that needs to the one that is needed, with no pattern. Each glossary declares the Outside Terms it uses. Use `--dry-run` first, and read the result before you commit it.
+
+```text
+Upgraded the model to the newest format version: 8 files.
 ```
 
 ## serve
@@ -186,7 +214,7 @@ added     .agents/skills/clarity-maintain/SKILL.md
 
 ## format
 
-`clarity format` prints the Glossary Format in full: how a glossary and a map are written, the patterns of the Context Map, and what the Translator reports. It is what an agent reads before it writes a model.
+`clarity format` prints the Glossary Format in full: how a glossary and a map are written, and what the Translator reports. It is what an agent reads before it writes a model.
 
 ```text
 # The Glossary Format

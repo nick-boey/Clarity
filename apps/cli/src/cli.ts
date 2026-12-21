@@ -6,8 +6,19 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
 import type { CheckAdapter } from "@clarity/checking";
-import { findTerms, index, verbs } from "@clarity/model";
-import type { Context, Finding, Model, Severity, Term, Translator } from "@clarity/model";
+import {
+  ORDERS,
+  UNREVIEWED,
+  crossings,
+  dependencyOrder,
+  findTerms,
+  homeName,
+  index,
+  narrativeOrder,
+  outsideTermsOf,
+  verbs,
+} from "@clarity/model";
+import type { Context, ExternalSystem, Finding, Model, Severity, Term, Translator } from "@clarity/model";
 import {
   contextMapMermaid,
   contextRelationshipSentence,
@@ -21,6 +32,7 @@ import { githubAnnotations } from "./github.ts";
 import { comparisonCommand, historyCommand, historyPayload, telling, timelineCommand } from "./history.ts";
 import { renameCommand } from "./rename.ts";
 import { skillsCommand } from "./skills.ts";
+import { declareCommand, upgradeCommand } from "./write.ts";
 
 export const HELP = `Usage: clarity <command> [options]
 
@@ -30,11 +42,15 @@ export const HELP = `Usage: clarity <command> [options]
                              --github prints each finding as an annotation for a pull request.
   check [--json]             Run the Checks the model asks for against the code. Exits 1 when there are errors.
   contexts                   List the Bounded Contexts and external systems.
-  map                        The Context Map, one sentence per relationship.
-  terms [context]            List terms, grouped as the context groups them.
+  map                        The Context Map, one sentence per relationship, with what crosses each way.
+  crossing <context> <other> What crosses between two contexts: the relationships and mentions, each way.
+  terms [context]            List terms in Narrative Order, grouped as the context groups them, and
+                             then the Outside Terms the context takes from others, each with its definition.
+                             --order dependency lists them from the most primitive to the most advanced.
   term <name> [-c context]   Everything about one term: definition, relations in and out, mentions.
   sentences [context]        Every relation read back as a sentence, to be confirmed or disputed.
-  review                     What needs a person: proposed and deprecated terms, and warnings.
+  review [context]           What needs a person: unreviewed, proposed and deprecated terms, and warnings,
+                             with the Design Warnings held back while a context is under Review.
   verbs [verb] [--json]      The verbs the relations use, most used first, to be merged over time.
   mermaid [context|map]      A Mermaid diagram drawn from the model.
   stats                      Sizes: files, lines, terms, relations.
@@ -43,6 +59,9 @@ export const HELP = `Usage: clarity <command> [options]
   timeline <name>            How one term has changed, commit by commit, whatever it was called.
   comparison [from] [to]     What differs between two commits, or between a commit and the files now.
   rename <old> <new>         Give a term a new name everywhere the model uses it, and note the old one.
+  declare                    Write into each glossary the Outside Terms its context uses, and take out
+                             those it no longer uses. What a glossary says of each is kept.
+  upgrade                    Rewrite a model written in an older format version as the newest.
   serve [--port 4600]        Serve the Geographic Map View locally with live reload.
   skills                     The Skills that come with Clarity, for an agent to follow.
   skills show <name>         One Skill in full.
@@ -57,7 +76,7 @@ export const HELP = `Usage: clarity <command> [options]
   --rebuild                  history: forget what was kept and read every commit again.
   --limit <n>                history: show only the newest n commits.
   --base <branch>            comparison: start from where the commit left this branch.
-  --dry-run                  init, rename: say what would be written, and write nothing.
+  --dry-run                  init, rename, declare, upgrade: say what would be written, and write nothing.
   --version                  The version of clarity, and the format versions it reads.
   --help                     This text.
   --repository <dir>         skills install: the repository to install into, not the current directory.
@@ -65,7 +84,7 @@ export const HELP = `Usage: clarity <command> [options]
 `;
 
 /** The options that are followed by a value. */
-const VALUE_OPTIONS = new Set(["--port", "--context", "-c", "--model", "--branch", "--limit", "--base"]);
+const VALUE_OPTIONS = new Set(["--port", "--context", "-c", "--model", "--branch", "--limit", "--base", "--order"]);
 
 /**
  * Tell the command from its options, wherever each was typed. The command is the first word that
@@ -229,10 +248,18 @@ export async function runCli({
 
   const read = await load(modelDir);
   const filesRead = read.files ?? null;
-  const { model, diagnostics } = check(read);
-  const { contextsById, termsById } = index(model);
-  const findContext = (query: string): Context | undefined =>
-    model.contexts.find((c) => c.id === query.toLowerCase() || c.name.toLowerCase() === query.toLowerCase());
+  const { model, diagnostics, heldBack } = check(read);
+  const { homesById: contextsById, termsById } = index(model);
+  // Whatever has terms: every Bounded Context, and each external system that has a glossary.
+  const homes: (Context | ExternalSystem)[] = [
+    ...model.contexts,
+    ...model.externalSystems.filter((s) => model.terms.some((t) => t.context === s.id)),
+  ];
+  const findContext = (query: string): Context | ExternalSystem | undefined =>
+    homes.find((c) => c.id === query.toLowerCase() || c.name.toLowerCase() === query.toLowerCase());
+  /** "3 relationships, 2 mentions", for what crosses one way between two contexts. */
+  const counted = (relationships: number, mentions: number): string =>
+    `${relationships} ${relationships === 1 ? "relationship" : "relationships"}, ${mentions} ${mentions === 1 ? "mention" : "mentions"}`;
   const errors = diagnostics.filter((d) => d.severity === "error");
 
   const extra = Object.hasOwn(commands, command) ? commands[command] : undefined;
@@ -248,6 +275,10 @@ export async function runCli({
       return telling(() => comparisonCommand(past));
     case "rename":
       return renameCommand({ ...past, diagnostics, files: filesRead ?? [] });
+    case "upgrade":
+      return upgradeCommand({ translator, modelDir, diagnostics, files: filesRead ?? [], flags, print });
+    case "declare":
+      return declareCommand({ translator, modelDir, diagnostics, files: filesRead ?? [], flags, print });
     case "lint": {
       if (json) {
         print(JSON.stringify(diagnostics, null, 2));
@@ -295,27 +326,94 @@ export async function runCli({
         print(`${c.name}  (${c.id}${c.role ? `, ${c.role}` : ""}, ${n} terms)\n  ${c.summary}\n`);
       }
       if (model.externalSystems.length) print("External systems:");
-      for (const s of model.externalSystems) print(`  ${s.name}  (${s.id})\n    ${s.summary}`);
+      for (const s of model.externalSystems) {
+        const n = model.terms.filter((t) => t.context === s.id).length;
+        print(`  ${s.name}  (${s.id}${n ? `, ${n} ${n === 1 ? "term" : "terms"}` : ""})\n    ${s.summary}`);
+      }
       return 0;
     }
     case "map": {
-      for (const r of model.contextRelationships) print(`- ${contextRelationshipSentence(model, r)}`);
+      const crossing = crossings(model);
+      const between = (from: string, to: string): string | null => {
+        const found = crossing.find((c) => c.from === from && c.to === to);
+        return found
+          ? `${homeName(model, from)} to ${homeName(model, to)}: ${counted(found.relationships.length, found.mentions.length)}`
+          : null;
+      };
+      for (const r of model.contextRelationships) {
+        print(`- ${contextRelationshipSentence(model, r)}`);
+        const ways = [between(r.downstream, r.upstream), between(r.upstream, r.downstream)].filter(Boolean);
+        print(`    ${ways.length ? ways.join("; ") : "Nothing crosses."}`);
+      }
+      // What crosses where the Context Map says nothing is a Finding; it is listed here too.
+      const stated = new Set(
+        model.contextRelationships.flatMap((r) => [`${r.upstream}|${r.downstream}`, `${r.downstream}|${r.upstream}`]),
+      );
+      const unstated = crossing.filter((c) => !stated.has(`${c.from}|${c.to}`));
+      if (unstated.length) print("\nCrossing with no relationship in the Context Map:");
+      for (const c of unstated) print(`- ${between(c.from, c.to)}`);
+      return 0;
+    }
+    case "crossing": {
+      const [a, b] = [args[0] ? findContext(args[0]) : undefined, args[1] ? findContext(args[1]) : undefined];
+      if (!a || !b || a === b)
+        return fail(
+          `Which two contexts? clarity crossing <context> <other>. Try: ${homes.map((c) => c.id).join(", ")}`,
+        );
+      const stated = model.contextRelationships.filter(
+        (r) => [r.upstream, r.downstream].includes(a.id) && [r.upstream, r.downstream].includes(b.id),
+      );
+      if (stated.length) for (const r of stated) print(contextRelationshipSentence(model, r));
+      else print(`The Context Map does not relate ${a.name} and ${b.name}.`);
+      for (const [from, to] of [
+        [a, b],
+        [b, a],
+      ]) {
+        const found = crossings(model).find((c) => c.from === from.id && c.to === to.id);
+        print(
+          `\n# ${from.name} to ${to.name}: ${counted(found?.relationships.length ?? 0, found?.mentions.length ?? 0)}`,
+        );
+        if (found?.relationships.length) print("\n## Relationships");
+        for (const { from: term, relation } of found?.relationships ?? [])
+          print(`- ${relationSentence(model, term, relation)}`);
+        if (found?.mentions.length) print("\n## Mentions");
+        for (const { from: term, target } of found?.mentions ?? [])
+          print(`- The definition of ${term.name} mentions ${target.name}.`);
+      }
       return 0;
     }
     case "terms": {
       const only = args[0] ? findContext(args[0]) : null;
-      if (args[0] && !only) return fail(`No context "${args[0]}". Try: ${model.contexts.map((c) => c.id).join(", ")}`);
-      for (const c of only ? [only] : model.contexts) {
+      if (args[0] && !only) return fail(`No context "${args[0]}". Try: ${homes.map((c) => c.id).join(", ")}`);
+      const order = option("order") ?? "narrative";
+      if (!ORDERS.includes(order)) return fail(`No order "${order}". Try: ${ORDERS.join(", ")}`);
+      const line = (t: Term, group: string | null): string => {
+        const mark = t.status === "accepted" ? "" : ` [${t.status}]`;
+        return `- ${t.name}${group ? ` (${group})` : ""}${mark}: ${t.definition.replace(/\*\*/g, "")}`;
+      };
+      for (const c of only ? [only] : homes) {
         print(`# ${c.name}`);
-        const terms = model.terms.filter((t) => t.context === c.id);
-        for (const group of [...c.groups, null]) {
-          const inGroup = terms.filter((t) => (t.group ?? null) === group);
+        // The Dependency Order runs across the groups, so each term says which group it is in.
+        if (order === "dependency") {
+          print("\n## Dependency Order");
+          for (const t of dependencyOrder(model, { context: c.id })) print(line(t, t.group));
+        }
+        for (const group of order === "narrative" ? [...c.groups, null] : []) {
+          const inGroup = narrativeOrder(model, { context: c.id, group });
           if (!inGroup.length) continue;
-          print(`\n## ${group ?? "(ungrouped)"}`);
-          for (const t of inGroup) {
-            const mark = t.status === "accepted" ? "" : ` [${t.status}]`;
-            print(`- ${t.name}${mark}: ${t.definition.replace(/\*\*/g, "")}`);
-          }
+          const heading = group ?? (c.groups.length ? "(ungrouped)" : null);
+          print(heading ? `\n## ${heading}` : "");
+          for (const t of inGroup) print(line(t, null));
+        }
+        // What the context takes from others, with each meaning read where it is defined, so the
+        // context can be read without leaving it.
+        const outside = outsideTermsOf(model, c.id);
+        if (outside.length) print("\n## From other contexts");
+        for (const { term, declared, note } of outside) {
+          print(
+            `- ${term.name} (${homeName(model, term.context)})${declared ? "" : " [not declared]"}: ${term.definition.replace(/\*\*/g, "")}`,
+          );
+          if (note) print(`    Here: ${note}`);
         }
         print();
       }
@@ -331,7 +429,7 @@ export async function runCli({
     }
     case "sentences": {
       const only = args[0] ? findContext(args[0]) : null;
-      for (const c of only ? [only] : model.contexts) {
+      for (const c of only ? [only] : homes) {
         print(`# ${c.name}`);
         for (const t of model.terms.filter((x) => x.context === c.id)) {
           for (const r of t.relations) print(`- ${relationSentence(model, t, r)}`);
@@ -341,6 +439,13 @@ export async function runCli({
       return 0;
     }
     case "review": {
+      const only = args[0] ? findContext(args.join(" ")) : null;
+      if (args[0] && !only) return fail(`No context "${args.join(" ")}". Try: clarity contexts`);
+      const inScope = (context: string | undefined): boolean => !only || context === only.id;
+      const terms = model.terms.filter((t) => inScope(t.context));
+      const findings = diagnostics.filter(
+        (d) => !only || d.context === only.id || termsById.get(d.term ?? "")?.context === only.id,
+      );
       const section = (title: string, items: string[]): void => {
         if (!items.length) return;
         print(`${title} (${items.length})`);
@@ -348,36 +453,56 @@ export async function runCli({
         print();
       };
       const name = (t: Term): string => `${t.name} [${contextsById.get(t.context)?.name}]`;
+      const unreviewed = terms.filter((t) => t.status === UNREVIEWED);
+      // Across the whole model there can be hundreds, so they are counted by context until one is asked for.
+      if (only)
+        section(
+          "Unreviewed",
+          unreviewed.map((t) => `${t.name}: ${t.definition.replace(/\*\*/g, "")}`),
+        );
+      else
+        section(
+          "Unreviewed, by context",
+          model.contexts.flatMap((c) => {
+            const n = unreviewed.filter((t) => t.context === c.id).length;
+            return n ? [`${c.name}: ${n} (clarity review ${c.id})`] : [];
+          }),
+        );
       section(
         "Proposed, awaiting confirmation",
-        model.terms
-          .filter((t) => t.status === "proposed")
-          .map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`),
+        terms.filter((t) => t.status === "proposed").map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`),
       );
       section(
         "Deprecated",
-        model.terms
+        terms
           .filter((t) => t.status === "deprecated")
           .map((t) => `${name(t)} -> ${t.replacedBy ?? "no replacement named"}`),
       );
       section(
         "Errors",
-        errors.map((d) => `${d.code}: ${d.message}`),
+        findings.filter((d) => d.severity === "error").map((d) => `${d.code}: ${d.message}`),
       );
       section(
         "Warnings",
-        diagnostics.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`),
+        findings.filter((d) => d.severity === "warning").map((d) => `${d.code}: ${d.message}`),
+      );
+      section(
+        "Design Warnings held back while under Review",
+        heldBack
+          .filter((d) => inScope(d.context))
+          .map((d) => `${d.code}: ${d.message}${location(d) ? `  (${location(d)})` : ""}`),
       );
       section(
         "Same name, different contexts",
-        diagnostics.filter((d) => d.code === "shared-name").map((d) => d.message),
+        findings.filter((d) => d.code === "shared-name").map((d) => d.message),
       );
       return 0;
     }
     case "verbs": {
       const all = verbs(model);
       const list = args.length ? all.filter((v) => v.verb === args.join(" ").toLowerCase()) : all;
-      if (args.length && !list.length) return fail(`No relation uses the verb "${args.join(" ")}". Try: clarity verbs`);
+      if (args.length && !list.length)
+        return fail(`No term relationship uses the verb "${args.join(" ")}". Try: clarity verbs`);
       if (json) {
         print(JSON.stringify(list, null, 2));
         return 0;
@@ -385,7 +510,9 @@ export async function runCli({
       if (!args.length) {
         const total = all.reduce((n, v) => n + v.uses, 0);
         const once = all.filter((v) => v.uses === 1).length;
-        print(`${all.length} verbs tell ${total} relations; ${once} ${once === 1 ? "is" : "are"} used once.\n`);
+        print(
+          `${all.length} verbs tell ${total} term relationships; ${once} ${once === 1 ? "is" : "are"} used once.\n`,
+        );
       }
       const width = Math.max(0, ...list.map((v) => v.verb.length));
       const name = (id: string | null, text?: string): string =>

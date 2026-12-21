@@ -42,7 +42,7 @@ clarity skills instructions   # print the standing instructions
 clarity format                # print the Glossary Format in full
 ```
 
-The Skills write the command as `clarity`. Where it is installed in the repository and not on the `PATH`, an agent runs it as `npx clarity`; the ground rules say so.
+The Skills write the command as `clarity`. Where it is installed in the repository and not on the `PATH`, an agent runs it as `npx --no -- clarity`; the ground rules say so. The `--no` matters: where Clarity is not installed, `npx clarity` would fetch an unrelated package called `clarity`. The `--` keeps npx from reading Clarity's options as its own.
 
 From a checkout of Clarity, install the Skills into another repository with `npm run clarity -- skills install --repository ../other-repository`.
 
@@ -52,8 +52,8 @@ An agent that writes a `GLOSSARY.md` or a `GLOSSARY-MAP.md` is told the format i
 
 | Where | What it holds | When it is read |
 | --- | --- | --- |
-| The ground rules, in every Skill | The Glossary Format in brief: a term, its keys, a relation. | Whenever a Skill is followed. |
-| `clarity format` | The format in full, from [`glossary-format.md`](glossary-format.md): the map, its patterns, and every finding the format can give. | When the ground rules send the agent to it: before writing a map, or a kind of line it has not written before. |
+| The ground rules, in every Skill | The Glossary Format in brief: a term, its keys, a term relationship, the Outside Terms. | Whenever a Skill is followed. |
+| `clarity format` | The format in full, from [`glossary-format.md`](glossary-format.md): the map, its relationships, and every finding the format can give. | When the ground rules send the agent to it: before writing a map, or a kind of line it has not written before. |
 | `clarity lint` | The file and line of anything that could not be read, and often the line to write in its place. | After every edit. |
 
 The standing instructions say nothing of the format. They are read at the start of every session, so they are kept to what an agent needs when it is not changing the model.

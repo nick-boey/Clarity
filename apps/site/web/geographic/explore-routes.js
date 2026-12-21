@@ -19,7 +19,7 @@ function port(box, p) {
 }
 export function streets(obstacles) {
   const occupied = [];
-  const labels = [];
+  const labelObstacles = [...obstacles];
   function connect(a, b) {
     const u = middle(a),
       v = middle(b);
@@ -56,10 +56,16 @@ export function streets(obstacles) {
         if (score >= min) return;
         for (const box of blocks) {
           if ((box === a && i === 1) || (box === b && i === path.length - 1)) continue;
-          if (crosses(p, q, box)) score += 5e3;
+          if (crosses(p, q, box)) {
+            score += 5e3;
+            if (score >= min) return;
+          }
         }
         for (const lane of lanes) {
-          if (crosses(p, q, lane, 5)) score += (lane.width === 0) === (p.x === q.x) ? 100 : 4;
+          if (crosses(p, q, lane, 5)) {
+            score += (lane.width === 0) === (p.x === q.x) ? 100 : 4;
+            if (score >= min) return;
+          }
         }
       }
       if (score < min) {
@@ -137,7 +143,7 @@ export function streets(obstacles) {
     }
     return best;
   }
-  function labelBox(points, width) {
+  function labelBox(points, width, preferLong = false) {
     let best = null,
       cost = Infinity;
     for (let i = 1; i < points.length; i++) {
@@ -151,26 +157,20 @@ export function streets(obstacles) {
           height: 18,
         };
         let score = (a.x === b.x ? 30 : 0) + Math.abs(t - 0.5) * 20 + i;
-        for (const el of [...obstacles, ...labels])
-          if (
-            crosses(
-              box,
-              {
-                x: box.x + width,
-                y: box.y + 18,
-              },
-              el,
-              3,
-            )
-          )
-            score += 200;
+        if (preferLong) score = 120 / (1 + Math.hypot(b.x - a.x, b.y - a.y) / 100) + Math.abs(t - 0.5) * 100;
+        if (score >= cost) continue;
+        const corner = { x: box.x + width, y: box.y + 18 };
+        for (const el of labelObstacles) {
+          if (crosses(box, corner, el, 3)) score += 200;
+          if (score >= cost) break;
+        }
         if (score < cost) {
           best = box;
           cost = score;
         }
       }
     }
-    if (best) labels.push(best);
+    if (best) labelObstacles.push(best);
     return best;
   }
   return {
@@ -181,6 +181,27 @@ export function streets(obstacles) {
 const pairKey = (a, b) => JSON.stringify(a < b ? [a, b] : [b, a]);
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const outward = (g, pt) => (pt.x - g.x) * g.dx + (pt.y - g.y) * g.dy;
+
+/** Find where a route approaching its Bounded Context meets the terrain's rendered outline. */
+export function onBoundary(gate, plot) {
+  const axis = gate.dx ? "x" : "y";
+  const across = gate.dx ? "y" : "x";
+  const direction = gate.dx || gate.dy;
+  const line = gate[across];
+  let outermost = -Infinity;
+  let from = plot.outlinePoints.at(-1);
+  // Use the same contour vertices as the border, including when WebGL draws the terrain.
+  for (const to of plot.outlinePoints) {
+    if (from[across] > line !== to[across] > line) {
+      const fraction = (line - from[across]) / (to[across] - from[across]);
+      const at = from[axis] + fraction * (to[axis] - from[axis]);
+      outermost = Math.max(outermost, direction * at);
+    }
+    from = to;
+  }
+  return Number.isFinite(outermost) ? { ...gate, [axis]: direction * outermost } : gate;
+}
+
 function gates(p, count) {
   const options = [];
   const c = middle(p);
@@ -212,13 +233,17 @@ function gates(p, count) {
   }
   return options;
 }
-export function planHighways(plots, headings, owners, edges) {
+/**
+ * One path for each pair of contexts that the Context Map relates or that anything crosses between.
+ * Each path ends at a Crossing on the outline of either context.
+ */
+export function planHighways(plots, headings, joined) {
   const byId = new Map(plots.map((p) => [p.id, p]));
   const pairs = new Map();
   const degree = new Map();
-  for (const edge of edges) {
-    const a = byId.get(owners.get(edge.from));
-    const b = byId.get(owners.get(edge.to));
+  for (const [from, to] of joined) {
+    const a = byId.get(from);
+    const b = byId.get(to);
     if (!a || !b || a === b) continue;
     const key = pairKey(a.id, b.id);
     if (pairs.has(key)) continue;
@@ -398,40 +423,4 @@ export function planHighways(plots, headings, owners, edges) {
     }
   }
   return paths;
-}
-export function highways(plan, owners, connect) {
-  const trunks = new Set();
-  const approaches = new Map();
-  function approach(id, box, gate) {
-    // A folded context's line ends at its border, leaving its name clear.
-    if (id === owners.get(id))
-      return [
-        {
-          x: gate.x - gate.dx * 36,
-          y: gate.y - gate.dy * 36,
-        },
-        gate,
-      ];
-    if (!approaches.has(gate)) approaches.set(gate, new Map());
-    const cache = approaches.get(gate);
-    if (!cache.has(box)) cache.set(box, connect(box, gate));
-    return cache.get(box);
-  }
-  function route(from, to, a, b) {
-    const start = owners.get(from),
-      end = owners.get(to);
-    if (start === end) return undefined;
-    const trunk = plan.get(pairKey(start, end));
-    if (!trunk) return undefined;
-    const reverse = trunk.from !== start;
-    const first = approach(from, a, reverse ? trunk.end : trunk.start);
-    const last = approach(to, b, reverse ? trunk.start : trunk.end);
-    if (!first.length || !last.length) return undefined;
-    trunks.add(trunk);
-    return [...first, ...(reverse ? trunk.points.toReversed() : trunk.points).slice(1, -1), ...last.toReversed()];
-  }
-  return {
-    route,
-    trunks,
-  };
 }

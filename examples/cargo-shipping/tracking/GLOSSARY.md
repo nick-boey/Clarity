@@ -78,3 +78,38 @@ How far each Cargo has got and what should happen to it next. Everything here is
 - _Avoid_: ETA, Arrival Date, Due Date
 - _Kind_: value
 - _is read from the last_: at most one **Leg** (Routing)
+
+## From other contexts
+
+### Booking
+
+- **Cargo**
+- **Tracking ID**
+- **Route Specification**
+- **Origin**
+- **Destination**
+- **Arrival Deadline**
+- **Customer**
+
+### Routing
+
+- **Itinerary**
+- **Leg**
+- **Reroute**
+- **Misrouted**
+
+### Handling
+
+- **Handling Event**
+- **Handling History**
+- **Handling Activity**
+- **Receive**
+- **Load**
+- **Unload**
+- **Customs**
+- **Claim**
+
+### Locations
+
+- **Location**
+- **Port**

@@ -1,6 +1,6 @@
 {
   "name": "clarity-ddd",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "description": "A simple, standard way to keep a domain model beside its code, for people and agents.",
   "keywords": [
     "bounded-context",
@@ -38,6 +38,7 @@
     "prepack": "npm run build",
     "test": "node --test \"packages/**/*.test.ts\" \"apps/**/*.test.ts\" \"test/**/*.test.ts\"",
     "test:site": "node --test \"apps/site/test/browser/*.browser.ts\"",
+    "perf:map": "node apps/site/test/browser/map-performance.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/site/web/tsconfig.json && tsc -p apps/site/test/browser/tsconfig.json",
     "lint": "oxlint",
     "format": "oxfmt",

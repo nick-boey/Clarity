@@ -1,4 +1,5 @@
 // The page adds room for a diagram beside the same details as the Geographic Map View.
+import { termName } from "../editing.ts";
 import type { App } from "../app.ts";
 import { termGraphMermaid } from "@clarity/viewing";
 import { diagramFold } from "../changes.ts";
@@ -18,7 +19,7 @@ export function termView(app: App, id: string): HTMLDivElement | null {
   const heading = selectionHeading(
     "Term",
     parents,
-    term.name,
+    termName(app, term),
     termFacts(app, term),
     term.status === "deprecated" ? "deprecated" : null,
   );

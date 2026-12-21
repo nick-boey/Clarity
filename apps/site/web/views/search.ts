@@ -31,7 +31,7 @@ export function searchModel(model: Model, query: string, { definitions = true } 
   const q = fold(query);
   if (!q) return [];
   const tokens = q.split(/\s+/);
-  const contexts = new Map(model.contexts.map((c) => [c.id, c.name]));
+  const contexts = new Map([...model.contexts, ...model.externalSystems].map((c) => [c.id, c.name]));
   const results: SearchResult[] = [];
   for (const term of model.terms) {
     const name = fold(term.name);
@@ -149,7 +149,9 @@ export function searchView(app: App): HTMLDivElement {
   const query = app.route.query.get("q") ?? "";
   const results = searchModel(model, query);
   const contexts = query.trim()
-    ? model.contexts.filter((c) => fold(c.name).includes(fold(query)) || fold(c.id) === fold(query))
+    ? [...model.contexts, ...model.externalSystems.filter((x) => x.groups.length)].filter(
+        (c) => fold(c.name).includes(fold(query)) || fold(c.id) === fold(query),
+      )
     : [];
 
   const group = (title: string, rows: SearchResult[], definitions = false) => {

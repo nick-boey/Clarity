@@ -1,9 +1,12 @@
+import { definition, termName, termActions, editableSentence } from "./editing.ts";
+import { prosePattern } from "./definition.ts";
 // The pieces every view is built from: term links, badges, definitions with their mentions linked,
-// relations read back as sentences, lint findings and the raw source lines behind a claim.
+// relations read back as sentences, lint findings and the raw source lines behind a Sentence.
 
-import type { ContextRelationship, Finding, Relation, Source, Term } from "@clarity/model";
+import type { ContextRelationship, Finding, Relation, Term } from "@clarity/model";
 import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarity/viewing";
-import { fetchSource } from "./data.ts";
+import { sourceRef } from "./source.ts";
+export { sourceLines, sourceFileButton, sourceRef } from "./source.ts";
 import type { App } from "./app.ts";
 import type { Child } from "./dom.ts";
 import { h, frag } from "./dom.ts";
@@ -17,15 +20,6 @@ export interface TermLinkOptions {
   from?: string | null;
   /** Whether the term's status is shown as a badge. */
   badge?: boolean;
-}
-
-/** Which lines of a model file to show: `context` lines either side of `line`, or the lines from `from` to `to`. */
-export interface SourceWindow {
-  file: string;
-  line?: number;
-  from?: number;
-  to?: number;
-  context?: number;
 }
 
 export const KIND_HELP: Record<string, string> = {
@@ -59,19 +53,40 @@ export const RULES: Record<string, string> = {
   "duplicate-term": "A context defines the same term twice. Keep one definition.",
   "unknown-context": "A term or a context relationship names a context that does not exist.",
   "dangling-relation":
-    "A relation points at something that is not a term: the target was renamed, removed or never defined.",
-  "ambiguous-target": "A relation names a term that several contexts define, without saying which one it means.",
+    "A relationship points at something that is not a term: the target was renamed, removed or never defined.",
+  "ambiguous-target": "A relationship names a term that several contexts define, without saying which one it means.",
   "missing-definition": "A term has no definition, so nobody can check what it means.",
-  "invalid-value": "A kind, status, relation type, cardinality or pattern is not one of the allowed values.",
+  "invalid-value": "A kind, a status, the type of a relationship or a cardinality is not one of the allowed values.",
   "deprecated-without-replacement": "A term is deprecated but does not say which term to use instead.",
-  "uses-deprecated": "A current term still leans on a deprecated one, in a relation or in its definition.",
+  "uses-deprecated": "A current term still leans on a deprecated one, in a relationship or in its definition.",
   "undefined-mention": "A definition writes a word in bold, as a term, that is not defined anywhere in the model.",
   "unrelated-mention":
-    "A term refers to a term of another context, but the Context Map shows no relationship between the two contexts.",
+    "A term relates to or mentions a term of another context, but the Context Map shows no relationship between the two contexts.",
+  "undeclared-outside-term":
+    "A term relates to or mentions a term of another context that its own context does not declare among its Outside Terms. A mention of it points at nothing until it is declared.",
+  "unused-outside-term":
+    "A context declares an Outside Term that none of its terms relates to or mentions. Take the line out.",
+  "dangling-outside-term":
+    "A context declares an Outside Term that the context it is said to come from does not have: it was renamed, removed or never defined there.",
+  "ambiguous-outside-term":
+    "A context declares the same name from two contexts, so a definition that mentions it cannot say which is meant.",
+  "duplicate-outside-term": "A context declares the same Outside Term twice. Keep one line.",
+  "redundant-outside-term":
+    "A context declares one of its own terms as an Outside Term. An Outside Term comes from another context.",
+  "unused-external-term":
+    "An external system has a term that no term of a context relates to or mentions. An external system holds only the words the model takes from it.",
   "avoid-collides": "A word listed as one to avoid is itself a term in the same context.",
+  "narrative-break":
+    "A term, or a group, is written before everything in its context that it is tied to, and what comes straight after does not use it. A reader going from top to bottom has nothing to attach it to.",
   "orphan-term":
-    "A term takes part in no relation and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relation yet is listed once, for all such terms.",
-  "is-a-cycle": "“Is a kind of” relations form a loop.",
+    "A term takes part in no relationship and no definition mentions it. It may be legacy, or its connections may be missing. A context that states no relationship yet is listed once, for all such terms.",
+  "relationship-points-downstream":
+    "A term states a relationship to a term of a context that needs its own, and that its own is not said to need. State it from the other term, or say in the Context Map that each context needs the other.",
+  "old-format-version":
+    "The model is written in an older version of its format, which is still read. Run clarity upgrade to rewrite it.",
+  "pattern-written":
+    "A relationship in the Context Map has a pattern, which this version of the format does not read. Take it out.",
+  "is-a-cycle": "“Is a kind of” relationships form a loop.",
   "shared-name":
     "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",
   "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
@@ -94,6 +109,7 @@ export function kindBadge(kind: string): HTMLSpanElement {
 export function statusBadge(status: string): HTMLSpanElement | null {
   if (status === "accepted") return null;
   const help: Record<string, string> = {
+    unreviewed: "Unreviewed: brought in by Migrate, and not yet considered by a person.",
     proposed: "Proposed: not yet accepted by a person.",
     deprecated: "Deprecated: no longer to be used.",
   };
@@ -113,6 +129,13 @@ export function contextLink(app: App, id: string): HTMLAnchorElement | HTMLSpanE
   const context = app.ix.contextsById.get(id);
   if (context) return h("a", { class: "context-link", href: contextHref(id) }, context.name);
   const external = app.model.externalSystems.find((x) => x.id === id);
+  // An External System that has Terms has a page of its own.
+  if (external?.groups.length)
+    return h(
+      "a",
+      { class: "context-link external-name", href: contextHref(id), title: "External System" },
+      external.name,
+    );
   return h(
     "span",
     {
@@ -140,7 +163,7 @@ export function termLink(
   );
   const elsewhere =
     from !== undefined && term.context !== from
-      ? h("span", { class: "elsewhere" }, ` (${app.ix.contextsById.get(term.context)?.name ?? term.context})`)
+      ? h("span", { class: "elsewhere" }, ` (${app.ix.homesById.get(term.context)?.name ?? term.context})`)
       : null;
   if (!elsewhere && !badge) return link;
   return h("span", { class: "term-ref" }, link, elsewhere, badge ? statusBadge(term.status) : null);
@@ -153,8 +176,7 @@ export function termLink(
 export function prose(app: App, term: Pick<Term, "definition" | "mentions" | "context">): DocumentFragment {
   const mentions = new Map(term.mentions.map((m) => [key(m.text), m]));
   const out = frag();
-  const pattern =
-    /\*\*([^*]+)\*\*|`([^`]+)`|(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])|(?<!\w)_([^_\s][^_]*)_(?!\w)|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  const pattern = prosePattern;
   let cursor = 0;
   for (const match of term.definition.matchAll(pattern)) {
     if (match.index > cursor) out.append(term.definition.slice(cursor, match.index));
@@ -167,7 +189,7 @@ export function prose(app: App, term: Pick<Term, "definition" | "mentions" | "co
         const link = termLink(app, target, { text: bold });
         link.classList.add("mention");
         if (target.context !== term.context)
-          link.title = `${target.name} in ${app.ix.contextsById.get(target.context)?.name ?? target.context}${target.status !== "accepted" ? ` (${target.status})` : ""}`;
+          link.title = `${target.name} in ${app.ix.homesById.get(target.context)?.name ?? target.context}${target.status !== "accepted" ? ` (${target.status})` : ""}`;
         out.append(link);
         if (mention?.ambiguous)
           out.append(
@@ -208,13 +230,18 @@ export function sentence(
   { qualify = true }: { qualify?: boolean } = {},
 ): HTMLSpanElement {
   const parts = relationSentenceParts(app.model, term, relation, { qualify });
-  return h(
-    "span",
-    { class: ["sentence", relation.target ? null : "broken"] },
-    parts.map((part) => {
-      const linked = part.term ? app.ix.termsById.get(part.term) : null;
-      return linked ? termLink(app, linked, { text: part.text }) : part.text;
-    }),
+  return editableSentence(
+    app,
+    term,
+    relation,
+    h(
+      "span",
+      { class: ["sentence", relation.target ? null : "broken"] },
+      parts.map((part) => {
+        const linked = part.term ? app.ix.termsById.get(part.term) : null;
+        return linked ? termLink(app, linked, { text: part.text }) : part.text;
+      }),
+    ),
   );
 }
 
@@ -256,80 +283,6 @@ export function linkTermNames(app: App, text: string, contextIds: string[]): Doc
   }
   out.append(text.slice(cursor));
   return out;
-}
-
-/** The raw lines of a model file, fetched from /api/source. */
-export function sourceLines(app: App, { file, line, from, to, context }: SourceWindow): HTMLPreElement {
-  const pre = h("pre", { class: "source-lines" }, h("span", { class: "source-wait" }, " "));
-  const query = new URLSearchParams({ file });
-  if (line != null) query.set("line", String(line));
-  if (from != null) query.set("from", String(from));
-  if (to != null) query.set("to", String(to));
-  if (context != null) query.set("context", String(context));
-  void app.wait(
-    fetchSource(query)
-      .then((body) => {
-        const rows = body.lines;
-        while (rows.length > 1 && rows.at(-1)?.text.trim() === "" && rows.at(-1)?.n !== line) rows.pop();
-        pre.replaceChildren(
-          ...rows.map((row) =>
-            h(
-              "span",
-              { class: ["source-line", row.n === line ? "hit" : null] },
-              h("span", { class: "source-n" }, row.n),
-              h("span", { class: "source-text" }, row.text || " "),
-              "\n",
-            ),
-          ),
-        );
-      })
-      .catch((error: unknown) =>
-        pre.replaceChildren(
-          h(
-            "span",
-            { class: "source-error" },
-            `Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`,
-          ),
-        ),
-      ),
-  );
-  return pre;
-}
-
-/** "booking.yaml:12" as a button that unfolds the lines it points at, in place. */
-export function sourceRef(
-  app: App,
-  source: Source | null | undefined,
-  { context = 3, label: buttonLabel }: { context?: number; label?: string } = {},
-): HTMLSpanElement | null {
-  if (!source?.file) return null;
-  const label = `${source.file}${source.line ? `:${source.line}` : ""}`;
-  const id = `${app.route.path}|${label}`;
-  const holder = h("span", { class: "source-ref" });
-  const panel = h("div", { class: "source-inline" });
-  const button = h(
-    "button",
-    { type: "button", class: "source-button", title: "Show these lines as they are on disk", "aria-expanded": "false" },
-    buttonLabel ?? label,
-  );
-  const show = (open: boolean): void => {
-    button.setAttribute("aria-expanded", String(open));
-    holder.classList.toggle("open", open);
-    if (open) {
-      app.openSources.add(id);
-      panel.replaceChildren(
-        ...(buttonLabel ? [h("code", {}, label)] : []),
-        sourceLines(app, { file: source.file, line: source.line, context: source.line ? context : 20 }),
-      );
-    } else {
-      app.openSources.delete(id);
-      panel.replaceChildren();
-    }
-  };
-  button.addEventListener("click", () => show(button.getAttribute("aria-expanded") !== "true"));
-  holder.append(button, panel);
-  if (app.openSources.has(id)) show(true);
-  return holder;
 }
 
 /** A finding's message with the term it is about turned into a link, where the message names it. */
@@ -484,9 +437,10 @@ export function termEntry(
     h(
       "header",
       { class: "entry-head" },
-      h(showContext ? "h3" : "h4", {}, termLink(app, term)),
+      h(showContext ? "h3" : "h4", {}, termName(app, term, termLink(app, term))),
       kindBadge(term.kind),
       statusBadge(term.status),
+      termActions(app, term),
       showContext
         ? h(
             "span",
@@ -510,12 +464,12 @@ export function termEntry(
       h("span", { class: "entry-source" }, sourceRef(app, term.source, { context: 8 })),
     ),
     replacement(app, term),
-    h("p", { class: "definition" }, prose(app, term)),
+    h("p", { class: "definition" }, definition(app, term, prose(app, term))),
     avoidLine(term),
     term.relations.length
       ? h(
           "ul",
-          { class: "claims compact" },
+          { class: "reading-list compact" },
           term.relations.map((r) => h("li", {}, sentence(app, term, r))),
         )
       : null,
@@ -597,7 +551,7 @@ export function termFacts(app: App, term: Term) {
   return [
     h("span", { title: KIND_HELP[term.kind] }, term.kind),
     term.status !== "accepted" && term.status,
-    plural(term.relations.length + incoming.length, "relation"),
+    plural(term.relations.length + incoming.length, "relationship"),
   ];
 }
 

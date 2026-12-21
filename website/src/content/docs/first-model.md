@@ -1,6 +1,6 @@
 ---
 title: Your first model
-description: Write two terms in Markdown, fix a broken relation and browse the result in a local site.
+description: Write two terms in Markdown, fix a broken relationship and browse the result in a local site.
 ---
 
 This guide takes about ten minutes. You’ll describe a shipping itinerary, fix a mistake and see the result in a browser. It’s the quickest way to learn the format.
@@ -9,13 +9,12 @@ To explore a larger model first, open the [Clarity Domain Map](/Clarity/examples
 
 ## Start a model
 
-You’ll need Git and Node.js 22.18 or later. Make a new repository and [install Clarity](/Clarity/install/) in it.
+You’ll need Git and Node.js 22.18 or later. Make a new repository and start a model in it. `npx` fetches Clarity, so there’s nothing to install.
 
 ```sh
 git init shipping
 cd shipping
-npm install --save-dev clarity-ddd
-npx clarity init routing
+npx clarity-ddd init routing
 ```
 
 ```text
@@ -27,7 +26,7 @@ Clarity uses two kinds of Markdown file. The map at the top of `shipping` lists 
 
 ```markdown title="GLOSSARY-MAP.md"
 ---
-glossary-format: 1
+glossary-format: 3
 ---
 
 # Shipping
@@ -62,9 +61,9 @@ How cargo travels from one port to another.
 
 ## Fix the first finding
 
-Run `npx clarity lint`. The first finding is [dangling-relation](/Clarity/findings/#dangling-relation). The glossary defines **Leg**, but the relation points to **Legs**. With no link between them, both terms also get an orphan warning.
+Run `npx clarity-ddd lint`. The first finding is [dangling-relation](/Clarity/findings/#dangling-relation). The glossary defines **Leg**, but the relationship points to **Legs**. With nothing joining them, both terms also get an orphan warning.
 
-Change just the relation line.
+Change just the relationship line.
 
 ```diff
 -- _has_: one or more **Legs**
@@ -72,8 +71,8 @@ Change just the relation line.
 ```
 
 ```sh
-npx clarity lint
-npx clarity sentences routing
+npx clarity-ddd lint
+npx clarity-ddd sentences routing
 ```
 
 Clarity checks the singular name and adds the plural when it reads the sentence back.
@@ -86,7 +85,7 @@ Clarity checks the singular name and adds the plural when it reads the sentence 
 
 ## Browse the model
 
-Run `npx clarity serve` and open `http://localhost:4600/`. Search for **Itinerary** in the navigation and select it. Open **Relation details** to read the sentence. Edit either definition and save the file. The page reloads.
+Run `npx clarity-ddd serve` and open `http://localhost:4600/`. Search for **Itinerary** in the navigation and select it. Open **Term Relationship details** to read the sentence. Edit either definition and save the file. The page reloads.
 
 ![The Routing glossary in the local site with an arrow from Itinerary to Leg](../../first-model.png)
 
@@ -95,7 +94,7 @@ Stop the server with Ctrl+C. Commit the two files to start the [history](/Clarit
 ```sh
 git add GLOSSARY-MAP.md routing/GLOSSARY.md
 git commit -m "Describe itineraries and legs"
-npx clarity history
+npx clarity-ddd history
 ```
 
 Commit `package.json` and `package-lock.json` too, so the next person gets the same version of Clarity. Leave `node_modules` out.

@@ -97,12 +97,16 @@ export interface Figure {
 
 let elk: Layouter | null = null;
 let pen: CanvasRenderingContext2D | null = null;
+let fontFamily: string;
 const geometries = new Map<string, Geometry>();
 
 export function textWidth(text: string, font: string): number {
   pen ??= document.createElement("canvas").getContext("2d");
   if (!pen) throw new Error("the browser gave no canvas to measure text with");
-  pen.font = `${font} ${getComputedStyle(document.body).fontFamily}`;
+  // All views and themes share the same family. Reading computed style
+  // between map insertions forces the browser to restyle a partial drawing.
+  fontFamily ??= getComputedStyle(document.body).fontFamily;
+  pen.font = `${font} ${fontFamily}`;
   return pen.measureText(text).width;
 }
 
@@ -241,6 +245,33 @@ function arrowHead(points: Point[]): SVGPolygonElement {
   return s("polygon", { class: "arrow", points: `${at(0, 0)} ${at(-length, -half)} ${at(-length, half)}` });
 }
 
+export function drawNode(n: SizedNode & Point) {
+  return s(
+    "g",
+    { class: ["node", ...(n.classes ?? [])], dataset: { node: n.id }, transform: `translate(${n.x},${n.y})` },
+    s("rect", { width: n.width, height: n.height, rx: n.classes?.includes("external") ? n.height / 2 : 7 }),
+    s(
+      "text",
+      {
+        class: "name",
+        x: n.width / 2,
+        y: n.sub ? 18 : n.height / 2,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+      },
+      n.label + (n.sub ? " " : ""),
+    ),
+    n.sub
+      ? s(
+          "text",
+          { class: "sub", x: n.width / 2, y: 33, "text-anchor": "middle", "dominant-baseline": "central" },
+          n.sub,
+        )
+      : null,
+    n.title ? s("title", {}, n.title) : null,
+  );
+}
+
 export function draw(laid: LaidGraph): SVGSVGElement {
   const svg = s("svg", {
     class: "graph",
@@ -283,39 +314,18 @@ export function draw(laid: LaidGraph): SVGSVGElement {
       group.addEventListener("pointerleave", () => label.classList.remove("hot"));
       lit.push(label);
     }
-    for (const end of [e.from, e.to]) {
-      parts.get(end)?.push(...lit);
-      const other = end === e.from ? e.to : e.from;
-      parts.get(end)?.push({ node: other });
+    if (!e.classes?.includes("ghost")) {
+      for (const end of [e.from, e.to]) {
+        parts.get(end)?.push(...lit);
+        const other = end === e.from ? e.to : e.from;
+        parts.get(end)?.push({ node: other });
+      }
     }
   }
 
   const nodeElements = new Map<string, SVGGElement>();
   for (const n of laid.nodes) {
-    const body = s(
-      "g",
-      { class: ["node", ...(n.classes ?? [])], dataset: { node: n.id }, transform: `translate(${n.x},${n.y})` },
-      s("rect", { width: n.width, height: n.height, rx: n.classes?.includes("external") ? n.height / 2 : 7 }),
-      s(
-        "text",
-        {
-          class: "name",
-          x: n.width / 2,
-          y: n.sub ? 18 : n.height / 2,
-          "text-anchor": "middle",
-          "dominant-baseline": "central",
-        },
-        n.label + (n.sub ? " " : ""),
-      ),
-      n.sub
-        ? s(
-            "text",
-            { class: "sub", x: n.width / 2, y: 33, "text-anchor": "middle", "dominant-baseline": "central" },
-            n.sub,
-          )
-        : null,
-      n.title ? s("title", {}, n.title) : null,
-    );
+    const body = drawNode(n);
     const element = n.href
       ? s("a", { href: n.href, "aria-label": [n.label, n.sub].filter(Boolean).join(" ") }, body)
       : body;
@@ -326,7 +336,7 @@ export function draw(laid: LaidGraph): SVGSVGElement {
   // Pointing at a node lights up its relations and dims the rest, so a busy picture can be read one term at a time.
   for (const [id, lit] of parts) {
     const body = nodeElements.get(id);
-    if (!body) continue;
+    if (!body || body.classList.contains("ghost")) continue;
     const targets = [body, ...lit.map((x) => (x instanceof SVGGElement ? x : nodeElements.get(x.node)))].filter(
       (x) => x !== undefined,
     );

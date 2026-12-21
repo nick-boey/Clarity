@@ -38,7 +38,7 @@ before(() => {
 after(() => rmSync(work, { recursive: true, force: true }));
 
 test("the installed command starts a model and lints it", () => {
-  assert.match(clarity("--version"), /^clarity \d+\.\d+\.\d+\S*\nGlossary Format 1\n$/);
+  assert.match(clarity("--version"), /^clarity \d+\.\d+\.\d+\S*\nGlossary Format 3, 2, 1\n$/);
   assert.match(clarity("init"), /^Wrote GLOSSARY-MAP\.md\nWrote GLOSSARY\.md\n/);
   assert.match(clarity("lint"), /^0 errors, 0 warnings, /m);
 });

@@ -1,5 +1,7 @@
+import { contextNameField, descriptionField, editing } from "../editing.ts";
 // One Bounded Context, with its language and its neighbours on the Context Map.
 
+import { outsideTermsOf } from "@clarity/model";
 import type { Context, ContextRelationship, Relation, Term } from "@clarity/model";
 import type { App } from "../app.ts";
 import { diagramFold } from "../changes.ts";
@@ -7,11 +9,13 @@ import { h } from "../dom.ts";
 import { claim } from "../reading.ts";
 import { contextHref, contextMapGraph, termGraph } from "../graphs.ts";
 import {
+  contextLink,
   anchorId,
   kindBadge,
   pageTabs,
   plural,
   selectionHeading,
+  prose,
   segmented,
   joinList,
   sourceRef,
@@ -26,8 +30,11 @@ import { relationshipList } from "./overview.ts";
 
 export function contextView(app: App, id: string): HTMLDivElement | null {
   const { model, route } = app;
-  const context = app.ix.contextsById.get(id);
-  if (!context) return null;
+  // An External System that has Terms is read as a context is, and is not one of the model's own.
+  const home = app.ix.homesById.get(id);
+  if (!home) return null;
+  const external = !app.ix.contextsById.has(id);
+  const context: Context = { ...home, role: "role" in home ? home.role : null };
   const terms = model.terms.filter((t) => t.context === id);
   const proposals = terms.filter((t) => t.status === "proposed");
   const connected = terms.filter((t) => t.relations.length || app.ix.incoming.get(t.id)?.length).length;
@@ -37,15 +44,15 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   const relationships = model.contextRelationships.filter((r) => r.upstream === id || r.downstream === id);
   const groups = [...context.groups, null]
     .map((group) => ({ group, terms: terms.filter((t) => (t.group ?? null) === group) }))
-    .filter((g) => g.terms.length);
+    .filter((g) => g.terms.length || (g.group && editing(app)));
 
   return h(
     "div",
     { class: "view context" },
     selectionHeading(
-      "Bounded context",
+      external ? "External System" : "Bounded Context",
       [h("a", { href: "#/overview" }, model.name)],
-      context.name,
+      contextNameField(app, id, context.name),
       [
         context.role && h("span", { title: ROLE_HELP[context.role] }, context.role),
         plural(stats.terms, "term"),
@@ -53,11 +60,13 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
       ],
       "context-title",
     ),
-    context.summary ? h("p", { class: "lede" }, context.summary) : null,
+    context.summary || (editing(app) && !external)
+      ? h("p", { class: "lede" }, descriptionField(app, id) ?? context.summary)
+      : null,
     h(
       "p",
       { class: "facts" },
-      terms.length ? h("span", {}, connected + " of " + terms.length + " terms have Relations") : null,
+      terms.length ? h("span", {}, connected + " of " + terms.length + " terms have Term Relationships") : null,
       stats.deprecated ? h("span", { class: "fact deprecated" }, `${stats.deprecated} deprecated`) : null,
       stats.errors ? h("span", { class: "fact error" }, plural(stats.errors, "error")) : null,
       stats.warnings ? h("span", { class: "fact warning" }, plural(stats.warnings, "warning")) : null,
@@ -131,14 +140,14 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
             : h(
                 "p",
                 { class: "hint" },
-                "Every relation between terms, read back as a plain sentence. Each one is a claim to confirm or dispute.",
+                "Read each Term Relationship as a plain Sentence and decide whether it is true.",
               ),
           terms.length ? null : h("p", { class: "empty" }, "This context defines no terms yet."),
           mode === "sentences" && terms.length > 0 && !connected
             ? h(
                 "p",
                 { class: "notice plain" },
-                "No Relations yet. Pick two terms in the Glossary and add a line such as ",
+                "No Term Relationships yet. Pick two terms in the Glossary and add a line such as ",
                 h("code", {}, "- _has_: exactly one **Destination**"),
                 " under the first, using the second term’s name.",
               )
@@ -152,6 +161,53 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
         ],
       ),
     ),
+    !showNeighbours && outsideTerms(app, context),
+  );
+}
+
+/** The Outside Terms of a context: each Term it takes from another, with the Definition that context gives it. */
+function outsideTerms(app: App, context: Context): HTMLElement | null {
+  const uses = outsideTermsOf(app.model, context.id);
+  if (!uses.length) return null;
+  const sources = [...new Set(uses.map((use) => use.term.context))];
+  return h(
+    "section",
+    { class: "outside-terms" },
+    h("h2", {}, "From other contexts ", h("span", { class: "tally" }, uses.length)),
+    h(
+      "p",
+      { class: "hint" },
+      "Terms that ",
+      context.name,
+      " uses and another context defines. Each Definition is the one its own context gives.",
+    ),
+    sources.map((source) => {
+      const taken = uses.filter((use) => use.term.context === source);
+      return h(
+        "section",
+        { class: "group" },
+        h("h3", { class: "group-title" }, contextLink(app, source), " ", h("span", { class: "tally" }, taken.length)),
+        h(
+          "div",
+          { class: "entries" },
+          taken.map(({ term, note }) =>
+            h(
+              "article",
+              { class: ["entry", "outside-entry", term.status !== "accepted" ? term.status : null] },
+              h(
+                "header",
+                { class: "entry-head" },
+                h("h4", {}, termLink(app, term)),
+                kindBadge(term.kind),
+                statusBadge(term.status),
+              ),
+              h("p", { class: "definition" }, prose(app, term)),
+              note ? h("p", { class: "outside-note" }, h("strong", {}, `In ${context.name}: `), note) : null,
+            ),
+          ),
+        ),
+      );
+    }),
   );
 }
 
@@ -170,14 +226,34 @@ function neighbours(app: App, context: Context, relationships: ContextRelationsh
   return row;
 }
 
-function groupHeading(group: string | null, terms: Term[]): HTMLHeadingElement {
+function groupHeading(app: App, id: string, group: string | null, terms: Term[]): HTMLHeadingElement {
   return h(
     "h3",
     { class: "group-title", id: anchorId(group ?? "ungrouped") },
-    group ?? "Ungrouped",
+    group ? contextNameField(app, id, group, true) : "Ungrouped",
     " ",
     h("span", { class: "tally" }, terms.length),
   );
+}
+
+/**
+ * What a group's heading says of it, as prose. A name in bold links to the term of that name: in this
+ * context where it has one, or else in the first context that does.
+ */
+function groupDescription(app: App, context: Context, group: string | null): HTMLParagraphElement | null {
+  const field = group && descriptionField(app, context.id, group);
+  if (field) return h("p", { class: "group-description" }, field);
+  const text = group === null ? undefined : context.groupDescriptions?.[group];
+  if (!text) return null;
+  const named = (name: string): Term | undefined => {
+    const all = app.model.terms.filter((t) => t.name.toLowerCase() === name.toLowerCase());
+    return all.find((t) => t.context === context.id) ?? all[0];
+  };
+  const mentions = [...text.matchAll(/\*\*([^*]+)\*\*/g)].map(([, name]) => ({
+    text: name,
+    target: named(name)?.id ?? null,
+  }));
+  return h("p", { class: "group-description" }, prose(app, { definition: text, mentions, context: context.id }));
 }
 
 function glossaryGroup(app: App, context: Context, group: string | null, terms: Term[]): HTMLElement {
@@ -187,12 +263,13 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
   return h(
     "section",
     { class: "group" },
-    groupHeading(group, terms),
+    context.groups.length ? groupHeading(app, context.id, group, terms) : null,
+    groupDescription(app, context, group),
     graph.edges.length
       ? diagramFold(app, name, () =>
           app.diagram(graph, {
             details: entries,
-            label: `Relations of the terms under ${name}`,
+            label: `Term Relationships of the terms under ${name}`,
             caption: "Dashed boxes are terms from another group or context.",
             mermaid: () => termGraphMermaid(app.model, { context: context.id, ...(group ? { group } : {}) }),
           }),
@@ -206,16 +283,17 @@ function glossaryGroup(app: App, context: Context, group: string | null, terms: 
   );
 }
 
-function sentenceGroup(app: App, _context: Context, group: string | null, terms: Term[]): HTMLElement {
+function sentenceGroup(app: App, context: Context, group: string | null, terms: Term[]): HTMLElement {
   const silent = terms.filter((t) => !t.relations.length);
   return h(
     "section",
     { class: "group" },
-    groupHeading(group, terms),
+    context.groups.length ? groupHeading(app, context.id, group, terms) : null,
+    groupDescription(app, context, group),
     terms.some((t) => t.relations.length)
       ? h(
           "ol",
-          { class: "claims" },
+          { class: "reading-list" },
           terms.flatMap((t) => t.relations.map((r) => claim(app, t, r, { foldHistory: true }))),
         )
       : null,
@@ -223,7 +301,7 @@ function sentenceGroup(app: App, _context: Context, group: string | null, terms:
       ? h(
           "p",
           { class: "silent" },
-          "No relations declared by: ",
+          "No term relationship stated by: ",
           silent.map((t, i) => [i ? ", " : null, termLink(app, t)]),
           ".",
         )
@@ -232,10 +310,10 @@ function sentenceGroup(app: App, _context: Context, group: string | null, terms:
       (app.findingsByTerm.get(t.id) ?? []).some((d) => d.severity !== "info")
         ? h(
             "div",
-            { class: "claim-findings" },
+            { class: "sentence-findings" },
             h(
               "span",
-              { class: "claim-findings-term" },
+              { class: "sentence-findings-term" },
               termLink(app, t),
               " ",
               kindBadge(t.kind),
@@ -263,10 +341,10 @@ function fromOutside(app: App, context: Context): HTMLElement | null {
     "section",
     { class: "group" },
     h("h3", { class: "group-title" }, "Said by other contexts ", h("span", { class: "tally" }, rows.length)),
-    h("p", { class: "hint" }, "Relations that terms of other contexts declare on terms of ", context.name, "."),
+    h("p", { class: "hint" }, "Term relationships that terms of other contexts state to terms of ", context.name, "."),
     h(
       "ol",
-      { class: "claims" },
+      { class: "reading-list" },
       rows.map(({ term, relation }) =>
         claim(app, term, relation, { qualify: false, from: term.context, foldHistory: true }),
       ),

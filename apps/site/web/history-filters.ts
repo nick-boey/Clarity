@@ -11,13 +11,15 @@ const groupOf = (t: Term) => t.context + "/" + (t.group ?? "");
 const byName = (a: { text: string }, b: { text: string }) => a.text.localeCompare(b.text);
 export function historyFilters(app: App, past: Past, route: URLSearchParams, changed: () => void) {
   const { model, ix } = app;
-  const contextName = (id: string) => ix.contextsById.get(id)?.name ?? id;
+  const contextName = (id: string) => ix.homesById.get(id)?.name ?? id;
   const initial = route.has("at") ? new URLSearchParams() : route;
-  const contexts = model.contexts.map((c) => ({ value: c.id, text: c.name })).toSorted(byName);
+  const contexts = [...model.contexts, ...model.externalSystems.filter((x) => x.groups.length)]
+    .map((c) => ({ value: c.id, text: c.name }))
+    .toSorted(byName);
   let context = initial.get("context") ?? "";
   let group = initial.get("group") ?? "";
   let term = initial.get("term") ?? "";
-  if (!ix.contextsById.has(context)) context = "";
+  if (!ix.homesById.has(context)) context = "";
   const reset = h(
     "button",
     {

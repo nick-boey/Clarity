@@ -28,32 +28,49 @@ The model is plain JSON.
       "name": "Booking",
       "summary": "What this Bounded Context holds.",
       "role": "core",                  // core | supporting | generic (the kind of subdomain)
-      "groups": ["Cargo", "Customers"] // headings its terms are listed under, in reading order
+      "groups": ["Cargo", "Customers"], // headings its terms are listed under, in reading order
+      "underReview": true              // optional: still under Review, so its Design Warnings are held back
     }
   ],
 
   "externalSystems": [
-    { "id": "port-terminal-system", "name": "Port Terminal System", "summary": "…" }
+    {
+      "id": "port-terminal-system",
+      "name": "Port Terminal System",
+      "summary": "…",
+      "groups": []                     // the headings its terms are listed under; empty when it has no terms
+    }
   ],
 
   // The Context Map. Ends are ids of contexts or external systems.
   "contextRelationships": [
     {
-      "upstream": "booking",
-      "downstream": "tracking",
-      "pattern": "customer-supplier",
-      "description": "Cargo and its Route Specification"   // what crosses the boundary
+      "upstream": "booking",           // the end that is needed
+      "downstream": "tracking",        // the end that needs it, and states the relationship
+      "mutual": true,                  // only when each end needs the other; left out otherwise
+      "description": "Cargo and its Route Specification"   // the note of what crosses the boundary
+    }
+  ],
+
+  // The Outside Terms each context declares, in the order written.
+  "outsideTerms": [
+    {
+      "context": "tracking",           // the context that declares it
+      "from": "booking",               // the context or external system it comes from
+      "name": "Cargo",                 // as it was written
+      "target": "booking/cargo",       // the id of the term, or null when there is no such term
+      "note": "Here, only one that has been received."   // optional: what the context says of it
     }
   ],
 
   "terms": [
     {
       "id": "booking/cargo",           // "<context id>/<slug of name>", assigned by the core
-      "context": "booking",
+      "context": "booking",            // the id of its context, or of its external system
       "name": "Cargo",
       "group": "Cargo",                // one of the context's groups, or null
       "kind": "entity",                // optional, see below
-      "status": "accepted",            // accepted | proposed | deprecated
+      "status": "accepted",            // accepted | proposed | deprecated | unreviewed
       "definition": "Markdown. Other terms are written in **bold**.",
       "avoid": ["Shipment", "Consignment"],   // words that must not be used for this term
       "replacedBy": null,              // for a deprecated term: the id of the term to use instead
@@ -63,9 +80,15 @@ The model is plain JSON.
           "type": "verb",                 // is-a | state-of | verb
           "target": "booking/route-specification",
           "label": "is booked against",   // the verb as it was written
-          "verb": "is booked against",    // the verb in lower case, to group relations by
+          "verb": "is booked against",    // the verb in lower case, to group term relationships by
           "cardinality": "1"              // optional: 1 | 0..1 | 0..* | 1..*
         }
+      ],
+      // Each name in bold in the definition, and the term it points at.
+      "mentions": [
+        { "text": "Route Specification", "target": "booking/route-specification" }
+        // "target" is null when the name is not a term. "undeclared" then lists the ids of the terms
+        // of other contexts that go by the name and that this context does not declare.
       ],
       "source": { "file": "model/booking.yaml", "line": 12 }   // where it was read from
     }
@@ -89,9 +112,10 @@ It is deliberately about language, not code.
 | `policy` | A rule that decides. |
 | `concept` | Anything else. The default. |
 
-### Relations
+### Term relationships
 
-A relation runs from the term that declares it to its `target`, and reads back as a sentence.
+A term relationship runs from the term that states it to its `target`, and reads back as a sentence.
+In the JSON it is one of a term's `relations`.
 It says one of three things.
 
 | Type | Read as | Example |
@@ -104,16 +128,29 @@ The verb is the model's own, and a model may use any verb it needs.
 Only `is-a` and `state-of` mean something to Clarity itself: the `is-a-cycle` rule follows the first, and both are drawn differently.
 `verbs(model)` in `packages/model`, the `clarity verbs` command and the Verbs page of the site list the verbs in use, so that a team can merge them over time.
 
-### Context relationship patterns
+### Context relationships
 
-`customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language`, `shared-kernel`, `partnership`, `separate-ways`, `unknown`.
-For the symmetric patterns (`shared-kernel`, `partnership`, `separate-ways`, `unknown`) the order of `upstream` and `downstream` carries no meaning.
+A context relationship says that one context needs words of another, or of an external system.
+It is stated by the end that needs, `downstream`, and points at the end that is needed, `upstream`: the same way a term relationship points.
+`mutual` is present when each end needs the other, and the order of the two ends then carries no meaning.
+`description` is the note of what crosses the boundary.
+
+A context relationship has no pattern. What kind of relationship it is can be read from its note and from what crosses it.
+`crossings(model)` in `packages/model` gives, for each pair of contexts and each direction, the term relationships that run from a term of one to a term of the other, and the mentions that do and are not already stated as a term relationship.
+`clarity map` counts them, and `clarity crossing <context> <other>` lists them.
+
 A relationship always has two ends, each one context or external system. A context that is related to every other in the same way has one relationship with each of them; an Authored Format may give a short way to write that (the Glossary Format has `every other context`), and the Translator writes it out.
-`separate-ways` records a decision that two contexts are not connected, and relates nothing: the `unrelated-mention` rule still applies between them.
-`unknown` says that two contexts are connected and that the pattern has not been decided. It relates them, and the `unknown-pattern` rule reports it until one is chosen.
-Each pattern is spelt one way.
-For any other spelling ("Customer–Supplier", "shared kernel", "ACL") the `invalid-value` Error names the spelling to write, and for a word that is no pattern ("translation") it names the nearest one.
-`patternMeant(written)` in `packages/model` is what works that out, for any Authored Format.
+Two contexts with no relationship are not connected, and the `unrelated-mention` rule applies between them.
+A term relationship is stated by the context that needs the other's word, so one that crosses a boundary points at the needed context. The `relationship-points-downstream` rule reports one that points the other way, unless the relationship between the two contexts is `mutual` or each is said to need the other in a relationship of its own.
+
+### Outside Terms
+
+An Outside Term is a term of another context, or of an external system, that a context declares it uses.
+Where the model has `outsideTerms`, a name is looked for among a context's own terms and then among the terms it declares, and nowhere else. A name that only another context defines, and that this context does not declare, points at nothing: its mention has a `target` of null and lists the terms it might have meant in `undeclared`.
+`outsideTermsOf(model, context)` in `packages/model` gives each Outside Term of a context with the terms of the context that use it, and those it uses and has not declared.
+
+An external system may have terms. They are among the model's `terms`, with the id of the external system as their `context`, and the external system's `groups` lists the headings they are written under.
+For a name, an external system that has terms stands as a context does: a context declares its terms as Outside Terms, relates to them and mentions them.
 
 ## What a Translator hands over
 
@@ -152,17 +189,23 @@ interface Translated {
 The raw model is the shape above with three relaxations, so that a Translator stays small:
 
 - `id` on a term is omitted. It is assigned when the model is normalised.
-- A relation `target`, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name, resolved in the declaring term's context first, then in any other context if exactly one defines it) or `"routing/Itinerary"` (context id or name, a slash, then the term name).
+- A `target` of a term relationship, and `replacedBy`, may be written loosely: `"Itinerary"` (a term name) or `"routing/Itinerary"` (context id or name, a slash, then the term name). A bare name is resolved in the context of the term that states it first, and then among the Outside Terms that context declares.
+- `outsideTerms` may be left out, by an Authored Format that has no way to declare them. A bare name is then looked for in any other context, and resolves if exactly one defines it. Versions 1 and 2 of the Glossary Format are read so.
+- An Outside Term names its `context` and the context it comes `from` by id or by name, and has no `target`: that is worked out.
 - `status` defaults to `accepted`, `kind` to `concept`, `avoid` and `relations` to empty.
 
 ### The Writer
 
-A Writer is the part of a Translator that writes to the files. So far it does one thing:
+A Writer is the part of a Translator that writes to the files. It does one thing, and may do two more:
 
 ```ts
 export interface Writer {
   /** Gives a term a new name everywhere the model uses it. */
   rename: (files: ModelFiles, rename: { term: string; to: string }) => Promise<Written>;
+  /** Rewrites files written in an older Format Version as the newest one. */
+  upgrade?: (files: ModelFiles) => Promise<Written>;
+  /** Writes into the files the Outside Terms each context uses, and takes out those it no longer uses. */
+  declareOutsideTerms?: (files: ModelFiles) => Promise<Written>;
 }
 
 interface Written {
@@ -173,7 +216,7 @@ interface Written {
 }
 ```
 
-A Writer writes nothing to disk: it is given the files and gives back the new text of those that changed, and `clarity rename` writes them.
+A Writer writes nothing to disk: it is given the files and gives back the new text of those that changed, and `clarity rename`, `clarity upgrade` and `clarity declare` write them.
 A file it is not asked to change comes back as it was.
 The Writer for the Glossary Format does not print a file from the model. It rewrites the lines that state what changed and leaves every other line, and every line ending, alone.
 Writing a whole model out, which would move a model from one format to another, is not built.
@@ -189,26 +232,48 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | --- | --- | --- |
 | `duplicate-term` | error | A context defines the same term twice. |
 | `unknown-context` | error | A term or a context relationship names a context that does not exist. |
-| `dangling-relation` | error | A relation's target does not resolve to a term. |
+| `dangling-relation` | error | The target of a term relationship does not resolve to a term. |
 | `ambiguous-target` | error | A loosely written target matches terms in several contexts. |
 | `missing-definition` | error | A term has no definition. |
-| `invalid-value` | error | A `kind`, `status`, relation `type`, `cardinality` or `pattern` is not one of the allowed values. |
+| `invalid-value` | error | A `kind`, a `status`, the `type` of a term relationship or a `cardinality` is not one of the allowed values. |
 | `deprecated-without-replacement` | warning | A deprecated term names no `replacedBy`. |
-| `uses-deprecated` | warning | A relation targets, or a definition mentions, a deprecated term. |
+| `uses-deprecated` | warning | A term relationship targets, or a definition mentions, a deprecated term. |
 | `undefined-mention` | warning | A definition puts a word in **bold** that is not a term anywhere in the model. |
-| `unrelated-mention` | warning | A definition mentions, or a relation targets, a term of a context that the Context Map does not relate to this one. |
+| `undeclared-outside-term` | warning | A term relationship targets, or a definition mentions, a term of another context that the context does not declare among its Outside Terms. Such a mention points at nothing. |
+| `unused-outside-term` | warning | A context declares an Outside Term that none of its terms relates to or mentions. |
+| `dangling-outside-term` | error | A context declares an Outside Term that the context it is said to come from does not have. |
+| `ambiguous-outside-term` | error | A context declares the same name from two contexts. |
+| `duplicate-outside-term` | warning | A context declares the same term from the same context twice. |
+| `redundant-outside-term` | warning | A context declares one of its own terms as an Outside Term. |
+| `unused-external-term` | warning | An external system has a term that no term of a context relates to or mentions. |
+| `unrelated-mention` | warning | A definition mentions, or a term relationship targets, a term of a context that the Context Map does not relate to this one. |
 | `avoid-collides` | warning | A word listed under `avoid` is itself a term in the same context. |
 | `renamed-from-current` | warning | A name listed under `renamedFrom` is still a term in that context. |
-| `contradictory-relationship` | warning | Two contexts are said to go separate ways and another relationship joins them. |
-| `unknown-pattern` | warning | A context relationship's pattern is `unknown`: nobody has yet decided how the two work together. |
-| `orphan-term` | warning | A term takes part in no relation and no definition mentions it. In a context that states no relation yet, such terms are reported once for the context, with how many there are, and not one by one. |
-| `is-a-cycle` | error | `is-a` relations form a loop. |
+| `relationship-points-downstream` | warning | A term relationship targets a term of a context that needs this one, and that this one is not said to need. |
+| `narrative-break` | warning | A term is written before every term of its context it is tied to, by a mention or a term relationship either way, and the term after it is not one of them. The first term of a group is not tested: the group is, in the same way, against the other groups. A term or a group tied to nothing in its context is not reported. |
+| `orphan-term` | warning | A term takes part in no term relationship and no definition mentions it. In a context that states no term relationship yet, such terms are reported once for the context, with how many there are, and not one by one. |
+| `is-a-cycle` | error | `is-a` term relationships form a loop. |
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
+| `unreviewed-term` | warning | A term is `unreviewed`, and its context is not under Review. |
 | `proposed-term` | info | A term is still `proposed`. |
 
-### A model that has no relations yet
+### A context under Review
 
-A glossary brought in from elsewhere usually has terms and definitions and no relations, so almost every term in it is an orphan.
-`orphan-term` therefore reports a context that states no relation once, with the number of its terms that nothing mentions, and the Findings that matter more are not buried.
-As soon as one term of the context states a relation, each remaining orphan of that context is reported on its own.
+Migrate brings every term in `unreviewed`, and leaves each context it brings in under Review (`underReview`).
+While a context is under Review its Design Warnings are held back: the Warnings about how the model is designed, rather than how its files are written, which are for a Domain Owner to settle in a Review.
+They are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relationship-points-downstream` and `renamed-from-current`.
+In their place `check` gives one Note for the context, and returns them apart from the other Findings, for `clarity review` to list:
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `under-review` | info | A context under Review still has `unreviewed` terms or Design Warnings. It says how many of each. |
+| `review-finished` | info | A context under Review has none of either left, and can stop being under Review. |
+
+Errors, and the Warnings about the form of the files, are never held back.
+
+### A model that has no term relationships yet
+
+A glossary brought in from elsewhere usually has terms and definitions and no term relationships, so almost every term in it is an orphan.
+`orphan-term` therefore reports a context that states no term relationship once, with the number of its terms that nothing mentions, and the Findings that matter more are not buried.
+As soon as one term of the context states a term relationship, each remaining orphan of that context is reported on its own.
 Nothing is switched off and nothing has to be switched back on.

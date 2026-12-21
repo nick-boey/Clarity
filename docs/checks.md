@@ -12,7 +12,7 @@ In the Glossary Format a model asks in the front matter of its map, by name:
 
 ```markdown
 ---
-glossary-format: 1
+glossary-format: 3
 checks: avoided-words
 ---
 ```
@@ -60,7 +60,7 @@ A name is reported once for a file.
 
 ### What it cannot tell
 
-The Check Adapter knows no programming language, so it reads less exactly than a compiler would.
+The built-in Check knows no programming language, so it reads less exactly than a compiler would.
 
 - It cannot tell a name a file declares from a name it only uses. A name taken from a library is reported like any other.
 - Everything inside a string in backticks is set aside, code in `${…}` included.
@@ -69,7 +69,7 @@ The Check Adapter knows no programming language, so it reads less exactly than a
 
 ## The Port
 
-A Check Adapter carries out one Check. It is given the model and the Context Scopes and gives back Findings.
+A `CheckAdapter` carries out one Check. It is given the model and the Context Scopes and gives back Findings.
 
 ```ts
 import type { CheckAdapter } from "@clarity/checking";

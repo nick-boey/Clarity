@@ -6,8 +6,16 @@
 // was asked of is the same byte for byte.
 
 import { normalise } from "@clarity/model";
-import type { ModelFiles, Rename, Term, Written, WrittenLine } from "@clarity/model";
-import { parseRelationValue, read, singulars } from "./glossary-format.ts";
+import type { Model, ModelFiles, Rename, Term, Written, WrittenLine } from "@clarity/model";
+import {
+  FORMAT_VERSIONS,
+  MAP_FILE,
+  OUTSIDE_TERMS_SECTION,
+  parseRelationValue,
+  read,
+  singulars,
+} from "./glossary-format.ts";
+import { FORMAT_VERSION_KEY, upgradeRelationshipLine } from "./glossary-md.ts";
 
 const key = (text: string): string => text.trim().toLowerCase();
 
@@ -248,7 +256,7 @@ export async function rename(files: ModelFiles, { term: id, to: wanted }: Rename
           line,
           a.key === "replaced by"
             ? `the replacement of "${owner.name}"`
-            : `a relation of "${owner === term ? to : owner.name}"`,
+            : `a term relationship of "${owner === term ? to : owner.name}"`,
         );
       }
 
@@ -286,6 +294,19 @@ export async function rename(files: ModelFiles, { term: id, to: wanted }: Rename
     });
   }
 
+  // Where another context declares the term as one of its Outside Terms.
+  for (const entry of model.outsideTerms) {
+    if (entry.target !== id || !entry.source?.line) continue;
+    const file = open(entry.source.file);
+    const at = file?.lines[entry.source.line - 1];
+    if (!at) continue;
+    const next = at.text.replace(BOLD, (whole, inner: string) => (key(inner) === key(from) ? `**${to}**` : whole));
+    inTerms.add(`${entry.source.file}:${entry.source.line}`);
+    if (next === at.text) continue;
+    at.text = next;
+    note(entry.source.file, entry.source.line, `an Outside Term of ${contextName(entry.context)}`);
+  }
+
   // What still says the old name in plain words: prose, summaries, the map, lists of Avoided Words.
   // Bold words inside a term are left out, since each of those was either renamed or means another term.
   // Plain words are never rewritten: the same word may be ordinary English there.
@@ -308,4 +329,210 @@ export async function rename(files: ModelFiles, { term: id, to: wanted }: Rename
   }
   const inOrder = (a: WrittenLine, b: WrittenLine): number => a.file.localeCompare(b.file) || a.line - b.line;
   return { files: out, changed: changed.toSorted(inOrder), leftAlone: leftAlone.toSorted(inOrder) };
+}
+
+/** The terms of other contexts that each context's own terms relate to or mention, by the context that uses them. */
+export function outsideUses(model: Model): Map<string, Set<string>> {
+  const byId = new Map(model.terms.map((t) => [t.id, t]));
+  const uses = new Map<string, Set<string>>();
+  for (const term of model.terms) {
+    const ids = uses.get(term.context) ?? new Set<string>();
+    uses.set(term.context, ids);
+    const add = (id: string | null): void => {
+      if (id && byId.get(id)?.context !== term.context) ids.add(id);
+    };
+    for (const relation of term.relations) add(relation.target);
+    for (const mention of term.mentions) {
+      add(mention.target);
+      // A name that only one other context defines is the one that was meant.
+      if (!mention.target && mention.undeclared?.length === 1) add(mention.undeclared[0]);
+    }
+  }
+  return uses;
+}
+
+/** The lines of a glossary's section of Outside Terms: a heading for each context they come from, in the map's order. */
+function outsideSection(model: Model, ids: Set<string>, notes: Map<string, string>): string[] {
+  const homes = [...model.contexts, ...model.externalSystems];
+  const lines: string[] = [];
+  for (const home of homes) {
+    const terms = model.terms.filter((t) => t.context === home.id && ids.has(t.id));
+    if (!terms.length) continue;
+    if (!lines.length) lines.push(`## ${OUTSIDE_TERMS_SECTION}`);
+    lines.push("", `### ${home.name}`, "");
+    for (const term of terms) lines.push(`- **${term.name}**${notes.has(term.id) ? `: ${notes.get(term.id)}` : ""}`);
+  }
+  return lines;
+}
+
+/**
+ * A glossary's text with its section of Outside Terms set to the lines given. The section stays
+ * where it is; a glossary that has none is given one at its end. With no lines, the section goes.
+ */
+function withOutsideSection(text: string, section: string[]): string {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  let inFence = false;
+  let start = -1;
+  let end = lines.length;
+  lines.forEach((line, i) => {
+    if (line.trim().startsWith("```")) inFence = !inFence;
+    if (inFence) return;
+    const heading = /^##\s+(.*)$/.exec(line.trim());
+    if (!heading) return;
+    if (start < 0 && key(heading[1]) === key(OUTSIDE_TERMS_SECTION)) start = i;
+    else if (start >= 0 && end === lines.length) end = i;
+  });
+  const trimmed = (part: string[]): string[] => {
+    const out = [...part];
+    while (out.length && !out.at(-1)!.trim()) out.pop();
+    return out;
+  };
+  const before = trimmed(start < 0 ? lines : lines.slice(0, start));
+  const after = start < 0 ? [] : lines.slice(end);
+  if (start >= 0 && trimmed(lines.slice(start, end)).join("\n") === section.join("\n")) return text;
+  if (start < 0 && !section.length) return text;
+  const out = [...before, ...(section.length ? ["", ...section] : []), ...(after.length ? ["", ...after] : [""])];
+  return out.join(eol);
+}
+
+/** The path of the glossary that holds each context's terms. A context with no terms has none here. */
+function glossaryPaths(model: Model): Map<string, string> {
+  const paths = new Map<string, string>();
+  for (const term of model.terms)
+    if (term.source?.file && !paths.has(term.context)) paths.set(term.context, term.source.file);
+  return paths;
+}
+
+/** Write into each glossary the Outside Terms its context uses, keeping what it says of each. */
+function declareIn(files: ModelFiles, model: Model, out: Record<string, string>, changed: WrittenLine[]): void {
+  const uses = outsideUses(model);
+  for (const [context, path] of glossaryPaths(model)) {
+    const text = out[path] ?? files.read(path);
+    if (text === null) continue;
+    const notes = new Map(
+      model.outsideTerms
+        .filter((o) => o.context === context && o.target && o.note)
+        .map((o) => [o.target!, o.note!] as const),
+    );
+    const ids = uses.get(context) ?? new Set<string>();
+    const next = withOutsideSection(text, outsideSection(model, ids, notes));
+    if (next === text) continue;
+    out[path] = next;
+    const had = new Set(model.outsideTerms.filter((o) => o.context === context && o.target).map((o) => o.target!));
+    const name = (id: string): string => model.terms.find((t) => t.id === id)?.name ?? id;
+    const added = [...ids].filter((id) => !had.has(id)).map(name);
+    const removed = model.outsideTerms.filter((o) => o.context === context && !(o.target && ids.has(o.target)));
+    const line = text.split(/\r?\n/).findIndex((l) => key(l.replace(/^##\s+/, "")) === key(OUTSIDE_TERMS_SECTION)) + 1;
+    if (added.length)
+      changed.push({
+        file: path,
+        line: line || text.split(/\r?\n/).length,
+        what: `${added.length === 1 ? "an Outside Term" : `${added.length} Outside Terms`} declared: ${added.join(", ")}`,
+      });
+    for (const entry of removed)
+      changed.push({
+        file: path,
+        line: entry.source?.line ?? line,
+        what: `an Outside Term no longer declared: ${entry.name}`,
+      });
+    if (!added.length && !removed.length)
+      changed.push({ file: path, line: line || 1, what: "the Outside Terms, set in order" });
+  }
+}
+
+/**
+ * Write into each glossary the Outside Terms its context uses: those it relates to or mentions and
+ * has not declared are added, and those it declares and no longer uses are taken out. Nothing is
+ * written to disk.
+ */
+export async function declareOutsideTerms(files: ModelFiles): Promise<Written> {
+  const translated = await read(files);
+  if (translated.formatVersion !== FORMAT_VERSIONS[0]) {
+    return {
+      files: {},
+      changed: [],
+      leftAlone: [],
+      refused: `The model is written in format version ${translated.formatVersion}, which declares no Outside Terms. "clarity upgrade" rewrites it as version ${FORMAT_VERSIONS[0]}, and declares them.`,
+    };
+  }
+  const { model } = normalise(translated.model);
+  const out: Record<string, string> = {};
+  const changed: WrittenLine[] = [];
+  declareIn(files, model, out, changed);
+  const inOrder = (a: WrittenLine, b: WrittenLine): number => a.file.localeCompare(b.file) || a.line - b.line;
+  return { files: out, changed: changed.toSorted(inOrder), leftAlone: [] };
+}
+
+/**
+ * Rewrite a model written in format version 1 as the newest version. The map states the new
+ * version and writes each relationship from the end that needs to the end that is needed, with no
+ * pattern. Each glossary declares the Outside Terms its context uses. Nothing is written to disk.
+ */
+export async function upgrade(files: ModelFiles): Promise<Written> {
+  const refuse = (refused: string): Written => ({ files: {}, changed: [], leftAlone: [], refused });
+  const mapText = files.read(MAP_FILE);
+  if (mapText === null) return refuse(`There is no ${MAP_FILE} to upgrade.`);
+  const translated = await read(files);
+  const newest = FORMAT_VERSIONS[0];
+  if (translated.formatVersion === newest) return refuse(`The model is already written in format version ${newest}.`);
+  const { model } = normalise(translated.model);
+  const out: Record<string, string> = {};
+  const changed: WrittenLine[] = [];
+  const leftAlone: WrittenLine[] = [];
+
+  const eol = mapText.includes("\r\n") ? "\r\n" : "\n";
+  const lines = mapText.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const next: string[] = [];
+  const hasFront = lines[0]?.trim() === "---";
+  const close = hasFront ? lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l)) : -1;
+  let stated = false;
+  let section = "";
+  lines.forEach((text, i) => {
+    const line = i + 1;
+    if (hasFront && i > 0 && i < close) {
+      const entry = /^([A-Za-z0-9_-]+)\s*:/.exec(text);
+      if (entry?.[1].toLowerCase() === FORMAT_VERSION_KEY) {
+        stated = true;
+        next.push(`${FORMAT_VERSION_KEY}: ${newest}`);
+        changed.push({ file: MAP_FILE, line, what: `the format version, now ${newest}` });
+        return;
+      }
+      if (entry?.[1].toLowerCase() === "allow-patterns") {
+        changed.push({ file: MAP_FILE, line, what: "the patterns the model allowed, which are no longer written" });
+        return;
+      }
+    }
+    if (hasFront && i === close && !stated) {
+      next.push(`${FORMAT_VERSION_KEY}: ${newest}`);
+      changed.push({ file: MAP_FILE, line, what: `the format version, now ${newest}` });
+    }
+    const heading = /^#{2,6}\s+(.*)$/.exec(text.trim());
+    if (heading) section = key(heading[1]);
+    if (!heading && !section && /^(?:[-*+]\s+)?_Format version_\s*:/i.test(text.trim())) {
+      changed.push({ file: MAP_FILE, line, what: "the format version, now stated in the front matter" });
+      return;
+    }
+    if (section === "relationships") {
+      const rewritten = upgradeRelationshipLine(text);
+      if (rewritten) {
+        next.push(...rewritten);
+        changed.push({
+          file: MAP_FILE,
+          line,
+          what: rewritten.length
+            ? "a relationship, now written from the end that needs to the end that is needed"
+            : "two contexts said to go separate ways, which is no longer written",
+        });
+        return;
+      }
+    }
+    next.push(text);
+  });
+  if (!hasFront) next.unshift("---", `${FORMAT_VERSION_KEY}: ${newest}`, "---", "");
+  out[MAP_FILE] = next.join(eol);
+
+  declareIn(files, model, out, changed);
+  const inOrder = (a: WrittenLine, b: WrittenLine): number => a.file.localeCompare(b.file) || a.line - b.line;
+  return { files: out, changed: changed.toSorted(inOrder), leftAlone };
 }

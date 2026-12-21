@@ -33,7 +33,7 @@ test("--version prints the version of the package and the format versions it rea
   assert.ok(typeof manifest === "object" && manifest !== null && "version" in manifest);
   const { out, code } = clarity(tmpdir(), "--version");
   assert.equal(code, 0);
-  assert.deepEqual(out.trim().split("\n"), [`clarity ${String(manifest.version)}`, "Glossary Format 1"]);
+  assert.deepEqual(out.trim().split("\n"), [`clarity ${String(manifest.version)}`, "Glossary Format 3, 2, 1"]);
 });
 
 test("the help text shows init, --version and that options go either side of the command", () => {
@@ -75,7 +75,7 @@ test("init in an empty repository starts a model that lints with no errors and n
   assert.equal(init.code, 0, init.err);
   assert.match(init.out, /^Wrote GLOSSARY-MAP\.md\nWrote GLOSSARY\.md\n/);
   const map = readFileSync(join(dir, "GLOSSARY-MAP.md"), "utf8");
-  assert.match(map, /^---\nglossary-format: 1\n---\n\n# Corner Shop\n/);
+  assert.match(map, /^---\nglossary-format: 3\n---\n\n# Corner Shop\n/);
   assert.match(map, /^- \[Corner Shop\]\(GLOSSARY\.md\) `corner-shop`$/m);
   assert.match(readFileSync(join(dir, "GLOSSARY.md"), "utf8"), /^\*\*Example Term\*\*: /m);
   const lint = clarity(dir, "lint");
@@ -128,4 +128,23 @@ test("init --dry-run shows the files and writes none", () => {
   assert.equal(init.code, 0);
   assert.match(init.out, /^Would write GLOSSARY-MAP\.md:/m);
   assert.match(clarity(dir, "lint").out, /map-missing/);
+});
+
+test("terms lists a context in Dependency Order when asked, and term says where a term stands in each Order", () => {
+  const listed = clarity(EXAMPLE, "terms", "routing", "--order", "dependency");
+  assert.equal(listed.code, 0);
+  assert.match(listed.out, /## Dependency Order/);
+  const at = (name: string): number => listed.out.indexOf(`- ${name} (`);
+  assert.ok(at("Leg") >= 0 && at("Leg") < at("Itinerary"), "Leg comes before the Itinerary that is made of Legs");
+
+  const narrative = clarity(EXAMPLE, "terms", "routing");
+  assert.ok(narrative.out.indexOf("- Itinerary:") < narrative.out.indexOf("- Leg:"), "as the glossary is written");
+
+  const card = clarity(EXAMPLE, "term", "Leg");
+  assert.match(card.out, /Narrative Order, \d+ of \d+ in Routing: /);
+  assert.match(card.out, /Dependency Order, \d+ of \d+ in Routing: /);
+
+  const wrong = clarity(EXAMPLE, "terms", "--order", "alphabetical");
+  assert.equal(wrong.code, 2);
+  assert.match(wrong.err, /narrative, dependency/);
 });

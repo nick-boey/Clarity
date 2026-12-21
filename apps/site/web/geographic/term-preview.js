@@ -11,9 +11,9 @@ export function installTermPreview(main, getApp) {
   let timer;
   let firstTap = null;
   const linkAt = (target) =>
-    target instanceof Element
+    target instanceof Element && !target.closest(".explore")
       ? target.closest(
-          ':is(.view.term, .view.review, .view.overview, .view.explore) a[href^="#/term/"]:not(.proposal-actions a,.exit-menu a,.view-switch a,.open-page)',
+          ':is(.view.term, .view.review, .view.overview) a[href^="#/term/"]:not(.proposal-actions a,.exit-menu a,.view-switch a,.context-tree a,.open-page)',
         )
       : null;
   function dismiss() {
@@ -38,28 +38,21 @@ export function installTermPreview(main, getApp) {
     if (!app || !term) return;
     dismiss();
     active = link;
-    const context = app.ix.contextsById.get(term.context)?.name ?? term.context;
+    const context = app.ix.homesById.get(term.context)?.name ?? term.context;
     const title = h("strong", {}, term.name);
     tip.replaceChildren(
       title,
       h("span", { class: "muted" }, " · " + context),
       h("p", {}, prose(app, term).textContent),
     );
+    const parent = app.ix.termsById.get(link.dataset.parent);
+    if (parent) tip.insertBefore(h("p", {}, "Folded into ", h("strong", {}, parent.name)), tip.lastChild);
     link.removeAttribute("title");
     link.setAttribute("aria-describedby", tip.id);
     if (!tip.isConnected) main.append(tip);
-    // On the map a preview often covers the next term. Let the pointer pass through it there.
-    tip.classList.toggle("passing", !!link.closest(".explore-map"));
     tip.hidden = false;
     const rect = link.getBoundingClientRect();
     anchor = rect;
-    const nav = link.closest(".explore-nav")?.getBoundingClientRect();
-    if (nav && nav.right + 20 + tip.offsetWidth <= innerWidth) {
-      tip.style.maxHeight = innerHeight - 20 + "px";
-      tip.style.left = nav.right + 8 + "px";
-      tip.style.top = Math.max(10, Math.min(rect.top - 14, innerHeight - tip.offsetHeight - 10)) + "px";
-      return;
-    }
     const below = innerHeight - rect.bottom - 18;
     const above = rect.top - 18;
     tip.style.maxHeight = Math.max(above, below) + "px";
@@ -107,7 +100,7 @@ export function installTermPreview(main, getApp) {
   );
   main.addEventListener("focusin", (event) => {
     const link = linkAt(event.target);
-    if (link && (!link.closest(".explore.compact") || link.matches(":focus-visible"))) show(link);
+    if (link) show(link);
   });
   main.addEventListener("focusout", (event) => {
     if (event.target === active) dismiss();
@@ -115,8 +108,7 @@ export function installTermPreview(main, getApp) {
   // A first tap previews. A second tap follows the same link as a mouse click or Enter.
   document.addEventListener("pointerdown", (event) => {
     const link = linkAt(event.target);
-    // On the compact map the sheet itself previews the selection on the first tap.
-    firstTap = event.pointerType === "touch" && !link?.closest(".explore.compact") && link !== active ? link : null;
+    firstTap = event.pointerType === "touch" && link !== active ? link : null;
     if (link !== active && event.target instanceof Node && !tip.contains(event.target)) dismiss();
   });
   main.addEventListener("click", (event) => {

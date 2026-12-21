@@ -1,9 +1,10 @@
 import { h } from "../dom.ts";
 import { termHref } from "../graphs.ts";
 import { icon, tool } from "./explore-icons.js";
-const levels = ["Contexts", "Groups", "Terms"];
+import { picker } from "./explore-picker.js";
+const levels = ["Contexts", "Groups", "Terms"].map((text) => ({ value: text.toLowerCase(), text }));
 const key = (context, group) => JSON.stringify([context, group]);
-export function navigationLevels(model, expanded, tree, selection, visit, draw, initial) {
+export function navigationLevels(model, homes, expanded, tree, selection, visit, draw, initial, shown) {
   const groups = new Map();
   for (const term of model.terms) {
     const id = key(term.context, term.group ?? "");
@@ -16,31 +17,22 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
   try {
     saved = sessionStorage.getItem(storageKey);
   } catch {}
-  const depth = h("input", {
-    type: "range",
-    min: 0,
-    max: 2,
-    step: 1,
-    "aria-label": "Navigation depth",
-  });
-  const labels = levels.map((text) => h("span", { "aria-hidden": "true" }, text));
-  const control = h("div", { class: "nav-depth" }, labels, depth);
-  function update() {
-    const i = depth.valueAsNumber;
-    depth.setAttribute("aria-valuetext", levels[i]);
-    control.style.setProperty("--depth", String(i));
-    labels.forEach((label, j) => label.classList.toggle("depth-selected", i === j));
-  }
-  const index = levels.findIndex((level) => level.toLowerCase() === (saved ?? initial));
-  depth.value = String(index < 0 ? 1 : index);
-  update();
-  depth.addEventListener("input", () => {
-    update();
+  const control = picker(
+    "levels",
+    "Navigation depth",
+    levels,
+    levels.find((level) => level.value === (saved ?? initial))?.value ?? "groups",
+  );
+  control.classList.add("nav-depth");
+  const showTerms = () => control.value === "terms";
+  const hasChildren = (context) =>
+    control.value !== "contexts" && (context.groups.length > 0 || (showTerms() && groups.has(key(context.id, ""))));
+  control.addEventListener("change", () => {
     try {
-      sessionStorage.setItem(storageKey, levels[depth.valueAsNumber].toLowerCase());
+      sessionStorage.setItem(storageKey, control.value);
     } catch {}
     const selected = selection();
-    if (depth.value === "2" && selected) {
+    if (showTerms() && selected) {
       expanded.add(selected.context);
       showGroup(selected.context, selected.group);
     }
@@ -54,16 +46,15 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
       if (!tree.isConnected || !row) return;
       const box = row.getBoundingClientRect(),
         view = tree.getBoundingClientRect();
-      const heading = tree.querySelector(".tree-title")?.clientHeight ?? 0;
       const branch = row.closest(".tree-branch");
       const parent = row.matches(".nav-term") ? branch?.querySelector(".tree-row") : null;
-      const header = heading + (parent?.clientHeight ?? 0);
+      const header = parent?.clientHeight ?? 0;
       if (box.top < view.top + header || box.bottom > view.bottom) {
         // Include the context name when there is space for it above the selection.
         const start = branch?.getBoundingClientRect().top ?? box.top;
         tree.scrollTop +=
-          box.bottom - start + heading < view.height - 12
-            ? start - view.top - heading - 5
+          box.bottom - start < view.height - 12
+            ? start - view.top - 5
             : box.top - view.top - header - Math.max(0, (view.height - header - box.height) / 2);
       }
     });
@@ -87,24 +78,40 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
       if (first) showGroup(context.id, first);
     }
   }
-  function allTerms() {
-    if (depth.value !== "2") return null;
-    const all = model.contexts.every((c) => expanded.has(c.id) && c.groups.every((g) => opened.has(key(c.id, g))));
-    const button = tool(all ? "foldList" : "unfoldList", all ? "Collapse term list" : "Expand all terms", () => {
-      if (all) {
-        expanded.clear();
-        opened.clear();
-      } else
-        for (const c of model.contexts) {
-          expanded.add(c.id);
-          for (const group of c.groups) showGroup(c.id, group);
-        }
-      const focused = document.activeElement === button;
-      draw();
-      if (focused) tree.querySelector(".list-disclosure")?.focus({ preventScroll: true });
-    });
-    button.classList.add("list-disclosure");
-    return button;
+  const allExpanded = () =>
+    homes
+      .filter(hasChildren)
+      .every(
+        (c) =>
+          expanded.has(c.id) &&
+          (!showTerms() || c.groups.every((g) => !groups.has(key(c.id, g)) || opened.has(key(c.id, g)))),
+      );
+  const disclosure = tool("unfoldList", "Expand all groups", () => {
+    if (allExpanded()) {
+      expanded.clear();
+      if (showTerms()) opened.clear();
+    } else {
+      for (const context of homes.filter(hasChildren)) {
+        expanded.add(context.id);
+        if (showTerms()) for (const group of context.groups) showGroup(context.id, group);
+      }
+    }
+    draw();
+  });
+  function updateDisclosure() {
+    const available = homes.some(hasChildren);
+    const all = available && allExpanded();
+    const label = all
+      ? showTerms()
+        ? "Collapse term list"
+        : "Collapse all groups"
+      : showTerms()
+        ? "Expand all terms"
+        : "Expand all groups";
+    disclosure.disabled = !available;
+    disclosure.setAttribute("aria-label", label);
+    disclosure.dataset.tip = label;
+    disclosure.replaceChildren(icon(all ? "foldList" : "unfoldList"));
   }
   function links(terms, selected) {
     return terms.map((term) =>
@@ -119,29 +126,33 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
       ),
     );
   }
-  function children(context, selected, current) {
-    const showTerms = depth.value === "2";
-    const list = h("div", { class: ["subgroups", showTerms && "with-terms"] });
-    if (showTerms) list.append(...links(groups.get(key(context.id, "")) ?? [], selected));
+  function children(context, selected, current, filter) {
+    const includeTerms = showTerms() || !!filter;
+    const list = h("div", { class: ["subgroups", includeTerms && "with-terms"] });
+    const termsIn = (id) => {
+      const terms = groups.get(id) ?? [];
+      return terms.filter((term) => (filter ? filter.terms.has(term.id) : term === selected || shown(term)));
+    };
+    if (includeTerms) list.append(...links(termsIn(key(context.id, "")), selected));
     for (const name of context.groups) {
       const id = key(context.id, name);
-      const terms = groups.get(id) ?? [];
+      const terms = termsIn(id);
+      if (filter && !terms.length && !filter.matches(context.name, name)) continue;
       const fit = h(
         "button",
         {
           class: ["group-name", current === name && "selected"],
-          "data-tip": "Fit " + name,
           onclick: () => visit(context.id, name),
         },
         name,
       );
-      if (!showTerms || !terms.length) {
+      if (!includeTerms || !terms.length) {
         list.append(fit);
         continue;
       }
       const termsList = h("div", {
         class: "nav-terms",
-        hidden: !opened.has(id),
+        hidden: !filter && !opened.has(id),
       });
       const toggle = h(
         "button",
@@ -154,27 +165,28 @@ export function navigationLevels(model, expanded, tree, selection, visit, draw, 
             tree.querySelector('[data-group="' + CSS.escape(id) + '"]')?.focus({ preventScroll: true });
           },
           dataset: { group: id },
-          "aria-expanded": String(opened.has(id)),
+          "aria-expanded": String(!!filter || opened.has(id)),
           "aria-label": (opened.has(id) ? "Hide" : "Show") + " terms in " + name,
+          hidden: !!filter,
         },
         icon("next"),
       );
-      if (opened.has(id)) termsList.append(...links(terms, selected));
+      if (filter || opened.has(id)) termsList.append(...links(terms, selected));
       list.append(h("div", { class: "group-row" }, toggle, fit, h("small", {}, terms.length)), termsList);
     }
     return list;
   }
   return {
     control,
+    disclosure,
+    updateDisclosure,
     openContext,
     reveal,
     showGroup,
-    allTerms,
     children,
-    hasChildren: (c) =>
-      depth.value !== "0" && (c.groups.length > 0 || (depth.value === "2" && groups.has(key(c.id, "")))),
+    hasChildren,
     get showTerms() {
-      return depth.value === "2";
+      return showTerms();
     },
   };
 }

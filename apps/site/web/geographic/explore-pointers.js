@@ -93,7 +93,12 @@ export function installPointers(app, panel, world) {
     button.setAttribute("aria-expanded", "true");
     for (const { term, context, name, title } of destinations.values()) {
       menu.append(
-        h("a", { href: termHref(term), title, dataset: { term } }, h("small", {}, context), h("strong", {}, name)),
+        h(
+          "a",
+          { href: termHref(term), "aria-description": title, dataset: { term } },
+          h("small", {}, context),
+          h("strong", {}, name),
+        ),
       );
     }
     menu.hidden = false;
@@ -119,7 +124,6 @@ export function installPointers(app, panel, world) {
   });
   root.addEventListener("deselect", dismiss);
   menu.addEventListener("click", dismiss);
-  root.addEventListener("mapchange", dismiss);
   let routes = [];
   let selected;
   let locations = new Map();
@@ -128,20 +132,48 @@ export function installPointers(app, panel, world) {
   function schedule() {
     if (!frame) frame = requestAnimationFrame(update);
   }
+  // Measure the panels and headings on layout changes. A gesture only
+  // changes the camera, so project those same boxes in the current frame.
+  let screen, islands, headings;
+  function enabled() {
+    return selected && !panel.classList.contains("edges-off") && !root.classList.contains("maximized");
+  }
   function update() {
     frame = 0;
-    if (!panel.isConnected) return;
-    const screen = panel.getBoundingClientRect();
+    if (!panel.isConnected || !enabled()) {
+      if (links.size) {
+        dismiss();
+        layer.replaceChildren();
+        links.clear();
+      }
+      return;
+    }
+    screen = panel.getBoundingClientRect();
     const viewport = world.getBoundingClientRect();
     const k = viewport.width / world.offsetWidth;
     if (!k || !screen.width) return;
-    const transform = (p) => ({
-      x: viewport.x + p.x * k,
-      y: viewport.y + p.y * k,
-    });
-    const islands = Array.from(root.querySelectorAll(".island,.map-notice"), (el) => el.getBoundingClientRect()).filter(
+    islands = Array.from(root.querySelectorAll(".island,.map-notice"), (el) => el.getBoundingClientRect()).filter(
       (r) => r.width && r.height,
     );
+    headings = [];
+    for (const el of world.querySelectorAll(".map-heading, .removed-list")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width)
+        headings.push({
+          x: (rect.x - viewport.x) / k,
+          y: (rect.y - viewport.y) / k,
+          width: rect.width / k,
+          height: rect.height / k,
+        });
+    }
+    project(viewport.x, viewport.y, k);
+    if (world.getAnimations().some((a) => a.playState === "running")) schedule();
+  }
+  function project(left, top, k) {
+    const transform = (p) => ({
+      x: left + p.x * k,
+      y: top + p.y * k,
+    });
     const visible = (p) => inside(p, screen) && !islands.some((r) => inside(p, r));
     const occupied = [...islands];
     function reserve(box) {
@@ -152,10 +184,7 @@ export function installPointers(app, panel, world) {
       };
       if (overlaps(screen, rect)) occupied.push(rect);
     }
-    for (const el of world.querySelectorAll(".map-heading, .removed-list")) {
-      const rect = el.getBoundingClientRect();
-      if (rect.width) occupied.push(rect);
-    }
+    for (const box of headings) reserve(box);
     const shown = new Map();
     for (const [id, box] of locations) {
       shown.set(id, visible(transform(middle(box))));
@@ -163,44 +192,39 @@ export function installPointers(app, panel, world) {
     }
     const signs = [];
     const compact = root.classList.contains("compact");
-    const focused = panel.classList.contains("focused");
-    if (selected && !panel.classList.contains("edges-off") && !root.classList.contains("maximized")) {
-      for (const [index, route] of routes.entries()) {
-        const label = route.labelAt;
-        if (label && panel.dataset.labels !== "hover") reserve(label);
-        const start = shown.get(route.from),
-          end = shown.get(route.to);
-        if (start === end) continue;
-        const edge = groups[index];
-        if (panel.classList.contains("edges-selected") && !edge.matches(".direct, .area-route")) continue;
-        // A collapsed route can bundle several relationships in either direction.
-        // On mobile only follow paths from the selected term to a hidden endpoint.
-        const ends = compact
-          ? route.ends.filter((pair) => (start ? pair.from : pair.to) === selected)
-          : focused && !edge.classList.contains("hot")
-            ? route.ends.filter((pair) => pair.priority !== 2)
-            : route.ends;
-        if (!ends.length) continue;
-        const local = locations.get(start ? route.from : route.to);
-        const remote = locations.get(start ? route.to : route.from);
-        const points = start ? route.points : route.points.toReversed();
-        const exit = firstExit([middle(local), ...points, middle(remote)].map(transform), screen, islands);
-        if (!exit) continue;
-        for (const pair of ends) {
-          const id = start ? pair.to : pair.from;
-          const term = app.ix.termsById.get(id);
-          if (!term) continue;
-          const context = app.ix.contextsById.get(term.context)?.name ?? term.context;
-          signs.push({
-            edge,
-            exit,
-            term: id,
-            context,
-            name: term.name,
-            priority: pair.priority,
-            title: pair.title ?? "",
-          });
-        }
+    for (const [index, route] of routes.entries()) {
+      if (route.ghost) continue;
+      const label = route.labelAt;
+      if (label && groups[index].caption && getComputedStyle(groups[index].caption).visibility === "visible")
+        reserve(label);
+      const start = shown.get(route.from),
+        end = shown.get(route.to);
+      if (start === end) continue;
+      const edge = groups[index];
+      if (panel.classList.contains("edges-selected") && !edge.matches(".direct, .area-route")) continue;
+      // A collapsed route can bundle several relationships in either direction.
+      // On mobile only follow paths from the selected term to a hidden endpoint.
+      const ends = compact ? route.ends.filter((pair) => (start ? pair.from : pair.to) === selected) : route.ends;
+      if (!ends.length) continue;
+      const local = locations.get(start ? route.from : route.to);
+      const remote = locations.get(start ? route.to : route.from);
+      const points = start ? route.points : route.points.toReversed();
+      const exit = firstExit([middle(local), ...points, middle(remote)].map(transform), screen, islands);
+      if (!exit) continue;
+      for (const pair of ends) {
+        const id = start ? pair.to : pair.from;
+        const term = app.ix.termsById.get(id);
+        if (!term) continue;
+        const context = app.ix.homesById.get(term.context)?.name ?? term.context;
+        signs.push({
+          edge,
+          exit,
+          term: id,
+          context,
+          name: term.name,
+          priority: pair.priority,
+          title: pair.title ?? "",
+        });
       }
     }
 
@@ -247,8 +271,7 @@ export function installPointers(app, panel, world) {
         layer.append(button);
       }
       button.classList.toggle("primary", priority === 0);
-      button.style.left = x - screen.x + "px";
-      button.style.top = y - screen.y + "px";
+      button.style.translate = `${x - screen.x}px ${y - screen.y}px`;
     }
     for (const [key, link] of links)
       if (!used.has(key)) {
@@ -256,16 +279,20 @@ export function installPointers(app, panel, world) {
         link.remove();
         links.delete(key);
       }
-    if (world.getAnimations().some((a) => a.playState === "running")) schedule();
   }
-  root.addEventListener("mapchange", schedule);
+  root.addEventListener("mapchange", ({ detail }) => {
+    if (active) dismiss();
+    const camera = detail.moving && detail.view;
+    if (!camera) schedule();
+    else if (enabled() && !frame && headings) project(screen.x + camera.x, screen.y + camera.y, camera.scale);
+  });
   const observer = new ResizeObserver(schedule);
   // The header, body and toolbar can change size without moving the camera.
   observer.observe(root);
-  for (const el of root.querySelectorAll(".explore-nav,.inspector,.map-tools,.mini")) observer.observe(el);
+  for (const el of root.querySelectorAll(".island,.inspector,.map-notice")) observer.observe(el);
   new MutationObserver(schedule).observe(panel, {
     attributes: true,
-    attributeFilter: ["class"],
+    attributeFilter: ["class", "data-labels"],
   });
   return (svg, edges, boxes, focus, elements) => {
     dismiss();

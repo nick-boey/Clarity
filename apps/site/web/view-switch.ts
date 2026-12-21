@@ -10,6 +10,7 @@ export function pageHref(
   term: string | undefined,
   panel: string,
 ): string {
+  if (panel === "findings") return "#/findings";
   if (area)
     return contextHref(area.context) + (area.group ? "?" + new URLSearchParams({ at: anchorId(area.group) }) : "");
   if (term) return termHref(term);
@@ -23,13 +24,13 @@ export function mapHref(route: Route, ix: Index): string {
     return "#/explore?" + new URLSearchParams({ term: id, panel: "term" });
   }
   if (kind === "context") {
-    const context = ix.contextsById.get(id);
+    const context = ix.homesById.get(id);
     if (context) {
       const group = context.groups.find((name) => anchorId(name) === route.query.get("at"));
       return "#/explore?" + new URLSearchParams({ context: id, ...(group ? { group } : {}) });
     }
   }
-  return kind === "review" || kind === "history" ? "#/explore?panel=" + kind : "#/";
+  return kind === "findings" || kind === "review" || kind === "history" ? "#/explore?panel=" + kind : "#/";
 }
 
 export function viewSwitch(current: "map" | "page") {
@@ -48,17 +49,17 @@ export function viewSwitch(current: "map" | "page") {
 }
 
 /** The two views share the same navigation controls. Only the destination and the search scope differ. */
-export function navigation(current: "map" | "page", toggle: HTMLButtonElement, steps: HTMLButtonElement[] = []) {
+export function navigation(current: "map" | "page", toggle: HTMLButtonElement, clearFilter?: HTMLButtonElement) {
   const map = current === "map";
   const { control, link } = viewSwitch(current);
   const title = map ? h("h1") : h("a", { id: "brand", href: "#/overview" });
   title.className = "model-name";
   const search = h("input", {
-    type: "search",
+    type: map ? "text" : "search",
     id: map ? null : "search",
     class: map ? "explore-search" : null,
-    placeholder: "Find a term",
-    "aria-label": map ? "Find a term" : "Search terms",
+    placeholder: map ? "Filter navigation" : "Find a term",
+    "aria-label": map ? "Filter navigation" : "Search terms",
     autocomplete: "off",
     spellcheck: "false",
     title: map
@@ -66,7 +67,13 @@ export function navigation(current: "map" | "page", toggle: HTMLButtonElement, s
       : "Search terms, former names, words to avoid and definitions",
   });
   const brand = h("div", { class: "atlas-brand" }, h("span", { class: "atlas-logo" }, icon("logo")), title, toggle);
-  const find = h("label", { class: "find-box" }, icon("search"), search, h("kbd", { "aria-hidden": "true" }, "/"));
-  const controls = [brand, control, h("div", { class: "nav-steps" }, steps, find)];
+  const find = h(
+    "div",
+    { class: "find-box" },
+    icon("search"),
+    search,
+    clearFilter ?? h("kbd", { "aria-hidden": "true" }, "/"),
+  );
+  const controls = [brand, control, h("div", { class: ["nav-steps", map && "nav-tools"] }, find)];
   return { controls, link, title, search, brand };
 }

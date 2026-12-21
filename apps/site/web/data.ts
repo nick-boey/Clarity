@@ -27,6 +27,15 @@ export async function fetchSource(query: URLSearchParams): Promise<SourcePayload
   const all = (await sources)[file];
   if (!Array.isArray(all)) throw new Error("Source unavailable");
   const line = Number(query.get("line")) || null;
+  if (query.get("full") === "1")
+    return {
+      file,
+      line,
+      from: 1,
+      to: all.length,
+      total: all.length,
+      lines: all.map((text, i) => ({ n: i + 1, text })),
+    };
   const context = Number(query.get("context") ?? 6);
   const from = Math.max(1, Number(query.get("from") ?? (line ? line - context : 1)));
   const to = Math.min(all.length, Number(query.get("to") ?? (line ? line + context : all.length)));

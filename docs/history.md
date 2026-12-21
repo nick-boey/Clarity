@@ -1,6 +1,6 @@
 # History
 
-The History of a model is how it has changed over time: which term was added when, how often a definition was rewritten, when a relation first appeared, who accepted a term.
+The History of a model is how it has changed over time: which term was added when, how often a definition was rewritten, when a term relationship first appeared, who accepted a term.
 It is read from the Git commits that changed the model's files, and from nothing else.
 The words used here are defined in [`packages/history/GLOSSARY.md`](../packages/history/GLOSSARY.md), and the code is in [`packages/history`](../packages/history/src/history.ts).
 
@@ -31,7 +31,7 @@ Every difference between two Revisions is one of these.
 | `term-redefined` | A new definition, with the old and the new. A definition that differs only by the name of a renamed term is not a new one. |
 | `status-changed` | A new status: who proposed, accepted or deprecated the term, and when. |
 | `term-amended` | A new kind, group, replacement, avoided words or former names. |
-| `relation-added`, `relation-removed` | A relation that was not there before, or is no longer there. |
+| `relation-added`, `relation-removed` | A term relationship that was not there before, or is no longer there. |
 | `relation-reworded` | A new verb between the same two terms. |
 | `quantity-changed` | A quantity changed, added or taken away. |
 | `context-map-changed` | A context, an external system or a relationship added, removed or changed, or the model renamed. |
@@ -57,11 +57,11 @@ Renaming a term changes the text of every definition that mentions it. A definit
 - **Whose name it is.** A name stands for the renamed term unless another term in the same context has that name. Where Routing renames its Leg and Voyage Scheduling keeps a Leg of its own, a definition in Voyage Scheduling that goes from Leg to Stretch now names another term, and is reported.
 - **The context map.** The same holds for the summary of the model, of a context and of an external system, and for the description of a relationship. For a relationship, the contexts looked at are the two it joins; for the summary of the model or of an external system, all of them.
 
-### When a relation is the same relation
+### When a term relationship is the same one
 
-A relation is the same relation for as long as it says the same thing of the same two Lineages, so renaming a term adds and removes no relations.
-One relation taken away and one put in between the same two terms, in one commit, is the relation reworded.
-A relation written before the term it points at existed is the same relation once the term is there.
+A term relationship is the same one for as long as it says the same thing of the same two Lineages, so renaming a term adds and removes none.
+One taken away and one put in between the same two terms, in one commit, is the term relationship reworded.
+A term relationship written before the term it points at existed is the same one once the term is there.
 
 ## The History Store
 

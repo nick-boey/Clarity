@@ -19,7 +19,7 @@ export function verbsView(app: App): HTMLDivElement {
       h(
         "p",
         { class: "lede" },
-        "No Verbs yet. Add a Relation under a Term in the glossary, for example “- _delivers_: exactly one **Order**”. The Verb and its Sentence will appear here.",
+        "No Verbs yet. Add a Term Relationship under a Term in the glossary, for example “- _delivers_: exactly one **Order**”. The Verb and its Sentence will appear here.",
       ),
     );
     return page;
@@ -46,9 +46,11 @@ export function verbsView(app: App): HTMLDivElement {
     "Bounded Context",
     [
       { value: "", text: "All contexts" },
-      ...model.contexts.map((c) => ({ value: c.id, text: c.name })).toSorted((a, b) => a.text.localeCompare(b.text)),
+      ...[...model.contexts, ...model.externalSystems.filter((x) => x.groups.length)]
+        .map((c) => ({ value: c.id, text: c.name }))
+        .toSorted((a, b) => a.text.localeCompare(b.text)),
     ],
-    from && app.ix.contextsById.has(from) ? from : "",
+    from && app.ix.homesById.has(from) ? from : "",
   );
   const summary = h("p", { class: "lede", role: "status" });
   const results = h("div", {});
@@ -71,7 +73,7 @@ export function verbsView(app: App): HTMLDivElement {
     const once = matches.filter((v) => v.uses === 1).length;
     const frequency = once && matches.length > 1 ? ` ${once} ${once === 1 ? "is" : "are"} used once.` : "";
     summary.textContent = matches.length
-      ? `${plural(matches.length, "Verb")} across ${plural(total, "Relation")}.${frequency}`
+      ? `${plural(matches.length, "Verb")} across ${plural(total, "Term Relationship")}.${frequency}`
       : "No matching Verbs. Try another search or Bounded Context.";
     const linked = matches.find((v) => verbId(v.verb) === at);
     const visible = new Set(matches.map((v) => v.verb));
@@ -97,7 +99,7 @@ export function verbsView(app: App): HTMLDivElement {
                 : null,
               h(
                 "ul",
-                { class: "claims" },
+                { class: "reading-list" },
                 model.terms.flatMap((term) =>
                   source && term.context !== source
                     ? []

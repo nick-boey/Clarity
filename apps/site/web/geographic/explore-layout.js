@@ -1,13 +1,18 @@
-// Each group is laid out once. A context owns a fixed plot, including when it is closed.
-// Changing the selection, visibility, zoom or labels never reorders the plots.
-import { animated, flowEdge, isMoving, moveRegion } from "./explore-motion.ts";
+import { crossingList } from "./crossing-list.js";
+import { singleRelationTerms, reclaimSingleRelations } from "./single-relation-terms.js";
+// Only compact Term cards change the layout as individual Terms fold.
+import { animated, flowEdge, isMoving, moveTermFolds } from "./explore-motion.ts";
 import { installPointers } from "./explore-pointers.js";
-import { streets, highways, planHighways } from "./explore-routes.js";
+import { termFolds, cardRows, decorateCards, drawFoldedTerms } from "./term-folds.js";
+import { focusRoutes } from "./focus-routes.js";
+import { streets, planHighways, onBoundary } from "./explore-routes.js";
+import { crossingCount, crossingSummary, layoutCrossings, outsideId, pairKey, places } from "./crossings.js";
+import { plural } from "../ui.ts";
 import { h, s } from "../dom.ts";
-import { icon } from "./explore-icons.js";
+
 import { drawPlateaus } from "./terrain.js";
 import { draw, roundedPath, layout, sized, textWidth } from "../diagram.ts";
-import { termGraph } from "../graphs.ts";
+import { termGraph, termHref } from "../graphs.ts";
 const center = (b) => ({
   x: b.x + b.width / 2,
   y: b.y + b.height / 2,
@@ -36,8 +41,8 @@ function head(points) {
 }
 // Small chevrons along the straight stretches of a path, pointing the way its Relations run,
 // so the direction can be read where neither end is in sight.
-function waymarks(points, way, label, placed) {
-  const [gap, size, margin] = [230, 4.2, 34];
+function waymarks(points, way, label, placed, size = 4.2) {
+  const [gap, margin] = [230, 34];
   let d = "";
   for (let i = 1; i < points.length; i++) {
     const [a, b] = way > 0 ? [points[i - 1], points[i]] : [points[i], points[i - 1]];
@@ -101,7 +106,7 @@ function drawDivisions(p, borders, index) {
   const id = "plot-clip-" + index;
   const layer = s("g", {
     "clip-path": "url(#" + id + ")",
-    dataset: { fold: p.id },
+    dataset: { divisions: p.id },
   });
   borders.append(s("clipPath", { id }, s("path", { d: p.outline })), layer);
   for (const { x, y, dx, dy } of p.divisions) {
@@ -125,57 +130,26 @@ function drawDivisions(p, borders, index) {
     );
   }
 }
-function heading(state, p, expanded, group) {
+function heading(state, p, group) {
   const name = group?.name ?? p.name;
   const kind = group ? "group" : "context";
-  const label = (expanded ? "Collapse " : "Expand ") + name + " " + kind;
   return h(
     "div",
-    {
-      class: ["map-heading", kind + "-heading", !expanded && "central", group && !expanded && "group-node"],
-      dataset: { fold: group?.id ?? p.id },
-    },
-    h(
-      "button",
-      {
-        class: [kind + "-toggle", "map-fold"],
-        "data-tip": label,
-        "aria-label": label,
-        "aria-expanded": String(expanded),
-        onclick: () => state.toggle(p.id, group?.name),
-      },
-      icon(expanded ? "minus" : "plus"),
-    ),
+    { class: ["map-heading", kind + "-heading"] },
     h(
       "button",
       {
         class: kind + "-name",
-        "data-tip": "View " + name + " details",
+        "data-tip": "Fit " + name + " to view",
         onclick: () => state.inspect(p.id, group?.name),
       },
       name,
     ),
   );
 }
-function centralLabel(el, area, parent, name, size) {
-  const natural = textWidth(name, "650 24px") + 76;
-  const scale = Math.min(size, (area.width - 12) / Math.min(260, natural), (area.height - 8) / 70);
-  const width = Math.min(area.width - 10, natural * scale);
-  const height = (natural * scale > width + 1 ? 74 : 50) * scale;
-  const b = {
-    x: center(area).x - width / 2,
-    y: center(area).y - height / 2,
-    width,
-    height,
-  };
-  el.style.setProperty("--label-size", String(scale));
-  position(el, {
-    x: b.x - parent.x,
-    y: b.y - parent.y,
-    width: width / scale,
-    height: height / scale,
-  });
-  return b;
+function sizeHeading(el, name, width) {
+  const units = textWidth(name, "650 100px") / 100 + 0.65;
+  el.style.setProperty("--heading-limit", Math.max(1, (width - 12) / units) + "px");
 }
 // Reserve the larger group-level heading even at other zoom levels, so that
 // changing the level of detail does not move the routes.
@@ -184,20 +158,20 @@ function contextHeading(p) {
     x: p.x,
     y: p.y - 104,
     width: textWidth(p.name, "650 38px") + 84,
+    headingWidth: textWidth(p.name, "650 18px") + 12,
     height: 62,
   };
 }
-async function geography(app) {
-  const graph = termGraph(app.model, app.ix, { sentences: true });
+async function geography(app, graph, owner, folds, omitted, groupBoundaries) {
   const membership = app.ix.termsById;
   const plots = [];
-  const owner = new Map(app.model.terms.map((t) => [t.id, t.context]));
-  for (const e of graph.edges) if (!owner.has(e.to)) owner.set(e.to, owner.get(e.from));
-  for (const c of app.model.contexts) {
+  for (const c of places(app.model)) {
     const rows = new Map();
     for (const n of graph.nodes) {
-      if (owner.get(n.id) !== c.id) continue;
-      const name = membership.get(n.id)?.group ?? "";
+      if (owner.get(n.id) !== c.id || omitted.has(n.id)) continue;
+      // One layout per context lets relationships across Groups influence both
+      // term placement and routing when the internal boundaries are off.
+      const name = groupBoundaries ? (membership.get(n.id)?.group ?? "") : "";
       if (!rows.has(name)) rows.set(name, new Set());
       rows.get(name).add(n.id);
     }
@@ -211,6 +185,7 @@ async function geography(app) {
       for (const n of measured.nodes) {
         n.width += 14;
         n.height += 6;
+        folds.measure(n);
       }
       for (const e of measured.edges) if (e.label) e.labelWidth += 12;
       let g = await layout(measured, "RIGHT");
@@ -252,6 +227,7 @@ async function geography(app) {
     plots.push({
       id: c.id,
       name: c.name,
+      external: c.external,
       x: 0,
       y: 0,
       width,
@@ -259,17 +235,20 @@ async function geography(app) {
       groups,
     });
   }
-  // Keep authored context order. Pack the last row symmetrically.
-  const cols = Math.ceil(Math.sqrt(plots.length));
-  const widths = Array.from({ length: cols }, (_, i) =>
-    Math.max(...plots.filter((_item, j) => j % cols === i).map((p) => p.width)),
-  );
+  // Keep authored context order. Pack the last row symmetrically. The External Systems that
+  // have Terms follow in rows of their own, set apart from the Bounded Contexts.
+  const inside = plots.filter((p) => !p.external);
+  const cols = Math.max(1, Math.ceil(Math.sqrt(inside.length || plots.length)));
+  const rows = [];
+  for (const list of [inside, plots.filter((p) => p.external)])
+    for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
+  const widths = Array.from({ length: cols }, (_, i) => Math.max(0, ...rows.map((row) => row[i]?.width ?? 0)));
   const gap = 265;
   const rowGap = 315;
   const width = widths.reduce((a, b) => a + b + gap, 0);
   let top = gap / 2;
-  for (let i = 0; i < plots.length; i += cols) {
-    const row = plots.slice(i, i + cols);
+  for (const [index, row] of rows.entries()) {
+    if (row[0].external && !rows[index - 1]?.[0].external && index) top += 150;
     const height = Math.max(...row.map((p) => p.height));
     let left = gap / 2 + (row.length === 1 ? (width - widths[0] - gap) / 2 : 0);
     for (const [j, p] of row.entries()) {
@@ -284,32 +263,263 @@ async function geography(app) {
     }
     top += height + rowGap;
   }
-  const plan = planHighways(plots, plots.map(contextHeading), owner, graph.edges);
+  const plan = planHighways(
+    plots,
+    plots.map(contextHeading),
+    [...crossingSummary(app.model).pairs.values()].map(({ a, b }) => [a, b]),
+  );
   return {
     plots,
-    graph,
-    owner,
     plan,
     width: Math.max(width, 1),
     height: top - rowGap + gap / 2,
   };
 }
-// Only the contents of a folded region and the streets leading to them
-// change. The terrain, perimeter, highways and neighbouring terms stay put.
-function foldChanges(plots, before, after, centres) {
-  const changed = new Map();
-  for (const plot of plots) {
-    const context = before.has(plot.id) !== after.has(plot.id);
-    if (context) changed.set(plot.id, center(plot));
-    for (const group of plot.groups) {
-      if (context || before.has(group.id) !== after.has(group.id)) {
-        const pivot = context ? center(plot) : (centres.get(group.id) ?? center(group));
-        changed.set(group.id, pivot);
-        for (const node of group.graph.nodes) changed.set(node.id, pivot);
-      }
+function bindBundle(el, ends, state) {
+  el.dataset.tip = ends.map((end) => end.title).join("\n");
+  el.bundle = { ends, select: (end) => state.relate([end]) };
+}
+// The point half way along a path.
+/** The point a given part of the way along a path, and the angle in degrees at which the path runs there. */
+function pointAlong(points, part) {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  let left = lengths.reduce((a, b) => a + b, 0) * part;
+  for (const [i, length] of lengths.entries()) {
+    if (left <= length && length) {
+      const t = left / length;
+      const dx = points[i + 1].x - points[i].x;
+      const dy = points[i + 1].y - points[i].y;
+      return {
+        x: points[i].x + dx * t,
+        y: points[i].y + dy * t,
+        angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+      };
     }
+    left -= length;
   }
-  return changed;
+  return { ...points[0], angle: 0 };
+}
+const METRIC_ARROW = 14;
+const METRIC_ROW = 16;
+const METRIC_PAD = 6;
+const METRIC_GAP = 7;
+/** How large the metrics are drawn on the map, against the size they are measured at. The stylesheet draws them so. */
+const METRIC_SCALE = 1.4;
+/** The narrowest and the widest a path between two contexts is drawn, in the units a path is measured in. */
+const PATH_WIDTHS = [3, 11];
+/** As many Crossing Relationships as take a path to its full width, where no pair of contexts has more. */
+const PATH_FULL = 8;
+/** The parts of the way along a path at which its Context Relationship Metrics may stand, the middle first. */
+const METRIC_PLACES = Array.from({ length: 21 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.04);
+/**
+ * The Context Relationship Metrics of one path: a row for each direction that anything crosses in,
+ * with an arrow and a count for the Crossing Relationships and a dashed arrow and a count for the
+ * Crossing Mentions. `drawAt` puts it at a point, with each arrow pointing the way the path runs there.
+ */
+function metrics(rows, ends, kinds, scoped) {
+  const cells = rows.map((row) => kinds.map((kind) => String(row[kind])));
+  const widths = kinds.map((kind, i) =>
+    Math.ceil(Math.max(0, ...cells.map((cell) => textWidth(cell[i], kind === "mentions" ? "500 12px" : "650 12px")))),
+  );
+  const countsWidth =
+    METRIC_PAD * 2 +
+    widths.reduce((sum, width) => sum + width + METRIC_ARROW + 2, 0) +
+    Math.max(0, kinds.length - 1) * METRIC_GAP;
+  const names = ends.map((end) => ({ ...end, width: METRIC_ARROW + 3 + Math.ceil(textWidth(end.name, "650 11px")) }));
+  const width = Math.max(countsWidth, ...names.map((name) => name.width + 2 * METRIC_PAD));
+  const height = (names.length + (kinds.length ? Math.max(1, rows.length) : 0)) * METRIC_ROW + 2;
+  // The moving card can use the screen space around the pointer. Keep the
+  // resting counts compact so they still fit between nearby boundaries.
+  const nameOf = (id) => ends.find((end) => end.context === id).name;
+  const lines = rows.flatMap((row) => [
+    (scoped ? "All of " : "") + nameOf(row.from) + " → " + nameOf(row.to),
+    kinds.map((kind) => plural(row[kind], kind.slice(0, -1))).join(" · "),
+  ]);
+  const following = lines.length
+    ? {
+        width: Math.ceil(Math.max(...lines.map((line) => textWidth(line, "650 12px")))) + 24,
+        height: lines.length * 18 + 12,
+      }
+    : { width, height };
+  function drawAt(at) {
+    const left = at.x - width / 2;
+    const top = at.y - height / 2;
+    const badge = s(
+      "g",
+      { class: "highway-count" },
+      s("rect", { x: left, y: top, width, height, rx: Math.min(9, height / 2) }),
+    );
+    if (kinds.length && !rows.length)
+      badge.append(
+        s("text", { class: "none", x: at.x, y: at.y, "text-anchor": "middle", "dominant-baseline": "central" }, "0"),
+      );
+    for (const [r, row] of rows.entries()) {
+      const y = top + 1 + METRIC_ROW * (r + 1.5);
+      const line = s("g", { class: "metric-way", dataset: { from: row.from, to: row.to } });
+      let x = at.x - countsWidth / 2 + METRIC_PAD;
+      for (const [i, kind] of kinds.entries()) {
+        const centre = x + METRIC_ARROW / 2;
+        line.append(
+          s(
+            "g",
+            { class: ["metric", "metric-" + kind, !row[kind] && "none"], dataset: { count: String(row[kind]) } },
+            s(
+              "g",
+              { class: "metric-arrow", transform: `rotate(${at.angle + row.turn} ${centre} ${y})` },
+              s("line", { x1: centre - 5.5, y1: y, x2: centre + 4.5, y2: y }),
+              s("polyline", { points: `${centre + 2},${y - 3.2} ${centre + 5.5},${y} ${centre + 2},${y + 3.2}` }),
+            ),
+            s(
+              "text",
+              { x: x + METRIC_ARROW + 2 + widths[i], y, "text-anchor": "end", "dominant-baseline": "central" },
+              cells[r][i],
+            ),
+          ),
+        );
+        x += METRIC_ARROW + 2 + widths[i] + METRIC_GAP;
+      }
+      badge.append(line);
+    }
+    badge.style.transformOrigin = `${at.x}px ${at.y}px`;
+    for (const [i, end] of names.entries()) {
+      const edge = i === 0 ? top + METRIC_ROW + 1 : top + height - METRIC_ROW - 1;
+      const cy = edge + ((i === 0 ? -1 : 1) * METRIC_ROW) / 2;
+      const arrow = at.x - end.width / 2 + METRIC_ARROW / 2;
+      badge.append(
+        s(
+          "g",
+          { class: "metric-name", dataset: { context: end.context } },
+          (i === 0 || kinds.length > 0) &&
+            s("line", { class: "metric-divider", x1: left + 6, y1: edge, x2: left + width - 6, y2: edge }),
+          s(
+            "g",
+            { class: "metric-arrow", transform: `rotate(${at.angle + end.turn} ${arrow} ${cy})` },
+            s("line", { x1: arrow - 5.5, y1: cy, x2: arrow + 4.5, y2: cy }),
+            s("polyline", { points: `${arrow + 2},${cy - 3.2} ${arrow + 5.5},${cy} ${arrow + 2},${cy + 3.2}` }),
+          ),
+          s("text", { x: arrow + METRIC_ARROW / 2 + 3, y: cy, "dominant-baseline": "central" }, end.name),
+        ),
+      );
+    }
+    if (lines.length) {
+      badge.classList.add("has-description");
+      const rect = badge.querySelector("rect");
+      rect.style.setProperty("--card-x", at.x - following.width / 2 + "px");
+      rect.style.setProperty("--card-y", at.y - following.height / 2 + "px");
+      rect.style.setProperty("--card-width", following.width + "px");
+      rect.style.setProperty("--card-height", following.height + "px");
+      badge.append(
+        s(
+          "g",
+          { class: "metric-description" },
+          lines.map((line, i) =>
+            s(
+              "text",
+              {
+                x: at.x - following.width / 2 + 12,
+                y: at.y - following.height / 2 + 15 + i * 18,
+                "dominant-baseline": "central",
+              },
+              line,
+            ),
+          ),
+        ),
+      );
+    }
+    return badge;
+  }
+  return { width, height, drawAt, following };
+}
+
+/** Find the nearest spot on the drawn path, including its rounded corners. */
+function projectOnPath(path) {
+  const length = path.getTotalLength();
+  const steps = Math.max(1, Math.ceil(length / 8));
+  const step = length / steps;
+  const samples = Array.from({ length: steps + 1 }, (_, i) => path.getPointAtLength(i * step));
+  return (pointer) => {
+    let best = Infinity;
+    let along = 0;
+    let horizontal = true;
+    for (let i = 0; i < steps; i++) {
+      const start = samples[i];
+      const dx = samples[i + 1].x - start.x;
+      const dy = samples[i + 1].y - start.y;
+      const span = dx * dx + dy * dy;
+      if (!span) continue;
+      const ratio = Math.max(0, Math.min(1, ((pointer.x - start.x) * dx + (pointer.y - start.y) * dy) / span));
+      const distance = Math.hypot(pointer.x - start.x - ratio * dx, pointer.y - start.y - ratio * dy);
+      if (distance >= best) continue;
+      best = distance;
+      along = (i + ratio) * step;
+      horizontal = Math.abs(dx) >= Math.abs(dy);
+    }
+    return { point: path.getPointAtLength(along), horizontal };
+  };
+}
+
+function followPointer(count, at, badge, panel, overlay, project, event) {
+  const matrix = overlay.getScreenCTM();
+  if (!matrix?.a) return;
+  const box = panel.getBoundingClientRect();
+  const margin = 6;
+  const size = Math.min(1.15, (box.width - 2 * margin) / badge.width, (box.height - 2 * margin) / badge.height);
+  if (size <= 0) return;
+  const width = badge.width * size;
+  const height = badge.height * size;
+  const inverse = matrix.inverse();
+  const { point: crossing, horizontal } = project(new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse));
+  const { x, y } = crossing.matrixTransform(matrix);
+  const right = x + width <= box.right - margin;
+  const below = y + height <= box.bottom - margin;
+  const beside = horizontal ? x - width / 2 : x - (right ? 0 : width);
+  const across = horizontal ? y - (below ? 0 : height) : y - height / 2;
+  const left = Math.max(box.left + margin, Math.min(box.right - margin - width, beside));
+  const top = Math.max(box.top + margin, Math.min(box.bottom - margin - height, across));
+  const point = new DOMPoint(left + width / 2, top + height / 2).matrixTransform(inverse);
+  count.style.translate = `${point.x - at.x}px ${point.y - at.y}px`;
+  count.style.setProperty("--metric-scale", String(size / matrix.a));
+  count.classList.add("following");
+  if (count.parentElement !== overlay) overlay.append(count);
+}
+
+/** Let each chevron follow the same path as the Context Relationship. */
+function movingChevrons(points, directions, scale) {
+  const length = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0);
+  const screenLength = length * scale;
+  const duration = Math.max(0.65, screenLength / 65);
+  const count = Math.max(1, Math.min(24, Math.round(screenLength / (36 * directions.length))));
+  return s(
+    "g",
+    { class: "crossing-flow", "aria-hidden": "true" },
+    directions.flatMap((direction, lane) => {
+      const path = roundedPath(direction > 0 ? points : points.toReversed());
+      return Array.from({ length: count }, (_, i) =>
+        s(
+          "g",
+          {},
+          s("path", { class: "crossing-chevron", d: "M-7,-7 L0,0 L-7,7" }),
+          s("animateMotion", {
+            path,
+            dur: `${duration}s`,
+            begin: `${(-duration * (i + lane / directions.length)) / count}s`,
+            rotate: "auto",
+            repeatCount: "indefinite",
+          }),
+        ),
+      );
+    }),
+  );
+}
+
+/** Whether a box, given by its middle and its size, touches a straight stretch from one point to another. */
+function touches(box, a, b, margin = 0) {
+  return (
+    Math.max(a.x, b.x) > box.x - box.width / 2 - margin &&
+    Math.min(a.x, b.x) < box.x + box.width / 2 + margin &&
+    Math.max(a.y, b.y) > box.y - box.height / 2 - margin &&
+    Math.min(a.y, b.y) < box.y + box.height / 2 + margin
+  );
 }
 export function exploreMap(app, panel, state) {
   const shell = h("div", { class: "model-world" });
@@ -325,45 +535,75 @@ export function exploreMap(app, panel, state) {
     height: "100%",
   });
   const terrain = s("svg", { class: "map-terrain", width: "100%", height: "100%", "aria-hidden": "true" });
-  shell.append(terrain, borders, drawing);
+  const overlay = s("svg", { class: "crossing-summary-layer", width: "100%", height: "100%", "aria-hidden": "true" });
+  shell.append(terrain, borders, drawing, overlay);
   panel.append(h("div", { class: "model-viewport" }, h("div", { class: "model-frame" }, shell)), description);
+  const summaries = crossingList(panel.parentElement, state.refit, state.cross);
   const pointers = installPointers(app, panel, shell);
-  const ready = geography(app);
-  let terrainPlots = [];
+  const introductions = new Map();
+  const homes = places(app.model);
+  const totals = new Map(homes.map((context) => [context.id, { count: 0, proposals: 0 }]));
+  for (const term of app.model.terms) {
+    const total = totals.get(term.context);
+    if (!total) continue;
+    total.count++;
+    if (term.status === "proposed") total.proposals++;
+  }
+  for (const context of homes) {
+    const { count, proposals } = totals.get(context.id);
+    const facts = count + (count === 1 ? " term" : " terms") + (proposals ? " · " + proposals + " proposed" : "");
+    introductions.set(
+      context.id,
+      [context.external && "External System", context.summary, facts].filter(Boolean).join("\n"),
+    );
+  }
+  const complete = termGraph(app.model, app.ix, { sentences: true });
+  const deprecated = new Set(app.model.terms.filter((term) => term.status === "deprecated").map((term) => term.id));
+  const singles = singleRelationTerms(complete, app.ix.termsById);
+  for (const node of complete.nodes) if (singles.has(node.id)) node.classes.push("single-relation-term");
+  const owner = new Map(app.model.terms.map((t) => [t.id, t.context]));
+  for (const e of complete.edges) if (!owner.has(e.to)) owner.set(e.to, owner.get(e.from));
+  const graphNodes = new Map(complete.nodes.map((n) => [n.id, n]));
+  const summary = crossingSummary(app.model);
+  const homeName = (id) => app.ix.homesById.get(id)?.name ?? id;
+  // A Term Relationship between two contexts is a Crossing Relationship: it is shown at a Crossing, not drawn across.
+  const crossesBoundary = (edge) => owner.get(edge.from) !== owner.get(edge.to);
+  let ready, layoutKey, folds, optionsKey;
+  let terrainPlots = [],
+    grid;
   let version = 0;
   const boxes = new Map();
-  const centres = new Map();
-  let visible = new Set();
-  let leaving = [];
+  let previousFold;
   async function paint(selected) {
     const token = ++version;
-    const { plots, graph, owner, plan, width, height } = await ready;
-    if (token !== version) return;
-    const { level, hidden, open } = state;
-    const groups = level === "groups";
-    const shown = state.ghosts ? plots : plots.filter((p) => !hidden.has(p.id));
-    const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
-    const owners = new Map();
-    const next = new Set();
-    for (const plot of shown) {
-      if (!open.has(plot.id)) continue;
-      next.add(plot.id);
-      for (const g of plot.groups) if (!g.name || !state.collapsed.has(groupKey(plot.id, g.name))) next.add(g.id);
-    }
-    const changes =
-      animated() && shell.isConnected && boxes.size && !terrainChanged
-        ? foldChanges(plots, visible, next, centres)
-        : new Map();
-    for (const effect of leaving) effect.cancel();
-    if (changes.size) {
-      leaving = moveRegion(shell, changes, false);
-      await Promise.allSettled(leaving.map((effect) => effect.finished));
-      if (token !== version) return;
-      leaving = [];
-    }
-    visible = next;
-    const focus = selected?.id;
-    const area = state.area;
+    const { level, contextHidden, groupHidden, termHidden, relationHidden } = state;
+    const relation = state.relationSelection;
+    const selection = state.relationFocus;
+    const focus = relation ? undefined : selected?.id;
+    const area = relation ? undefined : state.area;
+    // Remove both endpoints' references to hidden Terms before sizing even the
+    // inline rows, empty Groups and paths between Bounded Contexts.
+    const {
+      reclaimSingles: reclaim,
+      deprecatedTerms,
+      mentions,
+      outsideRelationships,
+      groupBoundaries,
+    } = state.visibility;
+    const revealed = [focus, ...(relation?.terms ?? [])].filter((id) => deprecated.has(id));
+    const statusHidden = (id) => !deprecatedTerms && deprecated.has(id) && !revealed.includes(id);
+    const available = reclaim ? reclaimSingleRelations(complete, singles, focus, relation) : complete;
+    const graph =
+      deprecatedTerms || !deprecated.size
+        ? available
+        : {
+            nodes: available.nodes.filter((node) => !statusHidden(node.id)),
+            edges: available.edges.filter((edge) => !statusHidden(edge.from) && !statusHidden(edge.to)),
+          };
+    panel.classList.toggle("relation-focus", !!selection);
+    panel.classList.toggle("single-relation", selection?.relations.length === 1);
+    const chosen = (edge) =>
+      !!edge.relation && relation?.relations.includes(edge.relation.term + ":" + edge.relation.index);
     const members = new Set(
       area
         ? app.model.terms
@@ -372,12 +612,98 @@ export function exploreMap(app, panel, state) {
         : [],
     );
     // Only visible endpoints participate in highlighting, bundling and exit arrows.
-    const edges = graph.edges.filter((e) => !hidden.has(owner.get(e.from)) && !hidden.has(owner.get(e.to)));
+    const relationEndpoints = state.soloingRelations
+      ? new Set(graph.edges.filter((edge) => !relationHidden(edge)).flatMap((edge) => [edge.from, edge.to]))
+      : null;
+    const nodeHidden = (id) => statusHidden(id) || (!relationEndpoints?.has(id) && termHidden(id));
+    // A Fold changes where a path ends, but the Selection still determines
+    // which Relations to emphasise, even when its Term is inside a Fold.
+    const subject = area ?? selected;
+    const focusing =
+      !!selection ||
+      (state.focused &&
+        !!subject &&
+        !contextHidden(subject.context) &&
+        !groupHidden(subject.context, subject.group ?? "") &&
+        (!selected || !nodeHidden(focus)));
+    panel.classList.toggle("focused", focusing);
+    panel.classList.toggle("term-selection", !!focus && !area);
+    panel.classList.toggle("region-selection", !!area);
+    panel.classList.toggle("relation-selection", !!relation);
+    const edgeVisible = (edge) =>
+      !relationHidden(edge) &&
+      [edge.from, edge.to].every((id) => {
+        const context = owner.get(id);
+        return (
+          !contextHidden(context) && !groupHidden(context, app.ix.termsById.get(id)?.group ?? "") && !nodeHidden(id)
+        );
+      });
+    const visibleEdges = graph.edges.filter(edgeVisible);
+    const options = state.options;
+    const settings = JSON.stringify([
+      [...options],
+      reclaim,
+      deprecatedTerms || revealed,
+      reclaim && graph.nodes.filter((n) => singles.has(n.id)).map((n) => n.id),
+    ]);
+    if (settings !== optionsKey) {
+      optionsKey = settings;
+      // A reclaimed leaf temporarily restored by a selection needs a full card.
+      const foldGraph = reclaim
+        ? { edges: graph.edges.filter((e) => !singles.has(e.from) && !singles.has(e.to)) }
+        : graph;
+      folds = termFolds(foldGraph, app.ix.termsById, new Set(options));
+    }
+    const {
+      cards,
+      inline,
+      internal,
+      projected: foldedTerm,
+    } = folds.visible(
+      // Keep both endpoints as full Terms without disturbing unrelated cards.
+      relation ? visibleEdges.filter((e) => !relation.terms.has(e.from) && !relation.terms.has(e.to)) : visibleEdges,
+      state.expandedTerms,
+      focus,
+      members,
+    );
+    // Exclude folded children before sizing Groups. Retain the original graph
+    // so external paths still know their true endpoints and direction.
+    const omitted = new Set();
+    if (options.has("compact")) {
+      for (const { id } of graph.nodes) if (foldedTerm(id) !== id || inline.has(id)) omitted.add(id);
+    }
+    const keyForLayout = JSON.stringify([settings, groupBoundaries, [...omitted]]);
+    if (keyForLayout !== layoutKey) {
+      layoutKey = keyForLayout;
+      ready = geography(app, graph, owner, folds, omitted, groupBoundaries);
+    }
+    const { plots, plan: planned, width, height } = await ready;
+    if (token !== version) return;
+    const shown = state.ghosts ? plots : plots.filter((p) => !contextHidden(p.id));
+    const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
+    const owners = new Map(owner);
+    const shownEdges = visibleEdges.filter((edge) => !internal.has(edge));
+    const edges = shownEdges.filter((edge) => !crossesBoundary(edge));
+    const touchesArea = (edge) => members.has(edge.from) || members.has(edge.to);
+    const atFocus = (id) => !!focus && (foldedTerm(id) === focus || inline.get(id) === focus);
+    const directRelation = (edge) => chosen(edge) || atFocus(edge.from) || atFocus(edge.to);
+    const ghostRelation = (edge) =>
+      focusing && (!(area ? touchesArea(edge) : directRelation(edge)) || !app.ix.termsById.has(edge.to));
     const near = new Set();
     const indirect = new Set();
     for (const e of edges) {
-      if (e.from === focus) near.add(e.to);
-      if (e.to === focus) near.add(e.from);
+      if (ghostRelation(e)) continue;
+      if (area && focusing) {
+        if (!members.has(e.from)) near.add(e.from);
+        if (!members.has(e.to)) near.add(e.to);
+      }
+      if (atFocus(e.from)) near.add(e.to);
+      if (atFocus(e.to)) near.add(e.from);
+    }
+    for (const id of near) near.add(foldedTerm(id));
+    for (const [id, parent] of inline) {
+      if (parent === focus || members.has(parent)) near.add(id);
+      if (id === focus || near.has(id) || members.has(id)) near.add(parent);
     }
     for (const e of edges) {
       if (near.has(e.from)) indirect.add(e.to);
@@ -389,23 +715,34 @@ export function exploreMap(app, panel, state) {
       nodes: [],
       edges: [],
     };
+    const placeholders = [];
     const bounds = new Map();
     const obstacles = [];
     const projected = new Map();
+    for (const id of omitted) projected.set(id, foldedTerm(id));
     const routing = new Map();
     shell.style.width = width + "px";
     shell.style.height = height + "px";
     const removed = app.past?.uncommitted.filter((c) => c.kind === "term-removed") ?? [];
-    const factor =
-      level === "domain" ? Math.min(5, Math.max(2, width / (panel.closest(".compact") ? 700 : 1050))) : 1.45;
     if (terrainChanged) {
-      drawPlateaus(terrain, shown, width, height);
+      grid = drawPlateaus(terrain, shown, width, height);
       terrainPlots = shown;
+    }
+    const plotsById = new Map(plots.map((p) => [p.id, p]));
+    const plan = new Map();
+    for (const [key, route] of planned) {
+      if (contextHidden(route.from) || contextHidden(route.to)) continue;
+      const start = onBoundary(route.start, plotsById.get(route.from));
+      const end = onBoundary(route.end, plotsById.get(route.to));
+      plan.set(key, { ...route, start, end, points: [start, ...route.points.slice(1, -1), end] });
     }
     borders.replaceChildren();
     for (const [index, p] of plots.entries()) {
-      const expanded = open.has(p.id);
-      const button = heading(state, p, expanded);
+      const button = heading(state, p);
+      // A long name over a narrow plot may run a little past it, and is not shrunk until it cannot be read.
+      sizeHeading(button, p.name, Math.max(p.width, 700));
+      const context = app.ix.homesById.get(p.id);
+      button.querySelector(".context-name").dataset.tip = introductions.get(p.id);
       let box = boxes.get(p.id);
       if (!box) {
         box = h("div", {
@@ -415,15 +752,20 @@ export function exploreMap(app, panel, state) {
         shell.insertBefore(box, drawing);
         boxes.set(p.id, box);
       }
-      const ghost = hidden.has(p.id);
+      const ghost = contextHidden(p.id);
       box.hidden = ghost && !state.ghosts;
       box.inert = ghost;
+      box.classList.remove("in-focus");
       box.classList.toggle("ghost", ghost);
+      box.classList.toggle("external-system", p.external);
       box.replaceChildren(button);
-      box.classList.toggle("expanded", expanded);
+
       const cx = center(p);
       position(box, p);
-      const region = expanded ? p : centralLabel(button, p, p, p.name, factor);
+      if (context.summary) {
+        button.style.setProperty("--region-height", String(p.height));
+        button.append(h("div", { class: "context-summary", "data-tip": introductions.get(p.id) }, context.summary));
+      }
       owners.set(p.id, p.id);
       Object.assign(box.dataset, {
         cx: String(cx.x),
@@ -433,10 +775,11 @@ export function exploreMap(app, panel, state) {
       });
       if (box.hidden) continue;
       p.plateau.classList.toggle("ghost", ghost);
+      p.plateau.classList.toggle("external-system", p.external);
       const { outline } = p;
-      const regionBorders = s("g", { class: ghost ? "ghost" : null });
+      const regionBorders = s("g", { class: [ghost && "ghost", p.external && "external-system"] });
       borders.append(regionBorders);
-      if (expanded) drawDivisions(p, regionBorders, index);
+      drawDivisions(p, regionBorders, index);
       regionBorders.append(
         s("path", {
           class: ["context-border", selected?.context === p.id && "selected"],
@@ -444,22 +787,17 @@ export function exploreMap(app, panel, state) {
           d: outline,
         }),
       );
-      bounds.set(p.id, region);
-      if (!expanded) obstacles.push(region);
-      else obstacles.push(contextHeading(p));
+
+      obstacles.push(contextHeading(p));
       for (const g of p.groups) {
-        const folded = !!g.name && state.collapsed.has(groupKey(p.id, g.name));
-        const target = expanded ? (folded ? g.id : "") : p.id;
-        for (const n of g.graph.nodes) {
-          projected.set(n.id, target || n.id);
-          owners.set(target || n.id, p.id);
-        }
-        if (!expanded) continue;
+        const groupGhost = groupBoundaries && groupHidden(p.id, g.name);
+        if (groupGhost && !state.ghosts) continue;
+        for (const n of g.graph.nodes) projected.set(n.id, foldedTerm(n.id));
         const cell = p.cells.get(g.id);
-        centres.set(g.id, center(cell));
         const terrace = h("div", {
-          class: "terrace",
+          class: ["terrace", groupGhost && "ghost"],
           dataset: { group: g.name },
+          inert: !!groupGhost,
         });
         position(terrace, {
           x: cell.x - p.x,
@@ -483,51 +821,79 @@ export function exploreMap(app, panel, state) {
           terrace.append(content);
         }
         if (g.name) {
-          const caption = heading(state, p, !folded, g);
+          const caption = heading(state, p, g);
           terrace.append(caption);
-          if (folded) {
-            const b = centralLabel(caption, cell, cell, g.name, groups ? 1.55 : 1.1);
-            bounds.set(g.id, b);
-            obstacles.push(b);
-            continue;
-          }
           const label = {
             x: g.x + 8,
             y: g.y,
             width: textWidth(g.name, "600 16px") + 54,
             height: 40,
           };
-          position(caption, {
-            ...label,
-            x: label.x - cell.x,
-            y: label.y - cell.y,
-          });
+          sizeHeading(caption, g.name, cell.width - (label.x - cell.x));
+          caption.style.setProperty("--label-x", label.x - cell.x + "px");
+          caption.style.setProperty("--label-y", label.y - cell.y + "px");
+          // The title can grow to fill the cell as the map zooms out. Keep Focus
+          // labels out of that strip even before the camera has reached its destination.
           obstacles.push(label);
+          if (focusing) obstacles.push({ ...label, width: cell.x + cell.width - label.x, labelsOnly: true });
         }
         const start = {
           x: g.x + (g.width - g.graph.width) / 2,
           y: g.y + 42,
         };
-        for (const n of g.graph.nodes) {
-          const pos = {
-            ...n,
-            ...shift(n, start),
-          };
-          bounds.set(n.id, pos);
-          obstacles.push(pos);
+        function placeNode(pos, hidden) {
+          const { id } = pos;
+          const outside = focusing && !selection?.terms.has(id) && !members.has(id) && id !== focus && !near.has(id);
+          // Even a hidden Term can anchor a ghosted Relation.
+          bounds.set(id, pos);
+          const outsideRule =
+            !reclaim && singles.has(id) && state.visibility.singles[7] !== "Inherit"
+              ? state.visibility.singles[7]
+              : state.visibility.terms[7];
+          if (outside && outsideRule === "Hide") return;
+          if (focusing && !outside && !hidden) {
+            box.classList.add("in-focus");
+            terrace.classList.add("in-focus");
+            regionBorders.classList.add("in-focus");
+            regionBorders.querySelector(".context-border").classList.add("in-focus");
+          }
+          const nodeGhost = hidden || outside;
+          if (!hidden && !pos.inline) obstacles.push(pos);
           scene.nodes.push({
             ...pos,
-            href: ghost ? undefined : n.href,
-            title: ghost || n.href ? undefined : n.title,
+            href: nodeGhost ? undefined : pos.href,
+            title: nodeGhost || pos.href ? undefined : pos.title,
             classes: [
-              ...(n.classes ?? []),
-              ghost && "ghost",
-              n.id === focus ? "focus" : near.has(n.id) ? "adjacent" : indirect.has(n.id) ? "linked" : null,
+              ...(pos.classes ?? []),
+              nodeGhost && "ghost",
+              outside && "outside",
+              near.has(id) && p.id === selected?.context && !nodeGhost && "local-neighbour",
+              relation?.terms.has(id) && "endpoint",
+              members.has(id) && "member",
+              id === focus ? "focus" : near.has(id) ? "adjacent" : indirect.has(id) ? "linked" : null,
             ],
           });
         }
-        if (ghost) continue;
+        for (const n of g.graph.nodes) {
+          const hidden =
+            ghost ||
+            groupGhost ||
+            nodeHidden(n.id) ||
+            (!groupBoundaries && groupHidden(p.id, app.ix.termsById.get(n.id)?.group ?? ""));
+          if ((hidden && !state.ghosts) || inline.has(n.id)) continue;
+          const pos = { ...n, ...shift(n, start) };
+          const parent = foldedTerm(n.id);
+          if (parent !== n.id) {
+            if (!hidden)
+              placeholders.push({ ...pos, parent, localNeighbour: near.has(n.id) && p.id === selected?.context });
+            continue;
+          }
+          placeNode(pos, hidden);
+          for (const row of cardRows(pos, cards.get(n.id) ?? []))
+            placeNode({ ...graphNodes.get(row.id), ...row }, hidden);
+        }
         for (const e of g.graph.edges) {
+          if (!edgeVisible(e) || inline.has(e.from) || inline.has(e.to)) continue;
           const key = pair(e.from, e.to);
           if (!routing.has(key)) routing.set(key, []);
           routing.get(key).push({
@@ -542,20 +908,148 @@ export function exploreMap(app, panel, state) {
           });
         }
       }
-      if (!ghost && (state.changes || level === "detail") && expanded) {
+      if (!ghost && (state.changes || level === "detail")) {
         const ghosts = removed.filter((c) => c.context === p.id);
         if (ghosts.length)
           box.append(
             h(
               "div",
-              { class: "removed-list" },
-              ghosts.map((c) => h("del", { title: "Removed term" }, c.name)),
+              {
+                class: ["removed-list", focusing && "ghost"],
+                "aria-hidden": focusing ? "true" : null,
+              },
+              ghosts.map((c) => h("del", { "aria-description": "Removed term" }, c.name)),
             ),
           );
       }
     }
+    // Open each Crossing the Selection uses: the Outside Terms that the selected Term, Group or
+    // Bounded Context relates to or mentions, and the Terms of other contexts that relate to it.
+    const openings = new Map();
+    const uses = [];
+    const opening = (home, out) => {
+      const key = pair(home, out);
+      if (!openings.has(key))
+        openings.set(key, {
+          home,
+          out,
+          items: new Map(),
+          groups: new Map(),
+          expanded: state.expandedCrossings.has(pair(focus, out)),
+        });
+      return openings.get(key);
+    };
+    function addOutside(entry, term, local, mention, sentence) {
+      // A term can be related to one local term and mentioned by another.
+      // Keep the two sets independent, with a single card in the term view.
+      const kind = mention ? "mention" : "relationship";
+      if (!entry.groups.has(kind))
+        entry.groups.set(kind, {
+          home: entry.home,
+          out: entry.out,
+          kind,
+          items: new Map(),
+          count: 0,
+        });
+      const group = entry.groups.get(kind);
+      group.count++;
+      if (!group.items.has(term.id)) group.items.set(term.id, { term, mention, local: new Set(), sentences: [] });
+      const item = group.items.get(term.id);
+      item.local.add(projected.get(local));
+      item.sentences.push(sentence);
+      if (!entry.items.has(term.id)) entry.items.set(term.id, item);
+    }
+    const shownEnd = (id) => {
+      const context = owner.get(id);
+      return !contextHidden(context) && !groupHidden(context, app.ix.termsById.get(id)?.group ?? "") && !nodeHidden(id);
+    };
+    for (const e of shownEdges) {
+      if (!outsideRelationships || !crossesBoundary(e)) continue;
+      const side =
+        chosen(e) || atFocus(e.from) || members.has(e.from) ? "from" : atFocus(e.to) || members.has(e.to) ? "to" : null;
+      if (!side) continue;
+      const [here, there] = side === "from" ? [e.from, e.to] : [e.to, e.from];
+      const term = app.ix.termsById.get(there);
+      if (!term || !projected.get(here)) continue;
+      const entry = opening(owner.get(here), owner.get(there));
+      addOutside(entry, term, here, false, e.title);
+      if (!area) uses.push({ edge: e, side, home: entry.home });
+    }
+    for (const id of !mentions || relation ? [] : focus ? [focus] : members) {
+      if (!projected.get(id) || !shownEnd(id)) continue;
+      for (const target of summary.mentionsOf.get(id) ?? []) {
+        if (!shownEnd(target.id)) continue;
+        const entry = opening(owner.get(id), target.context);
+        const name = app.ix.termsById.get(id)?.name ?? id;
+        addOutside(entry, target, id, true, name + " mentions " + target.name + ".");
+        if (!focus) continue;
+        uses.push({
+          edge: {
+            from: id,
+            to: target.id,
+            label: "mentions",
+            title: name + " mentions " + target.name + ".",
+            classes: [],
+          },
+          side: "from",
+          home: entry.home,
+        });
+      }
+    }
+    const gateOf = (home, out) => {
+      const path = plan.get(pairKey(home, out));
+      if (path) return path.from === home ? path.start : path.end;
+      const p = plotsById.get(home);
+      return onBoundary({ x: p.x + p.width + 58, y: p.y + p.height / 2, dx: 1, dy: 0 }, p);
+    };
+    const panels = area ? [] : layoutCrossings(openings.values(), gateOf, plotsById, contextHeading, homeName);
+    const picks = new Map();
+    for (const crossing of panels) {
+      const open = () => state.cross(crossing.home, crossing.out);
+      obstacles.push(crossing.heading);
+      owners.set(crossing.heading.id, crossing.home);
+      picks.set(crossing.heading.id, open);
+      scene.nodes.push({
+        ...crossing.heading,
+        classes: ["crossing-heading", "local-neighbour"],
+      });
+      for (const card of crossing.cards) {
+        const { term } = card;
+        const at = { id: card.id, x: card.x, y: card.y, width: card.width, height: card.height };
+        bounds.set(card.id, at);
+        obstacles.push(at);
+        owners.set(card.id, crossing.home);
+        const declared = app.model.outsideTerms.find((o) => o.context === crossing.home && o.target === term.id);
+        scene.nodes.push({
+          ...at,
+          label: term.name,
+          href: termHref(term.id),
+          outside: {
+            tip: [
+              term.name + " · " + homeName(term.context),
+              term.definition.replace(/\*\*/g, ""),
+              declared?.note && "In " + homeName(crossing.home) + ": " + declared.note,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          },
+          classes: [
+            "term",
+            "outside-term",
+            term.status !== "accepted" && term.status,
+            card.mention && "mention-only",
+            "adjacent",
+            focus && "local-neighbour",
+          ],
+        });
+      }
+      if (crossing.more) {
+        obstacles.push(crossing.more);
+        picks.set(crossing.more.id, () => state.toggleCrossing(pair(focus, crossing.out)));
+        scene.nodes.push({ ...crossing.more, classes: ["crossing-more", "local-neighbour"] });
+      }
+    }
     const { connect, labelBox } = streets(obstacles);
-    const network = state.bundle ? highways(plan, owners, connect) : null;
     const bundles = new Map();
     for (const [index, e] of edges.entries()) {
       const from = projected.get(e.from),
@@ -563,11 +1057,13 @@ export function exploreMap(app, panel, state) {
       if (!from || !to) continue;
       const bundled = from !== e.from || to !== e.to;
       if (from === to && bundled) continue;
-      const direct = e.from === focus || e.to === focus;
-      const relevant = members.has(e.from) || members.has(e.to);
-      const withinGroup = area?.group && members.has(e.from) && members.has(e.to);
+      const ghost = ghostRelation(e);
+      if (ghost && state.visibility.relations[7] === "Hide") continue;
+      const direct = directRelation(e);
+      const relevant = touchesArea(e);
+
       const link = near.has(e.from) || near.has(e.to);
-      const key = bundled ? (from < to ? pair(from, to) : pair(to, from)) : String(index);
+      const key = bundled ? (ghost ? "ghost:" : "") + (from < to ? pair(from, to) : pair(to, from)) : String(index);
       const existing = bundles.get(key);
       const reversed = existing && existing.from !== from;
       const ends = {
@@ -583,6 +1079,11 @@ export function exploreMap(app, panel, state) {
         existing.ends.push(ends);
         existing.title += "\n" + e.title;
         existing.labelAt = null;
+        if (focusing && !ghost) {
+          existing.label = existing.ends.length + " relationships";
+          existing.labelWidth = textWidth(existing.label, "600 12px") + 12;
+          if (state.labels !== "none") existing.labelAt = labelBox(existing.points, existing.labelWidth);
+        }
         if (direct) existing.classes?.push("direct");
         if (relevant) existing.classes?.push("area-route");
         if (link) existing.classes?.push("near");
@@ -590,25 +1091,22 @@ export function exploreMap(app, panel, state) {
       }
       const a = bounds.get(from),
         b = bounds.get(to);
-      const local = routing.get(pair(from, to))?.shift();
-      const points = local?.points ?? network?.route(from, to, a, b) ?? connect(a, b);
+      const local = bundled ? undefined : routing.get(pair(from, to))?.shift();
+      const points = local?.points ?? connect(a, b);
       let label = e.label;
       if (bundled) {
         if (from !== e.from) label = (app.ix.termsById.get(e.from)?.name ?? "") + " " + label;
         if (to !== e.to) label += " " + (app.ix.termsById.get(e.to)?.name ?? "");
       }
-      const labelWidth = textWidth(label, "500 12px") + 12;
-      const show =
-        !groups &&
-        !(from !== e.from && to !== e.to) &&
-        state.labels !== "none" &&
-        (state.labels !== "focus" || direct || link || withinGroup || level === "detail");
+      const labelWidth = textWidth(label, focusing ? "600 12px" : "500 12px") + 12;
+      const show = (!ghost || state.visibility.labels[7] === "Ghost") && state.labels !== "none";
       const delta = app.past?.uncommitted.find(
         (c) => "relation" in c && c.term === e.from && c.relation.target === e.to && c.kind !== "relation-removed",
       );
       const proposal = [e.from, e.to].some((id) => app.ix.termsById.get(id)?.status === "proposed");
       bundles.set(key, {
         ...e,
+        ghost,
         id: "e" + index,
         ends: [ends],
         from,
@@ -617,9 +1115,12 @@ export function exploreMap(app, panel, state) {
         arrow: !bundled,
         labelWidth,
         points,
-        labelAt: show ? (local?.labelAt ?? labelBox(points, labelWidth)) : null,
+        local: !!local,
+        labelAt: show ? (local?.labelAt ?? labelBox(points, labelWidth, !!selection)) : null,
         classes: [
           ...(e.classes ?? []),
+          ghost && "ghost",
+          ghost && "outside",
           bundled ? "bundle" : null,
           relevant ? "area-route" : null,
           direct ? "direct" : link ? "near" : null,
@@ -627,12 +1128,83 @@ export function exploreMap(app, panel, state) {
         ],
       });
     }
+    // A path runs from the Term inside the context to the card at the Crossing, never across to the other context.
+    const repeatedMentions = new Set();
+    for (const crossing of panels) {
+      const mentionCards = crossing.cards.filter((card) => card.mention);
+      if (mentionCards.length > 1) for (const card of mentionCards) repeatedMentions.add(card.id);
+    }
+    for (const [index, { edge: e, side, home }] of uses.entries()) {
+      const [here, there] = side === "from" ? [e.from, e.to] : [e.to, e.from];
+      const inside = projected.get(here);
+      const card = outsideId(home, there);
+      const [from, to] = side === "from" ? [inside, card] : [card, inside];
+      const a = bounds.get(from),
+        b = bounds.get(to);
+      if (!a || !b) continue;
+      let label = e.label;
+      if (inside !== here) {
+        const name = app.ix.termsById.get(here)?.name ?? "";
+        label = side === "from" ? name + " " + label : label + " " + name;
+      }
+      const points = connect(a, b);
+      const labelWidth = textWidth(label, focusing ? "600 12px" : "500 12px") + 12;
+      const delta =
+        e.relation &&
+        app.past?.uncommitted.find(
+          (c) => "relation" in c && c.term === e.from && c.relation.target === e.to && c.kind !== "relation-removed",
+        );
+      const proposal = [e.from, e.to].some((id) => app.ix.termsById.get(id)?.status === "proposed");
+      bundles.set("crossing:" + index, {
+        ...e,
+        ghost: false,
+        id: "x" + index,
+        ends: [{ from: e.from, to: e.to, priority: 0, title: e.title, relation: e.relation, back: false }],
+        from,
+        to,
+        label,
+        arrow: true,
+        labelWidth,
+        points,
+        local: false,
+        labelAt: state.labels !== "none" ? labelBox(points, labelWidth, !!selection) : null,
+        classes: [
+          ...(e.classes ?? []),
+          "crossing-path",
+          e.relation ? null : "mention",
+          repeatedMentions.has(card) ? "repeated-mention" : null,
+          area ? "area-route" : "direct",
+          delta?.kind === "relation-added" ? "edge-added" : delta ? "edge-amended" : proposal ? "edge-proposed" : null,
+        ],
+      });
+    }
     const routes = [...bundles.values()];
+    if (focusing) {
+      focusRoutes(
+        routes,
+        bounds,
+        obstacles,
+        state.labels !== "none",
+        selection?.terms ?? (area ? members : new Set([focus])),
+      );
+    } else {
+      for (const route of routes) {
+        if (route.ghost || route.ends.length < 2 || selection || state.labels === "none") continue;
+        route.label = String(route.ends.length);
+        route.labelWidth = 24;
+        route.labelAt = labelBox(route.points, route.labelWidth, true);
+        route.classes.push("bundle-count");
+      }
+    }
     scene.edges = routes;
     const svg = draw(scene);
-    svg.setAttribute("aria-label", "Relations between terms");
+    svg.setAttribute("aria-label", "Relationships between terms");
     svg.setAttribute("aria-describedby", description.id);
-    description.textContent = scene.edges.map((e) => e.title).join(" ");
+    description.textContent = routes
+      .filter((route) => !route.ghost)
+      .map((route) => route.title)
+      .join(" ");
+    for (const ghost of svg.querySelectorAll(".ghost")) ghost.setAttribute("aria-hidden", "true");
     for (const path of svg.querySelectorAll(".edge path")) {
       const casing = path.cloneNode(false);
       if (casing instanceof SVGPathElement) {
@@ -647,6 +1219,31 @@ export function exploreMap(app, panel, state) {
     const drawn = routes.filter((e) => e.points.length > 1);
     const captions = Array.from(svg.querySelectorAll(".edge-label"));
     const nodes = new Map(Array.from(svg.querySelectorAll(".node"), (el) => [el.dataset.node, el]));
+    // An Outside Term keeps its Definition in reach at the Crossing, with what the context says of it.
+    for (const node of scene.nodes) {
+      const el = nodes.get(node.id);
+      if (!el) continue;
+      if (node.outside) {
+        const link = el.parentNode instanceof SVGAElement ? el.parentNode : el;
+        link.dataset.tip = node.outside.tip;
+        link.classList.add("outside-tip");
+      }
+      const pick = picks.get(node.id);
+      if (!pick) continue;
+      if (node.expanded !== undefined) el.setAttribute("aria-expanded", String(node.expanded));
+      el.setAttribute("role", "button");
+      el.setAttribute("tabindex", "0");
+      el.addEventListener("click", pick);
+      el.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        pick();
+      });
+    }
+    if (options.size) decorateCards(nodes, bounds, app.ix.termsById, cards, options, state.toggleTerms);
+    if (placeholders.length) drawFoldedTerms(svg, placeholders, nodes, app.ix.termsById, options);
+    // Keep accessible names on the links and buttons, without native hover bubbles.
+    for (const title of svg.querySelectorAll("title")) title.remove();
     const placed = [];
     const rank = (route) => Math.min(...route.ends.map((end) => end.priority));
     const marks = new Map(
@@ -664,6 +1261,8 @@ export function exploreMap(app, panel, state) {
       const caption = route.labelAt ? captions.shift() : undefined;
       const stated = route.ends.filter((end) => end.relation);
       edge.relations = stated;
+      edge.caption = caption;
+      for (const end of stated) end.caption = caption;
       // A Relation runs from the Term that states it to the Term it points at. Paths that
       // carry Relations one way only say which way; a path shared both ways has a head at each end.
       const { forward, backward, way, d } = marks.get(route);
@@ -672,7 +1271,7 @@ export function exploreMap(app, panel, state) {
       if (backward) edge.append(s("polygon", { class: "arrow", points: head(route.points.toReversed()) }));
       edge.way = way;
       if (d) edge.append(s("path", { class: "edge-way", d }));
-      if (!stated.length) continue;
+      if (route.ghost || !stated.length) continue;
       const reach = edge.querySelector("path:not(.path-casing, .edge-way)").cloneNode(false);
       reach.classList.add("edge-reach");
       edge.append(reach);
@@ -706,60 +1305,252 @@ export function exploreMap(app, panel, state) {
         el.addEventListener("pointerdown", leave);
         el.addEventListener("click", select);
       }
+      if (stated.length > 1 || owners.get(route.from) !== owners.get(route.to)) {
+        for (const el of [edge, caption]) if (el) bindBundle(el, stated, state);
+      }
       edge.setAttribute("tabindex", "0");
       edge.setAttribute("role", "button");
-      edge.setAttribute("aria-label", "Relation: " + route.title.replaceAll("\n", " "));
+      edge.setAttribute("aria-label", "Term Relationship: " + route.title.replaceAll("\n", " "));
       edge.addEventListener("focus", () => light(true));
       edge.addEventListener("blur", () => light(false));
       edge.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
+        if (event.defaultPrevented) return;
         event.preventDefault();
         select();
       });
     }
-    if (network) {
-      const trunk = s("g", {
-        class: "highways",
-        "aria-hidden": "true",
-      });
-      const junctions = s("g", { "aria-hidden": "true" });
-      for (const { from, to, points, start, end } of network.trunks) {
-        const d = roundedPath(points);
-        const route = s(
-          "g",
-          {
-            class: "highway",
-            dataset: {
-              from,
-              to,
-            },
-          },
-          s("path", { d }),
-          s("path", {
-            d,
-            class: "centre-line",
+    // One path joins the Crossings of two contexts. It stands for everything that crosses between
+    // them, and choosing it brings the Context Relationship and what crosses into reach.
+    const paths = s("g", { class: "highways" });
+    const junctions = s("g", { "aria-hidden": "true" });
+    const picked = state.crossing;
+    // Every path that is drawn, so that the metrics of one path need not cover another.
+    const tracks = [...plan].map(([key, { points }]) => [key, points]);
+    const standing = [];
+    const names = [...plots.filter((p) => !contextHidden(p.id)).map(contextHeading), ...panels.map((p) => p.box)];
+    const counts = s("g", { class: "highway-counts", "aria-hidden": "true" });
+    let chosenCount;
+    // The metrics are part of the map and grow and shrink with it. This is how large they are drawn on it.
+    const reading = METRIC_SCALE;
+    const widest = Math.max(
+      PATH_FULL,
+      ...[...summary.pairs.values()].map(
+        (entry) => (entry.forth?.relationships.length ?? 0) + (entry.back?.relationships.length ?? 0),
+      ),
+    );
+    const metricKinds = [outsideRelationships && "relationships", mentions && "mentions"].filter(Boolean);
+    for (const [key, { from, to, points, start, end }] of plan) {
+      const entry = summary.pairs.get(key);
+      const open = openings.has(pair(from, to)) || openings.has(pair(to, from));
+      const chosenPath = !!picked && pairKey(picked.from, picked.to) === key;
+      const beside = !!area && !area.group && (from === area.context || to === area.context);
+      const ghost = focusing && !open && !chosenPath && !beside;
+      const d = roundedPath(points);
+      const relationship = entry?.relationship;
+      const route = s(
+        "g",
+        {
+          class: [
+            "highway",
+            ghost && "ghost",
+            open && "open",
+            chosenPath && "chosen",
+            !relationship && "unstated",
+            relationship?.mutual && "mutual",
+          ],
+          dataset: { from, to },
+        },
+        s("path", { d }),
+      );
+      // A Context Relationship points from the context that needs at the one that is needed.
+      const direction = !relationship || relationship.mutual ? 0 : relationship.downstream === from ? 1 : -1;
+      if (direction) {
+        const chevrons = waymarks(points, direction, null, placed, 7);
+        if (chevrons) route.append(s("path", { class: "edge-way", d: chevrons }));
+      }
+      const [forth, back] = entry?.a === from ? [entry.forth, entry.back] : [entry?.back, entry?.forth];
+      const directions = direction
+        ? [direction]
+        : [1, -1].filter((sign) => relationship?.mutual || (sign > 0 ? forth : back));
+      // The path is drawn wider the more Crossing Relationships it stands for, both ways together.
+      const crossing = (forth?.relationships.length ?? 0) + (back?.relationships.length ?? 0);
+      route.style.setProperty(
+        "--crossing-width",
+        String(Math.round((PATH_WIDTHS[0] + ((PATH_WIDTHS[1] - PATH_WIDTHS[0]) * crossing) / widest) * 100) / 100),
+      );
+      route.dataset.crossing = String(crossing);
+      const way = (a, b, found) =>
+        homeName(a) + " to " + homeName(b) + ": " + crossingCount(found ?? { relationships: [], mentions: [] });
+      const note = relationship
+        ? relationship.mutual
+          ? homeName(from) + " and " + homeName(to) + " need each other"
+          : homeName(relationship.downstream) + " needs " + homeName(relationship.upstream)
+        : "No Context Relationship between " + homeName(from) + " and " + homeName(to);
+      if (!ghost) {
+        const rows = [
+          { from, to, found: forth, turn: 0 },
+          { from: to, to: from, found: back, turn: 180 },
+        ]
+          .map(({ found, ...row }) => ({
+            ...row,
+            relationships: found?.relationships.length ?? 0,
+            mentions: found?.mentions.length ?? 0,
+          }))
+          .filter((row) => metricKinds.some((kind) => row[kind]));
+        // The context that needs the other comes first, as it does where the path is told in words.
+        if (relationship && !relationship.mutual && relationship.downstream !== from) rows.reverse();
+        const badge = metrics(
+          rows,
+          [
+            { context: from, name: homeName(from), turn: 180 },
+            { context: to, name: homeName(to), turn: 0 },
+          ],
+          metricKinds,
+          !!(area || focus),
+        );
+        // The metrics stand where they cover no other path's metrics, and as few other paths as may be.
+        let at;
+        let least = Infinity;
+        for (const [order, part] of METRIC_PLACES.entries()) {
+          const spot = pointAlong(points, part);
+          const box = { x: spot.x, y: spot.y, width: badge.width * reading, height: badge.height * reading };
+          let cost = order;
+          for (const other of standing)
+            if (
+              Math.abs(other.x - box.x) < (other.width + box.width) / 2 + 4 * reading &&
+              Math.abs(other.y - box.y) < (other.height + box.height) / 2 + 4 * reading
+            )
+              cost += 1000;
+          for (const [otherKey, track] of tracks) {
+            if (otherKey === key) continue;
+            for (let i = 1; i < track.length; i++) if (touches(box, track[i - 1], track[i])) cost += 40;
+          }
+          for (const name of names)
+            if (touches(box, name, { x: name.x + name.width, y: name.y + name.height })) cost += 200;
+          if (cost < least) [least, at] = [cost, { ...spot, ...box }];
+        }
+        standing.push(at);
+        const reach = s("path", { class: "edge-reach", d });
+        route.append(reach);
+        route.classList.add("selectable");
+        route.setAttribute("tabindex", "0");
+        route.setAttribute("role", "button");
+        route.setAttribute("aria-pressed", String(chosenPath));
+        route.setAttribute(
+          "aria-label",
+          "Context Relationship: " + note + ". " + way(from, to, forth) + ". " + way(to, from, back) + ".",
+        );
+        const select = () => state.cross(from, to);
+        route.addEventListener("click", select);
+        // The metrics lie above every path, so that no path is drawn across them. They are chosen as the path is.
+        const count = badge.drawAt(at);
+        count.classList.toggle("open", open);
+        count.classList.toggle("chosen", chosenPath);
+        if (chosenPath) {
+          chosenCount = count;
+          const horizontal = Math.abs(Math.cos((at.angle * Math.PI) / 180)) >= Math.SQRT1_2;
+          count.style.setProperty("--metric-dock-x", horizontal ? "0px" : `${badge.width / 2}px`);
+          count.style.setProperty("--metric-dock-y", horizontal ? `${badge.height / 2}px` : "0px");
+        }
+        Object.assign(count.dataset, { from, to });
+        count.addEventListener("click", select);
+        let flow;
+        const animate = (pointed) => {
+          if (directions.length && (pointed || chosenPath) && animated()) {
+            if (!flow) route.append((flow = movingChevrons(points, directions, overlay.getScreenCTM()?.a || 1)));
+          } else if (flow) {
+            flow.remove();
+            flow = undefined;
+          }
+        };
+        animate(false);
+        let project;
+        const follow = (event) => {
+          if (event.pointerType === "touch" || event.buttons) return;
+          project ??= projectOnPath(reach);
+          followPointer(count, at, badge.following, panel, overlay, project, event);
+        };
+        for (const el of [route, count]) {
+          el.addEventListener("pointerenter", (event) => {
+            if (event.pointerType === "touch") return;
+            // Metrics that are pointed at grow until they can be read, so they lie above the others.
+            if (!chosenPath && counts.lastElementChild !== count) counts.append(count);
+            for (const part of [route, count]) part.classList.add("pointed");
+            if (el === route) follow(event);
+            animate(true);
+          });
+          el.addEventListener("pointerleave", () => {
+            for (const part of [route, count]) part.classList.remove("pointed");
+            count.classList.remove("following");
+            count.style.removeProperty("translate");
+            count.style.removeProperty("--metric-scale");
+            if (!chosenPath && count.parentElement === overlay && route.isConnected) counts.append(count);
+            animate(false);
+          });
+        }
+        route.addEventListener("pointermove", follow);
+        route.addEventListener("focus", () => count.classList.toggle("focused", route.matches(":focus-visible")));
+        route.addEventListener("blur", () => count.classList.remove("focused"));
+        if (!chosenPath) counts.append(count);
+        route.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          select();
+        });
+      }
+      for (const [gate, home, out] of [
+        [start, from, to],
+        [end, to, from],
+      ])
+        junctions.append(
+          s("circle", {
+            class: ["junction", ghost && "ghost", openings.has(pair(home, out)) && "open"],
+            dataset: { context: home, to: out },
+            cx: gate.x,
+            cy: gate.y,
+            r: 9,
           }),
         );
-        for (const gate of [start, end])
-          junctions.append(
-            s("circle", {
-              class: "junction",
-              cx: gate.x,
-              cy: gate.y,
-              r: 9,
-            }),
-          );
-        trunk.append(route);
-      }
-      layer.append(trunk);
-      layer.append(...layer.querySelectorAll(".edge.direct,.edge.area-route"), junctions);
+      paths.append(route);
     }
+    for (const { lead } of panels) if (lead) paths.append(s("path", { class: "crossing-lead", d: roundedPath(lead) }));
+    layer.append(paths);
+    layer.append(junctions);
+    layer.append(counts);
+    const activeFold = drawing.contains(document.activeElement) && document.activeElement?.dataset.foldKey;
+    const activeCrossing = document.activeElement?.matches(".crossing-more") && document.activeElement.dataset.node;
+    const before = drawing.firstElementChild;
+    overlay.replaceChildren(...(chosenCount ? [chosenCount] : []));
     drawing.replaceChildren(svg);
-    for (const id of open) bounds.delete(id);
-    pointers(svg, routes, bounds, focus, edgeElements);
+    if (activeCrossing) nodes.get(activeCrossing)?.focus({ preventScroll: true });
+    if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
+
+    const placeNames = summaries(
+      (area || focus) && !picked ? [...openings.values()].flatMap((entry) => [...entry.groups.values()]) : [],
+      svg,
+      nodes,
+      gateOf,
+      homeName,
+      area ?? focus,
+      obstacles,
+      bounds,
+      focus,
+    );
+    pointers(svg, drawn, bounds, focus, edgeElements);
     panel.dataset.level = level;
-    state.place(shell);
-    if (changes.size && animated()) moveRegion(shell, changes, true);
+    state.graphics.scene(shell, grid);
+    state.place(shell, placeNames);
+    const previous = previousFold;
+    previousFold = foldedTerm;
+    if (animated() && before && previous && cards.size) {
+      const entering = moveTermFolds(before, svg, previous, foldedTerm, state.options.has("compact"));
+      if (entering.length) state.graphics.fold(true);
+      await Promise.allSettled(entering.map((effect) => effect.finished));
+      if (token !== version) return;
+    }
+    state.graphics.fold(false);
   }
   return (term) => {
     const task = paint(term);

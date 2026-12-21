@@ -64,3 +64,9 @@ Which Vessels sail where and when. It holds the Voyages that Carriers publish, p
 **Vessel**: A ship operated by a **Carrier** to sail **Voyage**s. Its size sets the **Capacity** of each Voyage it sails.
 - _Avoid_: Ship, Boat
 - _Kind_: entity
+
+## From other contexts
+
+### Locations
+
+- **Port**

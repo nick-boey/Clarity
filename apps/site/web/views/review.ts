@@ -35,6 +35,7 @@ export function reviewQueue(app: App) {
   const terms = model.terms.toSorted((a, b) => a.name.localeCompare(b.name));
   const proposed = terms.filter((t) => t.status === "proposed");
   const deprecated = terms.filter((t) => t.status === "deprecated");
+  const unreviewed = terms.filter((t) => t.status === "unreviewed");
   const errors = data.diagnostics.filter((d) => d.severity === "error");
   const warnings = data.diagnostics.filter((d) => d.severity === "warning" && d.code !== "orphan-term");
   const orphans = data.diagnostics.filter((d) => d.code === "orphan-term");
@@ -43,15 +44,16 @@ export function reviewQueue(app: App) {
     (d) => d.severity === "info" && !["proposed-term", "shared-name"].includes(d.code),
   );
 
-  return { proposed, deprecated, errors, warnings, orphans, shared, notes };
+  return { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes };
 }
 export function reviewView(app: App): HTMLDivElement {
-  const { proposed, deprecated, errors, warnings, orphans, shared, notes } = reviewQueue(app);
+  const { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes } = reviewQueue(app);
   const at = app.route.query.get("at");
-  const linkedProposal = proposed.find((t) => anchorId(t.id) === at);
+  const linkedProposal = [...unreviewed, ...proposed].find((t) => anchorId(t.id) === at);
   const linkedOrphan = orphans.some((d) => d.term && anchorId(d.term) === at);
   const all: Section[] = [
     ["Errors", errors.length, "error", () => byRule(app, errors)],
+    ["Unreviewed terms", unreviewed.length, "unreviewed", () => proposedSection(app, unreviewed, linkedProposal)],
     ["Proposed terms", proposed.length, "proposed", () => proposedSection(app, proposed, linkedProposal)],
     ["Deprecated terms", deprecated.length, "deprecated", () => deprecatedSection(app, deprecated)],
     ["Warnings", warnings.length, "warning", () => byRule(app, warnings)],
@@ -78,7 +80,13 @@ export function reviewView(app: App): HTMLDivElement {
   // Existing links to a section, a proposal or a rule should reveal its tab.
   const linked =
     sections.find(([title]) => anchorId(title) === at)?.[0] ??
-    (linkedProposal ? "Proposed terms" : linkedOrphan ? "Orphan terms" : undefined) ??
+    (linkedProposal
+      ? linkedProposal.status === "unreviewed"
+        ? "Unreviewed terms"
+        : "Proposed terms"
+      : linkedOrphan
+        ? "Orphan terms"
+        : undefined) ??
     (at?.startsWith("at-rule-")
       ? sections.find(([title]) => {
           const findings =
@@ -91,8 +99,10 @@ export function reviewView(app: App): HTMLDivElement {
   const intro: Record<string, string> = {
     Errors:
       "The model contradicts itself or points at something that is not there. Fix these first: other views may be incomplete until they are.",
+    "Unreviewed terms":
+      "Terms brought in by Migrate in the words of an older glossary. Nobody has considered them yet: a Review takes each through with a person who owns the domain.",
     "Proposed terms":
-      "Does the business use each word this way? Check the definition and its Relations before deciding.",
+      "Does the business use each word this way? Check the definition and its Term Relationships before deciding.",
     "Deprecated terms":
       "Words the model says are no longer to be used. Check that each names its replacement and that nothing still leans on it.",
     Warnings: "Things that are allowed but usually mean the model and the business have drifted apart.",
@@ -160,7 +170,7 @@ function proposedSection(app: App, terms: Term[], linked?: Term): HTMLDivElement
         [
           h("span", { class: "proposal-name" }, t.name),
           kindBadge(t.kind),
-          h("span", { class: "row-meta" }, app.ix.contextsById.get(t.context)?.name ?? t.context),
+          h("span", { class: "row-meta" }, app.ix.homesById.get(t.context)?.name ?? t.context),
         ],
         () => proposalBody(app, t),
         "fold-row proposal",
@@ -271,7 +281,7 @@ function sharedSection(app: App, shared: Term[][]): HTMLDivElement[] {
             t.relations.length
               ? h(
                   "ul",
-                  { class: "claims compact" },
+                  { class: "reading-list compact" },
                   t.relations.map((r) => h("li", {}, sentence(app, t, r))),
                 )
               : null,

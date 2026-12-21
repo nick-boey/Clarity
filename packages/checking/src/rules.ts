@@ -4,13 +4,12 @@
 import {
   CARDINALITIES,
   KINDS,
-  PATTERNS,
   RELATION_TYPES,
   ROLES,
-  SEPARATE_WAYS,
   STATUSES,
-  UNKNOWN_PATTERN,
-  patternMeant,
+  UNREVIEWED,
+  homeName,
+  narrativeOrder,
 } from "@clarity/model";
 import type { Finding, Model, Relation, Severity, Source, Term } from "@clarity/model";
 
@@ -18,10 +17,18 @@ type Between = (a: string, b: string) => boolean;
 
 const says = (relation: Relation): string => (relation.type === "verb" ? relation.verb : null) ?? relation.type;
 
-export function applyRules(model: Model, areRelated: Between, areApart: Between = () => false): Finding[] {
+export function applyRules(model: Model, areRelated: Between): Finding[] {
   const diagnostics: Finding[] = [];
-  const report = (severity: Severity, code: string, message: string, term?: Term | null, at?: Source | null): void => {
+  const report = (
+    severity: Severity,
+    code: string,
+    message: string,
+    term?: Term | null,
+    at?: Source | null,
+    context?: string,
+  ): void => {
     const where = at ?? term?.source;
+    const about = context ?? term?.context;
     diagnostics.push({
       severity,
       code,
@@ -29,15 +36,13 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       ...(where?.file ? { file: where.file } : {}),
       ...(where?.line ? { line: where.line } : {}),
       ...(term?.id ? { term: term.id } : {}),
+      ...(about ? { context: about } : {}),
     });
   };
 
   const byId = new Map(model.terms.map((t) => [t.id, t]));
-  const contextName = (id: string): string => model.contexts.find((c) => c.id === id)?.name ?? id;
-  const unrelated = (a: string, b: string): string =>
-    areApart(a, b)
-      ? "the Context Map says the two contexts go separate ways"
-      : "the Context Map does not relate the two contexts";
+  const contextName = (id: string): string => homeName(model, id);
+  const unrelated = "the Context Map does not relate the two contexts";
 
   for (const context of model.contexts) {
     if (context.role && !ROLES.includes(context.role)) {
@@ -50,50 +55,17 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
       );
     }
   }
+  // A relationship is stated by the context that needs the other's words, so it points upstream.
+  // Contexts joined only one way, with these two the other way round, are listed here.
+  const flows = new Set<string>();
+  const bothWays = new Set<string>();
   for (const r of model.contextRelationships) {
-    if (
-      r.pattern === SEPARATE_WAYS &&
-      model.contextRelationships.some(
-        (o) =>
-          o.pattern !== SEPARATE_WAYS &&
-          [o.upstream, o.downstream].includes(r.upstream) &&
-          [o.upstream, o.downstream].includes(r.downstream),
-      )
-    ) {
-      report(
-        "warning",
-        "contradictory-relationship",
-        `${contextName(r.upstream)} and ${contextName(r.downstream)} are said to go separate ways, and another relationship joins them. One of the two is wrong.`,
-        null,
-        r.source,
-      );
-    }
-    if (r.pattern === UNKNOWN_PATTERN) {
-      report(
-        "warning",
-        "unknown-pattern",
-        `${contextName(r.upstream)} and ${contextName(r.downstream)} are related, and how they work together is marked unknown. A Domain Owner has yet to choose the pattern.`,
-        null,
-        r.source,
-      );
-    }
-    if (!r.pattern || !PATTERNS.includes(r.pattern)) {
-      const meant = r.pattern ? patternMeant(r.pattern) : null;
-      const advice =
-        meant?.how === "spelling"
-          ? `write it "${meant.pattern}". Each pattern is spelt one way: ${PATTERNS.join(", ")}.`
-          : meant
-            ? `that is not a pattern. The nearest is "${meant.pattern}"; if that is not what is meant, use one of ${PATTERNS.join(", ")}.`
-            : `use one of ${PATTERNS.join(", ")}.`;
-      report(
-        "error",
-        "invalid-value",
-        `The relationship ${r.upstream} -> ${r.downstream} has pattern "${r.pattern}"; ${advice}`,
-        null,
-        r.source,
-      );
-    }
+    if (r.mutual) bothWays.add(`${r.upstream}|${r.downstream}`).add(`${r.downstream}|${r.upstream}`);
+    else flows.add(`${r.upstream}|${r.downstream}`);
   }
+  /** Whether the Context Map has `from` only upstream of `to`, so that `from` should not need the words of `to`. */
+  const pointsDownstream = (from: string, to: string): boolean =>
+    flows.has(`${from}|${to}`) && !flows.has(`${to}|${from}`) && !bothWays.has(`${from}|${to}`);
 
   const touched = new Set<string>();
   /** The contexts in which some term states a relation. */
@@ -147,6 +119,14 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         );
       }
     }
+    if (term.status === UNREVIEWED && !model.contexts.find((c) => c.id === term.context)?.underReview) {
+      report(
+        "warning",
+        "unreviewed-term",
+        `"${term.name}" is unreviewed, and ${contextName(term.context)} is not under Review. Review it with a Domain Owner, or list ${contextName(term.context)} under "To review" in the map until it has been.`,
+        term,
+      );
+    }
     if (term.status === "proposed") {
       report(
         "info",
@@ -162,7 +142,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "error",
           "invalid-value",
-          `"${term.name}" has a relation of type "${relation.type}"; use one of ${RELATION_TYPES.join(", ")}.`,
+          `"${term.name}" has a term relationship of type "${relation.type}"; use one of ${RELATION_TYPES.join(", ")}.`,
           term,
           at,
         );
@@ -200,7 +180,16 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "warning",
           "unrelated-mention",
-          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but ${unrelated(term.context, target.context)}.`,
+          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but ${unrelated}.`,
+          term,
+          at,
+        );
+      }
+      if (pointsDownstream(term.context, target.context)) {
+        report(
+          "warning",
+          "relationship-points-downstream",
+          `"${term.name}" (${contextName(term.context)}) ${says(relation)} "${target.name}" (${contextName(target.context)}), but the Context Map says ${contextName(target.context)} needs ${contextName(term.context)} and not the other way round, so ${contextName(term.context)} should not need that context's words. State the relationship from "${target.name}", or say in the Context Map that each context needs the other.`,
           term,
           at,
         );
@@ -209,6 +198,8 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
 
     for (const mention of term.mentions) {
       const target = mention.target ? byId.get(mention.target) : undefined;
+      // A name the context has not declared as an Outside Term is reported where names are resolved.
+      if (!target && mention.undeclared?.length) continue;
       if (!target) {
         report(
           "warning",
@@ -230,7 +221,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "warning",
           "unrelated-mention",
-          `The definition of "${term.name}" (${contextName(term.context)}) mentions "${target.name}" (${contextName(target.context)}), but ${unrelated(term.context, target.context)}.`,
+          `The definition of "${term.name}" (${contextName(term.context)}) mentions "${target.name}" (${contextName(target.context)}), but ${unrelated}.`,
           term,
         );
       }
@@ -255,7 +246,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
         report(
           "warning",
           "orphan-term",
-          `"${term.name}" (${contextName(term.context)}) takes part in no relation and no definition mentions it.`,
+          `"${term.name}" (${contextName(term.context)}) takes part in no term relationship and no definition mentions it.`,
           term,
         );
       } else orphans.set(term.context, [...(orphans.get(term.context) ?? []), term]);
@@ -270,10 +261,52 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
     report(
       "warning",
       "orphan-term",
-      `${contextName(context)} states no relation yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
+      `${contextName(context)} states no term relationship yet, and no definition mentions ${terms.length === 1 ? names[0] : `${terms.length} of its terms (${names.join(", ")}${more ? ` and ${more} more` : ""})`}. Each is reported on its own once the context states a relation.`,
       null,
       model.contexts.find((c) => c.id === context)?.source ?? terms[0].source,
+      context,
     );
+  }
+
+  // Narrative Order cannot be worked out, but a break in it can be seen: a term, or a group, that
+  // is tied to nothing read before it and is not used by what comes straight after it.
+  for (const context of model.contexts) {
+    const written = narrativeOrder(model, { context: context.id });
+    const position = new Map(written.map((t, i) => [t.id, i]));
+    /** For each term, the terms of this context it is tied to, by a mention or a relation either way. */
+    const ties = new Map(written.map((t) => [t.id, new Set<string>()]));
+    for (const term of written) {
+      for (const id of [...term.mentions.map((m) => m.target), ...term.relations.map((r) => r.target)]) {
+        if (!id || id === term.id || !ties.has(id)) continue;
+        ties.get(term.id)!.add(id);
+        ties.get(id)!.add(term.id);
+      }
+    }
+    written.forEach((term, i) => {
+      const tied = [...ties.get(term.id)!].toSorted((a, b) => position.get(a)! - position.get(b)!);
+      // The first term of a group starts the group. The group is tested as a whole below.
+      if (!tied.length || i === 0 || written[i - 1].group !== term.group) return;
+      if (position.get(tied[0])! <= i + 1) return;
+      report(
+        "warning",
+        "narrative-break",
+        `"${term.name}" (${context.name}) is written before every term it is tied to, and the term after it does not use it, so a reader meets it with nothing to attach it to. In Narrative Order it comes after a term it is tied to, or straight before one. The first is "${byId.get(tied[0])?.name}".`,
+        term,
+      );
+    });
+    const groups = [...new Set(written.map((t) => t.group))];
+    groups.forEach((group, g) => {
+      const members = written.filter((t) => t.group === group);
+      const tied = members.flatMap((t) => [...ties.get(t.id)!]).map((id) => groups.indexOf(byId.get(id)!.group));
+      const others = tied.filter((at) => at !== g);
+      if (g === 0 || group === null || !others.length || others.some((at) => at <= g + 1)) return;
+      report(
+        "warning",
+        "narrative-break",
+        `The group "${group}" (${context.name}) is written before every group its terms are tied to, and the group after it does not use it. In Narrative Order it comes after a group it is tied to, or straight before one. The first is "${groups[Math.min(...others)]}".`,
+        members[0],
+      );
+    });
   }
 
   // is-a must not loop.
@@ -287,7 +320,7 @@ export function applyRules(model: Model, areRelated: Between, areApart: Between 
     if (state.get(id) === "done") return;
     if (state.get(id) === "open") {
       const loop = [...path.slice(path.indexOf(id)), id].map((x) => byId.get(x)?.name ?? x).join(" -> ");
-      report("error", "is-a-cycle", `is-a relations form a loop: ${loop}.`, byId.get(id));
+      report("error", "is-a-cycle", `is-a term relationships form a loop: ${loop}.`, byId.get(id));
       return;
     }
     state.set(id, "open");

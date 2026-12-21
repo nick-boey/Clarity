@@ -1,3 +1,5 @@
+import { installEditing, deferRefresh, modeControls } from "./editing.ts";
+import { findingsPanel } from "./views/findings.ts";
 // The local site. It draws only the Clarity Domain Model (docs/model.md) that /api/model hands over,
 // so it is the same for every on-disk format. Routes live in the hash; a change on disk arrives
 // as a server-sent event and the current view is redrawn in place. The History comes from
@@ -21,6 +23,8 @@ import { icon } from "./geographic/explore-icons.js";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
 import { exploreView } from "./geographic/explore.js";
+import { isTyping } from "./geographic/explore-shortcuts.ts";
+import { stepFrom } from "./order.ts";
 import { installTermPreview } from "./geographic/term-preview.js";
 import { mountTerrain } from "./geographic/terrain.js";
 import { overview } from "./views/overview.ts";
@@ -196,6 +200,8 @@ document.addEventListener("keydown", (event) => {
 main.addEventListener("focusin", () => showPages(false));
 main.addEventListener("pointerdown", () => showPages(false));
 searchBox.addEventListener("input", () => showPages(false));
+const modes = h("div", { class: "page-modes" });
+pageSwitch.brand.insertBefore(modes, menu);
 
 /** What the views read. Rebuilt by `adopt` each time the model is loaded. */
 const app: StartingApp = {
@@ -322,7 +328,10 @@ function adopt(data: ModelPayload): void {
   }
 
   app.contextStats = new Map(
-    model.contexts.map((c) => [c.id, { terms: 0, proposed: 0, deprecated: 0, errors: 0, warnings: 0 }]),
+    [...model.contexts, ...model.externalSystems].map((c) => [
+      c.id,
+      { terms: 0, proposed: 0, deprecated: 0, errors: 0, warnings: 0 },
+    ]),
   );
   for (const term of model.terms) {
     const stats = app.contextStats.get(term.context);
@@ -392,9 +401,11 @@ function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
   if (!kind || kind === "explore") return { view: exploreView(loaded, fromPage), title: "" };
   if (kind === "overview") return { view: overview(loaded), title: "Context Map" };
   if (kind === "context") {
-    const context = loaded.ix.contextsById.get(rest[0]);
+    // An External System that has Terms has a page as a context has.
+    const home = loaded.ix.homesById.get(rest[0] ?? "");
+    const context = home && (loaded.ix.contextsById.has(home.id) || home.groups.length) ? home : undefined;
     return context
-      ? { view: contextView(loaded, rest[0]), title: context.name }
+      ? { view: contextView(loaded, context.id), title: context.name }
       : {
           view: notFound(
             loaded,
@@ -425,6 +436,7 @@ function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
   }
   if (kind === "review") return { view: reviewView(loaded), title: "Review" };
   if (kind === "verbs") return { view: verbsView(loaded), title: "Verbs" };
+  if (kind === "findings") return { view: findingsPanel(loaded), title: "Findings" };
   if (kind === "history") return { view: historyView(loaded), title: "History" };
   if (kind === "search") return { view: searchView(loaded), title: "Search" };
   return { view: notFound(loaded, "Nothing here", "This address does not match any view."), title: "Not found" };
@@ -537,6 +549,8 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   const waiting = [...app.pending];
   await Promise.race([Promise.allSettled(waiting), new Promise((done) => setTimeout(done, 2500))]);
   if (token !== renderToken) return;
+  // A save or the History may have started a redraw before the next field received focus.
+  if (scroll === "keep" && main.querySelector(".inline-field:focus") && deferRefresh()) return;
   owed = null;
 
   const y = window.scrollY;
@@ -652,6 +666,7 @@ function chrome(): void {
   reloadNote();
 
   if (!model || !ix || !isLoaded(app)) return side.replaceChildren();
+  modes.replaceChildren(modeControls(app));
   pageSwitch.link.href = mapHref(route, ix);
   const [kind, ...rest] = route.parts;
   const activeContext =
@@ -699,6 +714,10 @@ function chrome(): void {
           )
         : null,
     }),
+    item("#/findings", "Findings", {
+      active: kind === "findings",
+      extra: h("span", { class: "side-count" }, data?.diagnostics.length),
+    }),
     h("p", { class: "side-heading" }, "Bounded Contexts"),
     model.contexts.map((c) => {
       const stats = app.contextStats.get(c.id)!;
@@ -742,7 +761,16 @@ function chrome(): void {
       ? [
           h("p", { class: "side-heading" }, "External systems"),
           model.externalSystems.map((x) =>
-            h("span", { class: "side-item static", title: x.summary }, h("span", { class: "side-label" }, x.name)),
+            x.groups.length
+              ? item(contextHref(x.id), x.name, {
+                  active: x.id === activeContext && kind === "context",
+                  extra: h(
+                    "span",
+                    { class: "side-meta" },
+                    h("span", { class: "side-count" }, app.contextStats.get(x.id)?.terms ?? 0),
+                  ),
+                })
+              : h("span", { class: "side-item static", title: x.summary }, h("span", { class: "side-label" }, x.name)),
           ),
         ]
       : null,
@@ -809,25 +837,68 @@ searchBox.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") main.querySelector(".explore")?.dispatchEvent(new Event("deselect"));
-  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-  const target = event.target;
-  if (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  )
+  if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+  const explore = main.querySelector(".explore");
+  if (explore) {
+    if (event.key === "Escape") {
+      if (!event.repeat) explore.dispatchEvent(new Event("deselect"));
+    } else explore.dispatchEvent(new CustomEvent("mapshortcut", { detail: event }));
+    if (event.defaultPrevented) return;
+  } else if (
+    event.key.toLowerCase() === "p" &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !isTyping(event.target) &&
+    pageSwitch.link.hasAttribute("href")
+  ) {
+    event.preventDefault();
+    if (!event.repeat) pageSwitch.link.click();
     return;
+  }
+  if (
+    !explore &&
+    (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+    !event.shiftKey &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !isTyping(event.target) &&
+    isLoaded(app) &&
+    app.route.parts[0] === "term"
+  ) {
+    const term = app.ix.termsById.get(app.route.parts.slice(1).join("/"));
+    const next = term && stepFrom(app, term, event.key === "ArrowLeft" ? -1 : 1, "narrative");
+    event.preventDefault();
+    if (next && !event.repeat) go(termHref(next.id));
+    return;
+  }
+  // J and K step through the terms in the chosen Order, on a page that shows one term.
+  const by = { j: "next", k: "prev" }[event.key.toLowerCase()];
+  if (by && !explore && !event.metaKey && !event.ctrlKey && !event.altKey && !isTyping(event.target)) {
+    const link = main.querySelector<HTMLAnchorElement>(`.order-steps a[rel="${by}"]`);
+    if (link) {
+      event.preventDefault();
+      if (!event.repeat) link.click();
+      return;
+    }
+  }
+  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (isTyping(event.target)) return;
   event.preventDefault();
-  const input = main.querySelector<HTMLInputElement>(".explore-search") ?? searchBox;
-  input.closest(".explore")?.dispatchEvent(new Event("findterm"));
-  input.focus();
-  input.select();
+  if (explore) explore.dispatchEvent(new Event("findterm"));
+  else {
+    searchBox.focus();
+    searchBox.select();
+  }
 });
 
 // ---------------------------------------------------------------------------------------------
 // Loading and hot reload
 
 async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
+  if (hot && deferRefresh()) return;
   let data: ModelPayload;
   try {
     const response = await fetchPayload("model");
@@ -844,6 +915,7 @@ async function refresh({ hot = false }: { hot?: boolean } = {}): Promise<void> {
   }
   app.connected = true;
   if (hot && app.data && data.version === app.data.version) return reloadNote();
+  if (hot && deferRefresh()) return;
   adopt(data);
   // The Working Copy changed, so what is not yet committed may have too.
   void refreshHistory();
@@ -878,6 +950,7 @@ async function refreshHistory(): Promise<void> {
   if (app.past && text === historyText) return;
   historyText = text;
   app.past = readPast(payload);
+  if (deferRefresh()) return;
   main.querySelector(".explore, .verbs")?.dispatchEvent(new Event("pastready"));
   if (isLoaded(app) && ["context", "term", "history"].includes(app.route.parts[0])) {
     const at = app.route.query.get("at");
@@ -907,6 +980,11 @@ function listen(): void {
   });
 }
 
+installEditing(
+  () => (isLoaded(app) ? app : null),
+  () => void render({ scroll: "keep" }),
+  () => refresh({ hot: true }),
+);
 history.scrollRestoration = "manual";
 const dismissPreview = installTermPreview(main, () => (isLoaded(app) ? app : null));
 await refresh();

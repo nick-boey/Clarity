@@ -10,6 +10,9 @@ How a domain model is written down in files, and how those files become the one 
 - _Avoid_: Source format, Storage format, Syntax
 - _has_: one or more **Format Version**
 
+**Clarity Domain Model**: Clarity's common format for a **Domain Model**, independent of which **Authored Format** it was written in. It is shortened to CDM.
+- _Avoid_: Clarity model, Intermediate representation, Normalised model
+
 **Glossary Format**: The first **Authored Format**: one **Glossary** for each **Bounded Context** and one **Glossary Map**, written in Markdown, with everything said about a **Term** beyond its **Definition** as a list under it, one item to a fact.
 - _Avoid_: Extended glossary, Markdown format
 - _Is a_: **Authored Format**
@@ -17,7 +20,7 @@ How a domain model is written down in files, and how those files become the one 
 - _has_: one or more **Glossary**
 - _has_: exactly one **Glossary Map**
 
-**Glossary**: The file that holds the language of one **Bounded Context**: its **Term**s, each with its **Definition**. It is kept beside the code of that context. A Glossary with no **Relation** in it is still a valid one.
+**Glossary**: The file that holds the language of one **Bounded Context**: its **Term**s, each with its **Definition**. It is kept beside the code of that context. A Glossary with no **Term Relationship** in it is still a valid one.
 - _Avoid_: Dictionary, Context file
 
 **Glossary Map**: The file that names a **Domain Model**, lists its **Glossary** files and holds its **Context Map**.
@@ -40,44 +43,81 @@ How a domain model is written down in files, and how those files become the one 
 - _has_: one or more **Glossary**
 - _points at_: any number of **Neighbouring Context**
 
-**Neighbouring Context**: A **Bounded Context** of the same **Domain Model** whose **Glossary** is kept in another **Repository**. A **Glossary Map** names it, and says which Repository holds it, so that a **Relation** or a **Context Relationship** can point at it. Unlike an **External System** it has **Term**s; they are kept elsewhere.
+**Neighbouring Context**: A **Bounded Context** of the same **Domain Model** whose **Glossary** is kept in another **Repository**. A **Glossary Map** names it, and says which Repository holds it, so that a **Term Relationship** or a **Context Relationship** can point at it. Unlike an **External System**, what its **Term**s mean is settled inside the Domain Model; they are kept elsewhere.
 - _Avoid_: Remote context, Foreign context, Imported context
 - _Status_: proposed
 - _Is a_: **Bounded Context** (Domain Modelling)
 
-**Assemble**: To read several **Model Part**s together into one **Clarity Domain Model**, so that what crosses from one **Repository** to another can be checked and shown.
+**Assemble**: To read several **Model Part**s together into one **Domain Model** in the **Clarity Domain Model** format, so that what crosses from one **Repository** to another can be checked and shown.
 - _Avoid_: Federate, Merge, Link
 - _Status_: proposed
 - _Kind_: action
 - _works on_: one or more **Model Part**
-- _produces_: **Clarity Domain Model** (Domain Modelling)
+- _produces_: **Domain Model** (Domain Modelling)
 
-**Reserved Key**: One of the seven keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. A list item with any other key is a **Relation**, and the key is its **Verb**.
+**Reserved Key**: One of the seven keys that the **Glossary Format** gives a meaning of its own: Avoid, Status, Replaced by, Renamed from, Kind, Is a and State of. A list item with any other key is a **Term Relationship**, and the key is its **Verb**.
 - _Avoid_: Keyword, Built-in key
 
 ### Translation
 
-**Translator**: The **Adapter** for one **Authored Format**. It turns the files into a **Clarity Domain Model**, and makes it possible to give **Feedback** against those files.
+**Translator**: Reads files in one **Authored Format** into the **Clarity Domain Model** format, so that **Feedback** about the **Domain Model** can be shown against those files.
 - _Avoid_: Loader, Importer, Reader
-- _Is a_: **Adapter** (Domain Modelling)
 - _works on_: exactly one **Authored Format**
 - _has_: exactly one **Parser**
 - _has_: at most one **Writer**
-- _produces_: **Clarity Domain Model** (Domain Modelling)
+- _produces_: **Domain Model** (Domain Modelling)
 
 **Parser**: The part of a **Translator** that reads the files. It reports whatever is wrong with their form as **Finding**s, and records a **Source Location** for everything it reads.
 - _Avoid_: Lexer, Grammar
 - _produces_: any number of **Source Location**
 - _produces_: any number of **Finding** (Checking)
 
-**Source Location**: The file and line that one part of a **Clarity Domain Model** was read from. It is what lets something found in the model be shown where it can be fixed.
+**Source Location**: The file and line that one part of a **Domain Model** was read from. It is what lets something found in the model be shown where it can be fixed.
 - _Avoid_: Position, Span, Source map
 
-**Feedback**: The **Finding**s about a **Domain Model**, each shown against the file and line where it can be fixed. It is how an **Error** or a **Warning** found in the **Clarity Domain Model** gets back to the person or agent editing an **Authored Format**.
+**Feedback**: The **Finding**s about a **Domain Model**, each shown against the file and line where it can be fixed. It is how an **Error** or a **Warning** found while checking a **Domain Model** gets back to the person or agent editing an **Authored Format**.
 - _Avoid_: Diagnostics, Lint output, Report
 - _has_: any number of **Finding** (Checking)
 - _points at_: any number of **Source Location**
 
-**Writer**: The part of a **Translator** that writes a **Clarity Domain Model** out in its **Authored Format**. It is what lets a rename be made everywhere at once, and what would let a model be moved from one format to another. A Translator need not have one.
+**Writer**: The part of a **Translator** that writes a **Domain Model** from the **Clarity Domain Model** format into an **Authored Format**. It is what lets a rename be made everywhere at once, and what would let a model be moved from one format to another. A Translator need not have one.
 - _Avoid_: Generator, Exporter, Serialiser
 - _works on_: exactly one **Authored Format**
+
+### Orders
+
+**Order**: A sequence in which the **Term**s of one **Bounded Context**, or of one **Group**, are read one after another. From any Term, a reader steps to the next one or the previous one in an Order.
+- _has_: one or more **Term** (Domain Modelling)
+
+**Narrative Order**: The **Order** in which the **Term**s of a **Bounded Context** and any **Group**s are written. It is chosen so that reading from top to bottom explains the context: the Term the context is about comes first, then what that Term is made of, then what is done with it. It is a judgement that cannot be worked out from the model.
+- _Is a_: **Order**
+
+**Dependency Order**: The **Order** that runs from the most primitive **Term** to the most advanced. It is worked out from the model: each Term comes after the Terms it depends on, which are those its **Definition** has a **Mention** of and the Term it is a kind or a state of. Where Terms depend on one another in a circle, the one the **Narrative Order** puts first comes after the others.
+- _Is a_: **Order**
+
+## From other contexts
+
+### Domain Modelling
+
+- **Domain Model**
+- **Bounded Context**
+- **Term**
+- **Definition**
+- **Mention**
+- **Group**
+- **Term Relationship**
+- **Verb**
+- **Context Map**
+- **Context Relationship**
+- **External System**
+
+### History
+
+- **Revision**
+- **Unreadable**
+
+### Checking
+
+- **Finding**
+- **Error**
+- **Warning**

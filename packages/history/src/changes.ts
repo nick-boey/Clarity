@@ -158,6 +158,7 @@ export const EMPTY_MODEL: Model = {
   contexts: [],
   externalSystems: [],
   contextRelationships: [],
+  outsideTerms: [],
   terms: [],
 };
 
@@ -346,8 +347,9 @@ function mapChanges(
     "relationship",
     before.contextRelationships,
     after.contextRelationships,
-    (r) => `${r.upstream}|${r.downstream}|${r.pattern ?? ""}`,
-    (r, model) => `${end(r.upstream, model)} → ${end(r.downstream, model)} (${r.pattern ?? "no pattern"})`,
+    // Where each end needs the other, the order the two are written in says nothing.
+    (r) => (r.mutual ? `${[r.downstream, r.upstream].toSorted().join("|")}|both` : `${r.downstream}|${r.upstream}|one`),
+    (r, model) => `${end(r.downstream, model)} ${r.mutual ? "<->" : "->"} ${end(r.upstream, model)}`,
     (a, b) => [["description", a.description, b.description, [b.upstream, b.downstream]]],
   );
   return changes;

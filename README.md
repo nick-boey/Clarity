@@ -15,38 +15,58 @@ A first [Check](docs/checks.md) of code against the model works, and the [Skills
 
 The [Geographic Map View](website/src/content/docs/geographic-map-view.md) draws a landscape with fixed boundaries for contexts and groups. `clarity serve` and the published examples use the same map. An agent can link directly to a proposed term so the reader can check its meaning against its neighbours.
 
-![Exploration and its terms in the Geographic Map View](docs/screenshots/geographic-map-view.png)
+![Clarity’s domain model in the Geographic Map View](docs/screenshots/geographic-map-view.png)
 
 ## Using it in a repository
 
-Node 22.18 or later.
+Node 22.18 or later. Try it at the root of a repository, with nothing to install:
+
+```sh
+npx clarity-ddd init        # start a model: GLOSSARY-MAP.md and a first GLOSSARY.md
+npx clarity-ddd lint        # check it
+npx clarity-ddd serve       # the local site, at http://localhost:4600
+npx clarity-ddd history     # every commit that changed the model, and what it changed
+npx clarity-ddd --help      # every command
+```
+
+To keep it, for a team, its CI and its agents, add it to the repository. Everyone then runs the same version, as `npx clarity`:
 
 ```sh
 npm install --save-dev clarity-ddd
-
-npx clarity init            # start a model: GLOSSARY-MAP.md and a first GLOSSARY.md
-npx clarity lint            # check it
-npx clarity serve           # the local site, at http://localhost:4600
-npx clarity history         # every commit that changed the model, and what it changed
 npx clarity skills install  # the Skills an agent follows; then ask your agent to set Clarity up
-npx clarity --help          # every command
 ```
 
 The package is `clarity-ddd` and the command is `clarity`.
-To run it once without installing it: `npx clarity-ddd lint`.
+Where Clarity is not installed in the repository, write `npx clarity-ddd`: `npx clarity` alone fetches an unrelated package called `clarity`.
 
 `clarity init` writes a `GLOSSARY-MAP.md` and a first `GLOSSARY.md` with two example terms, both `proposed`.
-Give it a directory to put the glossary beside the code of a context: `npx clarity init src/booking`.
+Give it a directory to put the glossary beside the code of a context: `npx clarity-ddd init src/booking`.
 In a repository that already has glossaries and no map, it writes a map that lists them and leaves them as they are.
 It never overwrites a file; `--dry-run` shows what it would write.
 
 Options go before or after the command: `clarity --model docs lint` and `clarity lint --model docs` are the same.
 
+### Editing the model locally
+
+Open `clarity serve` on localhost with a version 3 Glossary Map. **E** switches between View Mode and Edit Mode. **P** moves between Page and Map. Published examples stay read-only.
+
+- Select a Term name, Definition or Verb to type in place. On the Map, use Details. Press **Escape** or leave the field to save to the Working Copy. Git commits remain up to you.
+- Expand **Source** to read or edit the displayed Markdown. The file icon opens the full Glossary or Glossary Map at the selected line. Use **Save** (**Ctrl/⌘ S**) or **Cancel** there. Markdown edits apply literally. Use the Term name field to rename a Term and update its references together.
+- Edit a Bounded Context or Group by selecting its name or description. A Bounded Context keeps its folder and identifier when renamed.
+- Choose **Move…** beside a Term to select another Group, no Group, or another Bounded Context. The Site checks that the move preserves existing Mentions and Term Relationships. If you own the domain, choose **Accept** to change a Proposed Term to Accepted.
+- In a Definition, type **@**, filter by name, then choose with the arrow keys and Enter. Escape closes the suggestions first. Bold text names a Term. Italic and inline code also work.
+- Choose **+** or press **C**, then **C** for a Bounded Context, **G** for a Group, **T** for a Term or **R** for a Relationship. New Terms are Proposed. Select two Terms on the Map or choose them from the list. Select either end of an existing Sentence to change its Terms or Quantity.
+- For a Context Relationship choose **Between Bounded Contexts** in the list and say what crosses the boundary. Check **Findings** beside **History** after making changes.
+- Outside a text field, **Delete** or **Backspace** asks to remove the selection. Deleting a Group removes its contents. Deleting a Bounded Context removes its Glossary file and Context Relationships. Resolve references from surviving Terms first.
+- **Ctrl/⌘ Z** undoes a saved command, including all affected files. **Ctrl/⌘ Shift Z** redoes it. Inside a field these shortcuts apply to the text. The Site keeps up to 100 commands in memory for the current session. Reloading the tab, restarting the server or changing the model externally can end that undo history.
+
+The Site edits the original Markdown. The Writer uses Source Locations and headings to find the lines to change, including declarations of Outside Terms. It checks the result before replacing the affected files and refuses a save if the Working Copy has changed. An edited paragraph may be rewrapped. Deleting an entire Bounded Context removes its whole Glossary, including Markdown outside the model.
+
 ### Versions
 
 The package has a version and so does the Glossary Format, and they are counted apart.
 `clarity --version` prints both: the version of the package, and each format version it reads.
-The format version is a whole number that a model states in its map (`glossary-format: 1`); it changes only when files written for the old one would be read differently.
+The format version is a whole number that a model states in its map (`glossary-format: 3`); it changes only when files written for the old one would be read differently.
 The package follows semantic versioning.
 A release that reads a new format version still reads the older ones, and is a minor release.
 A release that stops reading a format version is a major one.
@@ -59,7 +79,8 @@ npm install
 npm run clarity -- lint                 # check Clarity's own model
 npm run clarity -- check                # the Checks a model asks for, run against its code
 npm run clarity -- review               # what needs a person
-npm run clarity -- sentences history    # every relation of one context as a sentence
+npm run clarity -- sentences history    # every relationship of one context's terms as a sentence
+npm run clarity -- crossing history model   # what crosses between two contexts, each way
 npm run clarity -- verbs                # the verbs in use, to be merged over time
 npm run clarity -- term Revision        # everything about one term
 npm run clarity -- history              # every commit that changed the model, and what it changed
@@ -85,8 +106,7 @@ Clarity describes itself in the Glossary Format.
 | Authoring | [`packages/authoring`](packages/authoring/GLOSSARY.md) | How a model is written in files, and how those files are read. |
 | History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
 | Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
-| Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | Showing a model back so that it can be questioned. |
-| Exploration | [`apps/site`](apps/site/GLOSSARY.md) | How people explore a model and review proposals on the map. |
+| Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | How people and agents read, explore and question a model through its Views. |
 | Stewardship | [`packages/stewardship`](packages/stewardship/GLOSSARY.md) | Who decides what the words mean, and how people and agents change the model. |
 
 A term marked `proposed` is waiting for the owner's confirmation.

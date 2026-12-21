@@ -1,3 +1,4 @@
+import { crossingRemoval, crossingText, editing } from "../editing.ts";
 // The Context Map: the picture, each relationship as a sentence, and the contexts with what needs attention in each.
 
 import type { ContextRelationship } from "@clarity/model";
@@ -20,19 +21,21 @@ import { contextMapMermaid } from "@clarity/viewing";
 export function relationshipList(app: App, relationships: ContextRelationship[]): HTMLOListElement {
   return h(
     "ol",
-    { class: "claims relationships", id: "relationship-list" },
+    { class: "reading-list relationships", id: "relationship-list" },
     relationships.map((r) => {
       const { head, crossing } = relationshipSentence(app, r);
+      const remove = crossingRemoval(app, r);
+      if (remove) head.append(remove);
       return h(
         "li",
         {},
-        h("div", { class: "claim-line" }, head, h("span", { class: "claim-meta" }, sourceRef(app, r.source))),
-        crossing
+        h("div", { class: "reading-row" }, head, h("span", { class: "reading-meta" }, sourceRef(app, r.source))),
+        crossing || editing(app)
           ? h(
               "p",
               { class: "crossing" },
               h("span", { class: "crossing-label" }, "Crosses the boundary"),
-              linkTermNames(app, crossing, [r.upstream, r.downstream]),
+              crossingText(app, r, linkTermNames(app, crossing ?? "", [r.upstream, r.downstream])),
             )
           : null,
       );
@@ -182,7 +185,17 @@ export function overview(app: App): HTMLDivElement {
           h(
             "dl",
             { class: "externals" },
-            model.externalSystems.map((x) => [h("dt", {}, x.name), h("dd", {}, x.summary, " ", neighbours(app, x.id))]),
+            model.externalSystems.map((x) => [
+              h("dt", {}, contextLink(app, x.id)),
+              h(
+                "dd",
+                {},
+                x.summary,
+                " ",
+                x.groups.length ? plural(app.contextStats.get(x.id)?.terms ?? 0, "term") + ". " : null,
+                neighbours(app, x.id),
+              ),
+            ]),
           ),
         )
       : null,

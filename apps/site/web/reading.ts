@@ -1,5 +1,7 @@
 import type { ModelChange, Commit } from "@clarity/history/changes";
 import type { Term, Relation, Source } from "@clarity/model";
+import { definition as editDefinition, editableTerm, termActions } from "./editing.ts";
+import { orderSteps } from "./order.ts";
 import type { App } from "./app.ts";
 import type { Child } from "./dom.ts";
 import type { Past } from "./past.ts";
@@ -18,6 +20,7 @@ import {
   prose,
   replacement,
   sentence,
+  sourceFileButton,
   sourceLines,
   sourceRef,
   statusBadge,
@@ -30,7 +33,7 @@ const TIMELINE_LIMIT = 5;
 export function termDetails(
   app: App,
   term: Term,
-  { heading, diagram }: { heading?: HTMLElement; diagram?: HTMLElement | null } = {},
+  { heading, diagram, outside }: { outside?: Child; heading?: HTMLElement; diagram?: HTMLElement | null } = {},
 ) {
   const { ix } = app;
   const { id } = term;
@@ -45,21 +48,35 @@ export function termDetails(
     committed?.findLast((c) => c.change.kind === "term-redefined")?.change;
   const namesakes = (app.sharedNames.get(term.name.toLowerCase()) ?? []).filter((t) => t !== term);
   const { meaning, note } = proposalParts(term);
-  const definition = h("p", { class: "definition lede" }, prose(app, { ...term, definition: meaning }));
+  const definition = h(
+    "p",
+    { class: "definition lede" },
+    editDefinition(app, term, prose(app, { ...term, definition: meaning })),
+  );
   const before =
     previous?.kind === "term-redefined" && previous.to === term.definition
       ? proposalParts(term, previous.from).meaning
       : undefined;
   const comparison =
-    previous && before !== undefined && before !== meaning
+    !editableTerm(app, term) && previous && before !== undefined && before !== meaning
       ? compareDefinitions(app, term, definition, before, pending.includes(previous))
       : null;
   return h(
     "div",
     { class: "view term" },
     heading,
+    termActions(app, term),
+    ix.contextsById.has(term.context) ? orderSteps(app, term) : null,
     comparison ?? definition,
-    proposalNote(app, term, note),
+    !editableTerm(app, term) && proposalNote(app, term, note),
+    term.status === "unreviewed"
+      ? h(
+          "p",
+          { class: "notice proposed" },
+          h("strong", {}, "Unreviewed. "),
+          "Brought in from an older glossary as it was written. Nobody who owns the domain has considered it yet.",
+        )
+      : null,
     heading && app.past?.history && ((committed?.length ?? 0) + pending.length > TIMELINE_LIMIT || comparison)
       ? h(
           "nav",
@@ -80,26 +97,27 @@ export function termDetails(
     heading
       ? h(
           "section",
-          { class: "neighbourhood", "aria-labelledby": "neighbours" },
+          { class: "neighbourhood term-sentences", "aria-labelledby": "neighbours" },
           h("h2", { id: "neighbours" }, "Neighbourhood"),
           count
             ? claims()
             : h(
                 "p",
                 { class: "empty" },
-                "No Relations yet. Add a Relation under a Term in the glossary to show how the two fit together.",
+                "No Term Relationships yet. Add a Term Relationship under a Term in the glossary to show how the two fit together.",
               ),
           diagram,
         )
       : null,
+    outside,
     namesakes.length ? polysemy(app, term, namesakes) : null,
     h(
       "div",
       { class: "reference" },
-      !heading && count ? reference(app, "relations", "Relation details", claims) : null,
+      !heading && count ? reference(app, "relations", "Term Relationship details", claims) : null,
       mentioners.length ? reference(app, "mentions", "Mentioned by", () => mentionedBy(app, term, mentioners)) : null,
       timeline(app, term, Boolean(heading)),
-      reference(app, "source", "Source", () => sourcePanel(app, term)),
+      reference(app, "source", "Source", () => sourcePanel(app, term), Boolean(heading && editableTerm(app, term))),
     ),
   );
 
@@ -107,7 +125,7 @@ export function termDetails(
     const foldHistory = Boolean(heading);
     return h(
       "ol",
-      { class: "claims", id: "relation-list" },
+      { class: "reading-list", id: "relation-list" },
       term.relations.map((r) => claim(app, term, r, { foldHistory })),
       inbound.map(({ from, relation }) =>
         claim(app, from, relation, {
@@ -204,7 +222,11 @@ const quantities: Record<string, string> = {
   "1..*": "one or more",
 };
 /** The Relations selected on the map: each read back as a Sentence, with what it states and where it is written. */
-export function relationDetails(app: App, relations: { term: Term; relation: Relation }[]) {
+export function relationDetails(
+  app: App,
+  relations: { term: Term; relation: Relation }[],
+  focus?: (term: Term, relation: Relation) => void,
+) {
   const fact = (name: string, value: Child) => (value ? frag(h("dt", {}, name), h("dd", {}, value)) : null);
   const end = (term: Term) =>
     frag(termLink(app, term), h("span", { class: "muted" }, " · "), contextLink(app, term.context));
@@ -217,13 +239,23 @@ export function relationDetails(app: App, relations: { term: Term; relation: Rel
       return h(
         "article",
         { class: "relation-card" },
+        focus
+          ? h(
+              "button",
+              { class: "explore-neighbours", onclick: () => focus(term, relation) },
+              "Focus on this Term Relationship",
+            )
+          : null,
         h("p", { class: "relation-sentence" }, sentence(app, term, relation)),
         h(
           "dl",
           { class: "relation-facts" },
           fact("From", end(term)),
           fact("To", target ? end(target) : h("span", { class: "missing" }, relation.targetText + " (not a term)")),
-          fact("Relation Type", relation.type === "verb" ? "Verb" : relation.type),
+          fact(
+            "Says",
+            relation.type === "is-a" ? "is a kind of" : relation.type === "state-of" ? "is a state of" : null,
+          ),
           fact("Verb", relation.label),
           fact("Quantity", quantities[relation.cardinality ?? ""] ?? relation.cardinality),
           fact("Since", origin?.added ? credit("", origin.added) : null),
@@ -270,7 +302,7 @@ export function claim(
             app.past && !app.past.history ? "Source" : "History",
             h("span", { class: "visually-hidden" }, " for " + words.textContent),
           ],
-          () => h("div", { class: "claim-meta" }, provenance()),
+          () => h("div", { class: "reading-meta" }, provenance()),
           "sentence-history",
         )
       : null;
@@ -279,13 +311,13 @@ export function claim(
     { class: history ? "with-history" : null },
     h(
       "div",
-      { class: "claim-line" },
+      { class: "reading-row" },
       words,
       h(
         "span",
-        { class: "claim-meta" },
-        from ? h("span", { class: "claim-from" }, "from ", contextLink(app, from)) : null,
-        relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
+        { class: "reading-meta" },
+        from ? h("span", { class: "sentence-from" }, "from ", contextLink(app, from)) : null,
+        relation.type === "verb" ? null : h("span", { class: "relation-type" }, relation.type),
         history ? null : provenance(),
       ),
     ),
@@ -329,8 +361,15 @@ function polysemy(app: App, term: Term, namesakes: Term[]) {
   );
 }
 /** A direct link to a folded section opens it before scrolling. */
-function reference(app: App, id: string, title: string, body: () => Child) {
-  const details = fold(app, id, title, body, undefined, app.route.query.get("at") === id);
+function reference(app: App, id: string, title: string, body: () => Child, initiallyOpen = false) {
+  const details = fold(
+    app,
+    id,
+    title,
+    body,
+    undefined,
+    app.route.query.get("at") === id || (initiallyOpen ? "initial" : false),
+  );
   details.id = id;
   return details;
 }
@@ -373,21 +412,21 @@ function timeline(app: App, term: Term, page: boolean) {
       committed.length || uncommitted.length
         ? h(
             "ol",
-            { class: "claims timeline" },
+            { class: "reading-list timeline" },
             uncommitted.slice(0, TIMELINE_LIMIT).map((change, i) =>
               h(
                 "li",
                 {},
                 h(
                   "div",
-                  { class: "claim-line" },
+                  { class: "reading-row" },
                   h("span", { class: "when" }, "Working Copy"),
                   changeLine(app, change, {
                     committed: false,
                     self: term.id,
                     key: `uncommitted|${i}`,
                   }),
-                  h("span", { class: "claim-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
+                  h("span", { class: "reading-meta" }, h("span", { class: "badge uncommitted" }, "not yet committed")),
                 ),
               ),
             ),
@@ -397,14 +436,14 @@ function timeline(app: App, term: Term, page: boolean) {
                 {},
                 h(
                   "div",
-                  { class: "claim-line" },
+                  { class: "reading-row" },
                   when(commit),
                   changeLine(app, change, {
                     committed: true,
                     self: term.id,
                     key: `${commit.hash}|${committed.length - i}`,
                   }),
-                  h("span", { class: "claim-meta" }, commit.author, commitLink(commit)),
+                  h("span", { class: "reading-meta" }, commit.author, commitLink(commit)),
                 ),
               ),
             ),
@@ -448,7 +487,12 @@ function sourcePanel(app: App, term: Term) {
     h(
       "div",
       { class: "source-block" },
-      h("div", { class: "source-file" }, `${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`),
+      h(
+        "div",
+        { class: "source-file" },
+        `${term.source.file}${term.source.line ? `:${term.source.line}` : ""}`,
+        sourceFileButton(app, term.source),
+      ),
       sourceLines(app, {
         file: term.source.file,
         line: term.source.line,
@@ -460,7 +504,7 @@ function sourcePanel(app: App, term: Term) {
       h(
         "div",
         { class: "source-block" },
-        h("div", { class: "source-file" }, `${at.file}:${at.line}`),
+        h("div", { class: "source-file" }, `${at.file}:${at.line}`, sourceFileButton(app, at)),
         sourceLines(app, {
           file: at.file,
           line: at.line,
@@ -549,7 +593,7 @@ export function proposalBody(app: App, term: Term, onMap = false) {
     !onMap
       ? h(
           "ul",
-          { class: "claims compact" },
+          { class: "reading-list compact" },
           term.relations.map((r) => h("li", {}, sentence(app, term, r))),
           (app.ix.incoming.get(term.id) ?? [])
             .filter((i) => i.from !== term)
@@ -560,6 +604,7 @@ export function proposalBody(app: App, term: Term, onMap = false) {
     h(
       "div",
       { class: "proposal-actions" },
+      termActions(app, term),
       h(
         "a",
         {

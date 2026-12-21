@@ -38,6 +38,31 @@ npm run test:site
 
 When a test fails, a picture of the page is kept in `test-results/`. In CI the pictures are attached to the run.
 
+### Measuring the Geographic Map View
+
+Open **Map preferences** or **Map options** on a phone. Expand **Graphics settings** and enable **Show FPS counter** for a quick check. The counter is off by default.
+The counter estimates the browser’s animation callback rate about four times a second. Compare the idle reading with the rate during movement.
+Turning it off stops sampling. The browser remembers the setting when local storage is available.
+
+The map defaults to WebGL 2 with GPU acceleration and SVG when the browser reports software rendering or a major WebGL performance caveat. Use **Map graphics** under **Graphics settings** to override the default and compare SVG and WebGL 2 at the same position and zoom. The map remembers an explicit choice.
+WebGL 2 shades the terrain and draws the connections. The map keeps the interactive nodes and boundaries in the document.
+During a fold, the connections temporarily use the same SVG animations as the terms. The terrain and nodes share a single camera transform.
+If WebGL 2 is unavailable or loses its context, the map switches back to SVG.
+
+Use **Fold animation** to choose **Fade in**, **Zoom in** or **Extend edges** (the default).
+With **Extend edges**, the terms settle first. Each line then draws from the term that states the Term Relationship to the term it points to.
+**Animate movement and folds** follows the system’s reduced motion preference until you change it.
+
+Run `npm run perf:map` to measure wheel panning, zooming and dragging with all terms in Clarity’s own model expanded.
+For a high-refresh display, run `npm run perf:map -- --headed` and keep the Chromium window in the foreground.
+Add `--svg` to force SVG, for example `npm run perf:map -- --headed --svg`. Use `--webgl` to force WebGL 2 and fail if it is unavailable.
+Use the same machine, display and browser for comparisons.
+
+The idle row shows how often the browser can call `requestAnimationFrame` on that display.
+At 120 Hz each frame has 8.33 ms. Check the 95th percentile and maximum intervals for stalls even when the average looks good.
+The main-thread column measures work in the renderer. GPU work and actual presentation timing need a separate browser performance trace.
+These measurements vary with the machine, so CI runs the interaction tests without enforcing a timing threshold.
+
 ## Cutting a release
 
 A release is cut from `main` by [`.github/workflows/release.yml`](../.github/workflows/release.yml), and by nothing else. Nobody publishes from their own machine.
@@ -48,7 +73,8 @@ An agent working in this repository has the same steps as a skill, with how to c
 2. Merge the pull request.
 3. On GitHub, open Actions, choose Release, and run the workflow on `main`. Type the version. Leave "publish" off.
    This is a rehearsal: the checks run, the package is built and packed, and the run's summary shows the notes. Nothing is published.
-4. Run it again with "publish" ticked. It publishes the package to npm with provenance, creates the tag `v0.1.0`, and creates the GitHub release with the notes and the packed file.
+4. Run it again with "publish" ticked. It stages the package on npm with provenance, creates the tag `v0.1.0`, and creates the GitHub release with the notes and the packed file.
+5. Approve the staged version on npm, with 2FA: on npmjs.com, in the package's Staged Packages tab, or with `npm stage approve <id>`, where `npm stage list clarity-ddd` gives the id. Until then nobody can install it.
 
 The workflow stops before publishing when:
 
@@ -58,7 +84,7 @@ The workflow stops before publishing when:
 - the tag already exists;
 - any of the checks fails.
 
-If a release stops after npm has accepted the package, the run's summary says so. Run it again with the same version: it leaves npm alone and creates the tag and the GitHub release.
+If a release stops after npm has accepted the package, the run's summary says so. Approve the staged version on npm, then run Release again with the same version: it leaves npm alone and creates the tag and the GitHub release.
 
 The notes of a release open with whether the Glossary Format changed since the release before. A repository that keeps its model in the format needs to know that before anything else.
 
@@ -66,7 +92,7 @@ The notes of a release open with whether the Glossary Format changed since the r
 
 ### What the owner sets up once
 
-- **npm.** On npmjs.com, make this repository a trusted publisher of the package: repository `nick-boey/Clarity`, workflow `release.yml`, environment `release`. The workflow then proves to npm which workflow is publishing, and no npm token is kept as a secret.
+- **npm.** On npmjs.com, make this repository a trusted publisher of the package: repository `nick-boey/Clarity`, workflow `release.yml`, environment `release`, allowed to stage (`npm stage publish`) and not to publish directly. The workflow then proves to npm which workflow is staging, no npm token is kept as a secret, and nothing is installable until a person approves it with 2FA.
 - **GitHub.** Create an environment called `release`. Requiring an approval on it means a tick in the wrong box still publishes nothing.
 
 ## Clarity in another repository's CI

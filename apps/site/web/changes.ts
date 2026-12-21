@@ -90,7 +90,7 @@ export interface ChangeOptions {
  */
 export function changeLine(app: App, change: ModelChange, { committed, self, key }: ChangeOptions): HTMLDivElement {
   const past = app.past;
-  const contextName = (id: string): string => app.ix.contextsById.get(id)?.name ?? id;
+  const contextName = (id: string): string => app.ix.homesById.get(id)?.name ?? id;
   const text = changeSentence(change, contextName);
   if (change.kind === "context-map-changed" || !past) {
     return h("div", { class: "change" }, h("span", { class: "sentence" }, text));
@@ -157,7 +157,7 @@ function statusMark(status: string): HTMLSpanElement {
 export function changeList(app: App, changes: ModelChange[], options: ChangeOptions): HTMLUListElement {
   return h(
     "ul",
-    { class: "claims compact" },
+    { class: "reading-list compact" },
     changes.map((change, i) => h("li", {}, changeLine(app, change, { ...options, key: `${options.key}|${i}` }))),
   );
 }

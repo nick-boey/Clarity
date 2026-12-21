@@ -2,14 +2,124 @@
 
 What changed in each release of Clarity, newest first.
 
-Every entry states the versions of [the Glossary Format](docs/glossary-format.md) that release reads, on a line of its own: `Glossary Format: 1`.
+Every entry states the versions of [the Glossary Format](docs/glossary-format.md) that release reads, on a line of its own: `Glossary Format: 2, 1`.
 A repository that keeps its model in the format needs to know when that changes, so the release workflow refuses a release whose entry does not say, and the notes of each release open with whether it changed.
 
 How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 ## Unreleased
 
+Glossary Format: 3, 2, 1
+
+## 0.7.0 (2026-12-20)
+
+Glossary Format: 3, 2, 1
+
+- Run `clarity serve` locally with a version 3 Glossary Map and press `E` to enter Edit Mode. Edit text in Page View or in Details on the Geographic Map. Press Escape or leave a field to save to the Working Copy. Published examples stay read-only.
+- Press `C`, then `C`, `G`, `T` or `R` to create a Bounded Context, Group, Term or Relationship. Choose a folder for a new Glossary. On the Map, select two Terms to relate them.
+- Type `@` in a Definition to find and mention a Term. Rename a Term and update its references together, move it between Groups or Bounded Contexts, or accept a Proposed Term.
+- Open the Findings Panel beside History to see current Findings and follow them to the model.
+- Expand Source to read or edit the displayed Markdown. The file icon opens the full Glossary or Glossary Map at the selected line. The Site checks changes before saving and refuses to overwrite a file that changed on disk.
+- Press Delete or Backspace outside a text field to remove the selection after confirmation. Use Ctrl/⌘ Z to undo a saved change and Ctrl/⌘ Shift Z to redo it, including changes across files.
+
+## 0.6.0 (2026-12-20)
+
+Glossary Format: 3, 2, 1
+
+- On the Geographic Map, select a Bounded Context or Group to see separate counts for Crossing Relationships and Crossing Mentions. Hover over a solid or dashed bubble to trace arcs over the Term cards. Select the bubble to see its Outside Terms, then choose one to highlight just its local connections.
+- Select a Term to trace its connections to other contexts. Expand a Crossing to see additional Outside Terms. Hover over the path between contexts to see the totals for both directions as you move along it.
+- Press `O` to toggle relationships to Outside Terms and `M` to toggle Mentions independently. The toolbar shows which settings are on.
+- Group Boundaries start visible. Press `G` to hide them and lay out each Bounded Context as a whole. Use `Shift+G` to switch hidden contexts between Ghosts and Remove.
+- Use the left and right arrow keys to step through Terms in Narrative Order on the map or a Term page. Deprecated Terms are hidden on the map by default.
+- Folded neighbours stay interactive at low zoom and follow the visibility settings for the Neighbourhood.
+- A glossary with no Groups can now pass `clarity lint` without an `ungrouped-term` Warning. If the glossary has Groups, the warning still applies to Terms outside them. `clarity terms` omits the ungrouped heading when there are no Groups.
+
+## 0.5.0 (2026-12-20)
+
+Glossary Format: 3, 2, 1
+
+Versions 2 and 3 of the Glossary Format. Version 3 changes how a Context Relationship is written, so run `clarity upgrade` to rewrite a version 1 or version 2 model as version 3. It turns each relationship to point at what is needed, takes the patterns out, and writes the terms each glossary uses from other contexts under `## From other contexts`. Versions 1 and 2 are still read, so the History reaches back past the change, and each is reported as an `old-format-version` Warning. `clarity init` writes version 3.
+
+This release changes what `clarity lint` reports. A model that passed gets the `old-format-version` Warning until it is upgraded. In a version 3 model, a pattern in brackets is a `pattern-written` Error, and an Outside Term that is declared but names no term is a `dangling-outside-term` Error. A check that names `relation-points-downstream` must name `relationship-points-downstream`.
+
+- Version 2 of the Glossary Format adds the map's `## To review` section and the status `unreviewed`. A map that states `glossary-format: 1` and uses either is told to state 2 or later. Models in version 1 are read as before.
+- A group may open with a description, from version 2: a paragraph under its `###` heading, before its first term. The local site shows it under the group's heading, with the terms it names in bold linked.
+- In a version 1 or version 2 map, a word in place of a pattern that names none, such as `(translation)`, is reported as an `unrecognised-pattern` Warning.
+- The Migrate Skill reviews the diff of every file it changed before it finishes, and accounts for every removed line. It may script the mechanical part, or hand each glossary to a subagent.
+- A term may be `_Status_: unreviewed`: brought in by Migrate and not yet considered by a Domain Owner. A Review takes each out of that state. An Unreviewed term in a context that is not under review is an `unreviewed-term` Warning.
+- The map has a `## To review` section, written like `## Contexts`, for the contexts still under Review after a migration. They are read like any other. Their Design Warnings (`orphan-term`, `narrative-break`, `unrelated-mention` and the rest about how the model is designed rather than how its files are written) are held back, and `clarity lint` gives one `under-review` Note for each context instead. When a context has no Unreviewed term and no Design Warning left, a `review-finished` Note says its line can move to `## Contexts`.
+- `clarity review [context]` lists Unreviewed terms, counted by context or listed for the one named, and the Design Warnings held back for each context under review.
+- The Migrate Skill brings every Legacy Glossary in at once and decides nothing about what the words mean: it keeps the owners' words, groups, order and split into contexts, marks every term `unreviewed` and lists every context under `## To review`. Applying the Admission Rule, relating terms and choosing the Narrative Order move to the Review Skill, which now moves a finished context out of `## To review`.
+- A Context Relationship has no pattern. It is written from the context that needs to the context that is needed, with a note: `- **Routing -> Voyages**: Voyages and their schedules.` `<->` joins two contexts that each need the other. `→` and `↔` are read too.
+- `shared-kernel`, `partnership` and `unknown` in a version 1 or version 2 map become `<->`, and `separate-ways` becomes no relationship. `allow-patterns` is gone. The findings `unknown-pattern`, `patterns-disagree`, `pattern-not-allowed` and `contradictory-relationship` are gone, and `pattern-written` reports a pattern in a version 3 map.
+- A glossary declares the terms it uses from other contexts under `## From other contexts`, by name, under the context each comes from, with an optional note. A name is looked for among a context's own terms and the terms it declares, and nowhere else. `clarity declare` writes the list from what the glossaries use.
+- `clarity lint` reports `dangling-outside-term` and `ambiguous-outside-term` as Errors, and `undeclared-outside-term`, `unused-outside-term`, `duplicate-outside-term` and `redundant-outside-term` as Warnings.
+- An external system may have terms: list it in the map as a link to a glossary. Contexts declare and use its terms as they do another context's. `unused-external-term` reports a term of an external system that nothing uses.
+- `clarity crossing <context> <other>` lists the relationships and the mentions that cross between two contexts, each way. `clarity map` counts them under each Context Relationship, and `clarity terms <context>` lists the context's Outside Terms with their definitions.
+- `relation-points-downstream` is now `relationship-points-downstream`.
+- In the JSON from `clarity export`, a context relationship has `mutual` in place of `patterns`, the model has `outsideTerms` in place of `allowedPatterns`, an external system has `groups`, and a mention that points at a term the context does not declare has `undeclared`.
+- The Geographic Map View draws no term relationship across a boundary. One path joins each pair of contexts that have something between them. It carries the Context Relationship Metrics, which are the number of Crossing Relationships and of Crossing Mentions in each direction, each with an arrow that points that way, and it is wider the more Crossing Relationships cross between the two. The metrics show from 50% zoom, and come up at a readable size when the path is pointed at or chosen. They name the context at an end of the path while it is out of view. Choosing it shows the Context Relationship with the Crossing Relationships and Crossing Mentions of each direction. A Crossing opens for the chosen term, group or context and shows the terms of the other context as cards, each with its definition. Bundled Relations are gone, and a term folds only under a term of its own context.
+- An external system that has terms is drawn as an island of its own in the Geographic Map View, and has a page in the Page View. A context's page lists its Outside Terms with their definitions.
+- The cargo shipping example gives the Customs Authority a glossary.
+- The Site and the command line say Term Relationship where they said Relation: in headings, labels, findings and the words for a Model Change. The names of findings, the kinds of Model Change and the keys of the JSON are unchanged.
+- The Geographic Map View shows Bounded Contexts, Groups or Terms in detail according to the zoom. Select a Term to frame it with its neighbours, and double-click it to open Details. Outside Focus, the rest of the map stays in view, ghosted.
+- Under Map preferences, Advanced visibility rules set what the map shows, ghosts, highlights or hides at each zoom and for each selection. Start from Default, Quiet overview or Early detail.
+- A Term with a single Term Relationship gives up its space on the map by default, and comes back while it is selected. Turn Reclaim space off to keep such Terms in view.
+- In Clarity's own model, a Relation is now a Term Relationship, and it and a Context Relationship are each a Relationship. Pattern and Bundled Relations are gone. Crossing Relationship, Crossing Mention, Outside Term, Crossing and Context Relationship Metrics are new.
+
+## 0.4.1 (2026-12-19)
+
 Glossary Format: 1
+
+- In Focus mode, the Geographic Map View routes paths and places labels around the selected Term, Group or Bounded Context to reduce overlaps.
+- Under Map preferences, open Term cards to show Kinds, identifiers and component Values. You can also preview single Values linked by “has”. Each option starts off.
+- Choose Fold types or Fold states to collect related Terms under their parent. The Types row uses the existing `_Is a_` relation. Hover over a faint outline to highlight the parent or select the outline to reveal the Term.
+- Choose Reclaim space for folded Terms to close gaps and hide empty Groups. Terms move to and from the parent row as you fold and unfold them. The map respects your motion preferences.
+
+## 0.4.0 (2026-12-19)
+
+Glossary Format: 1
+
+- A context's terms can be read in two Orders. The Narrative Order is the order a glossary is written in. The Dependency Order is worked out from the model and runs from the most primitive term to the most advanced.
+- `clarity terms <context> --order dependency` lists a context in Dependency Order, and `clarity term <name>` says where the term stands in each Order.
+- The Site steps from a term to the previous and the next in the chosen Order, through its context, in the Page View and in the Geographic Map View. A button switches the Order, and `K` and `J` take the steps.
+- `clarity lint` reports `narrative-break` as a Warning when a term, or a group, is written before everything in its context that it is tied to and what follows does not use it. A model that has such a term gets this Warning. Move the term after one it is tied to.
+- The Skills say how to write a glossary in Narrative Order, and the Review Skill asks a Domain Owner to read it through.
+
+## 0.3.0 (2026-12-18)
+
+Glossary Format: 1
+
+- A relationship in the Context Map may have several patterns, separated by commas: one for what the upstream end offers and one for how the downstream end receives it, as in `(open-host-service, conformist)`. Maps written with one pattern read as before. `clarity lint` reports `patterns-disagree` when the patterns do not fit together.
+- `shared-kernel` and `partnership` are reported as a `pattern-not-allowed` Warning until the map allows them. A model that already uses either gets this Warning. Add `allow-patterns: shared-kernel` to the front matter of `GLOSSARY-MAP.md` to keep one.
+- `clarity lint` reports `relation-points-downstream` as a Warning when a term of an upstream context states a relation to a term of a downstream context. State the relation from the other term, or change the pattern.
+- In the JSON from `clarity export`, a context relationship has `patterns`, a list, in place of `pattern`. The model has `allowedPatterns`.
+- The documentation has a page on [Context Map patterns](https://nick-boey.github.io/Clarity/patterns/).
+
+## 0.2.1 (2026-12-18)
+
+Glossary Format: 1
+
+- Use keyboard shortcuts to pan and zoom the Geographic Map View, move through selection history, toggle panels, and switch to Page View. Press `?` to see all shortcuts or `Cmd/Ctrl+K` to find terms and map settings.
+- Press `Shift+F` to centre the selection at the current zoom. Use `[` and `]` to move through enclosing levels without changing the selection.
+- Focus keeps the selected term and its direct Neighbourhood prominent. Surrounding terms and Relations appear as non-interactive ghosts.
+- Filter the Navigation tree in place and keep matching branches expanded. The Map/Page switch sits beside the map title, and Back and Forward sit at the top of the information panel.
+- The Geographic Map View defaults to SVG when WebGL 2 uses software rendering or reports a major performance caveat. Map preferences let readers choose a renderer explicitly.
+
+## 0.2.0 (2026-12-17)
+
+Glossary Format: 1
+
+- The Geographic Map View now uses WebGL 2 by default for smoother panning and zooming. It switches to SVG automatically if WebGL 2 is unavailable or loses its graphics context.
+- Open Graphics settings in Map preferences (Map options on a phone) to switch between WebGL 2 and SVG or show a live FPS counter. The counter is off by default.
+- Choose Fade in, Zoom in or Extend edges when unfolding the map. With Extend edges, terms appear first, then each line grows from its source to its destination.
+
+## 0.1.1 (2026-12-17)
+
+Glossary Format: 1
+
+- The Skills run Clarity as `npx --no -- clarity` where it is installed in the repository and not on the `PATH`. Without `--no`, in a repository where Clarity is not installed, `npx clarity` would fetch an unrelated package called `clarity`.
+- The README shows Clarity run with `npx clarity-ddd`, with nothing to install, and keeps the install in the repository for a team, its CI and its agents.
 
 ## 0.1.0 (2026-12-17)
 

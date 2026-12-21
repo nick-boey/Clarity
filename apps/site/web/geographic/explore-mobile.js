@@ -7,15 +7,12 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   const info = root.querySelector(".info-panel");
   const inspector = info.parentElement;
   const controls = root.querySelector(".map-tools");
+  const filters = controls.querySelector(".map-filters");
   const settings = root.querySelector(".atlas-settings");
-  const input = nav.querySelector("input");
   const name = h("span");
   const browse = tool("logo", "Browse model", () => open("browse"));
   browse.append(name, icon("down"));
-  const search = tool("search", "Search terms", () => {
-    open("browse");
-    input.focus();
-  });
+  const search = tool("filter", "Filter navigation", () => root.dispatchEvent(new Event("findterm")));
   const clock = tool("history", "Term timeline", () => {
     if (timeline.getAttribute("aria-expanded") === "false") timeline.click();
     const visible = root.classList.toggle("show-time");
@@ -68,19 +65,13 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
     opener = null;
   }
   root.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && root.dataset.drawer) close();
-  });
-  root.addEventListener("findterm", () => open("browse"));
-  nav.addEventListener("click", (e) => {
-    if (
-      e.target instanceof Element &&
-      e.target.closest(".tree-name,.group-name,.nav-term,.search-hits button,.solo,[data-tip='Fit entire model']")
-    )
+    if (!e.defaultPrevented && e.key === "Escape" && root.dataset.drawer && !root.querySelector("dialog[open]")) {
+      e.preventDefault();
       close();
+    }
   });
   controls.addEventListener("click", (e) => {
-    if (e.target instanceof Element && e.target.closest("[data-tip='Fit visible contexts'],[data-tip='Reset folds']"))
-      close();
+    if (e.target instanceof Element && e.target.closest("[data-tip='Fit visible contexts']")) close();
   });
   // Swiping the handle and using the panel buttons go through the same state changes.
   const handle = tool("down", "Resize details", () => {
@@ -135,7 +126,7 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
     close();
     root.classList.toggle("compact", small);
     if (small) {
-      zoomTools.prepend(zoomControl);
+      zoomTools.prepend(filters, zoomControl);
       nav.classList.remove("folded");
       settings.hidden = true;
       controls.append(settings);
@@ -146,6 +137,7 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
     } else {
       settings.hidden = true;
       controls.querySelector(".map-actions").prepend(zoomControl);
+      controls.querySelector('[data-tip="Focus"]').before(filters);
       root.append(settings);
     }
     if (root.isConnected) onLayout();
@@ -156,6 +148,10 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   return {
     compact,
     close,
+    openNavigation: () => {
+      if (root.dataset.drawer !== "browse") open("browse");
+    },
+    toggleNavigation: () => (root.dataset.drawer === "browse" ? close() : open("browse")),
     expand,
     restore,
     context: (text) => {
