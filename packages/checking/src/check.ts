@@ -23,6 +23,7 @@ const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2
  * they are about is under Review. A Warning about the form of the files is never held back.
  */
 export const DESIGN_WARNINGS: readonly string[] = [
+  "context-parent-mismatch",
   "orphan-term",
   "unrelated-mention",
   "undefined-mention",

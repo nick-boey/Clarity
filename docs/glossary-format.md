@@ -21,18 +21,27 @@ A path named under the map's `## Left out` heading is not part of the model.
 
 ## Nested Bounded Contexts
 
-List every Bounded Context under `## Contexts` in the same Glossary Map, each with its own id.
-For each Glossary, Clarity walks up the directories to the nearest enclosing directory with a listed Bounded Context Glossary.
-That context is its immediate parent. Clarity repeats this rule at every depth. List order, indentation and role have no effect on parentage.
+List each context once in `GLOSSARY-MAP.md`, with its own id. Indent a child under its parent to state the hierarchy directly. The files can live in sibling directories.
 
-For example, if the map lists `viewing/GLOSSARY.md` and `viewing/map/visibility/GLOSSARY.md`, Viewing is the parent of Visibility.
-Listing a third context at `viewing/map/GLOSSARY.md` makes that context the immediate parent of Visibility.
-A Glossary at the model root can be a parent. External systems never participate in nesting.
-A subdirectory with its own `GLOSSARY-MAP.md` starts a separate model.
+```markdown
+## Contexts
 
-Containment creates no Context Relationship and grants no access to another context’s Terms.
-Declare Outside Terms for references to a parent, child or sibling and state the dependencies under `## Relationships`.
-Moving a Glossary and updating its path in the map can change its parent. Keep the same id to preserve its Term ids.
+- [Viewing](viewing/GLOSSARY.md) `viewing`
+  - [Map Geography](geography/GLOSSARY.md) `geography`
+  - [Visibility](visibility/GLOSSARY.md) `visibility`
+    - [Filters](filters/GLOSSARY.md) `filters`
+- [Checking](checking/GLOSSARY.md) `checking`
+```
+
+Map Geography and Visibility are siblings inside Viewing. Filters belongs to Visibility. Checking has no parent in this example.
+
+1. **Read the list.** Each entry takes the nearest preceding entry with less indentation as its parent. Use two spaces per level. Equal indentation starts a sibling. A heading resets the list, so `## Contexts` and `## To review` have independent hierarchies.
+2. **Fill in missing parents from directories.** For an entry without an enclosing list item, Clarity walks up from its glossary to the nearest directory with a listed Bounded Context Glossary. For example, `viewing/GLOSSARY.md` supplies the parent of a flat entry for `viewing/map/visibility/GLOSSARY.md` when `map/` has no glossary. Moving a line to the left margin restores this fallback.
+3. **Check disagreements.** An explicit parent wins when the folders suggest a different one. Clarity reports `context-parent-mismatch` on the child’s line. A flat directory layout gives no competing parent and no warning. A combination that would make a context contain itself produces a `context-cycle` Error. Clarity drops the inferred link that closes the loop.
+
+A Glossary at the model root can be a parent. External systems never participate in nesting. A subdirectory with its own `GLOSSARY-MAP.md` starts a separate model.
+
+Containment creates no Context Relationship and grants no access to another context’s Terms. Declare Outside Terms for references to a parent, child or sibling and state dependencies under `## Relationships`. Keep ids stable when moving entries or files. Run `clarity contexts` to check the result.
 
 ## A glossary
 
@@ -189,7 +198,7 @@ One paragraph that says what the domain is.
 - `checks` in the front matter names the [Checks](checks.md) to run against the code, separated by commas: `checks: avoided-words`. A key that begins with the name of a Check and a hyphen is an option of that Check: `avoided-words-skip: Path`. Without `checks`, no Check is run.
 - A context is a link to its glossary, an id in backticks, and optionally a role in brackets: `core`, `supporting` or `generic`.
 - A context under `## To review` is written as one under `## Contexts`, and is a context of the model like any other: its glossary is read, its terms are in the model, and relationships may name it. It is a context still under Review, as Migrate leaves every context it brings in. Its Design Warnings, the Warnings about how the model is designed rather than how its files are written, are held back: `clarity lint` shows one `under-review` Note for it instead, and `clarity review <context>` lists them. Its Errors, and the Warnings about the form of its files, are shown as usual. When it has no `unreviewed` term and no Design Warning left, lint says so with a `review-finished` Note, and its line moves to `## Contexts`. A term with `_Status_: unreviewed` in a context that is not under review is reported as an `unreviewed-term` Warning. The section is optional.
-- The Design Warnings are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relationship-points-downstream` and `renamed-from-current`.
+- The Design Warnings are `context-parent-mismatch`, `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relationship-points-downstream` and `renamed-from-current`.
 - An external system is a name in bold, an id in backticks, and a summary after a dash. One whose words the model uses is written as a context is, as a link to a glossary and an id: see [External systems that have terms](#external-systems-that-have-terms).
 - A relationship names the context that needs, then `->`, then the context that is needed, then a note of what crosses the boundary: `- **Routing -> Voyage Scheduling**: Voyages and their schedules.` It points the way a term relationship does, from the end that states it at what it needs.
 - `<->` joins two contexts that each need the other. It is one relationship, and its ends may be written in either order.
@@ -245,6 +254,8 @@ Beyond the rules that hold for any format (listed in [model.md](model.md)), the 
 | `glossary-missing` | error | The map lists a glossary that is not there. |
 | `glossary-unlisted` | warning | A `GLOSSARY.md` is not listed in the map. |
 | `duplicate-context` | error | The map lists the same context id twice. |
+| `context-parent-mismatch` | warning | A nested list item and its folder imply different parents. The list takes precedence. |
+| `context-cycle` | error | Nesting from the map and from folders would put a context inside itself. |
 | `unknown-format-version` | error | The map states a format version this Clarity does not read. |
 | `old-format-version` | warning | The map states version 1 or 2. Run `clarity upgrade`. |
 | `pattern-written` | error | A relationship of a version 3 map has a pattern in brackets. The relationship is not read, because the line may have been written the other way round. It is a warning where the front matter has `allow-patterns`, which is not read. |

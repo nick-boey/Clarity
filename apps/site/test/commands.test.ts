@@ -392,3 +392,34 @@ test("source edits reject files outside the model, invalid ranges and new errors
   await assert.rejects(run(edit), /Kind|annotation/i);
   assert.equal(get(file), original);
 });
+
+test("editing a nested Glossary Map preserves sibling branches and promotes children on deletion", async (t) => {
+  const { get, put, run, root } = setup(t);
+  const file = "GLOSSARY-MAP.md";
+  const context = (name: string, id: string) => `- [${name}](${id}/GLOSSARY.md) \`${id}\``;
+  for (const name of ["Shipping", "Tracking", "Alerts", "Billing"]) {
+    const id = name.toLowerCase();
+    mkdirSync(join(root, id), { recursive: true });
+    put(id + "/GLOSSARY.md", "# " + name + "\n\n## Language\n");
+  }
+  const original =
+    get(file) +
+    [
+      context("Shipping", "shipping"),
+      "  " + context("Tracking", "tracking"),
+      "    " + context("Alerts", "alerts"),
+      "  " + context("Billing", "billing"),
+      "",
+    ].join("\n");
+  put(file, original);
+  await run({ kind: "renameContext", context: "tracking", name: "Tracing" });
+  const renamed = original.replace("[Tracking]", "[Tracing]");
+  assert.equal(get(file), renamed);
+  await run({ kind: "deleteContext", context: "tracking" });
+  assert.equal(get(file), renamed.replace("  " + context("Tracing", "tracking") + "\n  ", ""));
+  await run("undo");
+  await run({ kind: "deleteContext", context: "shipping" });
+  assert.equal(get(file), renamed.replace(context("Shipping", "shipping") + "\n", "").replace(/^  /gm, ""));
+  await run("undo");
+  assert.equal(get(file), renamed);
+});

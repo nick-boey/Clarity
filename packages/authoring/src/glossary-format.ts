@@ -252,6 +252,7 @@ export interface LoadedFile extends Translated {
 /** A context whose glossary is to be read: one the map lists, or one found when there is no map. */
 interface ListedContext {
   id: string;
+  parent?: string;
   name: string | null;
   path: string;
   role: string | null;
@@ -1279,6 +1280,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     const title = text === null ? null : (/^#\s+(.*)$/m.exec(text)?.[1].trim() ?? null);
     model.contexts.push({
       id: entry.id,
+      ...(entry.parent ? { parent: entry.parent } : {}),
       name: entry.name ?? title ?? entry.id,
       role: entry.role,
       summary: entry.summary,
@@ -1287,18 +1289,41 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       ...(entry.source ? { source: entry.source } : {}),
     });
   }
-  // Containment follows directories, independent of map order. A directory
-  // without a glossary adds no boundary. External systems never participate.
-  const byDirectory = new Map(files.map(({ entry }) => [posix.dirname(entry.path), entry.id]));
-  for (const [index, { entry }] of files.entries()) {
+  // Only another enclosing Glossary can contradict the map. Sibling
+  // directories are a normal reason to state a parent explicitly.
+  const byDirectory = new Map(files.map(({ entry }) => [posix.dirname(entry.path), entry]));
+  const byId = new Map(model.contexts.map((c) => [c.id, c]));
+  for (const { entry } of files) {
     let directory = posix.dirname(entry.path);
     while (directory !== "." && posix.dirname(directory) !== directory) {
       directory = posix.dirname(directory);
       const parent = byDirectory.get(directory);
-      if (parent) {
-        model.contexts[index].parent = parent;
-        break;
-      }
+      if (!parent) continue;
+      if (!entry.parent) {
+        // A folder can enclose a context that the map puts above it.
+        // Reject the inferred link that closes the loop, keeping the explicit ones.
+        let ancestor = byId.get(parent.id);
+        while (ancestor?.parent && ancestor.id !== entry.id) ancestor = byId.get(ancestor.parent);
+        if (ancestor?.id === entry.id)
+          diagnostics.push({
+            severity: "error",
+            code: "context-cycle",
+            message: `Inferring "${parent.name}" as the parent of "${entry.name}" would make a Bounded Context contain itself. Check the map indentation and Glossary paths.`,
+            file: MAP_FILE,
+            line: entry.source?.line,
+            context: entry.id,
+          });
+        else byId.get(entry.id)!.parent = parent.id;
+      } else if (entry.parent !== parent.id)
+        diagnostics.push({
+          severity: "warning",
+          code: "context-parent-mismatch",
+          message: `The Glossary Map places "${entry.name}" under "${seenIds.get(entry.parent)?.name ?? entry.parent}", but ${entry.path} is inside "${parent.name}". Clarity uses the map. Check the indentation and Glossary paths.`,
+          file: MAP_FILE,
+          line: entry.source?.line,
+          context: entry.id,
+        });
+      break;
     }
   }
   // An external system that has terms keeps them in a glossary of its own, which the map names.

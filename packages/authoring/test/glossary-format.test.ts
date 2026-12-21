@@ -787,3 +787,108 @@ test("nesting follows the nearest enclosing context, without inheriting language
   assert.deepEqual(nested.contextRelationships, []);
   assert.ok(codes(diagnostics).includes("undeclared-outside-term"));
 });
+
+test("the Glossary Map nests peer directories and falls back to folders for flat entries", async () => {
+  const { model: nested, diagnostics } = await read({
+    "GLOSSARY-MAP.md": `# Shipping
+## Contexts
+- [Shipping](app/GLOSSARY.md) \`shipping\`
+  - [Routing](sea/GLOSSARY.md) \`routing\` (core)
+    - [Stops](stops/GLOSSARY.md) \`stops\`
+
+  * [Voyages](voyages/GLOSSARY.md) \`voyages\`
+- [Legs](sea/legs/GLOSSARY.md) \`legs\`
+- [Inland](inland/GLOSSARY.md) \`inland\`
+## External systems
+  - **Partner** \`partner\` — Outside.
+`,
+    "app/GLOSSARY.md": "# Shipping\n\n## Language\n\n**Cargo**: Goods.",
+    "sea/GLOSSARY.md": routing([]),
+    "stops/GLOSSARY.md": "# Stops\n\n## Language\n\n**Stop**: The end of a **Leg**.",
+    "voyages/GLOSSARY.md": VOYAGES,
+    "sea/legs/GLOSSARY.md": "# Legs\n\n## Language",
+    "inland/GLOSSARY.md": "# Inland\n\n## Language",
+  });
+  assert.deepEqual(
+    nested.contexts.map((c) => c.parent),
+    [undefined, "shipping", "routing", "shipping", "routing", undefined],
+  );
+  assert.equal(nested.externalSystems.length, 1);
+  assert.deepEqual(nested.contextRelationships, []);
+  assert.ok(codes(diagnostics).includes("undeclared-outside-term"));
+  assert.ok(!codes(diagnostics).includes("context-parent-mismatch"));
+});
+
+test("a conflicting folder parent warns at the child entry and the stated parent wins", async () => {
+  const files = {
+    "GLOSSARY-MAP.md": `---
+glossary-format: 3
+---
+# Shipping
+## Contexts
+- [Shipping](app/GLOSSARY.md) \`shipping\`
+  - [Voyages](sea/voyages/GLOSSARY.md) \`voyages\`
+- [Routing](sea/GLOSSARY.md) \`routing\`
+`,
+    "app/GLOSSARY.md": "# Shipping\n\n## Language",
+    "sea/GLOSSARY.md": routing([]),
+    "sea/voyages/GLOSSARY.md": VOYAGES,
+  };
+  const { model: nested, diagnostics } = await read(files);
+  assert.equal(nested.contexts[1].parent, "shipping");
+  const warnings = diagnostics.filter((f) => f.code === "context-parent-mismatch");
+  assert.equal(warnings.length, 1);
+  const [warning] = warnings;
+  assert.equal(warning.severity, "warning");
+  assert.equal(warning.file, "GLOSSARY-MAP.md");
+  assert.equal(warning.line, 7);
+  assert.equal(warning.context, "voyages");
+  assert.match(warning.message, /Voyages.*Shipping.*Routing/);
+
+  const reviewed = await read({
+    ...files,
+    "GLOSSARY-MAP.md": files["GLOSSARY-MAP.md"].replace("## Contexts", "## To review"),
+  });
+  assert.ok(!codes(reviewed.diagnostics).includes(warning.code));
+  assert.ok(reviewed.heldBack.some((f) => f.code === warning.code && f.context === "voyages"));
+});
+
+test("nesting stops at a section heading and matching directory parents are quiet", async () => {
+  const {
+    model: nested,
+    diagnostics,
+    heldBack,
+  } = await read({
+    "GLOSSARY-MAP.md": `# Shipping
+## Contexts
+- [Routing](sea/GLOSSARY.md) \`routing\`
+  - [Voyages](sea/voyages/GLOSSARY.md) \`voyages\`
+## To review
+  - [Stops](stops/GLOSSARY.md) \`stops\`
+  - [Roads](roads/GLOSSARY.md) \`roads\`
+`,
+    "sea/GLOSSARY.md": routing([]),
+    "sea/voyages/GLOSSARY.md": VOYAGES,
+    "stops/GLOSSARY.md": "# Stops\n\n## Language",
+    "roads/GLOSSARY.md": "# Roads\n\n## Language",
+  });
+  assert.deepEqual(
+    nested.contexts.map((c) => c.parent),
+    [undefined, "routing", undefined, undefined],
+  );
+  assert.ok(!codes([...diagnostics, ...heldBack]).includes("context-parent-mismatch"));
+});
+
+test("a cycle between map nesting and directory nesting is an error", async () => {
+  const { model: nested, diagnostics } = await read({
+    "GLOSSARY-MAP.md":
+      "# Shipping\n## Contexts\n- [Routing](sea/routes/GLOSSARY.md) `routing`\n  - [Voyages](sea/GLOSSARY.md) `voyages`",
+    "sea/routes/GLOSSARY.md": routing([]),
+    "sea/GLOSSARY.md": VOYAGES,
+  });
+  assert.ok(codes(diagnostics, "error").includes("context-cycle"));
+  assert.deepEqual(
+    nested.contexts.map((c) => c.parent),
+    [undefined, "routing"],
+  );
+});

@@ -59,9 +59,15 @@ The map, a relationship, a former name or a heading under `## From other context
 
 A Translator can also report this error when a context’s `parent` names a missing context or an external system. Use the ID of a bounded context in the same model.
 
+### context-parent-mismatch
+
+The [Glossary Map](/Clarity/format/#nest-a-bounded-context) indents a context beneath one parent while the nearest enclosing glossary belongs to another. Clarity uses the parent in the map. Check the child’s indentation and link. Remove the indentation to use the folder hierarchy, or keep the explicit parent if the difference is intentional.
+
+A glossary in a separate folder with no enclosing context causes no warning. During Review, `clarity review <context>` lists this Design Warning for the child.
+
 ### context-cycle
 
-A context names itself as its parent, directly or through other contexts. Follow the `parent` IDs to find the loop and correct the link that closes it. The Glossary Format derives parents from enclosing directories, so this finding concerns Translators that supply their own hierarchy.
+A context would contain itself. For example, the map puts B inside A while A’s glossary is in a subdirectory of B’s folder. Clarity drops the inferred link that closes the loop. Check the indentation and paths, then run `clarity contexts`. For another Translator, follow the `parent` IDs and correct the link that closes the loop.
 
 ### pattern-written
 

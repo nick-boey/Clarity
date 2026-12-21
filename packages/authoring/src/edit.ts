@@ -2,7 +2,7 @@
 import { normalise, slug } from "@clarity/model";
 import type { Model, ModelFiles, Term } from "@clarity/model";
 import { CARDINALITY_WORDS, GLOSSARY_FILE, KEYS, MAP_FILE, fileLines, read, rename } from "./glossary-format.ts";
-import { parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
+import { contextIndent, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 
 import { updateOutsideTerms } from "./outside-terms.ts";
 import type { GlossaryEdit } from "./glossary-edit.ts";
@@ -522,6 +522,19 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
   }
   if (edit.kind === "deleteContext") {
     if (!source?.line) throw new Error("This context has no line in the Glossary Map.");
+    // Promote each child branch one level. Leaving its indentation in place
+    // could make the previous sibling its new parent.
+    const indent = contextIndent(mapLines[source.line - 1]);
+    const shifts = new Map<string, number>();
+    for (const child of map.contexts) {
+      if (!child.parent) continue;
+      const at = child.source.line - 1;
+      const row = mapLines[at];
+      const shift = child.parent === id ? contextIndent(row) - indent : shifts.get(child.parent);
+      if (shift === undefined) continue;
+      shifts.set(child.id, shift);
+      mapLines[at] = " ".repeat(contextIndent(row) - shift) + row.trimStart();
+    }
     const remove = new Set([source.line]);
     for (const r of model.contextRelationships) {
       if ((r.upstream === id || r.downstream === id) && r.source?.line) remove.add(r.source.line);

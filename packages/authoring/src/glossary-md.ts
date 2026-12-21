@@ -339,11 +339,24 @@ export function upgradeRelationshipLine(text: string): string[] | null {
   );
 }
 
+/** Count leading columns, with Markdown tab stops every four columns. */
+export function contextIndent(line: string): number {
+  let columns = 0;
+  for (const ch of line) {
+    if (ch === " ") columns++;
+    else if (ch === "\t") columns += 4 - (columns % 4);
+    else break;
+  }
+  return columns;
+}
+
 /** A context as the map lists it, with the path of its glossary. */
 export interface MapContext {
   name: string;
   path: string;
   id: string;
+  /** The enclosing list entry, before the Translator considers directory nesting. */
+  parent?: string;
   role: string | null;
   summary: string;
   /** Listed under "To review" and not under "Contexts". */
@@ -413,12 +426,14 @@ export function parseGlossaryMap(text: string, file: string, stated?: string): P
   };
   const summary: string[] = [];
   let section: string | null = null;
+  const ancestors: { id: string; indent: number }[] = [];
   lines.forEach((raw, i) => {
     const line = i + 1;
     const trimmed = raw.trim();
     if (!trimmed) return;
     const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
     if (heading) {
+      ancestors.length = 0;
       if (heading[1].length === 1) result.name = heading[2].trim();
       else section = heading[2].trim().toLowerCase();
       return;
@@ -432,6 +447,11 @@ export function parseGlossaryMap(text: string, file: string, stated?: string): P
     if (!/^[-*]\s/.test(trimmed)) return; // prose between lists is allowed
     const source: LineSource = { file, line };
     if (section === "contexts" || section === "to review") {
+      // A sibling or a return to an outer level closes the preceding branch.
+      // A flat list, even one indented as a whole, leaves parentage to the folders.
+      const indent = contextIndent(raw);
+      while (ancestors.length && ancestors.at(-1)!.indent >= indent) ancestors.pop();
+      const parent = ancestors.at(-1)?.id;
       const m = CONTEXT_ITEM.exec(trimmed);
       if (!m) {
         diagnostics.push({
@@ -447,11 +467,13 @@ export function parseGlossaryMap(text: string, file: string, stated?: string): P
         name: m[1],
         path: m[2],
         id: m[3],
+        ...(parent ? { parent } : {}),
         role: m[4] ?? null,
         summary: m[5] ?? "",
         ...(section === "to review" ? { underReview: true as const } : {}),
         source,
       });
+      ancestors.push({ id: m[3], indent });
     } else if (section === "external systems") {
       const withTerms = SYSTEM_WITH_TERMS.exec(trimmed);
       if (withTerms) {
