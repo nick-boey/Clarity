@@ -1718,6 +1718,46 @@ for (const [name, dir] of [
         }));
 
       const reviewHash = "#/explore?term=tracking/misdirection-alert&nav=terms";
+      test("Page View shares the compact tree, navigation depth and selected Term with the map", () =>
+        withPage({ viewport: { width: 1366, height: 768 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/overview", ".view.overview");
+          const panel = page.locator(".top");
+          const toMap = panel.locator(".atlas-brand .view-switch a");
+          assert.ok(await toMap.isVisible());
+          assert.ok(await toMap.locator("span").isHidden());
+          const side = panel.locator("#side");
+          await side.getByRole("button", { name: "Show groups in Tracking" }).click();
+          await side.getByRole("link", { name: "Transport Status" }).waitFor();
+          assert.equal(new URL(page.url()).hash, "#/overview");
+          await panel.getByRole("button", { name: "Expand all groups" }).click();
+          await panel.getByRole("button", { name: "Collapse all groups" }).click();
+          assert.equal(await side.locator(".group-name").count(), 0);
+          await pick(page, "Navigation depth", "terms");
+          await panel.getByRole("button", { name: "Expand all terms" }).click();
+          await side.getByRole("link", { name: "Misdirection Alert", exact: true }).click();
+          await page.locator("#main > .view.term").waitFor();
+          const current = '.nav-term[aria-current="true"]';
+          assert.equal(await side.locator(current).innerText(), "Misdirection Alert");
+          await toMap.click();
+          const map = page.locator(".explore-nav");
+          await map.locator(current).waitFor();
+          assert.equal(await map.locator(current).innerText(), "Misdirection Alert");
+          await pick(page, "Navigation depth", "contexts");
+          await map.getByRole("link", { name: "Page View", exact: true }).click();
+          await page.locator("#main > .view.term").waitFor();
+          await panel.getByRole("button", { name: "Navigation depth: Contexts", exact: true }).waitFor();
+          assert.equal(await side.locator(".tree-toggle:visible").count(), 0);
+          const width = () => page.locator("#main").evaluate((el) => el.clientWidth);
+          const expandedWidth = await width();
+          await panel.getByRole("button", { name: "Collapse navigation" }).click();
+          assert.ok(await side.isHidden());
+          assert.ok((await width()) > expandedWidth);
+          await page.keyboard.press("/");
+          await panel.locator("#search:focus").waitFor();
+          assert.ok(await side.isVisible());
+        }));
+
       test("navigation filters the expanded tree without changing its chosen depth", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;

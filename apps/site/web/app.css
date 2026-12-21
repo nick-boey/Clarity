@@ -34,7 +34,7 @@
   --sage: light-dark(#e3eee4, #314a3d);
   --top: 0px;
   --inset: 20px;
-  --side: clamp(242px, 16vw, 270px);
+  --side: clamp(260px, 18vw, 280px);
 }
 
 body > .terrain {
@@ -135,13 +135,36 @@ pre {
   padding: 0;
   white-space: normal;
 }
-.top .nav-steps .find-box {
-  margin-left: 0;
+#navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
 }
-.top .side-toggle {
-  background: none;
-  border: 0;
-  cursor: pointer;
+.shell:has(.top.folded) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.top.folded :is(.side, footer) {
+  display: none;
+}
+.top.folded #navigation {
+  margin: 0;
+}
+.top .nav-tools .find-box {
+  padding-right: 6px;
+}
+.page-modes:has(.new-item) {
+  gap: 2px;
+}
+.page-modes button {
+  justify-content: center;
+  padding: 0;
+  width: 30px;
+  height: 32px;
+}
+.top:has(.mode-toggle) .find-box kbd,
+.top:has(.new-item) .find-box > svg {
+  display: none;
 }
 .counts {
   display: flex;
@@ -208,14 +231,17 @@ pre {
   gap: var(--inset);
   padding: var(--inset);
 }
-.side {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 1px;
+.side .tree-row {
+  grid-template-columns: 23px minmax(0, 1fr) auto;
+  padding-right: 10px;
 }
-.side-heading ~ .side-item:not(.static) {
-  color: var(--context-colour);
+.side .tree-row .side-item {
+  justify-content: flex-start;
+  padding-block: 0;
+  background: none;
+}
+.side .tree-name .dot {
+  flex: none;
 }
 .side-item {
   display: flex;
@@ -231,8 +257,7 @@ a.side-item:hover {
   text-decoration: none;
   color: var(--ink);
 }
-.side-item.active,
-.side-item.open {
+.side-item.active {
   background: var(--sage);
   color: var(--forest);
   font-weight: 600;
@@ -282,24 +307,6 @@ a.side-item:hover {
 .dot.warning {
   background: var(--warning);
 }
-.side-groups {
-  margin: 2px 0 6px 18px;
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-  display: grid;
-}
-.side-group {
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--group-colour);
-}
-.side-group:hover {
-  color: var(--ink);
-  background: var(--sunken);
-  text-decoration: none;
-}
-
 main {
   min-width: 0;
   min-height: calc(100vh - var(--top));
@@ -1762,7 +1769,6 @@ ol.jump {
 @media (max-width: 1420px) {
   :root {
     --inset: 12px;
-    --side: 232px;
   }
 }
 @media (max-width: 960px) {
@@ -1782,49 +1788,44 @@ ol.jump {
     display: block;
   }
   .top {
-    --row-gap: 8px;
+    --nav-tool-size: 40px;
     padding: 8px;
   }
   .top:has(#navigation.collapsed) {
-    margin-bottom: calc(var(--model-height) + var(--row-gap));
+    margin-bottom: var(--model-height);
   }
   #navigation {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--row-gap);
-    align-items: center;
+    margin-bottom: 0;
   }
-  #navigation.collapsed {
-    grid-template-columns: auto auto minmax(0, 1fr);
-  }
-  #navigation.collapsed .atlas-brand {
-    grid-column: auto;
-  }
-  #navigation.collapsed :is(.atlas-logo, .model-name, .page-modes) {
+  .top:not(:has(.side.expanded)) :is(.nav-depth, .list-disclosure) {
     display: none;
   }
-  .top .atlas-brand {
-    grid-column: 1/-1;
+  #navigation.collapsed {
+    flex-direction: row;
+    align-items: center;
+  }
+  #navigation.collapsed .atlas-brand {
+    display: contents;
+  }
+  #navigation.collapsed :is(.atlas-title, .page-modes) {
+    display: none;
+  }
+  #navigation.collapsed .side-toggle {
+    order: -1;
+  }
+  #navigation.collapsed .nav-tools {
+    flex: 1;
+    min-width: 0;
+    border: 0;
     padding: 0;
   }
-  .top .atlas-brand .model-name {
-    font-size: 15px;
-  }
-  .top .side-toggle {
-    display: inline-flex;
-  }
-  .top .nav-steps,
-  .top .view-switch,
-  .top .nav-steps .find-box {
-    margin: 0;
-  }
-  .top .nav-steps {
-    min-width: 0;
-  }
-  .top .view-switch > * {
+  .top .atlas-brand .view-switch > * {
     min-width: 36px;
-    padding: 0 7px;
     min-height: 34px;
+  }
+  .page-modes button {
+    width: 36px;
+    height: 36px;
   }
   .top .find-box input {
     font-size: 16px;
@@ -1836,7 +1837,7 @@ ol.jump {
     display: flex;
   }
   .side-item,
-  .side-group {
+  .top .side .subgroups .side-group {
     padding-block: 9px;
   }
   .side:not(.expanded),
@@ -1849,7 +1850,6 @@ ol.jump {
   }
 }
 @media (max-width: 490px) {
-  .top .view-switch > * > span[aria-hidden],
   .top .find-box kbd {
     display: none;
   }
@@ -3212,14 +3212,8 @@ a.order-step:hover,
   .mode-toggle {
     padding: 5px;
   }
-  .top:has(.mode-toggle) {
-    gap: 6px;
-  }
 }
 @media (max-width: 580px) {
-  .page-modes {
-    gap: 1px;
-  }
   .map-pick {
     width: max-content;
     max-width: 96vw;

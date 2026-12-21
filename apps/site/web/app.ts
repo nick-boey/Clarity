@@ -13,11 +13,12 @@ import { diagram } from "./diagram.ts";
 import type { DiagramOptions } from "./diagram.ts";
 import { append, h } from "./dom.ts";
 import type { Child } from "./dom.ts";
-import { contextHref, termHref } from "./graphs.ts";
+import { termHref } from "./graphs.ts";
 import type { Graph } from "./graphs.ts";
 import { readPast } from "./past.ts";
 import type { Past } from "./past.ts";
-import { anchorId, finding, plural, RULES } from "./ui.ts";
+import { finding, plural, RULES } from "./ui.ts";
+import { pageTree } from "./page-navigation.ts";
 import { mapHref, navigation } from "./view-switch.ts";
 import { icon } from "./geographic/explore-icons.js";
 import { contextView } from "./views/context.ts";
@@ -157,6 +158,8 @@ const pageSwitch = navigation(menu);
 const searchBox = pageSwitch.search;
 const navigationBar = byId("navigation", HTMLElement);
 navigationBar.append(...pageSwitch.controls);
+const panel = navigationBar.parentElement!;
+let contexts: ReturnType<typeof pageTree> | undefined;
 const phone = matchMedia("(max-width: 760px)");
 let lastScroll = 0;
 function updatePhoneHeader() {
@@ -168,40 +171,46 @@ function updatePhoneHeader() {
     y > 64 && y > lastScroll && !side.classList.contains("expanded") && !pageSwitch.title.matches(":focus");
   lastScroll = y;
   if (collapse === navigationBar.classList.contains("collapsed")) return;
-  if (collapse) {
-    // Leave the row's space in the document so the text under the reader's finger stays put.
-    navigationBar.parentElement?.style.setProperty("--model-height", pageSwitch.brand.offsetHeight + "px");
-  }
+  // Leave the row's space in the document so the text under the reader's finger stays put.
+  const height = navigationBar.offsetHeight;
   navigationBar.classList.toggle("collapsed", collapse);
+  if (collapse) panel.style.setProperty("--model-height", height - navigationBar.offsetHeight + "px");
 }
 phone.addEventListener("change", () => {
   lastScroll = window.scrollY;
   navigationBar.classList.remove("collapsed");
+  setNavigation(!phone.matches);
 });
-function showPages(open: boolean) {
+function setNavigation(open: boolean) {
   if (open) navigationBar.classList.remove("collapsed");
-  side.classList.toggle("expanded", open);
+  panel.classList.toggle("folded", !phone.matches && !open);
+  side.classList.toggle("expanded", phone.matches && open);
   menu.setAttribute("aria-expanded", String(open));
-  menu.setAttribute("aria-label", open ? "Hide navigation" : "Show navigation");
+  menu.title = open ? (phone.matches ? "Hide navigation" : "Collapse navigation") : "Show navigation";
+  menu.setAttribute("aria-label", menu.title);
 }
-menu.addEventListener("click", () => showPages(!side.classList.contains("expanded")));
+function closeDrawer() {
+  if (side.classList.contains("expanded")) setNavigation(false);
+}
+setNavigation(!phone.matches);
+menu.addEventListener("click", () => setNavigation(menu.getAttribute("aria-expanded") !== "true"));
 side.addEventListener("click", (event) => {
   if (event.target instanceof Element && event.target.closest("a") && side.classList.contains("expanded")) {
-    showPages(false);
+    closeDrawer();
     main.focus({ preventScroll: true });
   }
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && side.classList.contains("expanded")) {
-    showPages(false);
+    closeDrawer();
     menu.focus();
   }
 });
-main.addEventListener("focusin", () => showPages(false));
-main.addEventListener("pointerdown", () => showPages(false));
-searchBox.addEventListener("input", () => showPages(false));
+main.addEventListener("focusin", closeDrawer);
+main.addEventListener("pointerdown", closeDrawer);
+searchBox.addEventListener("input", closeDrawer);
 const modes = h("div", { class: "page-modes" });
-pageSwitch.brand.insertBefore(modes, menu);
+pageSwitch.tools.append(modes);
 
 /** What the views read. Rebuilt by `adopt` each time the model is loaded. */
 const app: StartingApp = {
@@ -560,7 +569,7 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
         ? '[role="tab"][aria-selected="true"]'
         : ".segmented .on"
       : null;
-  if (scroll === "top") showPages(false);
+  if (scroll === "top") closeDrawer();
   dismissPreview();
   main.replaceChildren(...alarms(), result.view ?? "");
   // History can arrive while the view is waiting to be mounted.
@@ -654,7 +663,7 @@ const clock = (iso: string | null): string => (iso ? new Date(iso).toLocaleTimeS
 
 function chrome(): void {
   const { data, model, ix, route } = app;
-  pageSwitch.title.textContent = model?.name ?? "Clarity";
+  pageSwitch.setTitle(model?.name ?? "Clarity");
   byId("format", HTMLElement).textContent = data?.format ?? "";
 
   const errors = data?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
@@ -665,21 +674,26 @@ function chrome(): void {
   );
   reloadNote();
 
-  if (!model || !ix || !isLoaded(app)) return side.replaceChildren();
+  const [kind] = route.parts;
+  const map = !kind || kind === "explore";
+  if (map || contexts?.model !== model) {
+    contexts?.disconnect();
+    contexts = undefined;
+  }
+  if (map || !model || !ix || !isLoaded(app)) return side.replaceChildren();
+  contexts ??= pageTree(app, side, pageSwitch.tools);
+  contexts.draw();
   modes.replaceChildren(modeControls(app));
   pageSwitch.link.href = mapHref(route, ix);
-  const [kind, ...rest] = route.parts;
-  const activeContext =
-    kind === "context" ? rest[0] : kind === "term" ? ix.termsById.get(rest.join("/"))?.context : null;
   const queue = Object.values(reviewQueue(app)).reduce((n, items) => n + items.length, 0);
   const item = (
     href: string,
     label: string,
-    { active, extra, cls }: { active?: boolean; extra?: Child; cls?: string | null } = {},
+    { active, extra }: { active?: boolean; extra?: Child } = {},
   ): HTMLAnchorElement =>
     h(
       "a",
-      { class: ["side-item", cls, active ? "active" : null], href, "aria-current": active ? "page" : null },
+      { class: ["side-item", active ? "active" : null], href, "aria-current": active ? "page" : null },
       h("span", { class: "side-label" }, label),
       extra,
     );
@@ -719,61 +733,7 @@ function chrome(): void {
       extra: h("span", { class: "side-count" }, data?.diagnostics.length),
     }),
     h("p", { class: "side-heading" }, "Bounded Contexts"),
-    model.contexts.map((c) => {
-      const stats = app.contextStats.get(c.id)!;
-      const active = c.id === activeContext;
-      const flags = [
-        stats.errors ? h("span", { class: "dot error", title: plural(stats.errors, "error") }) : null,
-        !stats.errors && stats.warnings
-          ? h("span", { class: "dot warning", title: plural(stats.warnings, "warning") })
-          : null,
-      ];
-      return [
-        item(contextHref(c.id), c.name, {
-          active: active && kind === "context",
-          cls: active ? "open" : null,
-          extra: h("span", { class: "side-meta" }, flags, h("span", { class: "side-count" }, stats.terms)),
-        }),
-        active
-          ? h(
-              "div",
-              { class: "side-groups" },
-              c.groups
-                .filter((g) => model.terms.some((t) => t.context === c.id && t.group === g))
-                .map((g) => {
-                  const view = kind === "context" ? route.query.get("view") : null;
-                  const query = new URLSearchParams({ ...(view ? { view } : {}), at: anchorId(g) });
-                  return h(
-                    "a",
-                    {
-                      class: "side-group",
-                      href: `${contextHref(c.id)}?${query}`,
-                      dataset: kind === "context" ? { keepScroll: "1" } : {},
-                    },
-                    g,
-                  );
-                }),
-            )
-          : null,
-      ];
-    }),
-    model.externalSystems.length
-      ? [
-          h("p", { class: "side-heading" }, "External systems"),
-          model.externalSystems.map((x) =>
-            x.groups.length
-              ? item(contextHref(x.id), x.name, {
-                  active: x.id === activeContext && kind === "context",
-                  extra: h(
-                    "span",
-                    { class: "side-meta" },
-                    h("span", { class: "side-count" }, app.contextStats.get(x.id)?.terms ?? 0),
-                  ),
-                })
-              : h("span", { class: "side-item static", title: x.summary }, h("span", { class: "side-label" }, x.name)),
-          ),
-        ]
-      : null,
+    contexts.tree,
   ]);
 
   // A new address can arrive while the search box still has focus. Preserve the caret while typing.
@@ -889,6 +849,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (explore) explore.dispatchEvent(new Event("findterm"));
   else {
+    if (panel.classList.contains("folded")) setNavigation(true);
     searchBox.focus();
     searchBox.select();
   }

@@ -426,17 +426,17 @@ export function exploreView(app, fromPage) {
   }
   const tree = h("div", { class: "context-tree", id: "explore-tree" });
   const termsShown = (term) => visibility.current.deprecatedTerms || term.status !== "deprecated";
-  const levels = navigationLevels(
+  const levels = navigationLevels({
     model,
     homes,
-    expandedNav,
     tree,
-    currentTerm,
-    visit,
-    drawNav,
-    query.get("nav"),
-    termsShown,
-  );
+    expanded: expandedNav,
+    selection: currentTerm,
+    groupLink: (context, name) => h("button", { onclick: () => visit(context, name) }, name),
+    draw: drawNav,
+    initial: query.get("nav"),
+    termShown: termsShown,
+  });
   // Going back and forward through what has been selected belongs with the rest of the navigation.
   const back = tool("back", "Previous term", () => navigate(-1));
   const forward = tool("forward", "Next term", () => navigate(1));
@@ -462,7 +462,6 @@ export function exploreView(app, fromPage) {
   });
   const { search } = mapSwitch;
   clearFilter.hidden = true;
-  search.setAttribute("aria-keyshortcuts", "/");
   search.setAttribute("aria-controls", tree.id);
   function resetFilter() {
     search.value = "";
@@ -508,21 +507,6 @@ export function exploreView(app, fromPage) {
       const shown = !contextHidden(c.id);
       const matchingChildren = matchingContexts.has(c.id) || (filter && c.groups.some((name) => matches(c.name, name)));
       if (filter && !matchingChildren && !matches(c.name)) continue;
-      const expanded = shown && (filter ? matchingChildren : levels.hasChildren(c) && expandedNav.has(c.id));
-      const toggle = tool(
-        "next",
-        (expanded ? "Hide" : "Show") + (levels.showTerms ? " terms in " : " groups in ") + c.name,
-        () => {
-          if (expanded) expandedNav.delete(c.id);
-          else levels.openContext(c);
-          drawNav();
-          tree.querySelector('[data-layer="' + CSS.escape(c.id) + '"] .tree-toggle')?.focus({ preventScroll: true });
-        },
-      );
-      toggle.classList.add("tree-toggle");
-      toggle.setAttribute("aria-expanded", String(expanded));
-      toggle.hidden = !!filter || !levels.hasChildren(c);
-      toggle.disabled = !shown;
       const eye = tool(shown ? "eye" : "hidden", (shown ? "Hide " : "Show ") + c.name + " on map", () => {
         soloSelection = undefined;
         if (shown) hidden.add(c.id);
@@ -552,37 +536,24 @@ export function exploreView(app, fromPage) {
         model.terms.some((t) => t.context === c.id && changeKind(t, changed.get(t.id))) ||
         app.past?.uncommitted.some((v) => v.kind === "term-removed" && v.context === c.id);
       tree.append(
-        h(
-          "div",
-          {
-            class: ["tree-branch", !shown && "muted-layer", c.external && "external-system"],
-            dataset: { layer: c.id },
-          },
-          h(
-            "div",
-            { class: ["tree-row", active === c.id && "selected"] },
-            toggle,
-            h(
-              "button",
-              {
-                class: "tree-name",
-                disabled: !shown,
-                "aria-description": outstanding ? "Contains proposals, deprecations or local edits" : null,
-                onclick: () => visit(c.id),
-              },
-              h("span", { class: "tree-label" }, c.name),
-              outstanding
-                ? h("span", {
-                    class: "pending-dot",
-                    "aria-hidden": "true",
-                  })
-                : null,
-            ),
-            solo,
-            eye,
+        levels.branch(c, {
+          active: active === c.id,
+          current: active === c.id ? group : undefined,
+          shown,
+          filter,
+          matchingChildren,
+          name: h(
+            "button",
+            {
+              disabled: !shown,
+              "aria-description": outstanding ? "Contains proposals, deprecations or local edits" : null,
+              onclick: () => visit(c.id),
+            },
+            h("span", { class: "tree-label" }, c.name),
+            outstanding ? h("span", { class: "pending-dot", "aria-hidden": "true" }) : null,
           ),
-          expanded ? levels.children(c, currentTerm(), active === c.id ? group : undefined, filter) : null,
-        ),
+          actions: [solo, eye],
+        }),
       );
     }
     if (filter && !tree.childElementCount) tree.append(h("p", { class: "filter-empty", role: "status" }, "No matches"));
