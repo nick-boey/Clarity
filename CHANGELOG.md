@@ -11,10 +11,15 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
-- Plan Nested Bounded Contexts in one Glossary using `## Nested contexts` and indented map links to headings. In Edit Mode, choose **Promote…** on a Group, then **Extract to Glossary…** when the context has a folder. Extraction preserves the parent and ids.
-- Indent a context under its parent in `GLOSSARY-MAP.md` to nest it without moving files. Flat entries still use the nearest enclosing Glossary. If a different parent is implied by the folder structure, the map wins and `clarity lint` reports `context-parent-mismatch`. Check existing indentation with `clarity contexts`. Each context keeps its own Terms.
-- History records changes of parent. Deleting a parent in Edit Mode promotes its indented children one level and preserves their Glossaries.
-- The Geographic Map shows nested contexts as raised areas. Select **−** to fold a context and gather its outward Crossings, then **+** to reopen it in place. A parent and child share a card on the child’s boundary. Its zoom and visibility settings match the cards on paths between contexts.
+## 0.9.0 (2026-12-21)
+
+Glossary Format: 3, 2, 1
+
+- Nest a Bounded Context by indenting it under its parent in `GLOSSARY-MAP.md`. Flat entries use the nearest enclosing Glossary folder. The map takes precedence when the two disagree, and `clarity lint` reports `context-parent-mismatch`. Run `clarity contexts` to check the hierarchy after upgrading.
+- Plan contexts before their folders exist. Use `## Nested contexts` in a Shared Glossary File and link to each child’s heading from the map. Each context keeps its own language and declares the Outside Terms it uses from its parent, children or siblings.
+- In Edit Mode, choose **Promote…** on a Group to make it a Nested Bounded Context. When its folder is ready, choose **Extract to Glossary…** to move it into its own file while keeping its parent and ids. You can undo each step separately.
+- The Geographic Map shows nested contexts as raised areas. Choose **−** to fold a context and gather its outward Crossings, then **+** to reopen it in place. A parent and child share a relationship card on the child’s boundary. It follows the same zoom and visibility settings as other Context Relationships.
+- History records changes of parent. Deleting a parent in Edit Mode promotes its indented children one level. Extract any children that share the parent’s file before deleting it.
 
 ## 0.8.0 (2026-12-21)
 
