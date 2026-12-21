@@ -1816,9 +1816,8 @@ export function exploreView(app, fromPage) {
       help.hidden = settings.hidden = true;
   });
   const editTools = h("div", { class: "edit-tools", role: "group", "aria-label": "Editing" }, modeControls(app));
+  if (editTools.childElementCount) controls.append(editTools, h("i"));
   controls.append(
-    editTools,
-    editTools.childElementCount ? h("i") : null,
     zoomControl,
     fit,
     h("i"),
