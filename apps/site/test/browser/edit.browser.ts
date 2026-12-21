@@ -204,13 +204,15 @@ test("edit Bounded Contexts and Groups, accept a proposal and move it from Page 
   const order = () => readFileSync(join(fixtureModel.dir, "orders/GLOSSARY.md"), "utf8");
   await watched.show("#/context/orders", ".view.context");
   await press("e");
+  await page.getByRole("tab", { name: "Neighbours" }).click();
+  assert.equal(await page.locator(".relationships .sentence [data-removal]").count(), 1);
+  assert.equal(await page.locator(".crossing [data-removal]").count(), 0);
+  await page.getByRole("tab", { name: "Language" }).click();
   await change("Bounded Context name", "Purchases");
   await change("Bounded Context description", "Requests from customers.");
   await change("Group name", "Pending");
   await change("Group description", "Under review.");
   assert.match(order(), /# Purchases\s+Requests from customers\.\s+## Language\s+### Pending\s+Under review\./);
-  assert.equal(await page.locator(".relationships .sentence [data-removal]").count(), 1);
-  assert.equal(await page.locator(".crossing [data-removal]").count(), 0);
   await press("p");
   await page.locator(".selection-heading h1").filter({ hasText: "Pending" }).waitFor();
   await change("Group description", "Waiting for payment.");

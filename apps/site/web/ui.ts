@@ -8,6 +8,7 @@ import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarit
 import { sourceRef } from "./source.ts";
 export { sourceLines, sourceFileButton, sourceRef } from "./source.ts";
 import type { App } from "./app.ts";
+import type { Child } from "./dom.ts";
 import { h, frag } from "./dom.ts";
 import { contextHref, termHref } from "./graphs.ts";
 import { changeCount } from "./past.ts";
@@ -356,6 +357,45 @@ export function avoidLine(term: Term): DocumentFragment | null {
   );
 }
 
+/** Page tabs share one keyboard stop, with the current tab kept in the address. */
+export function pageTabs(groupLabel: string, choices: { id: string; label: Child; href: string }[], selected: string) {
+  const tabs = h("div", { role: "tablist", "aria-label": groupLabel });
+  for (const { id, label, href } of choices) {
+    tabs.append(
+      h(
+        "a",
+        {
+          id: id + "-tab",
+          role: "tab",
+          "aria-selected": String(id === selected),
+          "aria-controls": id + "-panel",
+          tabindex: id === selected ? 0 : -1,
+          href,
+        },
+        label,
+      ),
+    );
+  }
+  tabs.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const current = event.target;
+    if (!(current instanceof HTMLAnchorElement)) return;
+    let next: Element | null;
+    if (event.key === "Home") next = tabs.firstElementChild;
+    else if (event.key === "End") next = tabs.lastElementChild;
+    else if (event.key === "ArrowLeft") next = current.previousElementSibling ?? tabs.lastElementChild;
+    else if (event.key === "ArrowRight") next = current.nextElementSibling ?? tabs.firstElementChild;
+    else if (event.key === " ") next = current;
+    else return;
+    if (next instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      next.focus({ preventScroll: true });
+      next.click();
+    }
+  });
+  return tabs;
+}
+
 /** A switch between a few views of the same page, kept in the address so reloads and links keep it. */
 export function segmented(
   app: App,
@@ -365,13 +405,12 @@ export function segmented(
 ): HTMLDivElement {
   return h(
     "div",
-    { class: "segmented", role: "tablist" },
+    { class: "segmented", role: "group", "aria-label": "Language" },
     options.map(([value, label]) =>
       h(
         "a",
         {
-          role: "tab",
-          "aria-selected": String(value === current),
+          "aria-current": value === current ? "page" : null,
           class: value === current ? "on" : null,
           href: app.withQuery({ [name]: value === options[0][0] ? null : value, at: null }),
           dataset: { keepScroll: "1" },
@@ -398,7 +437,7 @@ export function termEntry(
     h(
       "header",
       { class: "entry-head" },
-      h("h4", {}, termName(app, term, termLink(app, term))),
+      h(showContext ? "h3" : "h4", {}, termName(app, term, termLink(app, term))),
       kindBadge(term.kind),
       statusBadge(term.status),
       termActions(app, term),
@@ -470,4 +509,52 @@ export function joinList(nodes: Node[]): DocumentFragment {
     out.append(node);
   });
   return out;
+}
+
+/** What the reader selected, where it belongs, and the facts that identify it. */
+export function selectionHeading(
+  kind: string,
+  parents: Child[],
+  title: Child,
+  facts: Child[] = [],
+  titleClass?: string | null,
+  actions?: Child,
+) {
+  const details = facts.filter(Boolean);
+  return h(
+    "header",
+    { class: "selection-heading" },
+    h(
+      "div",
+      { class: "selection-top" },
+      h(
+        "p",
+        { class: "selection-kind" },
+        h("span", {}, kind),
+        parents.map((parent, i) => [h("i", { "aria-hidden": "true" }, i ? "›" : "·"), parent]),
+      ),
+      actions,
+    ),
+    h("h1", { class: titleClass }, title),
+    details.length
+      ? h(
+          "p",
+          { class: "selection-facts" },
+          details.map((fact, i) => [i ? " · " : null, fact]),
+        )
+      : null,
+  );
+}
+
+export function termFacts(app: App, term: Term) {
+  const incoming = (app.ix.incoming.get(term.id) ?? []).filter((i) => i.from !== term);
+  return [
+    h("span", { title: KIND_HELP[term.kind] }, term.kind),
+    term.status !== "accepted" && term.status,
+    plural(term.relations.length + incoming.length, "relationship"),
+  ];
+}
+
+export function pageHeading(app: App, title: Child) {
+  return selectionHeading("Domain", [h("a", { href: "#/overview" }, app.model.name)], title);
 }

@@ -276,7 +276,9 @@ export function installEditing(get: () => App | null, repaint: () => void, reloa
         const selected =
           map()?.querySelector<HTMLElement>("[data-selected-removal]") ??
           anchored ??
-          document.querySelector<HTMLElement>(".view.term > h1 [data-removal],.view.context > h1 [data-removal]");
+          document.querySelector<HTMLElement>(
+            "main > :is(.view.term,.view.context) > .selection-heading h1 [data-removal]",
+          );
         (focused ?? selected)?.click();
       }
     },

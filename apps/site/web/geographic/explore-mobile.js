@@ -1,6 +1,6 @@
 // Compact map controls reuse the desktop navigation, inspector and timeline.
 import { h } from "../dom.ts";
-import { tool } from "./explore-icons.js";
+import { icon, tool } from "./explore-icons.js";
 export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, reveal) {
   const map = root.querySelector(".explore-map");
   const nav = root.querySelector(".explore-nav");
@@ -10,8 +10,8 @@ export function mobileMap(root, timeline, refit, locate, zoomControl, onLayout, 
   const filters = controls.querySelector(".map-filters");
   const settings = root.querySelector(".atlas-settings");
   const name = h("span");
-  const browse = tool("down", "Browse model", () => open("browse"));
-  browse.prepend(name);
+  const browse = tool("logo", "Browse model", () => open("browse"));
+  browse.append(name, icon("down"));
   const search = tool("filter", "Filter navigation", () => root.dispatchEvent(new Event("findterm")));
   const clock = tool("history", "Term timeline", () => {
     if (timeline.getAttribute("aria-expanded") === "false") timeline.click();

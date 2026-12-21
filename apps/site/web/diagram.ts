@@ -84,6 +84,8 @@ export interface DiagramOptions {
   onPlaced?: (where: Placement) => void;
   /** What the picture shows, for screen readers. */
   label?: string;
+  /** The id of the text that says what this diagram shows. */
+  details?: string;
   caption?: Node | string;
 }
 
@@ -359,10 +361,15 @@ export function draw(laid: LaidGraph): SVGSVGElement {
  */
 export function diagram(
   graph: Graph,
-  { available = 900, beside, onPlaced, label, caption }: DiagramOptions = {},
+  { available = 900, beside, onPlaced, label, caption, details }: DiagramOptions = {},
 ): Figure {
   const canvas = h("div", { class: "diagram-canvas" });
-  const figure = h("figure", { class: "diagram" }, canvas, caption ? h("figcaption", {}, caption) : null);
+  const figure = h(
+    "figure",
+    { class: "diagram", "aria-details": details },
+    canvas,
+    caption ? h("figcaption", {}, caption) : null,
+  );
   if (!graph.nodes.length) return { element: figure, ready: Promise.resolve() };
 
   const ready = (async () => {

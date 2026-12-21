@@ -13,12 +13,14 @@ import { diagram } from "./diagram.ts";
 import type { DiagramOptions } from "./diagram.ts";
 import { append, h } from "./dom.ts";
 import type { Child } from "./dom.ts";
-import { contextHref, termHref } from "./graphs.ts";
+import { termHref } from "./graphs.ts";
 import type { Graph } from "./graphs.ts";
 import { readPast } from "./past.ts";
 import type { Past } from "./past.ts";
-import { anchorId, finding, plural, RULES } from "./ui.ts";
-import { mapHref, viewSwitch } from "./view-switch.ts";
+import { finding, plural, RULES } from "./ui.ts";
+import { pageTree } from "./page-navigation.ts";
+import { mapHref, navigation } from "./view-switch.ts";
+import { icon } from "./geographic/explore-icons.js";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
 import { exploreView } from "./geographic/explore.js";
@@ -27,7 +29,7 @@ import { stepFrom } from "./order.ts";
 import { installTermPreview } from "./geographic/term-preview.js";
 import { mountTerrain } from "./geographic/terrain.js";
 import { overview } from "./views/overview.ts";
-import { reviewView } from "./views/review.ts";
+import { reviewQueue, reviewView } from "./views/review.ts";
 import { searchModel, searchView } from "./views/search.ts";
 import { termView } from "./views/term.ts";
 import { verbsView } from "./views/verbs.ts";
@@ -105,8 +107,8 @@ export interface App {
   route: Route;
   /** The source references the reader has unfolded, so a redraw keeps them open. */
   openSources: Set<string>;
-  /** The folds the reader has opened in a Timeline or on the History page, so a redraw keeps them open. */
-  unfolded: Set<string>;
+  /** Remember both opened folds and explicit closures of initially open folds. */
+  unfolded: Map<string, boolean>;
   pending: Promise<unknown>[];
   connected: boolean;
   wait<T>(promise: Promise<T>): Promise<T>;
@@ -115,6 +117,7 @@ export interface App {
   besideOrBelow(row: Element, graph: Graph, options: BesideOptions): HTMLElement;
   diagram(graph: Graph, options?: FigureOptions): HTMLElement;
   withQuery(changes: Record<string, string | null>): string;
+  replaceQuery(changes: Record<string, string | null>): void;
   extentOf(term: Term): Extent;
 }
 
@@ -135,10 +138,79 @@ function byId<E extends HTMLElement>(id: string, type: new () => E): E {
 const FIGURE_FRAME = 34; // a figure's padding and border, left and right
 const main = byId("main", HTMLElement);
 const side = byId("side", HTMLElement);
-const searchBox = byId("search", HTMLInputElement);
+byId("skip", HTMLAnchorElement).addEventListener("click", (event) => {
+  event.preventDefault();
+  main.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+});
+const menu = h(
+  "button",
+  {
+    type: "button",
+    class: "side-toggle atlas-tool",
+    "aria-controls": "side",
+    "aria-expanded": "false",
+    "aria-label": "Show navigation",
+  },
+  icon("nav"),
+);
+const pageSwitch = navigation(menu);
+const searchBox = pageSwitch.search;
+const navigationBar = byId("navigation", HTMLElement);
+navigationBar.append(...pageSwitch.controls);
+const panel = navigationBar.parentElement!;
+let contexts: ReturnType<typeof pageTree> | undefined;
+const phone = matchMedia("(max-width: 760px)");
+let lastScroll = 0;
+function updatePhoneHeader() {
+  if (!phone.matches) return;
+  const y = Math.max(0, window.scrollY);
+  // Ignore small changes in direction while the reader is scrolling.
+  if (y > 64 && Math.abs(y - lastScroll) < 8) return;
+  const collapse =
+    y > 64 && y > lastScroll && !side.classList.contains("expanded") && !pageSwitch.title.matches(":focus");
+  lastScroll = y;
+  if (collapse === navigationBar.classList.contains("collapsed")) return;
+  // Leave the row's space in the document so the text under the reader's finger stays put.
+  const height = navigationBar.offsetHeight;
+  navigationBar.classList.toggle("collapsed", collapse);
+  if (collapse) panel.style.setProperty("--model-height", height - navigationBar.offsetHeight + "px");
+}
+phone.addEventListener("change", () => {
+  lastScroll = window.scrollY;
+  navigationBar.classList.remove("collapsed");
+  setNavigation(!phone.matches);
+});
+function setNavigation(open: boolean) {
+  if (open) navigationBar.classList.remove("collapsed");
+  panel.classList.toggle("folded", !phone.matches && !open);
+  side.classList.toggle("expanded", phone.matches && open);
+  menu.setAttribute("aria-expanded", String(open));
+  menu.title = open ? (phone.matches ? "Hide navigation" : "Collapse navigation") : "Show navigation";
+  menu.setAttribute("aria-label", menu.title);
+}
+function closeDrawer() {
+  if (side.classList.contains("expanded")) setNavigation(false);
+}
+setNavigation(!phone.matches);
+menu.addEventListener("click", () => setNavigation(menu.getAttribute("aria-expanded") !== "true"));
+side.addEventListener("click", (event) => {
+  if (event.target instanceof Element && event.target.closest("a") && side.classList.contains("expanded")) {
+    closeDrawer();
+    main.focus({ preventScroll: true });
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && side.classList.contains("expanded")) {
+    closeDrawer();
+    menu.focus();
+  }
+});
+main.addEventListener("focusin", closeDrawer);
+main.addEventListener("pointerdown", closeDrawer);
+searchBox.addEventListener("input", closeDrawer);
 const modes = h("div", { class: "page-modes" });
-const pageSwitch = viewSwitch("page");
-byId("brand", HTMLElement).after(pageSwitch.control, modes);
+pageSwitch.tools.append(modes);
 
 /** What the views read. Rebuilt by `adopt` each time the model is loaded. */
 const app: StartingApp = {
@@ -153,7 +225,7 @@ const app: StartingApp = {
   past: null,
   route: { path: "/", parts: [], query: new URLSearchParams(), hash: "#/" },
   openSources: new Set(),
-  unfolded: new Set(),
+  unfolded: new Map(),
   pending: [],
   connected: true,
 
@@ -216,6 +288,13 @@ const app: StartingApp = {
       element.append(button);
     }
     return element;
+  },
+
+  /** Record a filter applied in place without making every keystroke a Back step. */
+  replaceQuery(changes: Record<string, string | null>): void {
+    const hash = app.withQuery(changes);
+    history.replaceState(null, "", hash);
+    app.route = parseRoute(hash);
   },
 
   /** The current address with some query values changed (null removes one). */
@@ -484,20 +563,34 @@ async function render({ scroll = "top" }: { scroll?: Scroll } = {}): Promise<voi
   owed = null;
 
   const y = window.scrollY;
+  const pageControl =
+    scroll === "keep" && document.activeElement?.closest(".section-bar")
+      ? document.activeElement.getAttribute("role") === "tab"
+        ? '[role="tab"][aria-selected="true"]'
+        : ".segmented .on"
+      : null;
+  if (scroll === "top") closeDrawer();
   dismissPreview();
   main.replaceChildren(...alarms(), result.view ?? "");
-  // The map waits for layout off the page. History can arrive before it is mounted.
-  if (app.past !== pastAtStart) main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
+  // History can arrive while the view is waiting to be mounted.
+  if (app.past !== pastAtStart) main.querySelector(".explore, .verbs")?.dispatchEvent(new Event("pastready"));
   // The map is the model itself, so its page is named for the model alone.
   document.title = [result.title, app.model.name, "Clarity"].filter(Boolean).join(" · ");
   chrome();
 
   const at = route.query.get("at");
   const target = at ? document.getElementById(at) : null;
-  if (scroll === "keep") window.scrollTo(0, y);
-  else if (typeof scroll === "number") window.scrollTo(0, scroll);
-  else if (target) target.scrollIntoView({ block: "start" });
-  else window.scrollTo(0, scroll === "at" ? y : 0);
+  if (scroll === "keep") {
+    window.scrollTo(0, y);
+    if (pageControl) main.querySelector<HTMLElement>(".section-bar " + pageControl)?.focus({ preventScroll: true });
+  } else if (typeof scroll === "number") window.scrollTo(0, scroll);
+  else if (target) {
+    target.scrollIntoView({ block: "start" });
+    if (document.activeElement !== searchBox) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+  } else window.scrollTo(0, scroll === "at" ? y : 0);
 }
 
 // Where each page was scrolled to, so Back returns to the same place.
@@ -507,6 +600,7 @@ let scrollTimer: number | undefined;
 window.addEventListener(
   "scroll",
   () => {
+    updatePhoneHeader();
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => positions.set(location.hash || "#/", window.scrollY), 80);
   },
@@ -526,6 +620,12 @@ document.addEventListener("click", (event) => {
     event.altKey
   )
     return;
+  // Update the page controls together so a quick second switch reads the new address.
+  if (link instanceof HTMLAnchorElement && link.closest(".section-bar")) {
+    event.preventDefault();
+    go(link.hash, { scroll: "keep" });
+    return;
+  }
   positions.set(location.hash || "#/", window.scrollY);
   pendingScroll = link.dataset.keepScroll ? "at" : "top";
   if (link.getAttribute("href") === (location.hash || "#/")) {
@@ -563,11 +663,7 @@ const clock = (iso: string | null): string => (iso ? new Date(iso).toLocaleTimeS
 
 function chrome(): void {
   const { data, model, ix, route } = app;
-  const brand = byId("brand", HTMLElement);
-  brand.replaceChildren(
-    h("span", { class: "brand-mark" }, "Clarity"),
-    ...(model ? [h("span", { class: "brand-domain" }, model.name)] : []),
-  );
+  pageSwitch.setTitle(model?.name ?? "Clarity");
   byId("format", HTMLElement).textContent = data?.format ?? "";
 
   const errors = data?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
@@ -578,22 +674,26 @@ function chrome(): void {
   );
   reloadNote();
 
-  if (!model || !ix) return side.replaceChildren();
-  if (isLoaded(app)) modes.replaceChildren(modeControls(app));
+  const [kind] = route.parts;
+  const map = !kind || kind === "explore";
+  if (map || contexts?.model !== model) {
+    contexts?.disconnect();
+    contexts = undefined;
+  }
+  if (map || !model || !ix || !isLoaded(app)) return side.replaceChildren();
+  contexts ??= pageTree(app, side, pageSwitch.tools);
+  contexts.draw();
+  modes.replaceChildren(modeControls(app));
   pageSwitch.link.href = mapHref(route, ix);
-  const [kind, ...rest] = route.parts;
-  const activeContext =
-    kind === "context" ? rest[0] : kind === "term" ? ix.termsById.get(rest.join("/"))?.context : null;
-  const proposed = model.terms.filter((t) => t.status === "proposed").length;
-  const queue = errors + warnings + proposed;
+  const queue = Object.values(reviewQueue(app)).reduce((n, items) => n + items.length, 0);
   const item = (
     href: string,
     label: string,
-    { active, extra, cls }: { active?: boolean; extra?: Child; cls?: string | null } = {},
+    { active, extra }: { active?: boolean; extra?: Child } = {},
   ): HTMLAnchorElement =>
     h(
       "a",
-      { class: ["side-item", cls, active ? "active" : null], href, "aria-current": active ? "page" : null },
+      { class: ["side-item", active ? "active" : null], href, "aria-current": active ? "page" : null },
       h("span", { class: "side-label" }, label),
       extra,
     );
@@ -608,7 +708,7 @@ function chrome(): void {
             "span",
             {
               class: ["side-n", errors ? "error" : "warning"],
-              title: `${plural(errors, "error")}, ${plural(warnings, "warning")}, ${proposed} proposed`,
+              title: plural(queue, "item") + " for review",
             },
             queue,
           )
@@ -633,65 +733,12 @@ function chrome(): void {
       extra: h("span", { class: "side-count" }, data?.diagnostics.length),
     }),
     h("p", { class: "side-heading" }, "Bounded Contexts"),
-    model.contexts.map((c) => {
-      const stats = app.contextStats.get(c.id)!;
-      const active = c.id === activeContext;
-      const flags = [
-        stats.errors ? h("span", { class: "dot error", title: plural(stats.errors, "error") }) : null,
-        !stats.errors && stats.warnings
-          ? h("span", { class: "dot warning", title: plural(stats.warnings, "warning") })
-          : null,
-      ];
-      return [
-        item(contextHref(c.id), c.name, {
-          active: active && kind === "context",
-          cls: active ? "open" : null,
-          extra: h("span", { class: "side-meta" }, flags, h("span", { class: "side-count" }, stats.terms)),
-        }),
-        active
-          ? h(
-              "div",
-              { class: "side-groups" },
-              c.groups
-                .filter((g) => model.terms.some((t) => t.context === c.id && t.group === g))
-                .map((g) => {
-                  const view = kind === "context" ? route.query.get("view") : null;
-                  const query = new URLSearchParams({ ...(view ? { view } : {}), at: anchorId(g) });
-                  return h(
-                    "a",
-                    {
-                      class: "side-group",
-                      href: `${contextHref(c.id)}?${query}`,
-                      dataset: kind === "context" ? { keepScroll: "1" } : {},
-                    },
-                    g,
-                  );
-                }),
-            )
-          : null,
-      ];
-    }),
-    model.externalSystems.length
-      ? [
-          h("p", { class: "side-heading" }, "External systems"),
-          model.externalSystems.map((x) =>
-            x.groups.length
-              ? item(contextHref(x.id), x.name, {
-                  active: x.id === activeContext && kind === "context",
-                  extra: h(
-                    "span",
-                    { class: "side-meta" },
-                    h("span", { class: "side-count" }, app.contextStats.get(x.id)?.terms ?? 0),
-                  ),
-                })
-              : h("span", { class: "side-item static", title: x.summary }, h("span", { class: "side-label" }, x.name)),
-          ),
-        ]
-      : null,
+    contexts.tree,
   ]);
 
-  if (kind === "search" && document.activeElement !== searchBox) searchBox.value = route.query.get("q") ?? "";
-  if (kind !== "search" && document.activeElement !== searchBox) searchBox.value = "";
+  // A new address can arrive while the search box still has focus. Preserve the caret while typing.
+  const searchText = kind === "search" ? (route.query.get("q") ?? "") : "";
+  if (searchBox.value !== searchText) searchBox.value = searchText;
 }
 
 function reloadNote({ flash = false }: { flash?: boolean } = {}): void {
@@ -725,7 +772,8 @@ searchBox.addEventListener("input", () => {
   const q = searchBox.value;
   const searching = app.route.parts[0] === "search";
   if (!q.trim()) {
-    if (searching) go(beforeSearch ?? "#/", { replace: true, scroll: positions.get(beforeSearch ?? "#/") ?? "top" });
+    if (searching)
+      go(beforeSearch ?? "#/overview", { replace: true, scroll: positions.get(beforeSearch ?? "#/overview") ?? "top" });
     return;
   }
   if (!searching) beforeSearch = location.hash || "#/";
@@ -744,7 +792,7 @@ searchBox.addEventListener("keydown", (event) => {
     searchBox.value = "";
     searchBox.blur();
     if (app.route.parts[0] === "search")
-      go(beforeSearch ?? "#/", { replace: true, scroll: positions.get(beforeSearch ?? "#/") ?? "top" });
+      go(beforeSearch ?? "#/overview", { replace: true, scroll: positions.get(beforeSearch ?? "#/overview") ?? "top" });
   }
 });
 
@@ -801,6 +849,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (explore) explore.dispatchEvent(new Event("findterm"));
   else {
+    if (panel.classList.contains("folded")) setNavigation(true);
     searchBox.focus();
     searchBox.select();
   }
@@ -863,9 +912,11 @@ async function refreshHistory(): Promise<void> {
   historyText = text;
   app.past = readPast(payload);
   if (deferRefresh()) return;
-  main.querySelector(".explore")?.dispatchEvent(new Event("pastready"));
-  if (isLoaded(app) && ["context", "term", "history"].includes(app.route.parts[0])) await render({ scroll: "keep" });
-  else chrome();
+  main.querySelector(".explore, .verbs")?.dispatchEvent(new Event("pastready"));
+  if (isLoaded(app) && ["context", "term", "history"].includes(app.route.parts[0])) {
+    const at = app.route.query.get("at");
+    await render({ scroll: at && !document.getElementById(at) ? "top" : "keep" });
+  } else chrome();
 }
 
 /** The version of the model the server holds, as its "hello" event says. */

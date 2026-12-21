@@ -1,5 +1,6 @@
 import { h, s } from "../dom.ts";
 const icons = {
+  logo: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
   source: "M14 2H5v20h14V7l-5-5Zm0 0v6h5M10 12l-2 2 2 2m4-4 2 2-2 2",
   findings: "M12 3 2 21h20L12 3Z M12 10v4 M12 17v.1",
   edit: "M4 16 17 3l4 4-13 13-5 1Z M14 6l4 4",

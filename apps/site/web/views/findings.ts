@@ -1,6 +1,7 @@
 import type { App } from "../app.ts";
-import { h } from "../dom.ts";
-import { finding } from "../ui.ts";
+import { icon } from "../geographic/explore-icons.js";
+import { frag, h } from "../dom.ts";
+import { finding, pageHeading } from "../ui.ts";
 
 export function findingsPanel(app: App) {
   const items = app.data.diagnostics;
@@ -19,11 +20,12 @@ export function findingsPanel(app: App) {
   };
   filter.addEventListener("input", draw);
   draw();
+  const title = frag("Findings ", h("span", { class: "tally" }, items.length));
   return h(
     "section",
     { class: "view findings-panel" },
-    h("h1", {}, "Findings ", h("span", { class: "tally" }, items.length)),
-    filter,
+    app.route.parts[0] === "explore" ? h("h1", {}, title) : pageHeading(app, title),
+    h("div", { class: "page-filters" }, h("label", { class: "find-box" }, icon("search"), filter)),
     list,
   );
 }

@@ -42,22 +42,37 @@ export function fold(
   summary: Child,
   body: Child | (() => Child),
   cls?: string,
-  open = false,
+  open: boolean | "initial" = false,
 ): HTMLDetailsElement {
   const key = `${app.route.path}|${id}`;
   const details = h(
     "details",
-    { class: ["fold", cls], open: open || app.unfolded.has(key) },
+    { class: ["fold", cls], open: open === true || (app.unfolded.get(key) ?? open === "initial") },
     h("summary", {}, summary),
   );
   const fill = () => append(details, [typeof body === "function" ? body() : body]);
   if (details.open || typeof body !== "function") fill();
+  // Setting open during construction also fires toggle. Only remember a reader's change,
+  // so filtering a list does not leave every previous first result open.
+  let lastOpen = details.open;
   details.addEventListener("toggle", () => {
+    if (lastOpen === details.open) return;
+    lastOpen = details.open;
     if (details.open && details.childNodes.length === 1) fill();
-    if (details.open) app.unfolded.add(key);
-    else app.unfolded.delete(key);
+    app.unfolded.set(key, details.open);
   });
   return details;
+}
+
+/** Draw a Glossary or Neighbourhood diagram only when the reader opens it. */
+export function diagramFold(app: App, name: string, draw: () => HTMLElement) {
+  return fold(
+    app,
+    "diagram-" + name,
+    ["Diagram", h("span", { class: "visually-hidden" }, " for " + name)],
+    draw,
+    "diagram-fold",
+  );
 }
 
 export interface ChangeOptions {

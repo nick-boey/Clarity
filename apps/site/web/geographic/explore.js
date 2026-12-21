@@ -1,12 +1,4 @@
-import {
-  contextNameField,
-  crossingRemoval,
-  termActions,
-  editing,
-  modeControls,
-  pickTerm,
-  termName,
-} from "../editing.ts";
+import { contextNameField, crossingRemoval, editing, modeControls, pickTerm, termName } from "../editing.ts";
 import { findingsPanel } from "../views/findings.ts";
 import { visibilityRules } from "./visibility-rules.js";
 import { slug } from "@clarity/model";
@@ -21,11 +13,12 @@ import { exploreMap, groupKey } from "./explore-layout.js";
 import { changeKind, changesByTerm, impact } from "./explore-changes.js";
 import { changeLine } from "../changes.ts";
 import { termHref } from "../graphs.ts";
-import { plural, sentence, prose, sourceRef, replacement } from "../ui.ts";
-import { proposalBody, relationDetails, termView } from "./reading.js";
+import { selectionHeading, termFacts, plural, sentence, prose, sourceRef, replacement } from "../ui.ts";
+import { proposalBody, relationDetails, termDetails } from "../reading.ts";
+import { reviewQueue } from "../views/review.ts";
 import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
-import { pageHref, viewSwitch } from "../view-switch.ts";
+import { pageHref, navigation } from "../view-switch.ts";
 import { mapGraphics } from "./explore-graphics.js";
 import { mapFps } from "./explore-fps.ts";
 import { mapCamera } from "./explore-camera.js";
@@ -43,8 +36,7 @@ const panes = {
 const pressed = (button, on) => button.setAttribute("aria-pressed", String(on));
 function reviewLists(app) {
   const list = new Map();
-  const terms = app.model.terms.toSorted((a, b) => a.name.localeCompare(b.name));
-  const findings = app.data.diagnostics;
+  const { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes } = reviewQueue(app);
   const about = (d) => ({
     term: app.ix.termsById.get(d.term ?? ""),
     finding: d,
@@ -59,23 +51,24 @@ function reviewLists(app) {
   );
   list.set(
     "Proposed terms",
-    terms.filter((t) => t.status === "proposed").map((term) => ({ term })),
+    proposed.map((term) => ({ term })),
   );
-  list.set("Errors", findings.filter((d) => d.severity === "error").map(about));
+  list.set(
+    "Unreviewed terms",
+    unreviewed.map((term) => ({ term })),
+  );
+  list.set("Errors", errors.map(about));
   list.set(
     "Deprecated terms",
-    terms.filter((t) => t.status === "deprecated").map((term) => ({ term })),
+    deprecated.map((term) => ({ term })),
   );
-  list.set("Warnings", findings.filter((d) => d.severity === "warning" && d.code !== "orphan-term").map(about));
-  list.set("Orphan terms", findings.filter((d) => d.code === "orphan-term").map(about));
+  list.set("Warnings", warnings.map(about));
+  list.set("Orphan terms", orphans.map(about));
   list.set(
     "Shared names",
-    [...app.sharedNames.values()].flat().map((term) => ({ term })),
+    shared.flat().map((term) => ({ term })),
   );
-  list.set(
-    "Notes",
-    findings.filter((d) => d.severity === "info" && !["proposed-term", "shared-name"].includes(d.code)).map(about),
-  );
+  list.set("Notes", notes.map(about));
   return new Map([...list].filter(([, rows]) => rows.length));
 }
 /** @param {import("../app.ts").App} app */
@@ -431,27 +424,19 @@ export function exploreView(app, fromPage) {
       decorate();
     }
   }
-  const mapSwitch = viewSwitch("map");
-  const search = h("input", {
-    type: "text",
-    placeholder: "Filter",
-    class: "explore-search",
-    "aria-label": "Filter navigation",
-    autocomplete: "off",
-  });
   const tree = h("div", { class: "context-tree", id: "explore-tree" });
   const termsShown = (term) => visibility.current.deprecatedTerms || term.status !== "deprecated";
-  const levels = navigationLevels(
+  const levels = navigationLevels({
     model,
     homes,
-    expandedNav,
     tree,
-    currentTerm,
-    visit,
-    drawNav,
-    query.get("nav"),
-    termsShown,
-  );
+    expanded: expandedNav,
+    selection: currentTerm,
+    groupLink: (context, name) => h("button", { onclick: () => visit(context, name) }, name),
+    draw: drawNav,
+    initial: query.get("nav"),
+    termShown: termsShown,
+  });
   // Going back and forward through what has been selected belongs with the rest of the navigation.
   const back = tool("back", "Previous term", () => navigate(-1));
   const forward = tool("forward", "Next term", () => navigate(1));
@@ -468,40 +453,22 @@ export function exploreView(app, fromPage) {
     rename(collapseNav, closed ? "Show navigation" : "Collapse navigation");
     settle();
   });
-  const restore = tool("eye", "Show all", showAll);
   const clearFilter = tool("close", "Clear filter", resetFilter);
+  const restore = tool("eye", "Show all", showAll);
+  const mapSwitch = navigation(collapseNav, {
+    name: model.name,
+    controls: [levels.control, levels.disclosure, restore],
+    clearFilter,
+  });
+  const { search } = mapSwitch;
   clearFilter.hidden = true;
-  search.setAttribute("aria-keyshortcuts", "/");
   search.setAttribute("aria-controls", tree.id);
   function resetFilter() {
     search.value = "";
     drawNav();
     search.focus({ preventScroll: true });
   }
-  nav.append(
-    h(
-      "div",
-      { class: "atlas-brand" },
-      h(
-        "h1",
-        { class: "atlas-title" },
-        h("span", {}, model.name),
-        h("span", { "aria-hidden": "true" }, model.name),
-        h("span", { "aria-hidden": "true" }, model.name),
-      ),
-      mapSwitch.control,
-      collapseNav,
-    ),
-    h(
-      "div",
-      { class: "nav-tools", role: "group", "aria-label": "Tree controls" },
-      levels.control,
-      levels.disclosure,
-      restore,
-      h("div", { class: "find-box" }, icon("filter"), search, clearFilter),
-    ),
-    tree,
-  );
+  nav.append(...mapSwitch.controls, tree);
   function rename(button, label) {
     button.dataset.tip = label;
     button.setAttribute("aria-label", label);
@@ -540,21 +507,6 @@ export function exploreView(app, fromPage) {
       const shown = !contextHidden(c.id);
       const matchingChildren = matchingContexts.has(c.id) || (filter && c.groups.some((name) => matches(c.name, name)));
       if (filter && !matchingChildren && !matches(c.name)) continue;
-      const expanded = shown && (filter ? matchingChildren : levels.hasChildren(c) && expandedNav.has(c.id));
-      const toggle = tool(
-        "next",
-        (expanded ? "Hide" : "Show") + (levels.showTerms ? " terms in " : " groups in ") + c.name,
-        () => {
-          if (expanded) expandedNav.delete(c.id);
-          else levels.openContext(c);
-          drawNav();
-          tree.querySelector('[data-layer="' + CSS.escape(c.id) + '"] .tree-toggle')?.focus({ preventScroll: true });
-        },
-      );
-      toggle.classList.add("tree-toggle");
-      toggle.setAttribute("aria-expanded", String(expanded));
-      toggle.hidden = !!filter || !levels.hasChildren(c);
-      toggle.disabled = !shown;
       const eye = tool(shown ? "eye" : "hidden", (shown ? "Hide " : "Show ") + c.name + " on map", () => {
         soloSelection = undefined;
         if (shown) hidden.add(c.id);
@@ -584,37 +536,24 @@ export function exploreView(app, fromPage) {
         model.terms.some((t) => t.context === c.id && changeKind(t, changed.get(t.id))) ||
         app.past?.uncommitted.some((v) => v.kind === "term-removed" && v.context === c.id);
       tree.append(
-        h(
-          "div",
-          {
-            class: ["tree-branch", !shown && "muted-layer", c.external && "external-system"],
-            dataset: { layer: c.id },
-          },
-          h(
-            "div",
-            { class: ["tree-row", active === c.id && "selected"] },
-            toggle,
-            h(
-              "button",
-              {
-                class: "tree-name",
-                disabled: !shown,
-                "aria-description": outstanding ? "Contains proposals, deprecations or local edits" : null,
-                onclick: () => visit(c.id),
-              },
-              h("span", { class: "tree-label" }, c.name),
-              outstanding
-                ? h("span", {
-                    class: "pending-dot",
-                    "aria-hidden": "true",
-                  })
-                : null,
-            ),
-            solo,
-            eye,
+        levels.branch(c, {
+          active: active === c.id,
+          current: active === c.id ? group : undefined,
+          shown,
+          filter,
+          matchingChildren,
+          name: h(
+            "button",
+            {
+              disabled: !shown,
+              "aria-description": outstanding ? "Contains proposals, deprecations or local edits" : null,
+              onclick: () => visit(c.id),
+            },
+            h("span", { class: "tree-label" }, c.name),
+            outstanding ? h("span", { class: "pending-dot", "aria-hidden": "true" }) : null,
           ),
-          expanded ? levels.children(c, currentTerm(), active === c.id ? group : undefined, filter) : null,
-        ),
+          actions: [solo, eye],
+        }),
       );
     }
     if (filter && !tree.childElementCount) tree.append(h("p", { class: "filter-empty", role: "status" }, "No matches"));
@@ -1146,7 +1085,7 @@ export function exploreView(app, fromPage) {
       ),
     );
   }
-  function drawInfo() {
+  function drawInfo(linkedHistory) {
     if (pane === "review") reviewingProposal = category === "Proposed terms" && !!review?.term;
     const href = pageHref(area, selected?.id, pane);
     mapSwitch.link.href = href;
@@ -1189,36 +1128,23 @@ export function exploreView(app, fromPage) {
         within ?? contextName(context),
       );
     const heading = (kind, parents, title, facts, titleClass) =>
-      h(
-        "header",
-        { class: "selection-heading" },
+      selectionHeading(kind, parents, title, facts, titleClass, [
+        link,
         h(
-          "div",
-          { class: "selection-top" },
-          h(
-            "p",
-            { class: "selection-kind" },
-            h("span", {}, kind),
-            parents.map((parent, index) => [h("i", { "aria-hidden": "true" }, index ? "›" : "·"), parent]),
-          ),
-          link,
-          h(
-            "a",
-            {
-              class: "atlas-tool open-page",
-              href,
-              "data-tip": "Open " + (title.textContent ?? title) + " in Page View",
-              "aria-label": "Open " + (title.textContent ?? title) + " in Page View",
-            },
-            icon("page"),
-          ),
+          "a",
+          {
+            class: "atlas-tool open-page",
+            href,
+            "data-tip": "Open " + (title.textContent ?? title) + " in Page View",
+            "aria-label": "Open " + (title.textContent ?? title) + " in Page View",
+          },
+          icon("page"),
+          "Page",
         ),
-        h("h1", { class: titleClass }, title),
-        facts.filter(Boolean).length ? h("p", { class: "selection-facts" }, facts.filter(Boolean).join(" · ")) : null,
-      );
+      ]);
     let content;
     if (pane === "review") content = drawReview();
-    else if (pane === "history") content = historyView(app);
+    else if (pane === "history") content = historyView(app, linkedHistory);
     else if (pane === "findings") content = findingsPanel(app);
     else if (crossed) {
       const found = crossingBetween(model, crossed.from, crossed.to);
@@ -1299,18 +1225,15 @@ export function exploreView(app, fromPage) {
         areaDetails(app, area, visit, cross),
       );
     } else if (selected) {
-      const relations =
-        selected.relations.length + (app.ix.incoming.get(selected.id) ?? []).filter((i) => i.from !== selected).length;
       content = frag(
         heading(
           "Term",
           [place(selected.context), selected.group && place(selected.context, selected.group)].filter(Boolean),
           termName(app, selected, selected.name, true),
-          [selected.kind, selected.status !== "accepted" && selected.status, plural(relations, "relationship")],
+          termFacts(app, selected),
           selected.status === "deprecated" ? "deprecated" : null,
         ),
-        termActions(app, selected),
-        termView(app, selected.id, termOutside(app, selected)),
+        termDetails(app, selected, { outside: termOutside(app, selected) }),
         impact(app, selected, selected === linked),
       );
     } else
@@ -1555,8 +1478,9 @@ export function exploreView(app, fromPage) {
     } else if (kind === "history") {
       event.preventDefault();
       pane = "history";
-      drawInfo();
-      const at = new URLSearchParams(link.split("?")[1]).get("at");
+      const historyQuery = new URLSearchParams(link.split("?")[1]);
+      const at = historyQuery.get("at");
+      drawInfo(historyQuery);
       if (at) info.querySelector("#" + CSS.escape(at))?.scrollIntoView({ block: "nearest" });
     }
   });
@@ -1594,7 +1518,9 @@ export function exploreView(app, fromPage) {
     }
     drawInfo();
     drawNav();
-    if (app.past?.uncommitted.length) redraw(camera.ready() ? "keep" : selected ? "selection" : "all");
+    // Reuse the current camera destination so an automatically opened Timeline leaves room for the Selection.
+    if (app.past?.uncommitted.length) renderMap(currentTerm());
+    else if (selected && !timeline.strip.hidden) camera.refit();
   });
   root.addEventListener("editmode", () => {
     editTools.replaceChildren(modeControls(app));
@@ -1854,9 +1780,8 @@ export function exploreView(app, fromPage) {
       help.hidden = settings.hidden = true;
   });
   const editTools = h("div", { class: "edit-tools", role: "group", "aria-label": "Editing" }, modeControls(app));
+  if (editTools.childElementCount) controls.append(editTools, h("i"));
   controls.append(
-    editTools,
-    editTools.childElementCount ? h("i") : null,
     zoomControl,
     fit,
     h("i"),

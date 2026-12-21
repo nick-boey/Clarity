@@ -4,7 +4,18 @@ import { icon, tool } from "./explore-icons.js";
 import { picker } from "./explore-picker.js";
 const levels = ["Contexts", "Groups", "Terms"].map((text) => ({ value: text.toLowerCase(), text }));
 const key = (context, group) => JSON.stringify([context, group]);
-export function navigationLevels(model, homes, expanded, tree, selection, visit, draw, initial, shown) {
+export function navigationLevels({
+  model,
+  homes,
+  tree,
+  selection,
+  groupLink,
+  draw,
+  expanded = new Set(),
+  initial = "groups",
+  termShown = () => true,
+  includeEmpty = () => true,
+}) {
   const groups = new Map();
   for (const term of model.terms) {
     const id = key(term.context, term.group ?? "");
@@ -24,9 +35,12 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
     levels.find((level) => level.value === (saved ?? initial))?.value ?? "groups",
   );
   control.classList.add("nav-depth");
+  control.title = "Navigation depth";
   const showTerms = () => control.value === "terms";
   const hasChildren = (context) =>
-    control.value !== "contexts" && (context.groups.length > 0 || (showTerms() && groups.has(key(context.id, ""))));
+    control.value !== "contexts" &&
+    (context.groups.some((name) => includeEmpty() || groups.has(key(context.id, name))) ||
+      (showTerms() && groups.has(key(context.id, ""))));
   control.addEventListener("change", () => {
     try {
       sessionStorage.setItem(storageKey, control.value);
@@ -46,12 +60,12 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
       if (!tree.isConnected || !row) return;
       const box = row.getBoundingClientRect(),
         view = tree.getBoundingClientRect();
-      const branch = row.closest(".tree-branch");
-      const parent = row.matches(".nav-term") ? branch?.querySelector(".tree-row") : null;
+      const parentBranch = row.closest(".tree-branch");
+      const parent = row.matches(".nav-term") ? parentBranch?.querySelector(".tree-row") : null;
       const header = parent?.clientHeight ?? 0;
       if (box.top < view.top + header || box.bottom > view.bottom) {
         // Include the context name when there is space for it above the selection.
-        const start = branch?.getBoundingClientRect().top ?? box.top;
+        const start = parentBranch?.getBoundingClientRect().top ?? box.top;
         tree.scrollTop +=
           box.bottom - start < view.height - 12
             ? start - view.top - 5
@@ -61,11 +75,12 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
   }
   // When the minimap appears, the current row may have moved below the fold.
   let height = 0;
-  new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     const next = tree.clientHeight;
     if (next && (!height || next < height)) reveal();
     height = next;
-  }).observe(tree);
+  });
+  observer.observe(tree);
   function showGroup(context, group) {
     if (group) opened.add(key(context, group));
   }
@@ -98,6 +113,7 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
     }
     draw();
   });
+  disclosure.classList.add("list-disclosure");
   function updateDisclosure() {
     const available = homes.some(hasChildren);
     const all = available && allExpanded();
@@ -111,6 +127,7 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
     disclosure.disabled = !available;
     disclosure.setAttribute("aria-label", label);
     disclosure.dataset.tip = label;
+    disclosure.title = label;
     disclosure.replaceChildren(icon(all ? "foldList" : "unfoldList"));
   }
   function links(terms, selected) {
@@ -131,21 +148,17 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
     const list = h("div", { class: ["subgroups", includeTerms && "with-terms"] });
     const termsIn = (id) => {
       const terms = groups.get(id) ?? [];
-      return terms.filter((term) => (filter ? filter.terms.has(term.id) : term === selected || shown(term)));
+      return terms.filter((term) => (filter ? filter.terms.has(term.id) : term === selected || termShown(term)));
     };
     if (includeTerms) list.append(...links(termsIn(key(context.id, "")), selected));
     for (const name of context.groups) {
       const id = key(context.id, name);
+      if (!groups.has(id) && !includeEmpty()) continue;
       const terms = termsIn(id);
       if (filter && !terms.length && !filter.matches(context.name, name)) continue;
-      const fit = h(
-        "button",
-        {
-          class: ["group-name", current === name && "selected"],
-          onclick: () => visit(context.id, name),
-        },
-        name,
-      );
+      const fit = groupLink(context.id, name);
+      fit.classList.add("group-name");
+      fit.classList.toggle("selected", current === name);
       if (!includeTerms || !terms.length) {
         list.append(fit);
         continue;
@@ -176,15 +189,43 @@ export function navigationLevels(model, homes, expanded, tree, selection, visit,
     }
     return list;
   }
+  function branch(c, { active, name, actions, current, filter = null, matchingChildren = false, shown = true }) {
+    const open = shown && (filter ? matchingChildren : hasChildren(c) && expanded.has(c.id));
+    const toggle = tool(
+      "next",
+      (open ? "Hide" : "Show") + (showTerms() ? " terms in " : " groups in ") + c.name,
+      () => {
+        if (open) expanded.delete(c.id);
+        else openContext(c);
+        draw();
+        tree.querySelector('[data-layer="' + CSS.escape(c.id) + '"] .tree-toggle')?.focus({ preventScroll: true });
+      },
+    );
+    toggle.classList.add("tree-toggle");
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.hidden = !!filter || !hasChildren(c);
+    toggle.disabled = !shown;
+
+    name.classList.add("tree-name");
+    return h(
+      "div",
+      {
+        class: ["tree-branch", !shown && "muted-layer", c.external && "external-system"],
+        dataset: { layer: c.id },
+      },
+      h("div", { class: ["tree-row", active && "selected"] }, toggle, name, actions),
+      open ? children(c, selection(), current, filter) : null,
+    );
+  }
   return {
+    branch,
+    disconnect: () => observer.disconnect(),
     control,
     disclosure,
     updateDisclosure,
     openContext,
     reveal,
     showGroup,
-    children,
-    hasChildren,
     get showTerms() {
       return showTerms();
     },

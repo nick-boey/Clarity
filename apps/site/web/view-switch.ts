@@ -40,9 +40,53 @@ export function viewSwitch(current: "map" | "page") {
     const name = view === "map" ? "Geographic Map View" : "Page View";
     const item = current === view ? h("span", { "aria-current": "true" }) : link;
     item.title = name;
-    item.setAttribute("aria-label", name);
-    item.append(icon(view), h("span", {}, view === "map" ? "Map" : "Page"));
+    if (item === link) item.setAttribute("aria-label", name);
+    else item.append(h("span", { class: "visually-hidden" }, name));
+    item.append(icon(view), h("span", { "aria-hidden": "true" }, view === "map" ? "Map" : "Page"));
     control.append(item);
   }
   return { control, link };
+}
+
+/** A single compact panel header. The map filters its tree, while Page View searches the model. */
+export function navigation(
+  toggle: HTMLButtonElement,
+  tree?: { name: string; controls: HTMLElement[]; clearFilter: HTMLButtonElement },
+) {
+  const map = Boolean(tree);
+  const { control, link } = viewSwitch(map ? "map" : "page");
+  const title = tree ? h("h1") : h("a", { id: "brand", href: "#/overview" });
+  title.className = "atlas-title";
+  function setTitle(name: string) {
+    title.title = name;
+    title.replaceChildren(
+      h("span", {}, name),
+      h("span", { "aria-hidden": "true" }, name),
+      h("span", { "aria-hidden": "true" }, name),
+    );
+  }
+  if (tree) setTitle(tree.name);
+  const search = h("input", {
+    type: map ? "text" : "search",
+    id: map ? null : "search",
+    class: map ? "explore-search" : null,
+    placeholder: map ? "Filter" : "Search",
+    "aria-keyshortcuts": "/",
+    "aria-label": map ? "Filter navigation" : "Search terms",
+    autocomplete: "off",
+    spellcheck: "false",
+    title: map
+      ? "Filter by term, context, group, status or former name"
+      : "Search terms, former names, words to avoid and definitions",
+  });
+  const brand = h("div", { class: "atlas-brand" }, title, control, toggle);
+  const find = h(
+    "div",
+    { class: "find-box" },
+    icon(map ? "filter" : "search"),
+    search,
+    tree?.clearFilter ?? h("kbd", { "aria-hidden": "true" }, "/"),
+  );
+  const tools = h("div", { class: "nav-tools", role: "group", "aria-label": "Tree controls" }, tree?.controls, find);
+  return { controls: [brand, tools], link, title, search, tools, setTitle };
 }

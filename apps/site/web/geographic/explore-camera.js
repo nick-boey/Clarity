@@ -31,6 +31,8 @@ export function mapCamera(root, panel, setZoom, onZoom, save) {
   let room, drawnScale, redrawing;
   function hold() {
     if (room || !world) return;
+    // Once the reader pans or zooms, a late History response must respect that framing.
+    destination = "keep";
     world.style.willChange = "transform";
     drawnScale = scale;
     room = measureArea();
