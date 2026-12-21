@@ -11,7 +11,8 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
-- Clarity now recognises nested Bounded Contexts from existing Glossary paths. Run `clarity contexts` to check the hierarchy. Each context keeps its own Terms and declares the Outside Terms it uses. No file rewrite is needed.
+- Indent a context under its parent in `GLOSSARY-MAP.md` to nest it without moving files. Flat entries still use the nearest enclosing Glossary. If a different parent is implied by the folder structure, the map wins and `clarity lint` reports `context-parent-mismatch`. Check existing indentation with `clarity contexts`. Each context keeps its own Terms.
+- History records changes of parent. Deleting a parent in Edit Mode promotes its indented children one level and preserves their Glossaries.
 - The Geographic Map shows nested contexts as raised areas. Select **−** to fold a context and gather its outward Crossings, then **+** to reopen it in place. A parent and child share a card on the child’s boundary. Its zoom and visibility settings match the cards on paths between contexts.
 
 ## 0.8.0 (2026-12-21)
