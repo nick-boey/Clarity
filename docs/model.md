@@ -16,7 +16,7 @@ The model is defined in [`packages/model`](../packages/model/src/model.ts), the 
 
 A nested context has a `parent` field holding the id of its immediate parent in the same model.
 Top-level contexts omit the field. For example, Clarity exports Visibility with `"id": "visibility"` and `"parent": "viewing"`.
-The [Glossary Format](glossary-format.md#nested-bounded-contexts) derives this field from paths. Other Translators can supply it directly.
+The [Glossary Format](glossary-format.md) derives this field from paths. Other Translators can supply it directly.
 An unknown parent, including an external system, produces an `unknown-context` Error. A context containing itself directly or indirectly produces a `context-cycle` Error.
 Assembly drops the invalid parent link so the remaining model can be read.
 Containment leaves Term ids, declared Outside Terms and Context Relationships unchanged.

@@ -441,14 +441,21 @@ export function normalise(raw: RawModel): Normalised {
     while (current.parent) {
       const parent = byId.get(current.parent);
       if (!parent || seen.has(parent.id)) {
-        report(
-          "error",
-          parent ? "context-cycle" : "unknown-context",
-          parent
-            ? `Nesting "${current.name}" within "${parent.name}" would make a Bounded Context contain itself.`
-            : `The parent "${current.parent}" of "${current.name}" is not a Bounded Context.`,
-          { source: current.source },
-        );
+        const location = { source: current.source };
+        if (parent)
+          report(
+            "error",
+            "context-cycle",
+            `Nesting "${current.name}" within "${parent.name}" would make a Bounded Context contain itself.`,
+            location,
+          );
+        else
+          report(
+            "error",
+            "unknown-context",
+            `The parent "${current.parent}" of "${current.name}" is not a Bounded Context.`,
+            location,
+          );
         delete current.parent;
         break;
       }
