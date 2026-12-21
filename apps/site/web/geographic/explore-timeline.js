@@ -1,3 +1,4 @@
+import { timePoint, timelinePoints } from "../timeline.ts";
 import { changeSentence } from "@clarity/viewing";
 import { h } from "../dom.ts";
 import { lineageOfTerm } from "../past.ts";
@@ -142,18 +143,13 @@ export function mapTimeline(app, root, refit) {
     const first = moments[0].commit;
     const summary = first ? date.format(Date.parse(first.time)) : "Working copy";
     const grouped = moments.length > 1;
-    const button = h(
-      "button",
-      {
-        class: ["time-point", grouped && "cluster"],
-        type: "button",
-        "aria-label":
-          summary + " · " + (grouped ? plural(moments.length, "revision") : (first?.subject ?? "Uncommitted changes")),
-        "aria-controls": popup.id,
-        "aria-expanded": "false",
-      },
-      h("span", {}, grouped ? moments.length : !first ? "Working copy" : ""),
+    const button = timePoint(
+      summary + " · " + (grouped ? plural(moments.length, "revision") : (first?.subject ?? "Uncommitted changes")),
+      moments.length,
+      !first ? "Working copy" : "",
     );
+    button.setAttribute("aria-controls", popup.id);
+    button.setAttribute("aria-expanded", "false");
     function show() {
       window.clearTimeout(timer);
       if (active === button) return;
@@ -275,23 +271,7 @@ export function mapTimeline(app, root, refit) {
           previous = x;
         }
       }
-      const groups = [];
-      // Keep neighbouring points separately reachable, grouping only when hit targets overlap.
-      for (const item of recorded) {
-        const at = fraction(item.time);
-        const prev = groups.at(-1);
-        if (prev && (at - prev.at) * width < 34) prev.moments.push(item);
-        else
-          groups.push({
-            at,
-            moments: [item],
-          });
-      }
-      for (const group of groups) {
-        const button = point(group.moments);
-        button.style.left = group.at * 100 + "%";
-        axis.append(button);
-      }
+      timelinePoints(axis, width, recorded, (item) => fraction(item.time), point);
     };
     render();
   }

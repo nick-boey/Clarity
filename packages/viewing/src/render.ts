@@ -49,7 +49,7 @@ export function relationSentence(
   { qualify = true }: { qualify?: boolean } = {},
 ): string {
   const target = model.terms.find((t) => t.id === relation.target);
-  if (!target) return `${term.name} ${relation.type} ${relation.targetText ?? "?"} (unresolved).`;
+  if (!target) return `${term.name} ${relation.verb ?? relation.type} ${relation.targetText ?? "?"} (unresolved).`;
   const contextOf = (id: string): string => model.contexts.find((c) => c.id === id)?.name ?? id;
   const elsewhere = qualify && target.context !== term.context ? ` (${contextOf(target.context)})` : "";
   const subject = NOUN_KINDS.includes(term.kind) ? `${capital(article(term.name))} ${term.name}` : term.name;

@@ -1,17 +1,19 @@
-// One Bounded Context: its place on the map, then its language, as a glossary or as bare sentences.
+// One Bounded Context, with its language and its neighbours on the Context Map.
 
 import type { Context, ContextRelationship, Relation, Term } from "@clarity/model";
 import type { App } from "../app.ts";
+import { diagramFold } from "../changes.ts";
 import { h } from "../dom.ts";
+import { claim } from "../reading.ts";
 import { contextHref, contextMapGraph, termGraph } from "../graphs.ts";
 import {
   anchorId,
-  contextLink,
   kindBadge,
+  pageTabs,
   plural,
-  roleBadge,
+  selectionHeading,
   segmented,
-  sentence,
+  joinList,
   sourceRef,
   statusBadge,
   termEntry,
@@ -27,8 +29,11 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   const context = app.ix.contextsById.get(id);
   if (!context) return null;
   const terms = model.terms.filter((t) => t.context === id);
+  const proposals = terms.filter((t) => t.status === "proposed");
+  const connected = terms.filter((t) => t.relations.length || app.ix.incoming.get(t.id)?.length).length;
   const stats = app.contextStats.get(id)!;
   const mode = route.query.get("view") === "sentences" ? "sentences" : "glossary";
+  const showNeighbours = route.query.get("panel") === "neighbours";
   const relationships = model.contextRelationships.filter((r) => r.upstream === id || r.downstream === id);
   const groups = [...context.groups, null]
     .map((group) => ({ group, terms: terms.filter((t) => (t.group ?? null) === group) }))
@@ -37,63 +42,115 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   return h(
     "div",
     { class: "view context" },
-    h("p", { class: "eyebrow" }, h("a", { href: "#/" }, model.name), " / Bounded Context"),
-    h("h1", {}, context.name, " ", roleBadge(context.role)),
+    selectionHeading(
+      "Bounded context",
+      [h("a", { href: "#/overview" }, model.name)],
+      context.name,
+      [
+        context.role && h("span", { title: ROLE_HELP[context.role] }, context.role),
+        plural(stats.terms, "term"),
+        groups.length ? plural(groups.length, "group") : null,
+      ],
+      "context-title",
+    ),
     context.summary ? h("p", { class: "lede" }, context.summary) : null,
     h(
       "p",
       { class: "facts" },
-      plural(stats.terms, "term"),
-      stats.proposed ? h("span", { class: "fact proposed" }, `${stats.proposed} proposed`) : null,
+      terms.length ? h("span", {}, connected + " of " + terms.length + " terms have Relations") : null,
       stats.deprecated ? h("span", { class: "fact deprecated" }, `${stats.deprecated} deprecated`) : null,
       stats.errors ? h("span", { class: "fact error" }, plural(stats.errors, "error")) : null,
       stats.warnings ? h("span", { class: "fact warning" }, plural(stats.warnings, "warning")) : null,
-      context.role && ROLE_HELP[context.role] ? h("span", { class: "fact muted" }, ROLE_HELP[context.role]) : null,
       h("span", { class: "fact" }, sourceRef(app, context.source)),
     ),
 
+    proposals.length
+      ? h(
+          "p",
+          { class: "proposed-links" },
+          h("strong", {}, "Proposed "),
+          joinList(proposals.map((t) => termLink(app, t))),
+        )
+      : null,
     h(
       "section",
-      {},
-      h("h2", {}, "Neighbours on the Context Map"),
-      relationships.length
-        ? neighbours(app, context, relationships)
-        : h("p", { class: "empty" }, "The Context Map relates this context to nothing. Is it really on its own?"),
-    ),
-
-    h(
-      "section",
-      {},
+      { class: "context-sections" },
       h(
         "div",
-        { class: "section-bar" },
-        h("h2", {}, "Language ", h("span", { class: "tally" }, terms.length)),
-        segmented(
-          app,
-          "view",
+        { class: "section-bar", id: "language" },
+        pageTabs(
+          "Bounded context",
           [
-            ["glossary", "Glossary"],
-            ["sentences", "Sentences"],
+            { id: "language", label: "Language", href: app.withQuery({ panel: null, at: null }) },
+            { id: "neighbours", label: "Neighbours", href: app.withQuery({ panel: "neighbours", at: null }) },
           ],
-          mode,
+          showNeighbours ? "neighbours" : "language",
         ),
-      ),
-      mode === "glossary"
-        ? h(
-            "p",
-            { class: "hint" },
-            "Each term as the model defines it. Words in a definition that are themselves terms are links.",
-          )
-        : h(
-            "p",
-            { class: "hint" },
-            "Every relation between terms, read back as a plain sentence. Each one is a claim to confirm or dispute.",
+        !showNeighbours &&
+          segmented(
+            app,
+            "view",
+            [
+              ["glossary", "Glossary"],
+              ["sentences", "Sentences"],
+            ],
+            mode,
           ),
-      terms.length ? null : h("p", { class: "empty" }, "This context defines no terms yet."),
-      groups.map(({ group, terms: inGroup }) =>
-        mode === "glossary" ? glossaryGroup(app, context, group, inGroup) : sentenceGroup(app, context, group, inGroup),
       ),
-      mode === "sentences" ? fromOutside(app, context) : null,
+      h(
+        "div",
+        {
+          id: "neighbours-panel",
+          role: "tabpanel",
+          "aria-labelledby": "neighbours-tab",
+          hidden: !showNeighbours,
+          tabindex: 0,
+        },
+        showNeighbours &&
+          (relationships.length
+            ? neighbours(app, context, relationships)
+            : h("p", { class: "empty" }, "This context has no neighbours on the Context Map.")),
+      ),
+      h(
+        "div",
+        {
+          id: "language-panel",
+          role: "tabpanel",
+          "aria-labelledby": "language-tab",
+          hidden: showNeighbours,
+          tabindex: 0,
+        },
+        !showNeighbours && [
+          h("h2", { class: "visually-hidden" }, "Language"),
+          mode === "glossary"
+            ? h(
+                "p",
+                { class: "hint" },
+                "Each term as the model defines it. Words in a definition that are themselves terms are links.",
+              )
+            : h(
+                "p",
+                { class: "hint" },
+                "Every relation between terms, read back as a plain sentence. Each one is a claim to confirm or dispute.",
+              ),
+          terms.length ? null : h("p", { class: "empty" }, "This context defines no terms yet."),
+          mode === "sentences" && terms.length > 0 && !connected
+            ? h(
+                "p",
+                { class: "notice plain" },
+                "No Relations yet. Pick two terms in the Glossary and add a line such as ",
+                h("code", {}, "- _has_: exactly one **Destination**"),
+                " under the first, using the second term’s name.",
+              )
+            : null,
+          groups.map(({ group, terms: inGroup }) =>
+            mode === "glossary"
+              ? glossaryGroup(app, context, group, inGroup)
+              : sentenceGroup(app, context, group, inGroup),
+          ),
+          mode === "sentences" ? fromOutside(app, context) : null,
+        ],
+      ),
     ),
   );
 }
@@ -104,6 +161,7 @@ function neighbours(app: App, context: Context, relationships: ContextRelationsh
   row.append(
     app.besideOrBelow(row, contextMapGraph(app.model, { focus: context.id }), {
       share: 5 / 11,
+      details: "relationship-list",
       gap: 16,
       label: `${context.name} and its neighbours on the Context Map`,
     }),
@@ -124,44 +182,26 @@ function groupHeading(group: string | null, terms: Term[]): HTMLHeadingElement {
 
 function glossaryGroup(app: App, context: Context, group: string | null, terms: Term[]): HTMLElement {
   const graph = termGraph(app.model, app.ix, { context: context.id, group });
+  const name = group ?? "Ungrouped";
+  const entries = anchorId(name) + "-entries";
   return h(
     "section",
     { class: "group" },
     groupHeading(group, terms),
     graph.edges.length
-      ? app.diagram(graph, {
-          label: `Relations of the terms under ${group ?? "no group"}`,
-          caption: "Dashed boxes are terms from another group or context.",
-          mermaid: () => termGraphMermaid(app.model, { context: context.id, ...(group ? { group } : {}) }),
-        })
+      ? diagramFold(app, name, () =>
+          app.diagram(graph, {
+            details: entries,
+            label: `Relations of the terms under ${name}`,
+            caption: "Dashed boxes are terms from another group or context.",
+            mermaid: () => termGraphMermaid(app.model, { context: context.id, ...(group ? { group } : {}) }),
+          }),
+        )
       : null,
     h(
       "div",
-      { class: "entries" },
+      { class: "entries", id: entries },
       terms.map((t) => termEntry(app, t, { showChanges: true })),
-    ),
-  );
-}
-
-function claimRow(
-  app: App,
-  term: Term,
-  relation: Relation,
-  { qualify = true }: { qualify?: boolean } = {},
-): HTMLLIElement {
-  return h(
-    "li",
-    {},
-    h(
-      "div",
-      { class: "claim-line" },
-      sentence(app, term, relation, { qualify }),
-      h(
-        "span",
-        { class: "claim-meta" },
-        relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
-        sourceRef(app, relation.source ?? term.source),
-      ),
     ),
   );
 }
@@ -176,7 +216,7 @@ function sentenceGroup(app: App, _context: Context, group: string | null, terms:
       ? h(
           "ol",
           { class: "claims" },
-          terms.flatMap((t) => t.relations.map((r) => claimRow(app, t, r))),
+          terms.flatMap((t) => t.relations.map((r) => claim(app, t, r, { foldHistory: true }))),
         )
       : null,
     silent.length
@@ -228,22 +268,7 @@ function fromOutside(app: App, context: Context): HTMLElement | null {
       "ol",
       { class: "claims" },
       rows.map(({ term, relation }) =>
-        h(
-          "li",
-          {},
-          h(
-            "div",
-            { class: "claim-line" },
-            sentence(app, term, relation, { qualify: false }),
-            h(
-              "span",
-              { class: "claim-meta" },
-              h("span", { class: "claim-from" }, "from ", contextLink(app, term.context)),
-              relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
-              sourceRef(app, relation.source ?? term.source),
-            ),
-          ),
-        ),
+        claim(app, term, relation, { qualify: false, from: term.context, foldHistory: true }),
       ),
     ),
   );

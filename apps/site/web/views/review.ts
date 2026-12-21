@@ -3,9 +3,13 @@
 
 import type { Finding, Term } from "@clarity/model";
 import type { App } from "../app.ts";
+import { fold } from "../changes.ts";
+import { proposalBody } from "../reading.ts";
 import { h, frag } from "../dom.ts";
 import type { Child } from "../dom.ts";
 import {
+  pageHeading,
+  pageTabs,
   anchorId,
   avoidLine,
   contextLink,
@@ -25,10 +29,12 @@ import {
 /** One part of the Review page: its title, how many things it holds, the tone it is shown in and what draws it. */
 type Section = [title: string, n: number, tone: string, body: () => Child];
 
-export function reviewView(app: App): HTMLDivElement {
+/** Both views group the same Findings. The map can step through individual shared Terms. */
+export function reviewQueue(app: App) {
   const { model, data } = app;
-  const proposed = model.terms.filter((t) => t.status === "proposed");
-  const deprecated = model.terms.filter((t) => t.status === "deprecated");
+  const terms = model.terms.toSorted((a, b) => a.name.localeCompare(b.name));
+  const proposed = terms.filter((t) => t.status === "proposed");
+  const deprecated = terms.filter((t) => t.status === "deprecated");
   const errors = data.diagnostics.filter((d) => d.severity === "error");
   const warnings = data.diagnostics.filter((d) => d.severity === "warning" && d.code !== "orphan-term");
   const orphans = data.diagnostics.filter((d) => d.code === "orphan-term");
@@ -37,22 +43,56 @@ export function reviewView(app: App): HTMLDivElement {
     (d) => d.severity === "info" && !["proposed-term", "shared-name"].includes(d.code),
   );
 
+  return { proposed, deprecated, errors, warnings, orphans, shared, notes };
+}
+export function reviewView(app: App): HTMLDivElement {
+  const { proposed, deprecated, errors, warnings, orphans, shared, notes } = reviewQueue(app);
+  const at = app.route.query.get("at");
+  const linkedProposal = proposed.find((t) => anchorId(t.id) === at);
+  const linkedOrphan = orphans.some((d) => d.term && anchorId(d.term) === at);
   const all: Section[] = [
     ["Errors", errors.length, "error", () => byRule(app, errors)],
-    ["Proposed terms", proposed.length, "proposed", () => proposedSection(app, proposed)],
+    ["Proposed terms", proposed.length, "proposed", () => proposedSection(app, proposed, linkedProposal)],
     ["Deprecated terms", deprecated.length, "deprecated", () => deprecatedSection(app, deprecated)],
     ["Warnings", warnings.length, "warning", () => byRule(app, warnings)],
-    ["Orphan terms", orphans.length, "warning", () => orphanSection(app, orphans)],
+    [
+      "Orphan terms",
+      orphans.length,
+      "warning",
+      () =>
+        orphans.length > 1
+          ? fold(
+              app,
+              "orphans",
+              "Show " + plural(orphans.length, "finding"),
+              () => orphanSection(app, orphans),
+              undefined,
+              linkedOrphan,
+            )
+          : orphanSection(app, orphans),
+    ],
     ["Shared names", shared.length, "info", () => sharedSection(app, shared)],
     ["Notes", notes.length, "info", () => byRule(app, notes)],
   ];
   const sections = all.filter(([, n]) => n > 0);
+  // Existing links to a section, a proposal or a rule should reveal its tab.
+  const linked =
+    sections.find(([title]) => anchorId(title) === at)?.[0] ??
+    (linkedProposal ? "Proposed terms" : linkedOrphan ? "Orphan terms" : undefined) ??
+    (at?.startsWith("at-rule-")
+      ? sections.find(([title]) => {
+          const findings =
+            title === "Errors" ? errors : title === "Warnings" ? warnings : title === "Notes" ? notes : [];
+          return findings.some((d) => anchorId("rule-" + d.code) === at);
+        })?.[0]
+      : undefined);
+  const selected = sections.find(([title]) => title === (linked ?? app.route.query.get("category"))) ?? sections[0];
 
   const intro: Record<string, string> = {
     Errors:
       "The model contradicts itself or points at something that is not there. Fix these first: other views may be incomplete until they are.",
     "Proposed terms":
-      "Terms somebody (often an agent) has suggested. Each needs a person to say: yes, we use this word and this is what it means; or no.",
+      "Does the business use each word this way? Check the definition and its Relations before deciding.",
     "Deprecated terms":
       "Words the model says are no longer to be used. Check that each names its replacement and that nothing still leans on it.",
     Warnings: "Things that are allowed but usually mean the model and the business have drifted apart.",
@@ -65,8 +105,7 @@ export function reviewView(app: App): HTMLDivElement {
   return h(
     "div",
     { class: "view review" },
-    h("p", { class: "eyebrow" }, h("a", { href: "#/" }, model.name), " / Review"),
-    h("h1", {}, "Review"),
+    pageHeading(app, "Review"),
     h(
       "p",
       { class: "lede" },
@@ -74,41 +113,62 @@ export function reviewView(app: App): HTMLDivElement {
         ? "What the model needs a person to decide."
         : "Nothing is waiting for a decision: no proposed or deprecated terms, and the lint rules found nothing.",
     ),
-    sections.length
+    selected
       ? h(
-          "nav",
-          { class: "jump", "aria-label": "Sections" },
-          sections.map(([title, n, tone]) =>
-            h(
-              "a",
-              {
-                class: `jump-item ${tone}`,
-                href: app.withQuery({ at: anchorId(title) }),
-                dataset: { keepScroll: "1" },
-              },
-              h("span", { class: "jump-n" }, n),
-              title,
-            ),
+          "div",
+          { class: "section-bar", id: anchorId(selected[0]) },
+          pageTabs(
+            "Review category",
+            sections.map(([title, n, tone]) => ({
+              id: anchorId(title),
+              label: [title, " ", h("span", { class: ["category-count", tone] }, n)],
+              href: app.withQuery({ category: title, at: null }),
+            })),
+            anchorId(selected[0]),
           ),
         )
       : null,
-    sections.map(([title, n, tone, body]) =>
+    sections.map(([title, , tone, body]) =>
       h(
         "section",
-        { class: `review-section ${tone}` },
-        h("h2", { id: anchorId(title) }, title, " ", h("span", { class: "tally" }, n)),
-        h("p", { class: "hint" }, intro[title]),
-        body(),
+        {
+          class: `review-section ${tone}`,
+          role: "tabpanel",
+          id: anchorId(title) + "-panel",
+          "aria-labelledby": anchorId(title) + "-tab",
+          hidden: title !== selected[0],
+          tabindex: 0,
+        },
+        title === selected[0] && [
+          h("h2", { class: "visually-hidden" }, title),
+          h("p", { class: "hint" }, intro[title]),
+          body(),
+        ],
       ),
     ),
   );
 }
 
-function proposedSection(app: App, terms: Term[]): HTMLDivElement {
+function proposedSection(app: App, terms: Term[], linked?: Term): HTMLDivElement {
   return h(
     "div",
     { class: "entries" },
-    terms.map((t) => termEntry(app, t, { showContext: true })),
+    terms.map((t, index) => {
+      const proposal = fold(
+        app,
+        t.id,
+        [
+          h("span", { class: "proposal-name" }, t.name),
+          kindBadge(t.kind),
+          h("span", { class: "row-meta" }, app.ix.contextsById.get(t.context)?.name ?? t.context),
+        ],
+        () => proposalBody(app, t),
+        "fold-row proposal",
+        linked ? linked === t : index === 0 ? "initial" : false,
+      );
+      proposal.id = anchorId(t.id);
+      return proposal;
+    }),
   );
 }
 
@@ -129,7 +189,7 @@ function deprecatedSection(app: App, terms: Term[]): HTMLDivElement {
           "header",
           { class: "entry-head" },
           h(
-            "h4",
+            "h3",
             { class: "swap" },
             termLink(app, t),
             h("span", { class: "swap-arrow", "aria-label": "is replaced by" }, "→"),

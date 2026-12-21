@@ -3,11 +3,17 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import axe from "axe-core";
 import { chromium } from "playwright";
 import type { Browser, BrowserContextOptions, Locator, Page } from "playwright";
 import { EXAMPLE, ROOT, contextHash, openPage, scrollsSideways, startSite, termHash } from "./harness.ts";
 import type { RunningSite, Watched } from "./harness.ts";
 
+declare global {
+  interface Window {
+    axe: typeof axe;
+  }
+}
 let browser: Browser;
 before(async () => {
   browser = await chromium.launch();
@@ -21,6 +27,7 @@ async function eachKindOfPage(site: RunningSite, watched: Watched, each: (hash: 
     ["#/", ".explore .map-heading"],
     ["#/overview", ".view.overview"],
     [contextHash(term.context), ".view.context"],
+    [`${contextHash(term.context)}?panel=neighbours`, ".view.context #neighbours-panel"],
     [`${contextHash(term.context)}?view=sentences`, ".view.context"],
     [termHash(term.id), ".view.term"],
     [`${termHash(term.id)}?at=timeline`, ".view.term #timeline"],
@@ -82,7 +89,7 @@ for (const [name, dir] of [
         await page.locator('[data-tip="Review"]').click();
         assert.ok(await page.locator(".review-queue").isVisible());
         await page.locator('[data-tip="Details"]').click();
-        assert.ok(await page.locator(".info-body .definition").isVisible());
+        assert.ok(await page.locator(".info-body .definition.lede").isVisible());
       }));
 
     test("a context link opens Details and a small zoom preserves manual folds", () =>
@@ -120,6 +127,334 @@ for (const [name, dir] of [
       }));
 
     if (dir === EXAMPLE) {
+      test("History arriving on Verbs leaves the open Bounded Context picker usable", () =>
+        withPage({}, async (watched) => {
+          const { page } = watched;
+          let release!: () => void;
+          const ready = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route("**/api/history", async (route) => {
+            await ready;
+            await route.continue();
+          });
+          const picker = page.locator('.verbs [data-picker="Bounded Context"]');
+          try {
+            await watched.show("#/verbs", ".view.verbs");
+            await page.locator(".sentence-history summary").first().click();
+            await picker.locator(".picker-button").click();
+          } finally {
+            release();
+          }
+          await page.locator(".sentence-history .origin").first().waitFor();
+          await picker.locator('[data-value="booking"]').click();
+          assert.equal(await picker.getAttribute("data-value"), "booking");
+        }));
+
+      test("Verbs filter the originating Sentences, preserve the link and show History on demand", () =>
+        withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/verbs", ".view.verbs");
+          const rows = page.locator(".verb");
+          const produces = page.locator("#at-verb-produces");
+          const search = page.getByRole("searchbox", { name: "Search Verbs" });
+          assert.equal(await rows.count(), 43);
+          assert.equal(await page.locator(".verb[open]").count(), 1);
+          assert.match(await rows.first().locator("summary").first().innerText(), /23 uses/);
+          await search.fill("checks");
+          await page.locator("#at-verb-checks[open] .sentence").waitFor();
+          await search.clear();
+          assert.equal(await page.locator(".verb[open]").count(), 1);
+          await produces.locator("summary").first().press("Enter");
+          await produces.locator(".sentence").first().waitFor();
+          assert.equal(await page.locator(".verb[open]").count(), 2);
+          assert.equal(await produces.locator(".sentence").count(), 6);
+          assert.equal(await produces.locator(".sentence-history[open]").count(), 0);
+          assert.ok(await produces.locator(".claim-from").first().isVisible());
+          await produces.locator(".sentence-history summary").first().click();
+          await produces.locator(".sentence-history .source-button").first().waitFor();
+          await pick(page, "Sort by", "name");
+          const names = await rows.locator(":scope > summary > span:first-child").allTextContents();
+          assert.deepEqual(
+            names,
+            names.toSorted((a, b) => a.localeCompare(b)),
+          );
+          await search.fill("PRODUC");
+          await pick(page, "Bounded Context", "booking");
+          assert.equal(await rows.count(), 1);
+          assert.match(await produces.locator("summary").first().innerText(), /2 uses/);
+          assert.deepEqual(await produces.locator(".claim-from").allTextContents(), ["from Booking", "from Booking"]);
+          assert.equal(await scrollsSideways(page), false);
+          await produces.locator(".sentence a").first().click();
+          await page.locator(".view.term").waitFor();
+          await page.goBack();
+          await produces.locator(".sentence").first().waitFor();
+          assert.equal(await search.inputValue(), "PRODUC");
+          assert.equal(await produces.locator(".sentence").count(), 2);
+          await search.fill("no matching verb");
+          assert.equal(await rows.count(), 0);
+          assert.match(await page.locator(".verbs .lede").innerText(), /No matching Verbs/);
+          await watched.show("#/verbs?at=at-verb-produces", "#at-verb-produces[open]");
+          await page.waitForFunction(() => document.querySelectorAll("#at-verb-produces .sentence").length === 6);
+        }));
+
+      test("Review remembers independent proposals and follows category and proposal links", () =>
+        withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/review", ".review .proposal[open]");
+          const tabs = page.getByRole("tab");
+          const proposals = page.locator(".review .proposal");
+          const open = page.locator(".review .proposal[open]");
+          assert.equal(await tabs.count(), 5);
+          assert.match(await tabs.first().innerText(), /Proposed terms\s*6/);
+          assert.equal(await open.count(), 1);
+          assert.ok(await proposals.first().locator(".proposal-body").isVisible());
+          await proposals.nth(1).locator("summary").press("Enter");
+          await proposals.nth(1).locator(".proposal-note").waitFor();
+          assert.equal(await open.count(), 2);
+          await proposals.first().locator("summary").press("Space");
+          await tabs.first().press("ArrowRight");
+          await page.locator("#at-deprecated-terms-tab:focus").waitFor();
+          assert.equal(await page.getByRole("tabpanel").count(), 1);
+          assert.equal(await proposals.count(), 0);
+          await page.reload();
+          await page.locator("#at-deprecated-terms-panel").waitFor();
+          await tabs.nth(1).press("Home");
+          await proposals.first().locator(".proposal-body").waitFor();
+          await proposals.nth(1).locator("summary").click();
+          await proposals.first().locator("summary").click();
+          await tabs.last().click();
+          await page.locator("#at-shared-names-panel").waitFor();
+          await tabs.first().click();
+          await proposals.nth(1).locator(".proposal-body").waitFor();
+          assert.equal(await open.count(), 1);
+          assert.equal(await scrollsSideways(page), false);
+          await watched.show("#/review?at=at-tracking-misdirection-alert", "#at-tracking-misdirection-alert[open]");
+          const linked = page.locator("#at-tracking-misdirection-alert");
+          const note = await linked.locator(".proposal-note").innerText();
+          await linked.locator(".source-button").click();
+          await linked.locator(".source-line.hit").waitFor();
+          await linked.getByRole("link", { name: "Open term Misdirection Alert" }).click();
+          assert.equal(await page.locator(".view.term .proposal-note").innerText(), note);
+        }));
+
+      test("a Term separates the proposal and keeps Sentences visible when History and Diagram are closed", () =>
+        withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show(termHash("tracking/misdirection-alert"), ".term .proposal-note");
+          const term = page.locator(".view.term");
+          assert.doesNotMatch(await term.locator(".definition.lede").innerText(), /Proposed:|not yet agreed/);
+          assert.match(await term.locator(".proposal-note").innerText(), /not yet agreed/);
+          assert.equal(await term.locator(".proposal-note a", { hasText: "Reroute" }).count(), 1);
+          const area = term.locator(".neighbourhood");
+          assert.match(await area.locator(".sentence").innerText(), /Misdirected produces a Misdirection Alert/);
+          assert.equal(await area.locator("figure, .origin, details[open]").count(), 0);
+          await area.locator(".sentence-history summary").press("Enter");
+          await area.locator(".origin .commit").first().waitFor();
+          assert.match(await area.locator(".source-button").innerText(), /tracking\/GLOSSARY.md:63/);
+          await area.locator(".diagram-fold summary").press("Space");
+          await area.locator(".diagram svg").first().waitFor();
+          assert.equal(await scrollsSideways(page), false);
+          await watched.show(termHash("tracking/delivery"), ".term .neighbourhood");
+          assert.equal(await term.locator(".proposal-note, .neighbourhood details[open]").count(), 0);
+          assert.equal(await area.locator(".sentence-history").count(), 8);
+          await area.locator(".sentence-history summary").first().press("Enter");
+          await area.locator(".origin .commit").first().waitFor();
+          assert.equal(await area.locator("details[open]").count(), 1);
+        }));
+
+      test("Glossary diagrams and Sentence History open independently from the keyboard", () =>
+        withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show(contextHash("tracking"), "#language-panel .entries .entry-changes");
+          const diagrams = page.locator(".group .diagram-fold");
+          assert.ok((await diagrams.count()) > 1);
+          assert.equal(await diagrams.locator("figure").count(), 0);
+          const first = diagrams.first();
+          await first.locator("summary").press("Enter");
+          await first.locator("svg").first().waitFor();
+          assert.equal(await page.locator(".group .diagram-fold[open]").count(), 1);
+          assert.equal(await scrollsSideways(page), false);
+          await first.locator("summary").press("Space");
+          assert.ok(await first.locator("figure").isHidden());
+          await page.getByRole("link", { name: "Sentences", exact: true }).click();
+          const history = page.locator(".sentence-history").first();
+          await history.locator("summary").waitFor();
+          assert.equal(await page.locator(".sentence-history[open], .with-history .origin").count(), 0);
+          await history.locator("summary").press("Space");
+          await history.locator(".origin .commit").first().waitFor();
+          assert.equal(await page.locator(".sentence-history[open]").count(), 1);
+          await history.locator(".source-button").press("Enter");
+          await history.locator(".source-line.hit").waitFor();
+          assert.equal(await scrollsSideways(page), false);
+          await history.locator("summary").press("Enter");
+          assert.ok(await history.locator(".source-line.hit").isHidden());
+        }));
+
+      test("context tabs remember Sentences and Group links return to Language", () =>
+        withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show(contextHash("tracking"), "#language-panel .entries");
+          const language = page.getByRole("tab", { name: "Language" });
+          const neighbours = page.getByRole("tab", { name: "Neighbours" });
+          assert.equal(await language.getAttribute("aria-selected"), "true");
+          for (const tab of [language, neighbours]) {
+            assert.ok(await tab.evaluate((el) => el.clientHeight < 2 * parseFloat(getComputedStyle(el).lineHeight)));
+          }
+          await page.getByRole("link", { name: "Sentences", exact: true }).press("Enter");
+          const sentences = page.locator("#language-panel .group > .claims").first();
+          await sentences.waitFor();
+          await language.press("ArrowRight");
+          await page.locator("#neighbours-panel .neighbours").waitFor();
+          await page.locator("#neighbours-tab:focus").waitFor();
+          assert.equal(await page.locator("#language-panel .group").count(), 0);
+          await page.reload();
+          await page.locator("#neighbours-panel .neighbours").waitFor();
+          await neighbours.press("Home");
+          await sentences.waitFor();
+          await page.locator("#language-tab:focus").waitFor();
+          await neighbours.click();
+          await page.locator("#neighbours-panel .neighbours").waitFor();
+          await page.getByRole("button", { name: "Show navigation" }).click();
+          await page.locator(".side-group", { hasText: "Transport Status" }).click();
+          await sentences.waitFor();
+          assert.equal(await page.evaluate(() => document.activeElement?.id), "at-transport-status");
+        }));
+
+      test("Search expands exact names and keeps definition-only results in reach", () =>
+        withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/search?q=Cargo", ".definition-matches");
+          const exact = page.locator(".result").first();
+          const other = page.locator(".result").nth(1);
+          const definitions = page.locator(".definition-matches");
+          assert.equal(await exact.locator(".preview-toggle").getAttribute("aria-expanded"), "true");
+          assert.ok(await exact.locator(".definition .term-link").first().isVisible());
+          assert.equal(await other.locator(".preview-toggle").getAttribute("aria-expanded"), "false");
+          const preview = await other.locator(".definition").innerText();
+          await other.locator(".preview-toggle").press("Enter");
+          assert.ok((await other.locator(".definition").innerText()).length > preview.length);
+          assert.ok(await exact.locator(".avoid").isVisible());
+          await other.locator(".preview-toggle").press("Space");
+          assert.equal(await other.locator(".definition").innerText(), preview);
+          assert.equal(await definitions.locator(".result").count(), 0);
+          await definitions.locator("summary").press("Enter");
+          await definitions.locator(".by-definition").first().waitFor();
+          assert.ok(await definitions.locator("mark").first().isVisible());
+          assert.equal(await scrollsSideways(page), false);
+          await page.locator("#search").focus();
+          await watched.show("#/search?q=assigned%20to%20it", ".definition-matches[open] .result");
+          assert.equal(await page.locator("#search").inputValue(), "assigned to it");
+          assert.match(
+            await page.locator(".result").first().locator(".definition mark").first().innerText(),
+            /assigned to it/i,
+          );
+          await watched.show("#/search?q=Shipment", ".say-instead");
+          assert.match(await page.locator(".say-instead").first().innerText(), /Say Cargo instead/);
+        }));
+
+      test("Source wraps on a phone and the same Term opens filtered History from the map", () =>
+        withPage({ viewport: { width: 375, height: 812 }, reducedMotion: "reduce" }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/term/tracking/misdirection-alert?at=source", "#source .source-line.hit");
+          const line = page.locator("#source .source-line.hit");
+          assert.equal(await line.locator(".source-n").innerText(), "65");
+          assert.ok(
+            await line
+              .locator(".source-text")
+              .evaluate((el) => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight)),
+          );
+          assert.ok(await page.locator("#source .source-lines").evaluate((el) => el.scrollWidth <= el.clientWidth));
+          assert.equal(await scrollsSideways(page), false);
+          await watched.show("#/explore?term=tracking/misdirection-alert&panel=term", ".info-body #timeline");
+          await page.locator(".info-body #timeline > summary").click();
+          await page.getByRole("link", { name: "View History for Misdirection Alert" }).click();
+          await page.locator(".info-body .history .revision").first().waitFor();
+          assert.equal(
+            await page.locator('.info-body [data-picker="Term"]').getAttribute("data-value"),
+            "tracking/misdirection-alert",
+          );
+          assert.equal(await scrollsSideways(page), false);
+        }));
+
+      test("the phone header folds on the way down without moving the page or hiding its controls", () =>
+        withPage({ viewport: { width: 375, height: 640 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/term/tracking/misdirection-alert", ".view.term");
+          const brand = page.locator("#brand");
+          const menu = page.getByRole("button", { name: "Show navigation" });
+          const top = () => page.locator("#main").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+          await brand.waitFor();
+          const start = await top();
+          await page.evaluate(() => window.scrollTo(0, 160));
+          await brand.waitFor({ state: "hidden" });
+          assert.equal(await top(), start);
+          for (const control of [menu, page.locator("#search"), page.locator(".top .view-switch")]) {
+            const box = (await control.boundingBox())!;
+            assert.ok(box.y >= 0 && box.y + box.height <= 70 && box.x >= 0 && box.x + box.width <= 375);
+          }
+          assert.equal(await scrollsSideways(page), false);
+          await page.evaluate(() => window.scrollTo(0, 120));
+          await brand.waitFor();
+          assert.equal(await top(), start);
+          await page.evaluate(() => window.scrollTo(0, 160));
+          await brand.waitFor({ state: "hidden" });
+          await menu.click();
+          await page.locator("#side").waitFor();
+          await brand.waitFor();
+          await page.keyboard.press("Escape");
+          assert.ok(await menu.evaluate((el) => el === document.activeElement));
+        }));
+
+      test("Page View keeps navigation and search available on a phone", () =>
+        withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
+          const { page } = watched;
+          await watched.show("#/overview", ".view.overview");
+          const menu = page.getByRole("button", { name: "Show navigation" });
+          await menu.press("Enter");
+          await page.locator(".side-item", { hasText: "Tracking" }).press("Enter");
+          await page.locator(".view.context").waitFor();
+          assert.ok(await page.locator("#side").isHidden());
+          await page.locator(".proposed-links a", { hasText: "Misdirection Alert" }).press("Enter");
+          await page.locator(".view.term").waitFor();
+          assert.match(
+            await page.locator(".neighbourhood .sentence").innerText(),
+            /Misdirected produces a Misdirection Alert/,
+          );
+          assert.ok((await page.locator(".neighbourhood").boundingBox())!.y < 600);
+          await page.keyboard.press("/");
+          await page.keyboard.type("Cargo");
+          await page.locator(".definition-matches summary").waitFor();
+          assert.equal(await page.locator(".definition-matches[open]").count(), 0);
+          await page.keyboard.press("Enter");
+          await page.locator(".view.term h1", { hasText: "Cargo" }).waitFor();
+          assert.equal(new URL(page.url()).hash, "#/term/booking/cargo");
+        }));
+
+      for (const scheme of ["light", "dark"] as const) {
+        test("Page View passes automated accessibility checks in " + scheme, () =>
+          withPage(
+            { colorScheme: scheme, viewport: { width: scheme === "light" ? 1280 : 375, height: 840 } },
+            async (watched) => {
+              await eachKindOfPage(site, watched, async (hash) => {
+                if (hash === "#/") return;
+                const { page } = watched;
+                if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ content: axe.source });
+                const problems = await page.evaluate(async () => {
+                  const checker = window.axe;
+                  const result = await checker.run({
+                    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] },
+                  });
+                  return result.violations.map((v) => [v.id, v.nodes.slice(0, 3).map((n) => n.target)]);
+                });
+                assert.deepEqual(problems, [], hash + " " + JSON.stringify(problems));
+                assert.equal(await scrollsSideways(page), false, hash);
+              });
+            },
+          ),
+        );
+      }
+
       test("the first paint keeps the reading navigation hidden until a reading page opens", () =>
         withPage({}, async (watched) => {
           const { page } = watched;
@@ -172,7 +507,7 @@ for (const [name, dir] of [
           assert.equal(new URL(page.url()).hash, "#/term/tracking/misdirected");
           await toMap.click();
           await page.locator('.node.focus[data-node="tracking/misdirected"]').waitFor();
-          assert.equal(await page.locator(".selection-heading h1").textContent(), "Misdirected");
+          assert.equal(await page.locator(".explore .selection-heading h1").textContent(), "Misdirected");
 
           await page.locator(".explore-nav .group-name", { hasText: "Transport Status" }).click();
           await page.getByRole("link", { name: "Open Transport Status in Page View" }).click();
@@ -181,16 +516,16 @@ for (const [name, dir] of [
           const box = await heading.boundingBox();
           assert.ok(box && box.y >= 52 && box.y < 150);
           await toMap.click();
-          await page.locator(".selection-heading .group-title").waitFor();
-          assert.equal(await page.locator(".selection-heading h1").textContent(), "Transport Status");
+          await page.locator(".explore .selection-heading .group-title").waitFor();
+          assert.equal(await page.locator(".explore .selection-heading h1").textContent(), "Transport Status");
 
           await page.locator(".info-body .locate-selected:visible").first().click();
           await page.getByRole("link", { name: "Open Tracking in Page View" }).click();
           await page.locator("#main > .context").waitFor();
           assert.equal(new URL(page.url()).hash, "#/context/tracking");
           await toMap.click();
-          await page.locator(".selection-heading .context-title").waitFor();
-          assert.equal(await page.locator(".selection-heading h1").textContent(), "Tracking");
+          await page.locator(".explore .selection-heading .context-title").waitFor();
+          assert.equal(await page.locator(".explore .selection-heading h1").textContent(), "Tracking");
 
           await page.keyboard.press("Escape");
           await toPage.click();
@@ -209,7 +544,9 @@ for (const [name, dir] of [
           async (watched) => {
             const { page } = watched;
             await watched.show("#/explore?term=tracking/misdirection-alert&panel=term", ".node.focus");
-            await page.getByRole("link", { name: "Open Misdirection Alert in Page View" }).tap();
+            const pageLink = page.getByRole("link", { name: "Open Misdirection Alert in Page View" });
+            assert.equal((await pageLink.innerText()).trim(), "Page");
+            await pageLink.tap();
             await page.locator("#main > .term").waitFor();
             assert.equal(await scrollsSideways(page), false);
             await page.getByRole("link", { name: "Geographic Map View", exact: true }).tap();
@@ -675,12 +1012,13 @@ for (const [name, dir] of [
         assert.match(await page.locator("#main h1").innerText(), /Nothing here/);
       }));
 
-    test("every context draws, as a glossary and as sentences", () =>
+    test("every context draws its Glossary, Sentences and Neighbours", () =>
       withPage({}, async (watched) => {
         for (const context of site.model.contexts) {
           await watched.show(contextHash(context.id), ".view.context");
           assert.equal(await watched.page.title(), `${context.name} · ${site.model.name} · Clarity`);
           await watched.show(`${contextHash(context.id)}?view=sentences`, ".view.context");
+          await watched.show(`${contextHash(context.id)}?panel=neighbours`, "#neighbours-panel");
         }
       }));
 

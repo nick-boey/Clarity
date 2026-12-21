@@ -127,7 +127,7 @@ export function fixture({ git = false }: { git?: boolean } = {}): Fixture {
       run("add", "--all");
       run("commit", "--quiet", "--message", subject);
     },
-    remove: () => rmSync(top, { recursive: true, force: true }),
+    remove: () => rmSync(top, { recursive: true, force: true, maxRetries: 4 }),
   };
 }
 

@@ -25,6 +25,7 @@ body:has(.explore) > .terrain,
   display: none !important;
 }
 .shell:has(.explore) {
+  padding: 0;
   display: block;
 }
 main:has(.explore) {
@@ -32,12 +33,6 @@ main:has(.explore) {
   border: 0;
 }
 .view.explore {
-  --inset: 20px;
-  --context-colour: light-dark(#285781, #a2d2ff);
-  --group-colour: light-dark(#895310, #f3c47e);
-  --plateau: light-dark(#fcf8ed, #1e302b);
-  --forest: light-dark(#245542, #b0d7bc);
-  --sage: light-dark(#e3eee4, #314a3d);
   max-width: none;
   overflow: hidden;
 }
@@ -160,7 +155,7 @@ main:has(.explore) {
     0 2px 5px rgb(47 39 22 / 6%),
     0 9px 30px rgb(47 39 22 / 9%);
 }
-.explore :where(button:not(.context-toggle)),
+:is(.explore, .page-filters) :where(button:not(.context-toggle)),
 .explore :where(select) {
   font: inherit;
   cursor: pointer;
@@ -169,7 +164,7 @@ main:has(.explore) {
   color: inherit;
   padding: 0;
 }
-.explore .atlas-tool,
+:is(.explore, .top, .page-filters) .atlas-tool,
 .atlas-logo,
 .locate-selected {
   display: inline-flex;
@@ -178,30 +173,30 @@ main:has(.explore) {
   gap: 7px;
   border-radius: 8px;
 }
-.explore .atlas-tool {
+:is(.explore, .top, .page-filters) .atlas-tool {
   min-width: 34px;
   height: 34px;
   color: var(--ink-2);
   font-weight: 550;
   font-size: 13px;
 }
-.explore .atlas-icon {
+:is(.explore, .top, .page-filters) .atlas-icon {
   flex: none;
 }
-.explore .atlas-tool:hover,
+:is(.explore, .top, .page-filters) .atlas-tool:hover,
 .explore .tree-row:hover,
 .explore .subgroups button:hover,
 .explore .search-hits button:hover,
 .explore .queue-select:hover {
   background-color: var(--sunken);
 }
-.explore .atlas-tool[aria-pressed="true"],
+:is(.explore, .top, .page-filters) .atlas-tool[aria-pressed="true"],
 .explore-nav .selected,
 .explore .subgroups button.selected {
   background: var(--sage);
   color: var(--forest);
 }
-.explore .atlas-tool[aria-pressed="true"]:hover {
+:is(.explore, .top, .page-filters) .atlas-tool[aria-pressed="true"]:hover {
   background: color-mix(in srgb, var(--sage), var(--forest) 9%);
 }
 /* Navigation */
@@ -209,7 +204,7 @@ main:has(.explore) {
   position: absolute;
   top: var(--inset);
   left: var(--inset);
-  width: clamp(242px, 16vw, 270px);
+  width: var(--side);
   display: flex;
   flex-direction: column;
   max-height: calc(100% - 110px);
@@ -228,12 +223,17 @@ main:has(.explore) {
   gap: 10px;
   padding: 3px 0 0 3px;
 }
-.atlas-brand h1 {
+.atlas-brand .model-name {
+  color: var(--ink);
+  font-weight: 680;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
   font-size: 16px;
   margin: 0;
   flex: 1;
 }
 .atlas-logo {
+  flex: none;
   width: 32px;
   height: 32px;
   background: light-dark(#285541, #385e4c);
@@ -505,7 +505,7 @@ main:has(.explore) {
     translate: 0 4px;
   }
 }
-.explore .picker-list [role="option"] {
+:is(.explore, .page-filters) .picker-list [role="option"] {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -528,7 +528,7 @@ main:has(.explore) {
 .picker-list [role="option"][aria-selected="true"] .atlas-icon {
   visibility: visible;
 }
-.explore .picker-list [role="option"]:is(:hover, :focus-visible) {
+:is(.explore, .page-filters) .picker-list [role="option"]:is(:hover, :focus-visible) {
   background: var(--sunken);
 }
 .category-picker {
@@ -621,7 +621,7 @@ main:has(.explore) {
 .info-body .definition.lede {
   font-size: 16px;
 }
-.info-body .history > :is(h1, .eyebrow) {
+.info-body .history > .selection-heading {
   display: none;
 }
 .maximized .inspector {
@@ -716,13 +716,10 @@ main:has(.explore) {
   margin: 8px 0 0;
 }
 @media (max-width: 1420px) {
-  .view.explore {
-    --inset: 12px;
+  .explore-nav .find-box kbd {
+    display: none;
   }
-  .explore-nav {
-    width: 232px;
-  }
-  .atlas-brand h1 {
+  .atlas-brand .model-name {
     font-size: 14px;
   }
   .info-panel {
@@ -1298,7 +1295,7 @@ main:has(.explore) {
   max-height: calc(100vh - 120px);
   overflow: auto;
 }
-.explore .atlas-tool:disabled:hover {
+:is(.explore, .top, .page-filters) .atlas-tool:disabled:hover {
   background: none;
 }
 
@@ -1542,7 +1539,7 @@ main:has(.explore) {
   width: 0;
   min-width: 100%;
 }
-.explore .time-point {
+:is(.explore, .history-range) .time-point {
   color: var(--forest);
   display: grid;
   place-items: center;
@@ -2225,7 +2222,7 @@ main:has(.explore) {
 .compact .atlas-brand .phone-only {
   display: inline-flex;
 }
-.compact .atlas-brand h1 {
+.compact .atlas-brand .model-name {
   font-size: 17px;
 }
 .compact .find-box {
@@ -2743,17 +2740,17 @@ main:has(.explore) {
 
 /* The head of the information panel is laid out one way for a term, a Relation, a group
    and a bounded context: kind and place, then the name, then its figures. */
-.explore .selection-heading {
+.selection-heading {
   margin: -4px 0 14px;
 }
-.explore .selection-top {
+.selection-top {
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 34px;
   margin-right: -6px;
 }
-.explore .selection-kind {
+.selection-kind {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -2764,30 +2761,30 @@ main:has(.explore) {
   font-size: 13px;
   color: var(--ink-3);
 }
-.explore .selection-kind i {
+.selection-kind i {
   font-style: normal;
 }
-.explore .selection-kind .locate-selected {
+.selection-kind .locate-selected {
   margin: 0;
   gap: 5px;
   font-weight: 550;
   min-height: 0;
 }
-.explore .selection-kind .locate-selected.in-group {
+.selection-kind .locate-selected.in-group {
   color: var(--group-colour);
 }
-.explore .selection-kind .locate-selected:hover {
+.selection-kind .locate-selected:hover {
   text-decoration: underline;
 }
-.explore .selection-kind .atlas-icon {
+.selection-kind .atlas-icon {
   width: 15px;
   height: 15px;
 }
-.explore .selection-top .atlas-tool:disabled {
+.selection-top .atlas-tool:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.explore .selection-heading h1 {
+.selection-heading h1 {
   margin: 2px 0 0;
   font-size: 23px;
   font-weight: 700;
@@ -2796,24 +2793,25 @@ main:has(.explore) {
   text-transform: none;
   overflow-wrap: anywhere;
 }
-.explore.maximized .selection-heading h1 {
+.explore.maximized .selection-heading h1,
+main > .view > .selection-heading h1 {
   font-size: 30px;
 }
-.explore .selection-facts {
+.selection-facts {
   margin: 5px 0 0;
   font-size: 13px;
   color: var(--ink-3);
 }
-.explore-nav .view-switch {
+:where(.top, .explore-nav) .view-switch {
   margin: 12px 1px 0;
 }
 .explore-nav.folded .view-switch {
   display: none;
 }
-.explore-nav .nav-steps {
+:where(.top, .explore-nav) .nav-steps {
   margin-top: 12px;
 }
-.explore .selection-heading .open-page {
+.selection-heading .open-page {
   flex: none;
   margin-top: -3px;
   border: 1px solid var(--line);
@@ -2825,7 +2823,14 @@ main:has(.explore) {
 .explore.compact .view-switch > * {
   min-height: 40px;
 }
-.explore .selection-top .open-page {
+.selection-top .open-page {
   margin: 0;
+  padding: 0 6px;
   border: none;
+}
+
+@media (min-width: 761px) {
+  .top .side-toggle.atlas-tool {
+    display: none;
+  }
 }

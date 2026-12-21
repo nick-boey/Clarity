@@ -1,7 +1,13 @@
-import { changeLine, commitLink, fold, when } from "../changes.ts";
-import { h, frag } from "../dom.ts";
-import { termHref } from "../graphs.ts";
-import { lineageOfTerm, uncommittedOf } from "../past.ts";
+import type { ModelChange, Commit } from "@clarity/history/changes";
+import type { Term, Relation, Source } from "@clarity/model";
+import type { App } from "./app.ts";
+import type { Child } from "./dom.ts";
+import type { Past } from "./past.ts";
+import { changeLine, commitLink, fold, when } from "./changes.ts";
+import { h, frag } from "./dom.ts";
+import { icon } from "./geographic/explore-icons.js";
+import { termHref } from "./graphs.ts";
+import { lineageOfTerm, uncommittedOf } from "./past.ts";
 import {
   avoidLine,
   contextLink,
@@ -16,32 +22,53 @@ import {
   sourceRef,
   statusBadge,
   termLink,
-} from "../ui.ts";
+} from "./ui.ts";
 
-export function termView(app, id) {
+const TIMELINE_LIMIT = 5;
+
+/** Both views use the same definition, Relations, Timeline and Source. The map already has its own heading and diagram. */
+export function termDetails(
+  app: App,
+  term: Term,
+  { heading, diagram }: { heading?: HTMLElement; diagram?: HTMLElement | null } = {},
+) {
   const { ix } = app;
-  const term = ix.termsById.get(id);
-  if (!term) return null;
+  const { id } = term;
   const inbound = (ix.incoming.get(id) ?? []).filter((i) => i.from !== term);
   const mentioners = (ix.mentionedBy.get(id) ?? []).filter((t) => !inbound.some((i) => i.from === t));
   const findings = (app.findingsByTerm.get(id) ?? []).filter((d) => d.code !== "proposed-term");
   const count = term.relations.length + inbound.length;
-  const pending = app.past ? uncommittedOf(app.past, id) : [];
+  const pending: ModelChange[] = app.past ? uncommittedOf(app.past, id) : [];
   const committed = app.past ? lineageOfTerm(app.past, id)?.changes : [];
   const previous =
     pending.find((c) => c.kind === "term-redefined") ??
     committed?.findLast((c) => c.change.kind === "term-redefined")?.change;
   const namesakes = (app.sharedNames.get(term.name.toLowerCase()) ?? []).filter((t) => t !== term);
-  const definition = h("p", { class: "definition lede" }, prose(app, term));
-  const comparison =
+  const { meaning, note } = proposalParts(term);
+  const definition = h("p", { class: "definition lede" }, prose(app, { ...term, definition: meaning }));
+  const before =
     previous?.kind === "term-redefined" && previous.to === term.definition
-      ? compareDefinitions(app, term, definition, previous.from, pending.includes(previous))
+      ? proposalParts(term, previous.from).meaning
+      : undefined;
+  const comparison =
+    previous && before !== undefined && before !== meaning
+      ? compareDefinitions(app, term, definition, before, pending.includes(previous))
       : null;
   return h(
     "div",
     { class: "view term" },
+    heading,
     comparison ?? definition,
-    comparison && term.status === "proposed" ? null : statusNotice(app, term),
+    proposalNote(app, term, note),
+    heading && app.past?.history && ((committed?.length ?? 0) + pending.length > TIMELINE_LIMIT || comparison)
+      ? h(
+          "nav",
+          { class: "facts", "aria-label": "Term details" },
+          h("a", { href: app.withQuery({ at: "timeline" }) }, "Timeline"),
+          h("a", { href: app.withQuery({ at: "source" }) }, "Source"),
+        )
+      : null,
+    replacementNotice(app, term),
     avoidLine(term),
     findings.length
       ? h(
@@ -50,33 +77,50 @@ export function termView(app, id) {
           findings.map((d) => finding(app, d)),
         )
       : null,
+    heading
+      ? h(
+          "section",
+          { class: "neighbourhood", "aria-labelledby": "neighbours" },
+          h("h2", { id: "neighbours" }, "Neighbourhood"),
+          count
+            ? claims()
+            : h(
+                "p",
+                { class: "empty" },
+                "No Relations yet. Add a Relation under a Term in the glossary to show how the two fit together.",
+              ),
+          diagram,
+        )
+      : null,
     namesakes.length ? polysemy(app, term, namesakes) : null,
     h(
       "div",
       { class: "reference" },
-      count
-        ? reference(app, "relations", "Relation details", () =>
-            h(
-              "ol",
-              { class: "claims" },
-              term.relations.map((r) => claim(app, term, r, { qualify: true })),
-              inbound.map(({ from, relation }) =>
-                claim(app, from, relation, {
-                  qualify: false,
-                  from: from.context !== term.context ? from.context : null,
-                }),
-              ),
-            ),
-          )
-        : null,
+      !heading && count ? reference(app, "relations", "Relation details", claims) : null,
       mentioners.length ? reference(app, "mentions", "Mentioned by", () => mentionedBy(app, term, mentioners)) : null,
-      timeline(app, term),
+      timeline(app, term, Boolean(heading)),
       reference(app, "source", "Source", () => sourcePanel(app, term)),
     ),
   );
+
+  function claims() {
+    const foldHistory = Boolean(heading);
+    return h(
+      "ol",
+      { class: "claims", id: "relation-list" },
+      term.relations.map((r) => claim(app, term, r, { foldHistory })),
+      inbound.map(({ from, relation }) =>
+        claim(app, from, relation, {
+          foldHistory,
+          qualify: false,
+          from: from.context !== term.context ? from.context : null,
+        }),
+      ),
+    );
+  }
 }
 /** Compare rendered words so emphasis and links stay intact, even across a rename. */
-function compareDefinitions(app, term, current, before, pending) {
+function compareDefinitions(app: App, term: Term, current: HTMLElement, before: string, pending: boolean) {
   const previous = h(
     "p",
     { class: "definition previous" },
@@ -86,7 +130,7 @@ function compareDefinitions(app, term, current, before, pending) {
     }),
   );
   const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
-  const words = (p) => Array.from(segmenter.segment(p.textContent ?? ""));
+  const words = (p: HTMLElement) => Array.from(segmenter.segment(p.textContent ?? ""));
   const left = words(previous);
   const right = words(current);
   let first = 0,
@@ -98,7 +142,7 @@ function compareDefinitions(app, term, current, before, pending) {
     endRight--;
   }
   // Highlight the changed passage without replacing any of the linked terms within it.
-  function highlight(p, parts, end, tag) {
+  function highlight(p: HTMLElement, parts: ReturnType<typeof words>, end: number, tag: "ins" | "del") {
     if (end === first || (first === 0 && end === parts.length)) return;
     const start = parts[first].index;
     const stop = parts[end]?.index ?? p.textContent.length;
@@ -128,8 +172,7 @@ function compareDefinitions(app, term, current, before, pending) {
     h("dd", {}, previous),
   );
 }
-/** The two scales of the same model. Only draw the full map when the reader asks for it. */
-function mentionedBy(app, term, mentioners) {
+function mentionedBy(app: App, term: Term, mentioners: Term[]) {
   const contexts = [...new Set([term.context, ...mentioners.map((t) => t.context)])].filter((id) =>
     mentioners.some((t) => t.context === id),
   );
@@ -146,22 +189,25 @@ function mentionedBy(app, term, mentioners) {
     ]),
   );
 }
-function statusNotice(app, term) {
-  if (term.status === "proposed" && !/\bproposed:/i.test(term.definition)) {
-    return h("p", { class: "muted" }, "Proposed term awaiting review.");
-  }
+function replacementNotice(app: App, term: Term) {
   const note = replacement(app, term);
   if (!note) return null;
   note.classList.add("notice", term.status === "deprecated" ? "deprecated" : "plain");
   return note;
 }
-const credit = (label, { commit }) =>
+const credit = (label: string, { commit }: { commit: Commit }) =>
   h("span", { class: "origin" }, label, when(commit), " · ", commit.author, " ", commitLink(commit));
-const quantities = { 1: "exactly one", "0..1": "at most one", "0..*": "any number of", "1..*": "one or more" };
+const quantities: Record<string, string> = {
+  1: "exactly one",
+  "0..1": "at most one",
+  "0..*": "any number of",
+  "1..*": "one or more",
+};
 /** The Relations selected on the map: each read back as a Sentence, with what it states and where it is written. */
-export function relationDetails(app, relations) {
-  const fact = (name, value) => (value ? frag(h("dt", {}, name), h("dd", {}, value)) : null);
-  const end = (term) => frag(termLink(app, term), h("span", { class: "muted" }, " · "), contextLink(app, term.context));
+export function relationDetails(app: App, relations: { term: Term; relation: Relation }[]) {
+  const fact = (name: string, value: Child) => (value ? frag(h("dt", {}, name), h("dd", {}, value)) : null);
+  const end = (term: Term) =>
+    frag(termLink(app, term), h("span", { class: "muted" }, " · "), contextLink(app, term.context));
   return h(
     "section",
     { class: "area-details relation-details" },
@@ -179,7 +225,7 @@ export function relationDetails(app, relations) {
           fact("To", target ? end(target) : h("span", { class: "missing" }, relation.targetText + " (not a term)")),
           fact("Relation Type", relation.type === "verb" ? "Verb" : relation.type),
           fact("Verb", relation.label),
-          fact("Quantity", quantities[relation.cardinality] ?? relation.cardinality),
+          fact("Quantity", quantities[relation.cardinality ?? ""] ?? relation.cardinality),
           fact("Since", origin?.added ? credit("", origin.added) : null),
           fact("Changed", origin?.changed ? credit("", origin.changed) : null),
         ),
@@ -193,31 +239,62 @@ export function relationDetails(app, relations) {
     }),
   );
 }
-function claim(app, term, relation, { qualify, from }) {
-  const origin = app.past ? relationOrigin(app.past, term, relation) : undefined;
+export function claim(
+  app: App,
+  term: Term,
+  relation: Relation,
+  {
+    qualify = true,
+    from,
+    foldHistory = false,
+  }: { qualify?: boolean; from?: string | null; foldHistory?: boolean } = {},
+) {
+  const words = sentence(app, term, relation, { qualify });
+  const source = relation.source ?? term.source;
+  const provenance = () => {
+    const origin = app.past ? relationOrigin(app.past, term, relation) : undefined;
+    return frag(
+      origin?.added ? credit("Since ", origin.added) : null,
+      origin?.changed ? credit("Changed ", origin.changed) : null,
+      origin?.pending ? h("span", { class: "badge uncommitted" }, "not yet committed") : null,
+      sourceRef(app, source),
+    );
+  };
+  const history =
+    foldHistory && (app.past?.history || source?.file)
+      ? fold(
+          app,
+          `relation-${term.id}-${term.relations.indexOf(relation)}`,
+          [
+            icon("history"),
+            app.past && !app.past.history ? "Source" : "History",
+            h("span", { class: "visually-hidden" }, " for " + words.textContent),
+          ],
+          () => h("div", { class: "claim-meta" }, provenance()),
+          "sentence-history",
+        )
+      : null;
   return h(
     "li",
-    {},
+    { class: history ? "with-history" : null },
     h(
       "div",
       { class: "claim-line" },
-      sentence(app, term, relation, { qualify }),
+      words,
       h(
         "span",
         { class: "claim-meta" },
         from ? h("span", { class: "claim-from" }, "from ", contextLink(app, from)) : null,
         relation.type === "verb" ? null : h("span", { class: "claim-type" }, relation.type),
-        origin?.added ? credit("Since ", origin.added) : null,
-        origin?.changed ? credit("Changed ", origin.changed) : null,
-        origin?.pending ? h("span", { class: "badge uncommitted" }, "not yet committed") : null,
-        sourceRef(app, relation.source ?? term.source),
+        history ? null : provenance(),
       ),
     ),
+    history,
   );
 }
 /** The same name in another context is normal in DDD. Put the meanings next to each other so a person can check each is deliberate. */
-function polysemy(app, term, namesakes) {
-  const card = (t, here) =>
+function polysemy(app: App, term: Term, namesakes: Term[]) {
+  const card = (t: Term, here: boolean) =>
     h(
       "article",
       { class: ["meaning", here ? "here" : null] },
@@ -252,7 +329,7 @@ function polysemy(app, term, namesakes) {
   );
 }
 /** A direct link to a folded section opens it before scrolling. */
-function reference(app, id, title, body) {
+function reference(app: App, id: string, title: string, body: () => Child) {
   const details = fold(app, id, title, body, undefined, app.route.query.get("at") === id);
   details.id = id;
   return details;
@@ -262,36 +339,42 @@ function reference(app, id, title, body) {
  * went by, with what the Working Copy changes and is not yet committed at the top.
  * Until the History arrives the section says it is being read; a model with no History has no Timeline.
  */
-function timeline(app, term) {
+function timeline(app: App, term: Term, page: boolean) {
   const { past } = app;
   if (!past) return h("p", { class: "loading" }, "Reading the History…");
   if (!past.history) return null;
   const { branch } = past.history;
   const lineage = lineageOfTerm(past, term.id);
-  const committed = lineage?.changes.toReversed() ?? [];
+  const committed = lineage?.changes ?? [];
   const uncommitted = uncommittedOf(past, term.id).toReversed();
+  // Working Copy changes are the newest and share the same five places.
+  const remaining = Math.max(0, TIMELINE_LIMIT - uncommitted.length);
+  const recent = remaining ? committed.slice(-remaining).toReversed() : [];
+  const total = committed.length + uncommitted.length;
   const commits = new Set(committed.map((c) => c.commit.hash)).size;
   const others = lineage?.names.filter((name) => name !== term.name) ?? [];
   const waiting = uncommitted.length ? `${uncommitted.length} not yet committed` : null;
-  return reference(app, "timeline", waiting ? "Timeline · " + waiting : "Timeline", () =>
+  const body = () =>
     h(
-      "section",
+      "div",
       {},
       h(
         "p",
         { class: "hint" },
-        committed.length
-          ? `${plural(committed.length, "change")} in ${plural(commits, "commit")}${waiting ? `, and ${waiting}` : ""}.`
-          : waiting
-            ? `No commit on ${branch} holds this term yet. ${plural(uncommitted.length, "change")} not yet committed.`
-            : `No commit on ${branch} holds this term yet.`,
+        total > TIMELINE_LIMIT
+          ? `Showing the latest ${TIMELINE_LIMIT} of ${total} changes${waiting ? ` (${waiting})` : ` in ${plural(commits, "commit")}`}.`
+          : committed.length
+            ? `${plural(committed.length, "change")} in ${plural(commits, "commit")}${waiting ? `, and ${waiting}` : ""}.`
+            : waiting
+              ? `No commit on ${branch} holds this term yet. ${plural(uncommitted.length, "change")} not yet committed.`
+              : `No commit on ${branch} holds this term yet.`,
         others.length ? ` Also went by: ${others.join(", ")}.` : null,
       ),
       committed.length || uncommitted.length
         ? h(
             "ol",
             { class: "claims timeline" },
-            uncommitted.map((change, i) =>
+            uncommitted.slice(0, TIMELINE_LIMIT).map((change, i) =>
               h(
                 "li",
                 {},
@@ -308,7 +391,7 @@ function timeline(app, term) {
                 ),
               ),
             ),
-            committed.map(({ commit, change }, i) =>
+            recent.map(({ commit, change }, i) =>
               h(
                 "li",
                 {},
@@ -327,11 +410,21 @@ function timeline(app, term) {
             ),
           )
         : null,
-    ),
-  );
+      h(
+        "p",
+        { class: "more" },
+        h(
+          "a",
+          { href: "#/history?" + new URLSearchParams({ term: term.id, range: "all" }) },
+          "View History for " + term.name,
+        ),
+      ),
+    );
+  if (page) return h("section", {}, h("h2", { id: "timeline" }, "Timeline"), body());
+  return reference(app, "timeline", waiting ? "Timeline · " + waiting : "Timeline", body);
 }
 /** The term as it is written on disk, so the reader sees what this storage format looks like. */
-function sourcePanel(app, term) {
+function sourcePanel(app: App, term: Term) {
   if (!term.source?.file) {
     return h(
       "section",
@@ -341,7 +434,7 @@ function sourcePanel(app, term) {
   }
   const extent = app.extentOf(term);
   // Relations a format keeps in another file (a diagram beside a glossary, say) are shown beneath.
-  const elsewhere = new Map();
+  const elsewhere = new Map<string, Source>();
   for (const relation of term.relations) {
     const at = relation.source;
     if (!at?.file || !at.line) continue;
@@ -379,10 +472,10 @@ function sourcePanel(app, term) {
 }
 /** Walk back through amendments, following both ends through renames. A rewording
  * identifies the old verb to follow on the next iteration. Stop at a removal or re-addition. */
-export function relationOrigin(past, from, relation) {
+export function relationOrigin(past: Past, from: Term, relation: Relation) {
   const target = relation.target && lineageOfTerm(past, relation.target)?.id;
   let verb = relation.verb;
-  const matches = (change) => {
+  const matches = (change: ModelChange) => {
     if (!("relation" in change) || change.relation.type !== relation.type) return false;
     if (relation.type === "verb" && change.relation.label?.toLowerCase() !== verb) return false;
     if (change.targetLineage) return (past.joined.get(change.targetLineage) ?? change.targetLineage) === target;
@@ -420,11 +513,25 @@ export function relationOrigin(past, from, relation) {
   };
 }
 
-export function proposalBody(app, term) {
-  // Only separate a note explicitly marked by the glossary author.
-  const parts = /^(.+?)\s+Proposed:\s+(.+)$/s.exec(term.definition);
-  const meaning = parts?.[1] ?? term.definition;
-  const note = parts?.[2];
+/** Only separate a note explicitly marked by the glossary author on a proposed Term. */
+function proposalParts(term: Term, definition = term.definition) {
+  const parts = term.status === "proposed" ? /^(.+?)\s+Proposed:\s+(.+)$/s.exec(definition) : null;
+  return { meaning: parts?.[1] ?? definition, note: parts?.[2] };
+}
+
+function proposalNote(app: App, term: Term, note: string | undefined) {
+  if (!note) return null;
+  return h(
+    "p",
+    { class: "definition proposal-note" },
+    h("strong", {}, "Proposed — decision required"),
+    " ",
+    prose(app, { ...term, definition: note.replace(/^[a-z]/, (c) => c.toUpperCase()) }),
+  );
+}
+
+export function proposalBody(app: App, term: Term, onMap = false) {
+  const { meaning, note } = proposalParts(term);
   return h(
     "div",
     { class: "proposal-body" },
@@ -438,16 +545,15 @@ export function proposalBody(app, term) {
       }),
     ),
     avoidLine(term),
-    note
+    proposalNote(app, term, note),
+    !onMap
       ? h(
-          "p",
-          { class: "definition proposal-note" },
-          h("strong", {}, "Still to decide"),
-          " ",
-          prose(app, {
-            ...term,
-            definition: note.replace(/^[a-z]/, (c) => c.toUpperCase()),
-          }),
+          "ul",
+          { class: "claims compact" },
+          term.relations.map((r) => h("li", {}, sentence(app, term, r))),
+          (app.ix.incoming.get(term.id) ?? [])
+            .filter((i) => i.from !== term)
+            .map((i) => h("li", {}, sentence(app, i.from, i.relation))),
         )
       : null,
     termFindings(app, term),
@@ -462,6 +568,7 @@ export function proposalBody(app, term) {
         },
         "Open term →",
       ),
+      !onMap && contextLink(app, term.context),
       sourceRef(app, term.source, {
         context: 8,
         label: "Source",

@@ -39,9 +39,34 @@ export function viewSwitch(current: "map" | "page") {
     const name = view === "map" ? "Geographic Map View" : "Page View";
     const item = current === view ? h("span", { "aria-current": "true" }) : link;
     item.title = name;
-    item.setAttribute("aria-label", name);
-    item.append(icon(view), h("span", {}, view === "map" ? "Map" : "Page"));
+    if (item === link) item.setAttribute("aria-label", name);
+    else item.append(h("span", { class: "visually-hidden" }, name));
+    item.append(icon(view), h("span", { "aria-hidden": "true" }, view === "map" ? "Map" : "Page"));
     control.append(item);
   }
   return { control, link };
+}
+
+/** The two views share the same navigation controls. Only the destination and the search scope differ. */
+export function navigation(current: "map" | "page", toggle: HTMLButtonElement, steps: HTMLButtonElement[] = []) {
+  const map = current === "map";
+  const { control, link } = viewSwitch(current);
+  const title = map ? h("h1") : h("a", { id: "brand", href: "#/overview" });
+  title.className = "model-name";
+  const search = h("input", {
+    type: "search",
+    id: map ? null : "search",
+    class: map ? "explore-search" : null,
+    placeholder: "Find a term",
+    "aria-label": map ? "Find a term" : "Search terms",
+    autocomplete: "off",
+    spellcheck: "false",
+    title: map
+      ? "Filter by term, context, group, status or former name"
+      : "Search terms, former names, words to avoid and definitions",
+  });
+  const brand = h("div", { class: "atlas-brand" }, h("span", { class: "atlas-logo" }, icon("logo")), title, toggle);
+  const find = h("label", { class: "find-box" }, icon("search"), search, h("kbd", { "aria-hidden": "true" }, "/"));
+  const controls = [brand, control, h("div", { class: "nav-steps" }, steps, find)];
+  return { controls, link, title, search, brand };
 }

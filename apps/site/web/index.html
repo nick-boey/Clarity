@@ -18,26 +18,17 @@
     <script type="module" src="/app.ts"></script>
   </head>
   <body>
-    <header class="top">
-      <a class="brand" href="#/" id="brand">Clarity</a>
-      <span class="format" id="format" title="The on-disk format this model is stored in"></span>
-      <label class="search">
-        <span class="visually-hidden">Search terms</span>
-        <input
-          id="search"
-          type="search"
-          placeholder="Search"
-          title="Search terms, words to avoid, definitions"
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <kbd id="search-key">/</kbd>
-      </label>
-      <a class="counts" id="counts" href="#/review" title="Open the review queue"></a>
-      <span class="reload" id="reload" aria-live="polite"></span>
-    </header>
     <div class="shell">
-      <nav class="side" id="side" aria-label="Contexts"></nav>
+      <div class="top island">
+        <a class="skip" id="skip" href="#main">Skip to page</a>
+        <header id="navigation"></header>
+        <nav class="side" id="side" aria-label="Pages and contexts"></nav>
+        <footer>
+          <a class="counts" id="counts" href="#/review" title="Open the review queue"></a>
+          <span class="format" id="format" title="Storage format"></span>
+          <span class="reload" id="reload" aria-live="polite"></span>
+        </footer>
+      </div>
       <main id="main" tabindex="-1"><p id="startup" class="loading" role="status">Loading the model…</p></main>
     </div>
   </body>

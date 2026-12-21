@@ -8,11 +8,13 @@ import { exploreMap, groupKey } from "./explore-layout.js";
 import { changeKind, changesByTerm, impact } from "./explore-changes.js";
 import { changeLine } from "../changes.ts";
 import { termHref } from "../graphs.ts";
-import { plural, prose, sourceRef, replacement } from "../ui.ts";
-import { proposalBody, relationDetails, termView } from "./reading.js";
+import { selectionHeading, termFacts, plural, prose, sourceRef, replacement } from "../ui.ts";
+import { proposalBody, relationDetails, termDetails } from "../reading.ts";
+import { reviewQueue } from "../views/review.ts";
+import { searchModel } from "../views/search.ts";
 import { historyView } from "../views/history.ts";
 import { icon, tool } from "./explore-icons.js";
-import { pageHref, viewSwitch } from "../view-switch.ts";
+import { pageHref, navigation } from "../view-switch.ts";
 import { mapCamera } from "./explore-camera.js";
 import { picker } from "./explore-picker.js";
 import { animated, setAnimated, traceEdge, flowEdge } from "./explore-motion.ts";
@@ -25,8 +27,7 @@ const panes = {
 const pressed = (button, on) => button.setAttribute("aria-pressed", String(on));
 function reviewLists(app) {
   const list = new Map();
-  const terms = app.model.terms.toSorted((a, b) => a.name.localeCompare(b.name));
-  const findings = app.data.diagnostics;
+  const { proposed, deprecated, errors, warnings, orphans, shared, notes } = reviewQueue(app);
   const about = (d) => ({
     term: app.ix.termsById.get(d.term ?? ""),
     finding: d,
@@ -41,23 +42,20 @@ function reviewLists(app) {
   );
   list.set(
     "Proposed terms",
-    terms.filter((t) => t.status === "proposed").map((term) => ({ term })),
+    proposed.map((term) => ({ term })),
   );
-  list.set("Errors", findings.filter((d) => d.severity === "error").map(about));
+  list.set("Errors", errors.map(about));
   list.set(
     "Deprecated terms",
-    terms.filter((t) => t.status === "deprecated").map((term) => ({ term })),
+    deprecated.map((term) => ({ term })),
   );
-  list.set("Warnings", findings.filter((d) => d.severity === "warning" && d.code !== "orphan-term").map(about));
-  list.set("Orphan terms", findings.filter((d) => d.code === "orphan-term").map(about));
+  list.set("Warnings", warnings.map(about));
+  list.set("Orphan terms", orphans.map(about));
   list.set(
     "Shared names",
-    [...app.sharedNames.values()].flat().map((term) => ({ term })),
+    shared.flat().map((term) => ({ term })),
   );
-  list.set(
-    "Notes",
-    findings.filter((d) => d.severity === "info" && !["proposed-term", "shared-name"].includes(d.code)).map(about),
-  );
+  list.set("Notes", notes.map(about));
   return new Map([...list].filter(([, rows]) => rows.length));
 }
 /** @param {import("../app.ts").App} app */
@@ -337,15 +335,6 @@ export function exploreView(app, fromPage) {
     workspace.level = level;
     redraw("keep");
   }
-  const mapSwitch = viewSwitch("map");
-  const search = h("input", {
-    type: "search",
-    placeholder: "Find a term",
-    class: "explore-search",
-    "aria-label": "Find a term",
-    autocomplete: "off",
-    title: "Filter by term, context, group, status or former name",
-  });
   const tree = h("div", { class: "context-tree" });
   const levels = navigationLevels(model, expandedNav, tree, currentTerm, visit, drawNav, query.get("nav"));
   // Going back and forward through what has been selected belongs with the rest of the navigation.
@@ -359,25 +348,10 @@ export function exploreView(app, fromPage) {
     rename(collapseNav, closed ? "Show navigation" : "Collapse navigation");
     settle();
   });
-  nav.append(
-    h(
-      "div",
-      { class: "atlas-brand" },
-      h("span", { class: "atlas-logo" }, icon("logo")),
-      h("h1", {}, model.name),
-      collapseNav,
-    ),
-    mapSwitch.control,
-    h(
-      "div",
-      { class: "nav-steps" },
-      back,
-      forward,
-      h("label", { class: "find-box" }, icon("search"), search, h("kbd", {}, "/")),
-    ),
-    levels.control,
-    tree,
-  );
+  const mapSwitch = navigation("map", collapseNav, [back, forward]);
+  const { search } = mapSwitch;
+  mapSwitch.title.textContent = model.name;
+  nav.append(...mapSwitch.controls, levels.control, tree);
   function rename(button, label) {
     button.dataset.tip = label;
     button.setAttribute("aria-label", label);
@@ -386,28 +360,9 @@ export function exploreView(app, fromPage) {
     const q = search.value.trim().toLocaleLowerCase();
     levels.control.hidden = !!q;
     if (q) {
-      const words = q.split(/\s+/);
-      const matches = model.terms
-        .filter((t) => {
-          if (hidden.has(t.context)) return false;
-          const haystack = [
-            t.name,
-            contextName(t.context),
-            t.group,
-            t.status,
-            t.kind,
-            ...t.avoid,
-            ...t.renamedFrom.map((n) => n.name),
-          ]
-            .join(" ")
-            .toLocaleLowerCase();
-          return words.every((word) => haystack.includes(word));
-        })
-        .toSorted(
-          (a, b) =>
-            Number(!a.name.toLocaleLowerCase().startsWith(q)) - Number(!b.name.toLocaleLowerCase().startsWith(q)) ||
-            a.name.localeCompare(b.name),
-        );
+      const matches = searchModel(model, q, { definitions: false })
+        .map((r) => r.term)
+        .filter((t) => !hidden.has(t.context));
       tree.replaceChildren(
         h(
           "div",
@@ -914,7 +869,7 @@ export function exploreView(app, fromPage) {
       ),
     );
   }
-  function drawInfo() {
+  function drawInfo(linkedHistory) {
     const href = pageHref(area, selected?.id, pane);
     mapSwitch.link.href = href;
     root.dataset.selection = area || selected ? selectionParams().toString() : "";
@@ -955,36 +910,23 @@ export function exploreView(app, fromPage) {
         within ?? contextName(context),
       );
     const heading = (kind, parents, title, facts, titleClass) =>
-      h(
-        "header",
-        { class: "selection-heading" },
+      selectionHeading(kind, parents, title, facts, titleClass, [
+        link,
         h(
-          "div",
-          { class: "selection-top" },
-          h(
-            "p",
-            { class: "selection-kind" },
-            h("span", {}, kind),
-            parents.map((parent, index) => [h("i", { "aria-hidden": "true" }, index ? "›" : "·"), parent]),
-          ),
-          link,
-          h(
-            "a",
-            {
-              class: "atlas-tool open-page",
-              href,
-              "data-tip": "Open " + title + " in Page View",
-              "aria-label": "Open " + title + " in Page View",
-            },
-            icon("page"),
-          ),
+          "a",
+          {
+            class: "atlas-tool open-page",
+            href,
+            "data-tip": "Open " + title + " in Page View",
+            "aria-label": "Open " + title + " in Page View",
+          },
+          icon("page"),
+          "Page",
         ),
-        h("h1", { class: titleClass }, title),
-        facts.filter(Boolean).length ? h("p", { class: "selection-facts" }, facts.filter(Boolean).join(" · ")) : null,
-      );
+      ]);
     let content;
     if (pane === "review") content = drawReview();
-    else if (pane === "history") content = historyView(app);
+    else if (pane === "history") content = historyView(app, linkedHistory);
     else if (related) {
       const [{ term, relation }] = related;
       const target = app.ix.termsById.get(relation.target);
@@ -1024,17 +966,15 @@ export function exploreView(app, fromPage) {
         areaDetails(app, area, visit),
       );
     } else if (selected) {
-      const relations =
-        selected.relations.length + (app.ix.incoming.get(selected.id) ?? []).filter((i) => i.from !== selected).length;
       content = frag(
         heading(
           "Term",
           [place(selected.context), selected.group && place(selected.context, selected.group)].filter(Boolean),
           selected.name,
-          [selected.kind, selected.status !== "accepted" && selected.status, plural(relations, "relation")],
+          termFacts(app, selected),
           selected.status === "deprecated" ? "deprecated" : null,
         ),
-        termView(app, selected.id),
+        termDetails(app, selected),
         impact(app, selected, selected === linked),
       );
     } else content = h("p", {}, "Select a term on the map.");
@@ -1212,8 +1152,9 @@ export function exploreView(app, fromPage) {
     } else if (kind === "history") {
       event.preventDefault();
       pane = "history";
-      drawInfo();
-      const at = new URLSearchParams(link.split("?")[1]).get("at");
+      const historyQuery = new URLSearchParams(link.split("?")[1]);
+      const at = historyQuery.get("at");
+      drawInfo(historyQuery);
       if (at) info.querySelector("#" + CSS.escape(at))?.scrollIntoView({ block: "nearest" });
     }
   });

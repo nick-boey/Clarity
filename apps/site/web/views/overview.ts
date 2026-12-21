@@ -4,13 +4,23 @@ import type { ContextRelationship } from "@clarity/model";
 import type { App } from "../app.ts";
 import { h } from "../dom.ts";
 import { contextHref, contextMapGraph } from "../graphs.ts";
-import { contextLink, finding, linkTermNames, plural, relationshipSentence, roleBadge, sourceRef } from "../ui.ts";
+import {
+  anchorId,
+  selectionHeading,
+  contextLink,
+  finding,
+  linkTermNames,
+  plural,
+  relationshipSentence,
+  roleBadge,
+  sourceRef,
+} from "../ui.ts";
 import { contextMapMermaid } from "@clarity/viewing";
 
 export function relationshipList(app: App, relationships: ContextRelationship[]): HTMLOListElement {
   return h(
     "ol",
-    { class: "claims relationships" },
+    { class: "claims relationships", id: "relationship-list" },
     relationships.map((r) => {
       const { head, crossing } = relationshipSentence(app, r);
       return h(
@@ -34,12 +44,33 @@ const count = (n: number, cls: string): HTMLTableCellElement => h("td", { class:
 
 export function overview(app: App): HTMLDivElement {
   const { model } = app;
+  const proposed = model.terms.filter((t) => t.status === "proposed");
   const loose = app.looseFindings.filter((d) => d.severity !== "info");
   return h(
     "div",
     { class: "view overview" },
-    h("p", { class: "eyebrow" }, "Domain"),
-    h("h1", {}, model.name),
+    selectionHeading("Domain", [], model.name, [
+      h("a", { href: app.withQuery({ at: "contexts" }) }, plural(model.contexts.length, "bounded context")),
+      model.contextRelationships.length
+        ? h(
+            "a",
+            { href: app.withQuery({ at: "relationships" }) },
+            plural(model.contextRelationships.length, "relationship"),
+          )
+        : null,
+      plural(model.terms.length, "term"),
+    ]),
+    proposed.length
+      ? h(
+          "p",
+          { class: "proposed-links" },
+          h(
+            "a",
+            { href: "#/review?at=" + anchorId("Proposed terms") },
+            plural(proposed.length, "proposed term") + " to review",
+          ),
+        )
+      : null,
     model.summary ? h("p", { class: "lede" }, model.summary) : null,
 
     h(
@@ -49,6 +80,7 @@ export function overview(app: App): HTMLDivElement {
       model.contexts.length || model.externalSystems.length
         ? app.diagram(contextMapGraph(model), {
             label: "The Context Map",
+            details: model.contextRelationships.length ? "relationship-list" : undefined,
             caption:
               "Arrows run from the upstream side to the downstream side. A line without an arrowhead is a symmetric relationship. Dashed boxes are external systems.",
             mermaid: () => contextMapMermaid(model),
@@ -59,7 +91,12 @@ export function overview(app: App): HTMLDivElement {
     h(
       "section",
       {},
-      h("h2", {}, "Relationships ", h("span", { class: "tally" }, model.contextRelationships.length)),
+      h(
+        "h2",
+        { id: "relationships" },
+        "Relationships ",
+        h("span", { class: "tally" }, model.contextRelationships.length),
+      ),
       h(
         "p",
         { class: "hint" },
@@ -80,7 +117,7 @@ export function overview(app: App): HTMLDivElement {
     h(
       "section",
       {},
-      h("h2", {}, "Bounded Contexts ", h("span", { class: "tally" }, model.contexts.length)),
+      h("h2", { id: "contexts" }, "Bounded Contexts ", h("span", { class: "tally" }, model.contexts.length)),
       h(
         "table",
         { class: "contexts" },
@@ -121,7 +158,13 @@ export function overview(app: App): HTMLDivElement {
               ),
               h("td", {}, roleBadge(c.role)),
               h("td", { class: "num" }, stats.terms),
-              count(stats.proposed, "proposed"),
+              stats.proposed
+                ? h(
+                    "td",
+                    { class: "num proposed" },
+                    h("a", { href: contextHref(c.id), title: "Proposals in " + c.name }, stats.proposed),
+                  )
+                : count(0, "proposed"),
               count(stats.deprecated, "deprecated"),
               count(stats.errors, "error"),
               count(stats.warnings, "warning"),
