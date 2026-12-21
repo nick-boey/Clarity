@@ -1727,12 +1727,25 @@ for (const [name, dir] of [
           assert.equal(await nav.getByRole("button", { name: "Quick switcher", exact: true }).count(), 0);
           assert.equal(await nav.getByRole("heading", { name: "Bounded contexts", exact: true }).count(), 0);
           assert.equal(await nav.getByRole("button", { name: "Fit entire model", exact: true }).count(), 0);
-          assert.ok(await nav.locator(".view-switch a span").isVisible());
+          const pageLink = nav.locator(".atlas-brand .view-switch a");
+          assert.ok(await pageLink.isVisible());
+          assert.ok(await pageLink.locator("span").isHidden());
+          await page.setViewportSize({ width: 1366, height: 768 });
+          const labels = nav.locator(".atlas-title span:first-child, .tree-name .tree-label");
+          assert.deepEqual(
+            await labels.evaluateAll((els) =>
+              els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+            ),
+            [],
+          );
+          const tools = nav.getByRole("group", { name: "Tree controls" });
+          assert.ok(await tools.locator(".explore-search").isVisible());
+          assert.ok(await tools.getByRole("button", { name: "Expand all groups", exact: true }).isVisible());
           assert.ok(await nav.getByRole("heading", { name: "Cargo Shipping", exact: true }).isVisible());
           assert.equal(await nav.locator(".history-step").count(), 0);
 
           await pick(page, "Navigation depth", "terms");
-          await nav.getByRole("button", { name: "Expand all terms", exact: true }).click();
+          await tools.getByRole("button", { name: "Expand all terms", exact: true }).click();
           const expanded = await tree.locator('.tree-toggle[aria-expanded="true"]').count();
           assert.ok(expanded > 1);
           const field = nav.getByRole("textbox", { name: "Filter navigation" });

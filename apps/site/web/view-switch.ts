@@ -48,17 +48,27 @@ export function viewSwitch(current: "map" | "page") {
   return { control, link };
 }
 
-/** The two views share the same navigation controls. Only the destination and the search scope differ. */
-export function navigation(current: "map" | "page", toggle: HTMLButtonElement, clearFilter?: HTMLButtonElement) {
-  const map = current === "map";
-  const { control, link } = viewSwitch(current);
-  const title = map ? h("h1") : h("a", { id: "brand", href: "#/overview" });
-  title.className = "model-name";
+/** Both views share the switch and search field. The map fits them beside the tree controls. */
+export function navigation(
+  toggle: HTMLButtonElement,
+  tree?: { name: string; controls: HTMLElement[]; clearFilter: HTMLButtonElement },
+) {
+  const map = Boolean(tree);
+  const { control, link } = viewSwitch(map ? "map" : "page");
+  const title = tree
+    ? h(
+        "h1",
+        { class: "atlas-title", title: tree.name },
+        h("span", {}, tree.name),
+        h("span", { "aria-hidden": "true" }, tree.name),
+        h("span", { "aria-hidden": "true" }, tree.name),
+      )
+    : h("a", { class: "model-name", id: "brand", href: "#/overview" });
   const search = h("input", {
     type: map ? "text" : "search",
     id: map ? null : "search",
     class: map ? "explore-search" : null,
-    placeholder: map ? "Filter navigation" : "Find a term",
+    placeholder: map ? "Filter" : "Find a term",
     "aria-label": map ? "Filter navigation" : "Search terms",
     autocomplete: "off",
     spellcheck: "false",
@@ -66,14 +76,18 @@ export function navigation(current: "map" | "page", toggle: HTMLButtonElement, c
       ? "Filter by term, context, group, status or former name"
       : "Search terms, former names, words to avoid and definitions",
   });
-  const brand = h("div", { class: "atlas-brand" }, h("span", { class: "atlas-logo" }, icon("logo")), title, toggle);
+  const brand = tree
+    ? h("div", { class: "atlas-brand" }, title, control, toggle)
+    : h("div", { class: "atlas-brand" }, h("span", { class: "atlas-logo" }, icon("logo")), title, toggle);
   const find = h(
     "div",
     { class: "find-box" },
-    icon("search"),
+    icon(map ? "filter" : "search"),
     search,
-    clearFilter ?? h("kbd", { "aria-hidden": "true" }, "/"),
+    tree?.clearFilter ?? h("kbd", { "aria-hidden": "true" }, "/"),
   );
-  const controls = [brand, control, h("div", { class: ["nav-steps", map && "nav-tools"] }, find)];
+  const controls = tree
+    ? [brand, h("div", { class: "nav-tools", role: "group", "aria-label": "Tree controls" }, tree.controls, find)]
+    : [brand, control, h("div", { class: "nav-steps" }, find)];
   return { controls, link, title, search, brand };
 }

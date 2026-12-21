@@ -454,10 +454,13 @@ export function exploreView(app, fromPage) {
     settle();
   });
   const clearFilter = tool("close", "Clear filter", resetFilter);
-  const mapSwitch = navigation("map", collapseNav, clearFilter);
-  const { search } = mapSwitch;
-  mapSwitch.title.textContent = model.name;
   const restore = tool("eye", "Show all", showAll);
+  const mapSwitch = navigation(collapseNav, {
+    name: model.name,
+    controls: [levels.control, levels.disclosure, restore],
+    clearFilter,
+  });
+  const { search } = mapSwitch;
   clearFilter.hidden = true;
   search.setAttribute("aria-keyshortcuts", "/");
   search.setAttribute("aria-controls", tree.id);
@@ -466,17 +469,7 @@ export function exploreView(app, fromPage) {
     drawNav();
     search.focus({ preventScroll: true });
   }
-  nav.append(
-    ...mapSwitch.controls,
-    h(
-      "div",
-      { class: "tree-controls", role: "group", "aria-label": "Tree controls" },
-      levels.control,
-      levels.disclosure,
-      restore,
-    ),
-    tree,
-  );
+  nav.append(...mapSwitch.controls, tree);
   function rename(button, label) {
     button.dataset.tip = label;
     button.setAttribute("aria-label", label);

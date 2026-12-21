@@ -153,7 +153,7 @@ const menu = h(
   },
   icon("nav"),
 );
-const pageSwitch = navigation("page", menu);
+const pageSwitch = navigation(menu);
 const searchBox = pageSwitch.search;
 const navigationBar = byId("navigation", HTMLElement);
 navigationBar.append(...pageSwitch.controls);
