@@ -4,7 +4,7 @@ glossary-format: 3
 
 # Clarity
 
-Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into six Bounded Contexts covering what a model is, how it is written, how it has changed, how it is checked, how people view and explore it, and who decides what its words mean.
+Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into six top-level Bounded Contexts covering what a model is, how it is written, how it has changed, how it is checked, how people view and explore it, and who decides what its words mean.
 
 ## Contexts
 
@@ -13,6 +13,8 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - [History](packages/history/GLOSSARY.md) `history` (supporting)
 - [Checking](packages/checking/GLOSSARY.md) `checking` (core)
 - [Viewing](packages/viewing/GLOSSARY.md) `viewing` (core)
+- [Map Geography](packages/viewing/geography/GLOSSARY.md) `geography` (core)
+- [Visibility](packages/viewing/visibility/GLOSSARY.md) `visibility` (core)
 - [Stewardship](packages/stewardship/GLOSSARY.md) `stewardship` (core)
 
 ## External systems
@@ -25,6 +27,10 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 
 - **Authoring -> Domain Modelling**: The Domain Model that the Glossary Format records.
 - **Checking -> Domain Modelling**: The Domain Model that every Rule is applied to, and the Avoided Words and Deprecated Terms that a Check looks for.
+- **Viewing <-> Map Geography**: The Geographic Map View shows boundaries and Crossings, whose positions are fixed on the map.
+- **Map Geography -> Domain Modelling**: The Bounded Contexts and Groups that shape the terrain and the dependencies that meet at a Crossing.
+- **Viewing <-> Visibility**: The Model Map has a Level of Detail. Visibility Rules govern what the reader sees for a Selection.
+- **Visibility -> Map Geography**: A Fold gathers the Crossings that still lead outside the folded region.
 - **Viewing -> Domain Modelling**: The Domain Model a View shows. Its Bounded Contexts, Groups, Terms and Term Relationships give the Model Map its regions and paths.
 - **Authoring -> Checking**: Findings, which Authoring delivers as Feedback at the Source Location of what each is about.
 - **Checking -> Authoring**: The Clarity Domain Model format that Rules read.

@@ -16,6 +16,7 @@ function noise(x, y) {
 
 // One height field measured downwards from the context rim (zero). Negative
 // values are above it. Lower contours spread further apart on the plain.
+const rise = 72;
 const uplands = [-12, -21, -30];
 const levels = [0, 14, 30, 48, 68, 90, 114, 140, 168, 198, 230, 264, 300, 338, 378];
 const margin = 560;
@@ -30,20 +31,22 @@ function landscape(plots, mapWidth, mapHeight) {
   const field = new Float32Array(cols * rows).fill(margin);
   const reach = 72;
   const channels = new Float32Array(field.length).fill(Infinity);
-  for (const { x, y, width, height, divisions } of plots) {
+  const visible = new Set(plots.map((p) => p.id));
+  for (const { x, y, width, height, divisions, parent } of plots) {
     const radius = 28;
     const right = x + width,
       bottom = y + height;
-    for (let row = Math.ceil(y / step); row * step <= bottom + margin * 2; row++) {
-      const py = row * step - margin;
-      const dy = Math.max(y + radius - py, py - bottom + radius, 0);
-      for (let col = Math.ceil(x / step); col * step <= right + margin * 2; col++) {
-        const px = col * step - margin;
-        const dx = Math.max(x + radius - px, px - right + radius, 0);
-        const i = row * cols + col;
-        field[i] = Math.min(field[i], Math.sqrt(dx * dx + dy * dy) - radius);
+    if (!visible.has(parent))
+      for (let row = Math.ceil(y / step); row * step <= bottom + margin * 2; row++) {
+        const py = row * step - margin;
+        const dy = Math.max(y + radius - py, py - bottom + radius, 0);
+        for (let col = Math.ceil(x / step); col * step <= right + margin * 2; col++) {
+          const px = col * step - margin;
+          const dx = Math.max(x + radius - px, px - right + radius, 0);
+          const i = row * cols + col;
+          field[i] = Math.min(field[i], Math.sqrt(dx * dx + dy * dy) - radius);
+        }
       }
-    }
     // The distance to the closest division controls erosion. At a junction
     // the branches share one floor.
     for (const line of divisions) {
@@ -95,6 +98,28 @@ function landscape(plots, mapWidth, mapHeight) {
     field[i] = slope;
   }
 
+  // Raise each nested plateau on the same grid as its parent. The new
+  // contour bands are above the highest natural relief of the previous
+  // level. At the rim the field is exactly -depth * rise in both renderers.
+  for (const { x, y, width, height, depth } of plots) {
+    if (!depth) continue;
+    const rim = -depth * rise;
+    for (let row = Math.ceil((y + margin - 100) / step); row * step <= y + height + margin + 100; row++) {
+      const py = row * step - margin;
+      const dy = Math.max(y + 32 - py, py - y - height + 32, 0);
+      for (let col = Math.ceil((x + margin - 100) / step); col * step <= x + width + margin + 100; col++) {
+        const px = col * step - margin;
+        const dx = Math.max(x + 32 - px, px - x - width + 32, 0);
+        const relief = noise(px / 83, py / 83) * 17 + noise(px / 27, py / 27) * 9;
+        const distance = Math.hypot(dx, dy) - 52 - relief;
+        const i = row * cols + col;
+        const valley = smooth(Math.min(1, channels[i] / reach));
+        const top = rim - 6 - valley * (34 + relief);
+        field[i] = Math.min(field[i], Math.max(rim + distance, top));
+      }
+    }
+  }
+
   // Trace a closed contour with the uphill sample on the left of each
   // directed grid edge. Interpolate the crossing between the two samples.
   function trace(start, level, seen) {
@@ -137,8 +162,9 @@ function landscape(plots, mapWidth, mapHeight) {
     const col = Math.round((plot.x + plot.width / 2 + margin) / step);
     const row = Math.round((plot.y + plot.height / 2 + margin) / step);
     let i = row * cols + col;
-    while (field[i + 1] <= 0) i++;
-    return trace(i, 0);
+    const rim = -(plot.depth ?? 0) * rise;
+    while (field[i + 1] <= rim) i++;
+    return trace(i, rim);
   }
   return { contours, outline, grid: { field, cols, rows, step, margin } };
 }
@@ -182,7 +208,9 @@ export function drawPlateaus(terrain, plots, width, height) {
     // WebGL reads both styles. Only SVG needs the actual contour paths.
     const path = s("path", { class: kind });
     if (shade) path.style.setProperty("--height", shade);
-    const stroke = s("path", { class: ["contour", kind === "upland" ? "high" : kind] });
+    const nested = level <= -rise + 14;
+    if (nested) path.classList.add("elevation");
+    const stroke = s("path", { class: ["contour", kind === "upland" ? "high" : kind, nested && "elevation-line"] });
     terrain.append(path, stroke);
     bands.set(level, { path, stroke });
   }
@@ -203,11 +231,16 @@ export function drawPlateaus(terrain, plots, width, height) {
     plot.plateau = s("path", { d: plot.outline, class: "plateau-edge" });
     terrain.append(plot.plateau);
   }
-  for (const level of uplands) slope(level, "upland");
+  const high = [...uplands];
+  for (let depth = 1; depth <= Math.max(...plots.map((p) => p.depth ?? 0)); depth++) {
+    const rim = -depth * rise;
+    high.push(rim + 14, rim + 7, rim, ...uplands.map((level) => rim + level));
+  }
+  for (const level of high) slope(level, "upland");
   return {
     ...grid,
     plots,
-    levels: levels.toReversed().concat(uplands),
+    levels: levels.toReversed().concat(high),
     svg() {
       for (const [level, { path, stroke }] of bands) {
         const rings = contours(level);

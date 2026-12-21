@@ -19,6 +19,14 @@ Every `GLOSSARY.md` below the map's directory must be listed in the map, with tw
 A directory that has a `GLOSSARY-MAP.md` of its own holds another model and is left alone.
 A path named under the map's `## Left out` heading is not part of the model.
 
+## Nested Bounded Contexts
+
+Within one model, the nearest ancestor directory with a listed Bounded Context Glossary supplies the parent.
+For example, `viewing/GLOSSARY.md` contains `viewing/map/visibility/GLOSSARY.md` when `map/` has no Glossary.
+List both in the same map with distinct ids. Order and indentation have no effect.
+Each keeps its own Terms. Declare Outside Terms and Context Relationships across these boundaries just as between independent contexts.
+Containment alone adds no dependency. A nested Glossary Map still starts a separate model.
+
 ## A glossary
 
 ```markdown

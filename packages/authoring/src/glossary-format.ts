@@ -1287,6 +1287,20 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       ...(entry.source ? { source: entry.source } : {}),
     });
   }
+  // Containment follows directories, independent of map order. A directory
+  // without a glossary adds no boundary. External systems never participate.
+  const byDirectory = new Map(files.map(({ entry }) => [posix.dirname(entry.path), entry.id]));
+  for (const [index, { entry }] of files.entries()) {
+    let directory = posix.dirname(entry.path);
+    while (directory !== "." && posix.dirname(directory) !== directory) {
+      directory = posix.dirname(directory);
+      const parent = byDirectory.get(directory);
+      if (parent) {
+        model.contexts[index].parent = parent;
+        break;
+      }
+    }
+  }
   // An external system that has terms keeps them in a glossary of its own, which the map names.
   const systemIds = new Set<string>();
   for (const entry of systems) {

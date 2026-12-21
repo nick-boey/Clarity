@@ -36,6 +36,8 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   const external = !app.ix.contextsById.has(id);
   const context: Context = { ...home, role: "role" in home ? home.role : null };
   const terms = model.terms.filter((t) => t.context === id);
+  const parent = app.ix.contextsById.get(id)?.parent;
+  const children = model.contexts.filter((c) => c.parent === id);
   const proposals = terms.filter((t) => t.status === "proposed");
   const connected = terms.filter((t) => t.relations.length || app.ix.incoming.get(t.id)?.length).length;
   const stats = app.contextStats.get(id)!;
@@ -50,8 +52,8 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
     "div",
     { class: "view context" },
     selectionHeading(
-      external ? "External System" : "Bounded Context",
-      [h("a", { href: "#/overview" }, model.name)],
+      external ? "External System" : parent ? "Nested Bounded Context" : "Bounded Context",
+      [h("a", { href: "#/overview" }, model.name), ...(parent ? [contextLink(app, parent)] : [])],
       contextNameField(app, id, context.name),
       [
         context.role && h("span", { title: ROLE_HELP[context.role] }, context.role),
@@ -60,6 +62,14 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
       ],
       "context-title",
     ),
+    children.length
+      ? h(
+          "p",
+          { class: "proposed-links" },
+          h("strong", {}, "Nested contexts "),
+          joinList(children.map((c) => contextLink(app, c.id))),
+        )
+      : null,
     context.summary || (editing(app) && !external)
       ? h("p", { class: "lede" }, descriptionField(app, id) ?? context.summary)
       : null,

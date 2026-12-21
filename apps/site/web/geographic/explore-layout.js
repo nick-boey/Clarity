@@ -1,3 +1,4 @@
+import { nestPlots } from "./nesting.js";
 import { crossingList } from "./crossing-list.js";
 import { singleRelationTerms, reclaimSingleRelations } from "./single-relation-terms.js";
 // Only compact Term cards change the layout as individual Terms fold.
@@ -156,7 +157,7 @@ function sizeHeading(el, name, width) {
 function contextHeading(p) {
   return {
     x: p.x,
-    y: p.y - 104,
+    y: p.y - (p.parent ? 194 : 104),
     width: textWidth(p.name, "650 38px") + 84,
     headingWidth: textWidth(p.name, "650 18px") + 12,
     height: 62,
@@ -226,6 +227,7 @@ async function geography(app, graph, owner, folds, omitted, groupBoundaries) {
     }
     plots.push({
       id: c.id,
+      parent: c.parent,
       name: c.name,
       external: c.external,
       x: 0,
@@ -237,8 +239,9 @@ async function geography(app, graph, owner, folds, omitted, groupBoundaries) {
   }
   // Keep authored context order. Pack the last row symmetrically. The External Systems that
   // have Terms follow in rows of their own, set apart from the Bounded Contexts.
-  const inside = plots.filter((p) => !p.external);
-  const cols = Math.max(1, Math.ceil(Math.sqrt(inside.length || plots.length)));
+  const { roots, ordered } = nestPlots(plots);
+  const inside = roots.filter((p) => !p.external);
+  const cols = Math.max(1, Math.ceil(Math.sqrt(inside.length || roots.length)));
   const rows = [];
   for (const list of [inside, plots.filter((p) => p.external)])
     for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
@@ -255,22 +258,42 @@ async function geography(app, graph, owner, folds, omitted, groupBoundaries) {
       p.x = left + (widths[j] - p.width) / 2;
       p.y = top + (height - p.height) / 2;
       left += widths[j] + gap;
-      for (const g of p.groups) {
-        g.x += p.x + p.width / 2;
-        g.y += p.y;
-      }
-      Object.assign(p, dividePlot(p));
     }
     top += height + rowGap;
   }
-  const plan = planHighways(
-    plots,
-    plots.map(contextHeading),
-    [...crossingSummary(app.model).pairs.values()].map(({ a, b }) => [a, b]),
-  );
+  for (const p of ordered) {
+    for (const child of p.children) {
+      child.x += p.x;
+      child.y += p.y;
+    }
+    for (const g of p.groups) {
+      g.x += p.x + p.width / 2;
+      g.y += p.y;
+    }
+    Object.assign(p, dividePlot({ ...p, height: p.localHeight }));
+  }
+  const byId = new Map(ordered.map((p) => [p.id, p]));
+  let previous, planned;
+  function routes(pairs, state) {
+    if (previous !== pairs) {
+      const obstacles = ordered.filter((p) => state.representative(p.id) === p.id);
+      // Only separate regions need a route. Direct relatives meet once,
+      // on the child's rim. Use the visible ends after folding.
+      const shared = new Map();
+      const separate = [];
+      for (const [key, { a, b }] of pairs) {
+        if (byId.get(a)?.parent === b) shared.set(key, byId.get(a));
+        else if (byId.get(b)?.parent === a) shared.set(key, byId.get(b));
+        else separate.push([a, b]);
+      }
+      planned = { shared, paths: planHighways(obstacles, obstacles.map(contextHeading), separate) };
+      previous = pairs;
+    }
+    return planned;
+  }
   return {
-    plots,
-    plan,
+    plots: ordered,
+    routes,
     width: Math.max(width, 1),
     height: top - rowGap + gap / 2,
   };
@@ -604,6 +627,9 @@ export function exploreMap(app, panel, state) {
     panel.classList.toggle("single-relation", selection?.relations.length === 1);
     const chosen = (edge) =>
       !!edge.relation && relation?.relations.includes(edge.relation.term + ":" + edge.relation.index);
+    // Keep nested terrain legible when inspecting its parent. Only the
+    // selected context's own Terms contribute to the open Crossing cards.
+    const within = (id) => area && !area.group && state.within(id, area.context);
     const members = new Set(
       area
         ? app.model.terms
@@ -677,14 +703,18 @@ export function exploreMap(app, panel, state) {
       layoutKey = keyForLayout;
       ready = geography(app, graph, owner, folds, omitted, groupBoundaries);
     }
-    const { plots, plan: planned, width, height } = await ready;
+    const { plots, routes: planRoutes, width, height } = await ready;
     if (token !== version) return;
-    const shown = state.ghosts ? plots : plots.filter((p) => !contextHidden(p.id));
+    const pairs = state.pairs;
+    const { shared, paths: planned } = planRoutes(pairs, state);
+    const shown = plots.filter((p) => state.representative(p.id) === p.id && (state.ghosts || !contextHidden(p.id)));
     const terrainChanged = shown.length !== terrainPlots.length || shown.some((p, i) => p !== terrainPlots[i]);
     const owners = new Map(owner);
     const shownEdges = visibleEdges.filter((edge) => !internal.has(edge));
-    const edges = shownEdges.filter((edge) => !crossesBoundary(edge));
-    const touchesArea = (edge) => members.has(edge.from) || members.has(edge.to);
+    const edges = shownEdges.filter(
+      (edge) => !crossesBoundary(edge) && !state.folded.has(state.representative(owner.get(edge.from))),
+    );
+    const touchesArea = (edge) => members.has(edge.from) || members.has(edge.to) || within(owner.get(edge.from));
     const atFocus = (id) => !!focus && (foldedTerm(id) === focus || inline.get(id) === focus);
     const directRelation = (edge) => chosen(edge) || atFocus(edge.from) || atFocus(edge.to);
     const ghostRelation = (edge) =>
@@ -729,6 +759,14 @@ export function exploreMap(app, panel, state) {
       terrainPlots = shown;
     }
     const plotsById = new Map(plots.map((p) => [p.id, p]));
+    // Put the card below the heading on the north rim. Use the
+    // same contour intersection for the card and the Outside Term controls.
+    const rims = new Map();
+    for (const [key, child] of shared) {
+      if (contextHidden(child.id) || contextHidden(child.parent)) continue;
+      const gate = onBoundary({ x: child.x + child.width / 2, y: child.y, dx: 0, dy: -1 }, child);
+      rims.set(key, { from: child.parent, to: child.id, gate });
+    }
     const plan = new Map();
     for (const [key, route] of planned) {
       if (contextHidden(route.from) || contextHidden(route.to)) continue;
@@ -753,9 +791,42 @@ export function exploreMap(app, panel, state) {
         boxes.set(p.id, box);
       }
       const ghost = contextHidden(p.id);
-      box.hidden = ghost && !state.ghosts;
+      box.hidden = !shown.includes(p);
+      const folded = state.folded.has(p.id);
+      box.classList.toggle("context-folded", folded);
+      box.dataset.depth = p.depth;
+      button.style.setProperty("--local-centre", 100 - (50 * p.localHeight) / p.height + "%");
+      if (p.children.length || p.parent) {
+        const label = (folded ? "Unfold " : "Fold ") + p.name;
+        button.prepend(
+          h(
+            "button",
+            {
+              class: "context-fold",
+              "aria-expanded": String(!folded),
+              "aria-label": label,
+              "data-tip": label,
+              onclick: () => state.toggleFold(p.id),
+            },
+            folded ? "+" : "−",
+          ),
+        );
+      }
+      if (folded) {
+        const inside = homes.filter((c) => state.within(c.id, p.id));
+        const count = inside.reduce((sum, c) => sum + totals.get(c.id).count, 0);
+        button.append(
+          h(
+            "span",
+            { class: "fold-summary" },
+            [inside.length > 1 && plural(inside.length - 1, "nested context"), plural(count, "term")]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        );
+      }
       box.inert = ghost;
-      box.classList.remove("in-focus");
+      box.classList.toggle("in-focus", !!within(p.id));
       box.classList.toggle("ghost", ghost);
       box.classList.toggle("external-system", p.external);
       box.replaceChildren(button);
@@ -763,7 +834,7 @@ export function exploreMap(app, panel, state) {
       const cx = center(p);
       position(box, p);
       if (context.summary) {
-        button.style.setProperty("--region-height", String(p.height));
+        button.style.setProperty("--region-height", String(folded ? p.height : p.localHeight));
         button.append(h("div", { class: "context-summary", "data-tip": introductions.get(p.id) }, context.summary));
       }
       owners.set(p.id, p.id);
@@ -779,16 +850,17 @@ export function exploreMap(app, panel, state) {
       const { outline } = p;
       const regionBorders = s("g", { class: [ghost && "ghost", p.external && "external-system"] });
       borders.append(regionBorders);
-      drawDivisions(p, regionBorders, index);
+      if (!folded) drawDivisions(p, regionBorders, index);
       regionBorders.append(
         s("path", {
-          class: ["context-border", selected?.context === p.id && "selected"],
+          class: ["context-border", within(p.id) && "in-focus", selected?.context === p.id && "selected"],
           dataset: { border: p.id },
           d: outline,
         }),
       );
 
       obstacles.push(contextHeading(p));
+      if (folded) continue;
       for (const g of p.groups) {
         const groupGhost = groupBoundaries && groupHidden(p.id, g.name);
         if (groupGhost && !state.ghosts) continue;
@@ -843,7 +915,8 @@ export function exploreMap(app, panel, state) {
         };
         function placeNode(pos, hidden) {
           const { id } = pos;
-          const outside = focusing && !selection?.terms.has(id) && !members.has(id) && id !== focus && !near.has(id);
+          const outside =
+            focusing && !within(p.id) && !selection?.terms.has(id) && !members.has(id) && id !== focus && !near.has(id);
           // Even a hidden Term can anchor a ghosted Relation.
           bounds.set(id, pos);
           const outsideRule =
@@ -869,7 +942,7 @@ export function exploreMap(app, panel, state) {
               outside && "outside",
               near.has(id) && p.id === selected?.context && !nodeGhost && "local-neighbour",
               relation?.terms.has(id) && "endpoint",
-              members.has(id) && "member",
+              (members.has(id) || within(p.id)) && "member",
               id === focus ? "focus" : near.has(id) ? "adjacent" : indirect.has(id) ? "linked" : null,
             ],
           });
@@ -997,7 +1070,9 @@ export function exploreMap(app, panel, state) {
       }
     }
     const gateOf = (home, out) => {
-      const path = plan.get(pairKey(home, out));
+      const key = pairKey(home, state.representative(out));
+      if (rims.has(key)) return rims.get(key).gate;
+      const path = plan.get(key);
       if (path) return path.from === home ? path.start : path.end;
       const p = plotsById.get(home);
       return onBoundary({ x: p.x + p.width + 58, y: p.y + p.height / 2, dx: 1, dy: 0 }, p);
@@ -1320,32 +1395,141 @@ export function exploreMap(app, panel, state) {
         select();
       });
     }
-    // One path joins the Crossings of two contexts. It stands for everything that crosses between
-    // them, and choosing it brings the Context Relationship and what crosses into reach.
+    // Each pair has a single selectable card, either on a shared rim or on a path.
     const paths = s("g", { class: "highways" });
     const junctions = s("g", { "aria-hidden": "true" });
     const picked = state.crossing;
     // Every path that is drawn, so that the metrics of one path need not cover another.
     const tracks = [...plan].map(([key, { points }]) => [key, points]);
     const standing = [];
-    const names = [...plots.filter((p) => !contextHidden(p.id)).map(contextHeading), ...panels.map((p) => p.box)];
+    const names = [...shown.filter((p) => !contextHidden(p.id)).map(contextHeading), ...panels.map((p) => p.box)];
     const counts = s("g", { class: "highway-counts", "aria-hidden": "true" });
     let chosenCount;
     // The metrics are part of the map and grow and shrink with it. This is how large they are drawn on it.
     const reading = METRIC_SCALE;
     const widest = Math.max(
       PATH_FULL,
-      ...[...summary.pairs.values()].map(
+      ...[...pairs.values()].map(
         (entry) => (entry.forth?.relationships.length ?? 0) + (entry.back?.relationships.length ?? 0),
       ),
     );
     const metricKinds = [outsideRelationships && "relationships", mentions && "mentions"].filter(Boolean);
-    for (const [key, { from, to, points, start, end }] of plan) {
-      const entry = summary.pairs.get(key);
-      const open = openings.has(pair(from, to)) || openings.has(pair(to, from));
+    const way = (a, b, found) =>
+      homeName(a) + " to " + homeName(b) + ": " + crossingCount(found ?? { relationships: [], mentions: [] });
+    function metricsCard(from, to, forth, back, relationship) {
+      const rows = [
+        { from, to, found: forth, turn: 0 },
+        { from: to, to: from, found: back, turn: 180 },
+      ]
+        .map(({ found, ...row }) => ({
+          ...row,
+          relationships: found?.relationships.length ?? 0,
+          mentions: found?.mentions.length ?? 0,
+        }))
+        .filter((row) => metricKinds.some((kind) => row[kind]));
+      // The context that needs the other comes first, as it does where the path is told in words.
+      if (relationship && !relationship.mutual && relationship.downstream !== from) rows.reverse();
+      return metrics(
+        rows,
+        [
+          { context: from, name: homeName(from), turn: 180 },
+          { context: to, name: homeName(to), turn: 0 },
+        ],
+        metricKinds,
+        !!(area || focus),
+      );
+    }
+    function emphasis(key, from, to, entry) {
+      const open =
+        openings.has(pair(from, to)) ||
+        openings.has(pair(to, from)) ||
+        entry.sources?.some(({ a, b }) => openings.has(pair(a, b)) || openings.has(pair(b, a)));
       const chosenPath = !!picked && pairKey(picked.from, picked.to) === key;
-      const beside = !!area && !area.group && (from === area.context || to === area.context);
+      const beside =
+        !!area && !area.group && (from === area.context || to === area.context || (within(from) && within(to)));
       const ghost = focusing && !open && !chosenPath && !beside;
+      return { open, chosenPath, ghost };
+    }
+    // The target remains available at every zoom, even when the metrics are hidden.
+    function bindCrossing(target, count, entry, forth, back, follow, animate) {
+      const { from, to } = target.dataset;
+      const chosenPath = target.classList.contains("chosen");
+      const relationship = entry.relationship;
+      const note = entry.sources
+        ? "Folded Crossings between " + homeName(from) + " and " + homeName(to)
+        : relationship
+          ? relationship.mutual
+            ? homeName(from) + " and " + homeName(to) + " need each other"
+            : homeName(relationship.downstream) + " needs " + homeName(relationship.upstream)
+          : "No Context Relationship between " + homeName(from) + " and " + homeName(to);
+      target.classList.add("selectable");
+      target.setAttribute("tabindex", "0");
+      target.setAttribute("role", "button");
+      target.setAttribute("aria-pressed", String(chosenPath));
+      target.setAttribute(
+        "aria-label",
+        "Context Relationship: " + note + ". " + way(from, to, forth) + ". " + way(to, from, back) + ".",
+      );
+      Object.assign(count.dataset, { from, to });
+      count.classList.toggle("open", target.classList.contains("open"));
+      count.classList.toggle("aggregate", !!entry.sources);
+      count.classList.toggle("chosen", chosenPath);
+      if (chosenPath) chosenCount = count;
+      else counts.append(count);
+      const select = () => state.cross(from, to);
+      for (const el of [target, count]) {
+        el.addEventListener("click", select);
+        el.addEventListener("pointerenter", (event) => {
+          if (event.pointerType === "touch") return;
+          if (!chosenPath && counts.lastElementChild !== count) counts.append(count);
+          for (const part of [target, count]) part.classList.add("pointed");
+          if (el === target) follow?.(event);
+          animate?.(true);
+        });
+        el.addEventListener("pointerleave", (event) => {
+          if (event.relatedTarget instanceof Node && (el === target ? count : target).contains(event.relatedTarget))
+            return;
+          for (const part of [target, count]) part.classList.remove("pointed");
+          count.classList.remove("following");
+          count.style.removeProperty("translate");
+          count.style.removeProperty("--metric-scale");
+          if (!chosenPath && count.parentElement === overlay && target.isConnected) counts.append(count);
+          animate?.(false);
+        });
+      }
+      if (follow) target.addEventListener("pointermove", follow);
+      target.addEventListener("focus", () => count.classList.toggle("focused", target.matches(":focus-visible")));
+      target.addEventListener("blur", () => count.classList.remove("focused"));
+      target.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        select();
+      });
+    }
+    for (const [key, { from, to, gate }] of rims) {
+      const entry = pairs.get(key);
+      const { open, chosenPath, ghost } = emphasis(key, from, to, entry);
+      // A narrower Selection has its own counts and Outside Terms at this spot.
+      if (open && (focus || area?.group || relation) && !picked) continue;
+      const marker = s("rect", {
+        class: ["rim-crossing", ghost && "ghost", open && "open", chosenPath && "chosen"],
+        dataset: { from, to },
+        x: gate.x,
+        y: gate.y,
+        rx: "50%",
+      });
+      paths.append(marker);
+      if (ghost) continue;
+      const [down, up] = entry.a === from ? [entry.forth, entry.back] : [entry.back, entry.forth];
+      const badge = metricsCard(from, to, down, up, entry.relationship);
+      const count = badge.drawAt({ ...gate, angle: 90 });
+      count.classList.add("rim-card");
+      bindCrossing(marker, count, entry, down, up);
+      standing.push({ ...gate, width: badge.width * reading, height: badge.height * reading });
+    }
+    for (const [key, { from, to, points, start, end }] of plan) {
+      const entry = pairs.get(key);
+      const { open, chosenPath, ghost } = emphasis(key, from, to, entry);
       const d = roundedPath(points);
       const relationship = entry?.relationship;
       const route = s(
@@ -1359,7 +1543,7 @@ export function exploreMap(app, panel, state) {
             !relationship && "unstated",
             relationship?.mutual && "mutual",
           ],
-          dataset: { from, to },
+          dataset: { from, to, sources: entry.sources?.length ?? 1 },
         },
         s("path", { d }),
       );
@@ -1380,35 +1564,9 @@ export function exploreMap(app, panel, state) {
         String(Math.round((PATH_WIDTHS[0] + ((PATH_WIDTHS[1] - PATH_WIDTHS[0]) * crossing) / widest) * 100) / 100),
       );
       route.dataset.crossing = String(crossing);
-      const way = (a, b, found) =>
-        homeName(a) + " to " + homeName(b) + ": " + crossingCount(found ?? { relationships: [], mentions: [] });
-      const note = relationship
-        ? relationship.mutual
-          ? homeName(from) + " and " + homeName(to) + " need each other"
-          : homeName(relationship.downstream) + " needs " + homeName(relationship.upstream)
-        : "No Context Relationship between " + homeName(from) + " and " + homeName(to);
+
       if (!ghost) {
-        const rows = [
-          { from, to, found: forth, turn: 0 },
-          { from: to, to: from, found: back, turn: 180 },
-        ]
-          .map(({ found, ...row }) => ({
-            ...row,
-            relationships: found?.relationships.length ?? 0,
-            mentions: found?.mentions.length ?? 0,
-          }))
-          .filter((row) => metricKinds.some((kind) => row[kind]));
-        // The context that needs the other comes first, as it does where the path is told in words.
-        if (relationship && !relationship.mutual && relationship.downstream !== from) rows.reverse();
-        const badge = metrics(
-          rows,
-          [
-            { context: from, name: homeName(from), turn: 180 },
-            { context: to, name: homeName(to), turn: 0 },
-          ],
-          metricKinds,
-          !!(area || focus),
-        );
+        const badge = metricsCard(from, to, forth, back, relationship);
         // The metrics stand where they cover no other path's metrics, and as few other paths as may be.
         let at;
         let least = Infinity;
@@ -1416,6 +1574,10 @@ export function exploreMap(app, panel, state) {
           const spot = pointAlong(points, part);
           const box = { x: spot.x, y: spot.y, width: badge.width * reading, height: badge.height * reading };
           let cost = order;
+          // Leave room for the enlarged card above a path along the bottom margin.
+          if (chosenPath && box.y + box.height > height)
+            for (const p of shown)
+              if (touches(box, p, { x: p.x + p.width, y: p.y + p.height }, box.height * 1.5)) cost += 200;
           for (const other of standing)
             if (
               Math.abs(other.x - box.x) < (other.width + box.width) / 2 + 4 * reading &&
@@ -1433,28 +1595,14 @@ export function exploreMap(app, panel, state) {
         standing.push(at);
         const reach = s("path", { class: "edge-reach", d });
         route.append(reach);
-        route.classList.add("selectable");
-        route.setAttribute("tabindex", "0");
-        route.setAttribute("role", "button");
-        route.setAttribute("aria-pressed", String(chosenPath));
-        route.setAttribute(
-          "aria-label",
-          "Context Relationship: " + note + ". " + way(from, to, forth) + ". " + way(to, from, back) + ".",
-        );
-        const select = () => state.cross(from, to);
-        route.addEventListener("click", select);
-        // The metrics lie above every path, so that no path is drawn across them. They are chosen as the path is.
         const count = badge.drawAt(at);
-        count.classList.toggle("open", open);
-        count.classList.toggle("chosen", chosenPath);
         if (chosenPath) {
-          chosenCount = count;
           const horizontal = Math.abs(Math.cos((at.angle * Math.PI) / 180)) >= Math.SQRT1_2;
+          // Along the bottom margin, dock above the path to clear the map controls.
+          const side = at.y + at.height > height ? -1 : 1;
           count.style.setProperty("--metric-dock-x", horizontal ? "0px" : `${badge.width / 2}px`);
-          count.style.setProperty("--metric-dock-y", horizontal ? `${badge.height / 2}px` : "0px");
+          count.style.setProperty("--metric-dock-y", horizontal ? `${(side * badge.height) / 2}px` : "0px");
         }
-        Object.assign(count.dataset, { from, to });
-        count.addEventListener("click", select);
         let flow;
         const animate = (pointed) => {
           if (directions.length && (pointed || chosenPath) && animated()) {
@@ -1471,34 +1619,7 @@ export function exploreMap(app, panel, state) {
           project ??= projectOnPath(reach);
           followPointer(count, at, badge.following, panel, overlay, project, event);
         };
-        for (const el of [route, count]) {
-          el.addEventListener("pointerenter", (event) => {
-            if (event.pointerType === "touch") return;
-            // Metrics that are pointed at grow until they can be read, so they lie above the others.
-            if (!chosenPath && counts.lastElementChild !== count) counts.append(count);
-            for (const part of [route, count]) part.classList.add("pointed");
-            if (el === route) follow(event);
-            animate(true);
-          });
-          el.addEventListener("pointerleave", () => {
-            for (const part of [route, count]) part.classList.remove("pointed");
-            count.classList.remove("following");
-            count.style.removeProperty("translate");
-            count.style.removeProperty("--metric-scale");
-            if (!chosenPath && count.parentElement === overlay && route.isConnected) counts.append(count);
-            animate(false);
-          });
-        }
-        route.addEventListener("pointermove", follow);
-        route.addEventListener("focus", () => count.classList.toggle("focused", route.matches(":focus-visible")));
-        route.addEventListener("blur", () => count.classList.remove("focused"));
-        if (!chosenPath) counts.append(count);
-        route.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          if (event.defaultPrevented) return;
-          event.preventDefault();
-          select();
-        });
+        bindCrossing(route, count, entry, forth, back, follow, animate);
       }
       for (const [gate, home, out] of [
         [start, from, to],
@@ -1515,7 +1636,9 @@ export function exploreMap(app, panel, state) {
         );
       paths.append(route);
     }
-    for (const { lead } of panels) if (lead) paths.append(s("path", { class: "crossing-lead", d: roundedPath(lead) }));
+    for (const { lead, home, out } of panels)
+      if (lead && !rims.has(pairKey(home, state.representative(out))))
+        paths.append(s("path", { class: "crossing-lead", d: roundedPath(lead) }));
     layer.append(paths);
     layer.append(junctions);
     layer.append(counts);
@@ -1528,7 +1651,11 @@ export function exploreMap(app, panel, state) {
     if (activeFold) svg.querySelector(`[data-fold-key="${CSS.escape(activeFold)}"]`)?.focus({ preventScroll: true });
 
     const placeNames = summaries(
-      (area || focus) && !picked ? [...openings.values()].flatMap((entry) => [...entry.groups.values()]) : [],
+      (area || focus) && !picked
+        ? [...openings.values()]
+            .filter(({ home, out }) => focus || area?.group || !rims.has(pairKey(home, state.representative(out))))
+            .flatMap((entry) => [...entry.groups.values()])
+        : [],
       svg,
       nodes,
       gateOf,

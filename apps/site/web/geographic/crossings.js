@@ -1,6 +1,5 @@
-// Crossings: where a Context Relationship meets the outline of a Bounded Context. One path joins
-// the Crossings of two contexts and stands for everything that crosses between them. A Crossing
-// opens to show the Outside Terms the Selection uses, so no Term Relationship is drawn across.
+// A parent and child share one Crossing on the child's boundary. For other pairs, a path joins
+// their Crossings. A Crossing opens to show the Outside Terms the Selection uses.
 import { crossings } from "@clarity/model";
 import { textWidth } from "../diagram.ts";
 

@@ -135,6 +135,149 @@ for (const [name, dir] of [
       }));
 
     if (dir === ROOT) {
+      test("boundary and path cards share zoom levels, scale and visibility rules", () =>
+        withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".rim-crossing");
+          const marker = page.locator('.rim-crossing[data-to="visibility"]');
+          const rim = page.locator('.rim-card[data-to="visibility"]');
+          const path = page.locator('.highway-count[data-from="authoring"][data-to="model"]');
+          const scale = (card: Locator) => card.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+          const zoom = page.getByRole("slider", { name: "Map zoom" });
+          for (const percent of [10, 49, 50, 60, 100]) {
+            await zoom.evaluate((el: HTMLInputElement, n) => {
+              el.value = String(Math.round(100 * Math.log2(n / 100)));
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+            }, percent);
+            await page
+              .locator(".percent")
+              .filter({ hasText: new RegExp("^" + percent + "%$") })
+              .waitFor();
+            assert.equal(await path.isVisible(), percent >= 50);
+            assert.equal(await rim.isVisible(), await path.isVisible());
+            assert.equal(await scale(rim), await scale(path));
+          }
+          await tipped(page, "Map preferences").click();
+          await page.getByRole("button", { name: "Advanced visibility rules" }).click();
+          await page.getByLabel("Paths between BCs · ≥100%").selectOption("Hide");
+          await page.getByRole("button", { name: "Apply rules" }).click();
+          await path.waitFor({ state: "hidden" });
+          assert.ok(await rim.isHidden());
+          assert.ok(await marker.isHidden());
+        }));
+      test("a parent and child share one selectable card on the child's contour", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=viewing", ".rim-crossing");
+          const marker = page.locator('.rim-crossing[data-from="viewing"][data-to="visibility"]');
+          const card = page.locator('.rim-card[data-from="viewing"][data-to="visibility"]');
+          assert.equal(await card.count(), 1);
+          assert.ok(await card.isHidden());
+          // The card appears directly under the pointer, covering its marker.
+          const dot = (await marker.boundingBox())!;
+          await page.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
+          await card.waitFor();
+          await page.mouse.move(2, 2);
+          await card.waitFor({ state: "hidden" });
+          await page.keyboard.press("Tab");
+          await marker.focus();
+          await card.waitFor();
+          assert.equal(
+            await page
+              .locator(
+                '.highway[data-from="viewing"][data-to="visibility"],.highway[data-from="visibility"][data-to="viewing"]',
+              )
+              .count(),
+            0,
+          );
+          assert.equal(await page.locator('.junction[data-context="visibility"][data-to="viewing"]').count(), 0);
+          const onRim = () =>
+            card.locator(":scope > rect").evaluate((rect) => {
+              const { x, y, width, height } = rect.getBoundingClientRect();
+              const border = document.querySelector<SVGPathElement>('.context-border[data-border="visibility"]')!;
+              const point = new DOMPoint(x + width / 2, y + height / 2).matrixTransform(
+                border.getScreenCTM()!.inverse(),
+              );
+              const outline = new Path2D(border.getAttribute("d")!);
+              const canvas = document.createElement("canvas").getContext("2d")!;
+              return (
+                !canvas.isPointInPath(outline, point.x, point.y - 1) &&
+                canvas.isPointInPath(outline, point.x, point.y + 1)
+              );
+            });
+          assert.ok(await onRim());
+          await card.click();
+          await page.locator(".crossing-details").waitFor();
+          assert.ok(await onRim());
+          await page.keyboard.press("m");
+          await card.locator(".metric-mentions").first().waitFor({ state: "detached" });
+          assert.ok(await card.locator(".metric-relationships").first().isVisible());
+          await page.keyboard.press("o");
+          await card.locator(".metric-relationships").first().waitFor({ state: "detached" });
+          assert.ok(await onRim());
+        }));
+      test("the path from Checking to Stewardship stays outside Viewing, open or folded", () =>
+        withPage({ viewport: { width: 1500, height: 960 }, reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("", ".highway");
+          const path = page.locator('.highway[data-from="checking"][data-to="stewardship"] > path').first();
+          const outside = () =>
+            path.evaluate((line: SVGPathElement) => {
+              const border = document.querySelector<SVGPathElement>('.context-border[data-border="viewing"]')!;
+              const outline = new Path2D(border.getAttribute("d")!);
+              const transform = border.getScreenCTM()!.inverse().multiply(line.getScreenCTM()!);
+              const canvas = document.createElement("canvas").getContext("2d")!;
+              const length = line.getTotalLength();
+              for (let i = 0; i <= length; i += 4) {
+                const point = line.getPointAtLength(i).matrixTransform(transform);
+                if (canvas.isPointInPath(outline, point.x, point.y)) return false;
+              }
+              return length > 0;
+            });
+          assert.ok(await outside());
+          await path.dispatchEvent("click");
+          const card = await page.locator(".highway-count.chosen > rect").boundingBox();
+          const controls = await page.locator(".percent").boundingBox();
+          assert.ok(card && controls && card.y + card.height < controls.y);
+          await page.locator('.model-context[data-context="viewing"] .context-fold').click();
+          await page.locator('.model-context.context-folded[data-context="viewing"]').waitFor();
+          assert.ok(await outside());
+        }));
+      test("nested contexts keep their space and fold Crossings back to the parent", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show("#/explore?context=viewing", ".highway");
+          const parent = page.locator('.model-context[data-context="viewing"]');
+          const child = page.locator('.model-context[data-context="visibility"]');
+          const border = page.locator('.context-border[data-border="visibility"]');
+          const originalBorder = await border.getAttribute("d");
+          const inside = await child.evaluate((el) => {
+            const outer = document.querySelector('.model-context[data-context="viewing"]')!.getBoundingClientRect();
+            const inner = el.getBoundingClientRect();
+            return (
+              inner.left > outer.left &&
+              inner.top > outer.top &&
+              inner.right < outer.right &&
+              inner.bottom < outer.bottom
+            );
+          });
+          assert.ok(inside);
+          const siblings = page.locator('.highway[data-from="geography"][data-to="visibility"]');
+          const outer = page.locator('.highway[data-from="model"][data-to="viewing"]');
+          assert.equal(await siblings.count(), 1);
+          assert.equal(await outer.getAttribute("data-crossing"), "8");
+          await parent.locator(".context-fold").click();
+          await child.waitFor({ state: "hidden" });
+          assert.equal(await siblings.count(), 0);
+          assert.equal(await outer.getAttribute("data-crossing"), "11");
+          await outer.dispatchEvent("click");
+          assert.equal(await page.locator(".crossing-details").count(), 2);
+          await parent.locator(".context-fold").click();
+          await child.waitFor({ state: "visible" });
+          assert.equal(await border.getAttribute("d"), originalBorder);
+          assert.equal(await outer.getAttribute("data-crossing"), "8");
+          await child.locator(".context-fold").click();
+          await page.locator('.model-context.context-folded[data-context="visibility"]').waitFor();
+          assert.equal(await siblings.count(), 1);
+          await page.locator('[data-layer="visibility"] .tree-name').click();
+          await page.locator('.node[data-node="visibility/item"]').waitFor();
+        }));
       test("zoom keeps Term positions and paths fixed and selecting a heading frames its contents", () =>
         withPage({ viewport: { width: 1180, height: 756 }, reducedMotion: "reduce" }, async (watched) => {
           const { page } = watched;
@@ -427,11 +570,11 @@ for (const [name, dir] of [
           await show("#/explore?context=viewing", ".crossing-marker");
           const first = page.locator('.crossing-marker.relationship[data-out="model"]');
           assert.equal(await page.locator(".crossing-list").isVisible(), false);
-          assert.equal(await first.locator(":scope > text").textContent(), "11");
+          assert.equal(await first.locator(":scope > text").textContent(), "8");
           assert.equal(await page.locator('.crossing-marker.mention[data-out="authoring"] > text').textContent(), "1");
           assert.equal(await page.locator('.crossing-marker.relationship[data-out="authoring"]').count(), 0);
           await page.keyboard.press("m");
-          assert.equal(await first.locator(":scope > text").textContent(), "11");
+          assert.equal(await first.locator(":scope > text").textContent(), "8");
           assert.equal(await page.locator('.crossing-marker[data-out="authoring"]').count(), 0);
           await page.keyboard.press("m");
           await page.locator('.crossing-marker[data-out="authoring"]').waitFor({ state: "attached" });

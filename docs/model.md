@@ -14,6 +14,10 @@ The model is defined in [`packages/model`](../packages/model/src/model.ts), the 
 
 ## Shape
 
+A context's optional `parent` is an id in the same model. Parent links must form a forest.
+A Translator supplying a missing parent or a cycle receives an `unknown-context` or `context-cycle` error.
+Containment leaves Term ids, declared Outside Terms and Context Relationships unchanged.
+
 The model is plain JSON.
 `clarity export` prints it.
 
@@ -26,6 +30,7 @@ The model is plain JSON.
     {
       "id": "booking",                 // slug, unique
       "name": "Booking",
+      "parent": "shipping",            // optional id of the immediate enclosing Bounded Context
       "summary": "What this Bounded Context holds.",
       "role": "core",                  // core | supporting | generic (the kind of subdomain)
       "groups": ["Cargo", "Customers"], // headings its terms are listed under, in reading order

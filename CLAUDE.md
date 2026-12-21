@@ -3,7 +3,7 @@
 
 This repository keeps its domain model beside its code, with Clarity. The model leads: the code follows it.
 
-- **Where it is.** `GLOSSARY-MAP.md`, at the root, lists the six Bounded Contexts: Domain Modelling, Authoring, History, Checking, Viewing and Stewardship. Each has a `GLOSSARY.md` beside its code in `packages/`, and its words apply to that directory and everything below it. Viewing's Glossary also supplies the language for `apps/site/`.
+- **Where it is.** `GLOSSARY-MAP.md`, at the root, lists six top-level Bounded Contexts: Domain Modelling, Authoring, History, Checking, Viewing and Stewardship. Each has a `GLOSSARY.md` beside its code in `packages/`, and its words apply down to the next Glossary. Map Geography and Visibility are nested within Viewing and declare the Outside Terms they use. Viewing's Glossary also supplies the language for `apps/site/`.
 - **How to read it.** Through the command line, not by opening the files or from memory. In this repository the command is run from source, as `npm run clarity --`: `npm run clarity -- terms <context>` lists a context's terms, `npm run clarity -- term <name>` tells everything about one, and `npm run clarity -- lint` gives the findings. Wherever a Skill writes `clarity`, run it that way.
 - **Before you name anything** (a type, a function, a field, a file, a heading), look the word up with `npm run clarity -- term <name>`. Use the model's word for the thing.
 - **Never use an Avoided Word** in place of its term, in code, comments, commit messages or conversation. Do not use a Deprecated term where its Replacement will do.

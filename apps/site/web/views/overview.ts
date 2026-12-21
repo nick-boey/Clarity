@@ -157,6 +157,7 @@ export function overview(app: App): HTMLDivElement {
                 "td",
                 {},
                 h("a", { class: "context-name", href: contextHref(c.id) }, c.name),
+                c.parent ? h("small", {}, " in ", app.ix.contextsById.get(c.parent)?.name) : null,
                 c.summary ? h("p", { class: "cell-summary" }, c.summary) : null,
               ),
               h("td", {}, roleBadge(c.role)),
