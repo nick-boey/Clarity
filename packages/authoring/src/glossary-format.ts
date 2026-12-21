@@ -1,7 +1,7 @@
 // The Translator for the Glossary Format, the first Authored Format.
 //
 //   GLOSSARY-MAP.md             the domain, its contexts, external systems and Context Map
-//   <context>/GLOSSARY.md       the terms of one Bounded Context, kept beside that context's code
+//   <context>/GLOSSARY.md       a Bounded Context and optional nested contexts linked by heading
 //   <anywhere>/GLOSSARY.md      the terms of an External System, where the map names one for it
 //
 // A term is a paragraph, `**Term**: definition`, and under it a list with one fact per item:
@@ -53,6 +53,7 @@ import type {
 import { UNREVIEWED, slug } from "@clarity/model";
 import { FORMAT_VERSION_KEY, parseGlossary, parseGlossaryMap, readFrontMatter, writesPatterns } from "./glossary-md.ts";
 import type { Annotation, LineSource, Section } from "./glossary-md.ts";
+import { splitGlossary } from "./shared-glossary.ts";
 import { declareOutsideTerms, rename, upgrade } from "./writer.ts";
 
 export { declareOutsideTerms, fileLines, rename, upgrade } from "./writer.ts";
@@ -251,6 +252,7 @@ export interface LoadedFile extends Translated {
 
 /** A context whose glossary is to be read: one the map lists, or one found when there is no map. */
 interface ListedContext {
+  fragment?: string;
   id: string;
   parent?: string;
   name: string | null;
@@ -1142,6 +1144,15 @@ export async function load(dir: string): Promise<Loaded> {
 
 /** Read the model kept in any set of files: a directory on disk, or the files of one commit. */
 export async function read(source: ModelFiles): Promise<Loaded> {
+  return readModel(source, false);
+}
+
+/** The Writer supplies each part of a shared Glossary as a standalone text. */
+export async function readParts(source: ModelFiles): Promise<Loaded> {
+  return readModel(source, true);
+}
+
+async function readModel(source: ModelFiles, parts: boolean): Promise<Loaded> {
   const diagnostics: Finding[] = [];
   const model: ReadModel = {
     name: undefined,
@@ -1218,7 +1229,8 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     listed = map.contexts.map(({ underReview, ...c }) => ({
       ...c,
       ...(underReview && formatVersion !== "1" ? { underReview } : {}),
-      path: posix.normalize(c.path.replace(/#.*$/, "")),
+      path: posix.normalize(parts ? c.path : c.path.replace(/#.*$/, "")),
+      ...(c.path.includes("#") ? { fragment: c.path.slice(c.path.indexOf("#") + 1) } : {}),
     }));
     systems = map.externalSystems.flatMap((s) =>
       s.path === undefined ? [] : [{ ...s, role: null, path: posix.normalize(s.path.replace(/#.*$/, "")) }],
@@ -1240,6 +1252,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     }));
   }
 
+  const layouts = new Map<string, ReturnType<typeof splitGlossary>>();
   const seenIds = new Map<string, ListedContext>();
   const files: { entry: ListedContext; text: string | null }[] = [];
   for (const entry of listed) {
@@ -1267,8 +1280,36 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     seenIds.set(entry.id, entry);
     const raw = source.read(entry.path);
     let text: string | null = null;
-    if (raw !== null) text = glossaryText(raw, entry.path, diagnostics);
-    else
+    if (entry.fragment !== undefined && !entry.parent)
+      diagnostics.push({
+        severity: "error",
+        code: "syntax",
+        file: MAP_FILE,
+        line,
+        message: "Indent a link to a nested heading under its parent Bounded Context.",
+      });
+    if (raw !== null) {
+      if (!parts && !layouts.has(entry.path)) layouts.set(entry.path, splitGlossary(raw, entry.path, diagnostics));
+      const layout = layouts.get(entry.path);
+      if (parts) text = glossaryText(raw, entry.path, diagnostics);
+      else if (entry.fragment !== undefined) {
+        const child = layout?.children.get(entry.fragment);
+        if (!child)
+          diagnostics.push({
+            severity: "error",
+            code: "syntax",
+            file: MAP_FILE,
+            line,
+            message: `No heading for #${entry.fragment} under ## Nested contexts in ${entry.path}.`,
+          });
+        else text = "\n".repeat(child.offset) + child.text;
+      } else
+        text = glossaryText(
+          layout ? layout.before + "\n".repeat(layout.end - layout.start) + layout.after : raw,
+          entry.path,
+          diagnostics,
+        );
+    } else
       diagnostics.push({
         severity: "error",
         code: "glossary-missing",
@@ -1280,6 +1321,7 @@ export async function read(source: ModelFiles): Promise<Loaded> {
     const title = text === null ? null : (/^#\s+(.*)$/m.exec(text)?.[1].trim() ?? null);
     model.contexts.push({
       id: entry.id,
+      ...(entry.fragment !== undefined ? { inline: true } : {}),
       ...(entry.parent ? { parent: entry.parent } : {}),
       name: entry.name ?? title ?? entry.id,
       role: entry.role,
@@ -1289,11 +1331,45 @@ export async function read(source: ModelFiles): Promise<Loaded> {
       ...(entry.source ? { source: entry.source } : {}),
     });
   }
+  for (const [path, layout] of layouts) {
+    if (!layout && !listed.some((c) => c.path === path && c.fragment !== undefined)) continue;
+    const entries = listed.filter((c) => c.path === path);
+    if (entries.filter((c) => c.fragment === undefined).length !== 1)
+      diagnostics.push({
+        severity: "error",
+        code: "syntax",
+        file: MAP_FILE,
+        line: entries[0].source?.line,
+        message: `List ${path} once without a fragment for the Bounded Context that owns the file.`,
+      });
+    for (const [anchor, child] of layout?.children ?? []) {
+      const links = entries.filter((c) => c.fragment === anchor);
+      if (!links.length)
+        diagnostics.push({
+          severity: "warning",
+          code: "glossary-unlisted",
+          file: path,
+          line: child.line,
+          message: `List ${path}#${anchor} under its parent in ${MAP_FILE} to include its Terms.`,
+        });
+      if (links.length > 1)
+        diagnostics.push({
+          severity: "error",
+          code: "syntax",
+          file: MAP_FILE,
+          line: links[1].source?.line,
+          message: `List ${path}#${anchor} only once.`,
+        });
+    }
+  }
   // Only another enclosing Glossary can contradict the map. Sibling
   // directories are a normal reason to state a parent explicitly.
-  const byDirectory = new Map(files.map(({ entry }) => [posix.dirname(entry.path), entry]));
+  const byDirectory = new Map(
+    files.filter((f) => f.entry.fragment === undefined).map(({ entry }) => [posix.dirname(entry.path), entry]),
+  );
   const byId = new Map(model.contexts.map((c) => [c.id, c]));
   for (const { entry } of files) {
+    if (entry.fragment !== undefined) continue;
     let directory = posix.dirname(entry.path);
     while (directory !== "." && posix.dirname(directory) !== directory) {
       directory = posix.dirname(directory);
@@ -1396,11 +1472,12 @@ export async function read(source: ModelFiles): Promise<Loaded> {
         line: 1,
       });
     } else if (entry.name !== null && glossary.title !== entry.name) {
-      const titleLine = text.split(/\r?\n/).findIndex((l) => /^#\s/.test(l)) + 1;
+      const child = entry.fragment && layouts.get(entry.path)?.children.get(entry.fragment);
+      const titleLine = child ? child.line : text.split(/\r?\n/).findIndex((l) => /^#\s/.test(l)) + 1;
       diagnostics.push({
         severity: "warning",
         code: "title-mismatch",
-        message: `The heading is "# ${glossary.title}" but the map calls it "${entry.name}". The map's name is the one used; make the two agree.`,
+        message: `The heading is "${child ? "###" : "#"} ${glossary.title}" but the map calls it "${entry.name}". The map's name is the one used; make the two agree.`,
         file: entry.path,
         line: titleLine,
       });
@@ -1467,11 +1544,14 @@ export async function read(source: ModelFiles): Promise<Loaded> {
   return {
     ...finish(model, diagnostics),
     formatVersion,
-    files: [...(mapText !== null ? [MAP_FILE] : []), ...files.filter((f) => f.text !== null).map((f) => f.entry.path)],
+    files: [
+      ...(mapText !== null ? [MAP_FILE] : []),
+      ...new Set(files.filter((f) => f.text !== null).map((f) => f.entry.path)),
+    ],
     // A context's code is whatever lies in the directory its glossary sits in, and below it. An
     // external system has no code here, and so no scope.
     scopes: files
-      .filter((f) => f.text !== null && !systemIds.has(f.entry.id))
+      .filter((f) => f.text !== null && f.entry.fragment === undefined && !systemIds.has(f.entry.id))
       .map(({ entry }) => ({
         context: entry.id,
         dir: entry.path.includes("/") ? posix.dirname(entry.path) : "",

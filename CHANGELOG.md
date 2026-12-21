@@ -11,6 +11,7 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
+- Plan Nested Bounded Contexts in one Glossary using `## Nested contexts` and indented map links to headings. In Edit Mode, choose **Promote…** on a Group, then **Extract to Glossary…** when the context has a folder. Extraction preserves the parent and ids.
 - Indent a context under its parent in `GLOSSARY-MAP.md` to nest it without moving files. Flat entries still use the nearest enclosing Glossary. If a different parent is implied by the folder structure, the map wins and `clarity lint` reports `context-parent-mismatch`. Check existing indentation with `clarity contexts`. Each context keeps its own Terms.
 - History records changes of parent. Deleting a parent in Edit Mode promotes its indented children one level and preserves their Glossaries.
 - The Geographic Map shows nested contexts as raised areas. Select **−** to fold a context and gather its outward Crossings, then **+** to reopen it in place. A parent and child share a card on the child’s boundary. Its zoom and visibility settings match the cards on paths between contexts.

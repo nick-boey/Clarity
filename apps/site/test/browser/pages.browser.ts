@@ -370,7 +370,7 @@ for (const [name, dir] of [
           const path = page.locator('.highway.selectable[data-from="authoring"][data-to="model"]');
           assert.equal(
             await path.getAttribute("aria-label"),
-            "Context Relationship: Authoring needs Domain Modelling. Authoring to Domain Modelling: 5 relationships, 32 mentions. Domain Modelling to Authoring: 0 relationships, 0 mentions.",
+            "Context Relationship: Authoring needs Domain Modelling. Authoring to Domain Modelling: 6 relationships, 34 mentions. Domain Modelling to Authoring: 0 relationships, 0 mentions.",
           );
           // The path carries the Context Relationship Metrics: for each direction an arrow and a count of
           // the Crossing Relationships, then a dashed arrow and a count of the Crossing Mentions.
@@ -387,7 +387,7 @@ for (const [name, dir] of [
           );
           assert.deepEqual(
             ways.map(({ from, to, counts }) => [from, to, ...counts]),
-            [["authoring", "model", "5", "32"]],
+            [["authoring", "model", "6", "34"]],
           );
           assert.equal(ways[0].turns[0], ways[0].turns[1]);
           const angles = await page
@@ -410,7 +410,7 @@ for (const [name, dir] of [
               .locator(`.highway[data-from="${from}"][data-to="${to}"] > path`)
               .first()
               .evaluate((line) => parseFloat(getComputedStyle(line).strokeWidth));
-          assert.equal(await path.getAttribute("data-crossing"), "5");
+          assert.equal(await path.getAttribute("data-crossing"), "6");
           assert.ok((await drawnWidth("authoring", "model")) > (await drawnWidth("history", "viewing")));
           assert.ok((await drawnWidth("history", "viewing")) > (await drawnWidth("authoring", "history")));
           // The metrics are part of the map. With the whole map in view they are too small to read and are
@@ -432,7 +432,7 @@ for (const [name, dir] of [
           await page.locator(".highway-count.following").waitFor();
           assert.deepEqual(await metrics.locator(".metric-description text").allTextContents(), [
             "Authoring → Domain Modelling",
-            "5 relationships · 32 mentions",
+            "6 relationships · 34 mentions",
           ]);
           const card = (await metrics.locator("> rect").boundingBox())!;
           assert.ok(card.height > 30, "Metrics that are pointed at can be read");
@@ -458,14 +458,14 @@ for (const [name, dir] of [
           await details.waitFor();
           assert.equal(await page.locator(".selection-kind > span").textContent(), "Context Relationship");
           assert.equal(await page.locator(".info-body h1").textContent(), "Authoring → Domain Modelling");
-          assert.equal(await page.locator(".selection-facts").textContent(), "5 relationships · 32 mentions");
+          assert.equal(await page.locator(".selection-facts").textContent(), "6 relationships · 34 mentions");
           assert.deepEqual(await details.locator("h2").allInnerTexts(), [
             "Authoring to Domain Modelling",
             "Domain Modelling to Authoring",
           ]);
           assert.deepEqual(await details.locator("summary").allInnerTexts(), [
-            "5 Crossing Relationships",
-            "32 Crossing Mentions",
+            "6 Crossing Relationships",
+            "34 Crossing Mentions",
           ]);
           assert.match(await details.innerText(), /A Translator produces a Domain Model/);
           await page.keyboard.press("Escape");
@@ -511,7 +511,7 @@ for (const [name, dir] of [
           const mentions = page.locator('.crossing-marker.mention[data-out="model"]');
           const arcs = page.locator(".crossing-arc");
           assert.equal(await arcs.count(), 0);
-          assert.equal(await mentions.locator(":scope > text").textContent(), "24");
+          assert.equal(await mentions.locator(":scope > text").textContent(), "25");
           assert.match(
             (await bubble.getAttribute("aria-label")) ?? "",
             /Domain Modelling, 5 relationships, 4 outside terms/,
@@ -559,7 +559,7 @@ for (const [name, dir] of [
               Math.abs(start.x - origin.x - origin.width / 2) < 1 &&
               Math.abs(start.y - origin.y - origin.height / 2) < 1,
           );
-          assert.equal(await page.locator(".crossing-item.mention-only").count(), 8);
+          assert.equal(await page.locator(".crossing-item.mention-only").count(), 9);
           await bubble.locator(".crossing-name").click();
           assert.equal(await page.locator(".crossing-item.mention-only").count(), 0);
           await page.locator(".crossing-list").getByRole("button", { name: "Bounded Context", exact: true }).click();

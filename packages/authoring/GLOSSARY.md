@@ -13,15 +13,18 @@ How a domain model is written down in files, and how those files become the one 
 **Clarity Domain Model**: Clarity's common format for a **Domain Model**, independent of which **Authored Format** it was written in. It is shortened to CDM.
 - _Avoid_: Clarity model, Intermediate representation, Normalised model
 
-**Glossary Format**: The first **Authored Format**: one **Glossary** for each **Bounded Context** and one **Glossary Map**, written in Markdown, with everything said about a **Term** beyond its **Definition** as a list under it, one item to a fact.
+**Glossary Format**: The first **Authored Format**, consisting of one **Glossary** for each **Bounded Context** and one **Glossary Map**, written in Markdown. Glossaries may be written in separate files or together in a **Shared Glossary File**. Everything said about a **Term** beyond its **Definition** is written as a list under it, one item to a fact.
 - _Avoid_: Extended glossary, Markdown format
 - _Is a_: **Authored Format**
 - _has_: one or more **Reserved Key**
 - _has_: one or more **Glossary**
 - _has_: exactly one **Glossary Map**
 
-**Glossary**: The file that holds the language of one **Bounded Context**: its **Term**s, each with its **Definition**. It is kept beside the code of that context. A Glossary with no **Term Relationship** in it is still a valid one.
+**Glossary**: The language of one **Bounded Context**, written as a collection of **Term**s, each with its **Definition**. A Glossary may occupy a file of its own or share a file with the Glossaries of **Nested Bounded Context**s. A Glossary with no **Term Relationship** in it is still a valid one.
 - _Avoid_: Dictionary, Context file
+
+**Shared Glossary File**: A file containing the **Glossary** of a **Bounded Context** and the Glossaries of one or more **Nested Bounded Context**s. Each retains its own language and is identified separately in the **Glossary Map**.
+- _holds the Glossaries of_: one or more **Nested Bounded Context** (Domain Modelling)
 
 **Glossary Map**: The file that names a **Domain Model**, lists its **Glossary** files and holds its **Context Map**.
 - _Avoid_: Index, Manifest
@@ -101,6 +104,7 @@ How a domain model is written down in files, and how those files become the one 
 
 - **Domain Model**
 - **Bounded Context**
+- **Nested Bounded Context**
 - **Term**
 - **Definition**
 - **Mention**

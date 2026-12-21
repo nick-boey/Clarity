@@ -37,6 +37,8 @@ export interface Finding {
 export interface Context {
   /** Immediate enclosing Bounded Context. This grants no access to its Terms. */
   parent?: string;
+  /** Written under a heading in a shared Glossary. */
+  inline?: true;
   id: string;
   name: string;
   summary: string;
@@ -179,6 +181,8 @@ export interface RawTerm {
 export interface RawContext {
   /** Immediate enclosing Bounded Context. This grants no access to its Terms. */
   parent?: string;
+  /** Written under a heading in a shared Glossary. */
+  inline?: true;
   id?: string;
   name?: string;
   summary?: string;
@@ -422,6 +426,7 @@ export function normalise(raw: RawModel): Normalised {
   const contexts: Context[] = (raw.contexts ?? []).map((c) => ({
     id: c.id ?? slug(c.name ?? ""),
     ...(c.parent ? { parent: c.parent } : {}),
+    ...(c.inline ? { inline: true as const } : {}),
     name: c.name ?? c.id ?? "",
     summary: (c.summary ?? "").trim(),
     role: c.role ?? null,

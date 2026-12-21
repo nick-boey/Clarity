@@ -335,3 +335,44 @@ test("Relationship source wraps and edits in Details, and the full Glossary open
   assert.equal(onDisk(), edited);
   await watched.check("Source");
 });
+
+test("promote a Group on the Page, then extract its context from Map Details", async (suite) => {
+  const model = fixture();
+  model.write({
+    "GLOSSARY-MAP.md":
+      "---\nglossary-format: 3\n---\n# Planner\n\n## Contexts\n\n- [Viewing](viewing/GLOSSARY.md) `viewing`\n",
+    "viewing/GLOSSARY.md":
+      "# Viewing\n\n## Language\n\n**Map**: A diagram.\n\n### Visibility\n\n**Edge**: A line on a **Map**.\n",
+    "viewing/visibility/placeholder.txt": "example",
+  });
+  const site = await model.serve();
+  const browser = await chromium.launch();
+  suite.after(async () => {
+    await browser.close();
+    await site.stop();
+    model.remove();
+  });
+  const watched = await openPage(browser, site, { viewport: { width: 1440, height: 950 }, reducedMotion: "reduce" });
+  const { page } = watched;
+  const save = async () => {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/edit")),
+      page.locator("dialog button.primary").click(),
+    ]);
+    assert.ok(response.ok(), await response.text());
+  };
+  await watched.show("#/context/viewing", ".view.context");
+  await page.keyboard.press("e");
+  await page.getByRole("button", { name: "Promote…" }).click();
+  await save();
+  await page.locator(".view.context h1").filter({ hasText: "Visibility" }).waitFor();
+  assert.match(readFileSync(join(model.dir, "GLOSSARY-MAP.md"), "utf8"), /GLOSSARY.md#visibility/);
+  await page.keyboard.press("p");
+  await page.locator(".explore").getByRole("button", { name: "Extract to Glossary…" }).click();
+  await page.getByRole("treeitem", { name: "visibility", exact: true }).click();
+  await save();
+  await page.locator("dialog.edit-dialog").waitFor({ state: "detached" });
+  assert.match(readFileSync(join(model.dir, "viewing/visibility/GLOSSARY.md"), "utf8"), /\*\*Edge\*\*: A line/);
+  assert.doesNotMatch(readFileSync(join(model.dir, "viewing/GLOSSARY.md"), "utf8"), /Nested contexts/);
+  await watched.check("inline-context");
+});

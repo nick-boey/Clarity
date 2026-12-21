@@ -31,6 +31,7 @@ clarity check --json   # the Findings as JSON, in the same shape as `clarity lin
 A Check holds code to the words of one context.
 The Context Scope of a context is the directory its glossary sits in, and everything below it.
 Where one scope lies inside another, the innermost holds.
+In a shared Glossary, only the context linked without a fragment supplies a directory scope. A child linked by its heading gets its own scope when it moves to a separate Glossary.
 Code that lies in no scope is not checked.
 
 A Check does not read `node_modules`, a directory whose name begins with a dot, or a path the map leaves out.

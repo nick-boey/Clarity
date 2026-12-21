@@ -423,3 +423,123 @@ test("editing a nested Glossary Map preserves sibling branches and promotes chil
   await run("undo");
   assert.equal(get(file), renamed);
 });
+
+test("promote a whole Group, edit both sides, then extract with stable ids and undo", async (t) => {
+  const { root, get, put, run } = setup(t);
+  const file = "orders/GLOSSARY.md";
+  const map = "GLOSSARY-MAP.md";
+  put(
+    file,
+    [
+      "# Orders",
+      "",
+      "## Language",
+      "",
+      "**Order**: Shipped in a **Parcel**.",
+      "- _uses_: **Parcel**",
+      "",
+      "### Dispatch",
+      "",
+      "How orders travel.",
+      "",
+      "**Parcel**: A packed **Order**.",
+      "- _contains_: **Order**",
+      "- _has_: **Label**",
+      "",
+      "**Label**: Address for the **Parcel**.",
+      "",
+      "## Notes",
+      "",
+      "Keep this.",
+      "",
+    ].join("\r\n"),
+  );
+  const before = snapshot(root).contents;
+  await run({ kind: "promote", context: "orders", group: "Dispatch" });
+  assert.match(get(map), /\n  - \[Dispatch\]\(orders\/GLOSSARY.md#dispatch\) `dispatch`/);
+  const [parent, child] = get(file).split("## Nested contexts");
+  assert.doesNotMatch(parent, /### Dispatch\r\n\r\nHow/);
+  assert.match(parent, /_uses_: \*\*Parcel\*\* \(Dispatch\)/);
+  assert.match(get(file), /### Dispatch\r\n\r\n- \*\*Parcel\*\*/);
+  assert.match(parent, /Keep this\./);
+  assert.match(child, /### Dispatch\r\n\r\nHow orders travel\.\r\n\r\n#### Language/);
+  assert.match(child, /_contains_: \*\*Order\*\* \(Orders\)/);
+  assert.match(child, /_has_: \*\*Label\*\*\r\n/);
+  assert.match(child, /#### From other contexts\r\n\r\n##### Orders\r\n\r\n- \*\*Order\*\*/);
+  await run("undo");
+  assert.deepEqual(snapshot(root).contents, before);
+  await run("redo");
+  await assert.rejects(run({ kind: "deleteContext", context: "orders" }), /reference|Extract/);
+  await run({ kind: "rename", term: "dispatch/parcel", name: "Package" });
+  assert.match(get(file), /Shipped in a \*\*Package\*\*/);
+  await run({ kind: "renameContext", context: "dispatch", name: "Fulfilment" });
+  assert.match(get(map), /GLOSSARY.md#fulfilment\) `dispatch`/);
+  assert.match(get(file), /\*\*Package\*\* \(Fulfilment\)/);
+  await run({ kind: "definition", term: "dispatch/label", definition: "Label on a **Package**." });
+  const promoted = snapshot(root).contents;
+  await assert.rejects(run({ kind: "extract", context: "dispatch", folder: "orders" }), /unused folder/);
+  await run({ kind: "extract", context: "dispatch", folder: "shipping" });
+  assert.match(get(map), /  - \[Fulfilment\]\(shipping\/GLOSSARY.md\) `dispatch`/);
+  assert.doesNotMatch(get(file), /Nested contexts|\*\*Label\*\*/);
+  assert.match(get("shipping/GLOSSARY.md"), /^# Fulfilment\r\n/);
+  assert.match(get("shipping/GLOSSARY.md"), /Label on a \*\*Package\*\*/);
+  assert.match(get("shipping/GLOSSARY.md"), /## From other contexts\r\n\r\n### Orders/);
+  await run("undo");
+  assert.deepEqual(snapshot(root).contents, promoted);
+  await run("redo");
+  await assert.rejects(run({ kind: "accept", term: "dispatch/package" }), /Proposed Term/);
+});
+
+test("plan empty contexts and grandchildren in one file, then remove just one heading", async (t) => {
+  const { get, run, root } = setup(t);
+  const file = "orders/GLOSSARY.md";
+  const map = "GLOSSARY-MAP.md";
+  await run({ kind: "group", context: "orders", group: "Dispatch" });
+  await run({ kind: "promote", context: "orders", group: "Dispatch" });
+  await run({ kind: "group", context: "dispatch", group: "Labels" });
+  await run({ kind: "promote", context: "dispatch", group: "Labels" });
+  await run({ kind: "term", context: "labels", group: null, name: "Address", definition: "Where a parcel goes." });
+  assert.match(get(map), /\n    - \[Labels\]\(orders\/GLOSSARY.md#labels\) `labels`/);
+  assert.equal(get(file).match(/## Nested contexts/g)?.length, 1);
+  const before = snapshot(root).contents;
+  await assert.rejects(run({ kind: "deleteContext", context: "orders" }), /Extract/);
+  assert.deepEqual(snapshot(root).contents, before);
+  await run({ kind: "deleteContext", context: "dispatch" });
+  assert.match(get(map), /\n  - \[Labels\]/);
+  assert.doesNotMatch(get(file), /### Dispatch/);
+  assert.match(get(file), /### Labels[\s\S]*\*\*Address\*\*/);
+  await run({ kind: "deleteContext", context: "labels" });
+  assert.doesNotMatch(get(file), /Nested contexts|Address/);
+  assert.match(get(file), /Keep this\./);
+});
+
+test("promotion keeps an existing sibling branch and its references to the Group", async (t) => {
+  const { get, put, run } = setup(t);
+  const map = "GLOSSARY-MAP.md";
+  const file = "orders/GLOSSARY.md";
+  put(map, get(map) + "    - [Shipping](shipping/GLOSSARY.md) `shipping`\n");
+  put(file, "# Orders\n\n## Language\n\n### Dispatch\n\n**Parcel**: Goods to send.\n");
+  put(
+    "shipping/GLOSSARY.md",
+    "# Shipping\n\n## Language\n\n**Delivery**: Sending a **Parcel**.\n- _carries_: **Parcel** (Orders)\n\n## From other contexts\n\n### Orders\n\n- **Parcel**: Only an addressed one.\n",
+  );
+  await run({ kind: "promote", context: "orders", group: "Dispatch" });
+  assert.match(get(map), /\n    - \[Dispatch\].*\n    - \[Shipping\]/);
+  assert.match(get("shipping/GLOSSARY.md"), /_carries_: \*\*Parcel\*\* \(Dispatch\)/);
+  assert.match(get("shipping/GLOSSARY.md"), /### Dispatch\n\n- \*\*Parcel\*\*: Only an addressed one\./);
+});
+
+test("promotion carries a parent's Outside Term note when the last use moves", async (t) => {
+  const { get, put, run } = setup(t);
+  const map = "GLOSSARY-MAP.md";
+  const file = "orders/GLOSSARY.md";
+  put(map, get(map) + "- [Shipping](shipping/GLOSSARY.md) `shipping`\n");
+  put("shipping/GLOSSARY.md", "# Shipping\n\n## Language\n\n**Parcel**: Goods to send.\n");
+  put(
+    file,
+    "# Orders\n\n## Language\n\n### Dispatch\n\n**Delivery**: Sending a **Parcel**.\n\n## From other contexts\n\n### Shipping\n\n- **Parcel**: Only an addressed one.\n",
+  );
+  await run({ kind: "promote", context: "orders", group: "Dispatch" });
+  assert.match(get(file), /##### Shipping\n\n- \*\*Parcel\*\*: Only an addressed one\./);
+  assert.equal(get(file).match(/Only an addressed one/g)?.length, 1);
+});

@@ -131,14 +131,15 @@ export class Commands {
       (undo ? this.redoStack : this.undoStack).push(command);
     } else {
       const files = modelFiles(current.contents);
-      if (edit.kind === "context" && !current.folders.includes(edit.folder))
+      if ((edit.kind === "context" || edit.kind === "extract") && !current.folders.includes(edit.folder))
         throw new Error("Choose an unused folder inside this model.");
       const changes = await editGlossary(files, edit);
       const before: Contents = new Map();
       for (const [path, value] of changes) {
         if (
           !current.contents.has(path) &&
-          (edit.kind !== "context" || path !== [edit.folder, GLOSSARY_FILE].filter(Boolean).join("/"))
+          ((edit.kind !== "context" && edit.kind !== "extract") ||
+            path !== [edit.folder, GLOSSARY_FILE].filter(Boolean).join("/"))
         )
           throw new Error("Unknown file.");
         if (edit.kind === "source" && value !== null && Buffer.byteLength(value) > MAX_SOURCE_BYTES)

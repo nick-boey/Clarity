@@ -180,6 +180,32 @@ function groupSelect(
   populate();
   return group;
 }
+export function promoteDialog(app: App, context: string, group: string) {
+  const { form, show } = modal("Promote to Nested Bounded Context");
+  const count = app.model.terms.filter((t) => t.context === context && t.group === group).length;
+  form.append(
+    h(
+      "p",
+      {},
+      `${group} will have its own language inside ${app.ix.contextsById.get(context)!.name}. Its ${count === 1 ? "Term moves" : count + " Terms move"} into a new part of the same Glossary. Clarity updates references and declares Outside Terms. You can add Context Relationships separately.`,
+    ),
+  );
+  show("Promote", () => ({ kind: "promote", context, group }), app);
+}
+
+export async function extractDialog(app: App, context: string) {
+  const { form, show, warning } = modal("Extract to Glossary");
+  form.append(
+    h(
+      "p",
+      {},
+      `Choose a folder for ${app.ix.contextsById.get(context)!.name}’s GLOSSARY.md. Its parent and ids stay the same.`,
+    ),
+  );
+  const folder = await folderTree(form, warning);
+  show("Extract", () => ({ kind: "extract", context, folder: folder() }), app);
+}
+
 export function moveDialog(app: App, term: Term) {
   const { form, show } = modal("Move " + term.name);
   const context = select(
