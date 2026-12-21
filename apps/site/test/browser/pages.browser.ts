@@ -135,6 +135,17 @@ for (const [name, dir] of [
       }));
 
     if (dir === ROOT) {
+      test("Page and Map keep the same parent when following a nested context", () =>
+        withPage({ reducedMotion: "reduce" }, async ({ page, show }) => {
+          await show(contextHash("viewing"), ".view.context");
+          const child = '[data-layer="visibility"][data-parent="viewing"] .tree-name';
+          assert.ok(await page.locator("#side " + child).isVisible());
+          await page.locator('.view.context .proposed-links a[href="#/context/visibility"]').click();
+          await page.locator('.view.context .selection-kind a[href="#/context/viewing"]').waitFor();
+          await page.locator(".top .atlas-brand .view-switch a").click();
+          await page.locator(".explore-nav " + child).waitFor();
+          await page.locator('.model-context[data-context="visibility"].active-plot').waitFor();
+        }));
       test("boundary and path cards share zoom levels, scale and visibility rules", () =>
         withPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async ({ page, show }) => {
           await show("", ".rim-crossing");

@@ -57,6 +57,12 @@ The map says “Planning voyages” while the glossary says “Planning routes�
 
 The map, a relationship, a former name or a heading under `## From other contexts` points to an unknown context. Change `**Voyage** (Schedules)` to `**Voyage** (Voyage Scheduling)` if that’s its name in the map. Add a missing context or external system before referring to it.
 
+A Translator can also report this error when a context’s `parent` names a missing context or an external system. Use the ID of a bounded context in the same model.
+
+### context-cycle
+
+A context names itself as its parent, directly or through other contexts. Follow the `parent` IDs to find the loop and correct the link that closes it. The Glossary Format derives parents from enclosing directories, so this finding concerns Translators that supply their own hierarchy.
+
 ### pattern-written
 
 A relationship in the map has a pattern in brackets, as in `- **Booking → Routing** (customer-supplier): Cargo.`, or the front matter has `allow-patterns`. Format version 3 writes no pattern. Take the brackets out and write the relationship from the context that needs to the one that is needed: `- **Routing -> Booking**: Cargo.` That is the other way round from versions 1 and 2, so check each line. `clarity upgrade` rewrites a whole version 1 or version 2 map.

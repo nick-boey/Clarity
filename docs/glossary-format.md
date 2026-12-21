@@ -21,11 +21,18 @@ A path named under the map's `## Left out` heading is not part of the model.
 
 ## Nested Bounded Contexts
 
-Within one model, the nearest ancestor directory with a listed Bounded Context Glossary supplies the parent.
-For example, `viewing/GLOSSARY.md` contains `viewing/map/visibility/GLOSSARY.md` when `map/` has no Glossary.
-List both in the same map with distinct ids. Order and indentation have no effect.
-Each keeps its own Terms. Declare Outside Terms and Context Relationships across these boundaries just as between independent contexts.
-Containment alone adds no dependency. A nested Glossary Map still starts a separate model.
+List every Bounded Context under `## Contexts` in the same Glossary Map, each with its own id.
+For each Glossary, Clarity walks up the directories to the nearest enclosing directory with a listed Bounded Context Glossary.
+That context is its immediate parent. Clarity repeats this rule at every depth. List order, indentation and role have no effect on parentage.
+
+For example, if the map lists `viewing/GLOSSARY.md` and `viewing/map/visibility/GLOSSARY.md`, Viewing is the parent of Visibility.
+Listing a third context at `viewing/map/GLOSSARY.md` makes that context the immediate parent of Visibility.
+A Glossary at the model root can be a parent. External systems never participate in nesting.
+A subdirectory with its own `GLOSSARY-MAP.md` starts a separate model.
+
+Containment creates no Context Relationship and grants no access to another context’s Terms.
+Declare Outside Terms for references to a parent, child or sibling and state the dependencies under `## Relationships`.
+Moving a Glossary and updating its path in the map can change its parent. Keep the same id to preserve its Term ids.
 
 ## A glossary
 

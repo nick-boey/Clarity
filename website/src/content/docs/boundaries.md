@@ -59,6 +59,14 @@ You don't have to keep the list by hand. State the relationship or write the men
 | [`dangling-outside-term`](/Clarity/findings/#dangling-outside-term) | A declared term isn't a term of the context it's declared from. |
 | [`ambiguous-outside-term`](/Clarity/findings/#ambiguous-outside-term) | The same name is declared from two contexts. |
 
+## What crosses a nested boundary
+
+A [nested context](/Clarity/format/#nest-a-bounded-context) has its own language. A child inherits no definitions from its parent. The parent and siblings also have to declare any terms they use from the child. Nesting alone adds no dependency to the Context Map.
+
+For example, **Item** belongs to Visibility. Its definition mentions **Model Map**, which belongs to Viewing. Visibility declares Model Map under `## From other contexts` beneath `### Viewing`. In the other direction, Viewing declares **Level of Detail** from Visibility and uses it in a Term Relationship.
+
+Run `clarity crossing viewing visibility` in the Clarity repository. The mention of Model Map appears under **Visibility to Viewing**. The relationship from Model Map to Level of Detail appears under **Viewing to Visibility**. Each counts once in its own direction. To inspect a sibling boundary, run `clarity crossing geography visibility`.
+
 ## Read what crosses
 
 Two things cross a boundary. A relationship crosses when its target is a term of another context. A mention crosses when a definition names a term of another context in bold.

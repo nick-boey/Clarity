@@ -46,6 +46,16 @@ It never overwrites a file; `--dry-run` shows what it would write.
 
 Options go before or after the command: `clarity --model docs lint` and `clarity lint --model docs` are the same.
 
+### Nested Bounded Contexts
+
+Use a Group to organise terms that share a language. Give a specialised area its own Glossary when it needs its own definitions.
+List both Glossaries in the same [Glossary Map](docs/glossary-format.md#nested-bounded-contexts). The nearest enclosing context is the parent.
+Each context declares the terms it uses from outside, including those from its parent.
+
+In [Clarity’s map](https://nick-boey.github.io/Clarity/examples/clarity/#/explore?context=viewing), **Viewing** contains **Map Geography** and **Visibility**.
+Select the dot on Visibility’s upper boundary to see what crosses between it and Viewing. Fold Viewing with **−** and reopen it with **+**.
+From this checkout, run `npm run clarity -- contexts` to see the hierarchy and `npm run clarity -- crossing viewing visibility` to inspect both directions.
+
 ### Editing the model locally
 
 Open `clarity serve` on localhost with a version 3 Glossary Map. **E** switches between View Mode and Edit Mode. **P** moves between Page and Map. Published examples stay read-only.
@@ -107,6 +117,8 @@ Clarity describes itself in the Glossary Format.
 | History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
 | Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
 | Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | How people and agents read, explore and question a model through its Views. |
+| Viewing → Map Geography | [`packages/viewing/geography`](packages/viewing/geography/GLOSSARY.md) | Where contexts, groups and crossings appear on the map. |
+| Viewing → Visibility | [`packages/viewing/visibility`](packages/viewing/visibility/GLOSSARY.md) | What readers see at each scale and how they reveal or fold it. |
 | Stewardship | [`packages/stewardship`](packages/stewardship/GLOSSARY.md) | Who decides what the words mean, and how people and agents change the model. |
 
 A term marked `proposed` is waiting for the owner's confirmation.
