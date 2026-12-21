@@ -11,6 +11,16 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
+## 0.8.0 (2026-12-21)
+
+Glossary Format: 3, 2, 1
+
+- Switch between Page View and Geographic Map View with the same compact navigation panel. Choose how deep to browse, expand Groups and Terms, or fold the panel for more reading space. On a phone, the model name folds away as you scroll.
+- Open Language or Neighbours beneath a Bounded Context’s summary. Expand Glossary diagrams and the History of a Sentence when you need them.
+- Browse History on a timeline. Scroll through dates or enter a range, then narrow the changes by Bounded Context, Group or Term. A Term shows its five latest changes and links to its full History.
+- Review proposals by category. Open several proposals together and see the same decision on the Term page.
+- Search opens exact Term matches and puts definition matches behind a disclosure when stronger matches exist. Search Verbs, filter by the Bounded Context they come from and sort by name or usage.
+
 ## 0.7.0 (2026-12-20)
 
 Glossary Format: 3, 2, 1
