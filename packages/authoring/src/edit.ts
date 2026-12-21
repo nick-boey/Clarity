@@ -1,7 +1,9 @@
 // The Site supplies identities and new words. Only the Writer chooses files and line numbers.
 import { normalise, slug } from "@clarity/model";
 import type { Model, ModelFiles, Term } from "@clarity/model";
-import { CARDINALITY_WORDS, GLOSSARY_FILE, KEYS, MAP_FILE, fileLines, read, rename } from "./glossary-format.ts";
+import { CARDINALITY_WORDS, GLOSSARY_FILE, KEYS, MAP_FILE, fileLines, read, readParts } from "./glossary-format.ts";
+import { sharedGlossaries } from "./shared-glossary.ts";
+import { renameParts } from "./writer.ts";
 import { contextIndent, parseGlossaryMap, readFrontMatter } from "./glossary-md.ts";
 
 import { updateOutsideTerms } from "./outside-terms.ts";
@@ -102,7 +104,12 @@ function sourceChange(text: string, edit: Extract<GlossaryEdit, { kind: "source"
 }
 
 export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promise<Map<string, string | null>> {
-  const translated = await read(files);
+  if (edit.kind === "source") return editParts(files, edit);
+  const shared = sharedGlossaries(files);
+  return shared.combine(await editParts(shared.source, edit));
+}
+async function editParts(files: ModelFiles, edit: GlossaryEdit): Promise<Map<string, string | null>> {
+  const translated = edit.kind === "source" ? await read(files) : await readParts(files);
   const { model } = normalise(translated.model);
   const mapText = files.read(MAP_FILE);
   if (!mapText || translated.formatVersion !== "3") throw new Error("Editing requires a Glossary Map in version 3.");
@@ -138,17 +145,17 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
     const found = map.contexts.find((c) => c.id === id);
     if (
       !found ||
-      (found.path !== GLOSSARY_FILE && !found.path.endsWith("/" + GLOSSARY_FILE)) ||
+      !/(?:^|\/)GLOSSARY\.md(?:#[a-z0-9-]+)?$/.test(found.path) ||
       map.contexts.filter((c) => c.path === found.path).length !== 1
     )
-      throw new Error("Choose a Bounded Context with its own Glossary in this model.");
+      throw new Error("Choose a Bounded Context with its own Glossary link in this model.");
     return found;
   };
   const staged: ModelFiles = {
     paths: () => files.paths(),
     read: (path) => (changes.has(path) ? changes.get(path)! : files.read(path)),
   };
-  const readStaged = async () => normalise((await read(staged)).model).model;
+  const readStaged = async () => normalise((await readParts(staged)).model).model;
   const opened = new Map<string, ReturnType<typeof fileLines>>();
   function open(path: string) {
     let file = opened.get(path);
@@ -199,12 +206,12 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
   // then the new Term's Source Location in the intermediate model.
   if (edit.kind === "relationship" && edit.previousTerm !== undefined && edit.previousTerm !== edit.term) {
     if (edit.index === undefined) throw new Error("Choose an existing Term Relationship.");
-    const removed = await editGlossary(files, {
+    const removed = await editParts(files, {
       kind: "deleteRelationship",
       term: edit.previousTerm,
       index: edit.index,
     });
-    const moved = await editGlossary(
+    const moved = await editParts(
       { paths: () => files.paths(), read: (path) => removed.get(path) ?? files.read(path) },
       { ...edit, previousTerm: undefined, index: undefined },
     );
@@ -219,18 +226,39 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
         (r) => `- **${home(r.downstream).name} ${r.mutual ? "<->" : "->"} ${home(r.upstream).name}**: ${r.description}`,
       );
   }
-  if (edit.kind === "context") {
-    const name = nameOf(edit.name);
+  function contextName(value: string) {
+    const name = nameOf(value);
     if (/[,()<>→↔]/.test(name) || homes.some((h) => h.id === slug(name) || h.name.toLowerCase() === name.toLowerCase()))
       throw new Error("Choose a unique Bounded Context name without punctuation used by the Context Map.");
-    const folder = words(edit.folder, "a folder", true);
+    return name;
+  }
+  function newPath(value: string) {
+    const folder = words(value, "a folder", true);
     if (
       folder &&
-      (/[\\():`]/.test(folder) || folder.split("/").some((p) => !p || p.startsWith(".") || p === "node_modules"))
+      (/[\\()#:`]/.test(folder) || folder.split("/").some((p) => !p || p.startsWith(".") || p === "node_modules"))
     )
       throw new Error("Choose a folder inside the model.");
     const path = folder ? folder + "/" + GLOSSARY_FILE : GLOSSARY_FILE;
     if (files.read(path) !== null) throw new Error("This folder already has a Glossary.");
+    return path;
+  }
+  if (edit.kind === "extract") {
+    const entry = listed(edit.context);
+    if (!entry.path.includes("#")) throw new Error("Choose a context in a shared Glossary.");
+    const path = newPath(edit.folder);
+    const text = files.read(entry.path);
+    if (text === null) throw new Error("Could not find the nested heading.");
+    const at = entry.source.line - 1;
+    mapLines[at] = mapLines[at].replace("](" + entry.path + ")", () => "](" + path + ")");
+    mapFile.save();
+    changes.set(entry.path, null);
+    changes.set(path, text);
+    return changes;
+  }
+  if (edit.kind === "context") {
+    const name = contextName(edit.name),
+      path = newPath(edit.folder);
     const summary = words(edit.summary, "a summary", true);
     if (summary.startsWith("#")) throw new Error("A summary cannot be a heading.");
     changes.set(path, `# ${name}\n\n${summary ? summary + "\n\n" : ""}## Language\n`);
@@ -271,7 +299,7 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
     if (model.terms.some((t) => t !== old && t.context === old.context && slug(t.name) === slug(nameOf(edit.name))))
       throw new Error("That Term name is already taken.");
 
-    const result = await rename(files, { term: edit.term, to: nameOf(edit.name) });
+    const result = await renameParts(files, { term: edit.term, to: nameOf(edit.name) });
     if (result.refused) throw new Error(result.refused);
     return new Map(Object.entries(result.files));
   }
@@ -294,6 +322,7 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
     const id = edit.context,
       context = home(id),
       entry = listed(id);
+    let renamedPath: string | undefined;
     const file = open(entry.path);
     const lines = file.lines.map((l) => l.text);
     const group = edit.kind === "renameContext" ? null : edit.group;
@@ -353,6 +382,14 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
       if (title < 0 || !same(lines[title].replace(/^\s*#\s+/, "")))
         throw new Error("The Glossary title must match the Glossary Map before renaming.");
       file.lines[title].text = lines[title].replace(/^(\s*#\s+).*?(\s*)$/, (_, prefix, end) => prefix + name + end);
+      if (entry.path.includes("#")) {
+        const next = entry.path.split("#")[0] + "#" + slug(name);
+        if (next !== entry.path) {
+          if (files.read(next) !== null) throw new Error("This Glossary already has that nested heading.");
+          mapLine.text = mapLine.text.replace("](" + entry.path + ")", () => "](" + next + ")");
+          renamedPath = next;
+        }
+      }
       mapLine.text = mapLine.text.replace(/\[.+?\]\(/, () => "[" + name + "](");
       for (const n of new Set(map.contextRelationships.map((r) => r.source.line))) {
         const line = open(MAP_FILE).lines[n - 1];
@@ -396,38 +433,74 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
       }
     }
     flush();
+    if (renamedPath) {
+      changes.set(entry.path, null);
+      changes.set(renamedPath, file.text());
+    }
     return changes;
   }
-  if (edit.kind === "move") {
-    const moving = term(edit.term),
-      from = listed(moving.context),
-      to = listed(edit.context);
-    const destination = home(edit.context);
-    if (edit.group !== null && !destination.groups.includes(edit.group))
+  if (edit.kind === "move" || edit.kind === "promote") {
+    const contexts = [...model.contexts];
+    const single = edit.kind === "move" ? term(edit.term) : undefined;
+    const from = listed(single?.context ?? edit.context);
+    const group = edit.kind === "move" ? edit.group : null;
+    const members = single ? [single] : model.terms.filter((t) => t.context === from.id && t.group === edit.group);
+    if (edit.kind === "promote") {
+      const name = contextName(edit.group),
+        id = slug(name);
+      if (!home(from.id).groups.includes(edit.group)) throw new Error("Choose a Group in this Bounded Context.");
+      const path = from.path.split("#")[0] + "#" + id;
+      if (files.read(path) !== null) throw new Error("This Glossary already has that nested heading.");
+      const line = from.source.line;
+      // Match existing children even if the author uses tabs or four spaces.
+      // A shallower new first row would adopt the entire sibling branch.
+      const sibling = map.contexts.find((c) => c.parent === from.id);
+      const indent = " ".repeat(
+        sibling ? contextIndent(mapLines[sibling.source.line - 1]) : contextIndent(mapLines[line - 1]) + 2,
+      );
+      mapFile.splice(line, 0, indent + "- [" + name + "](" + path + ") `" + id + "`");
+      mapFile.save();
+      map.contexts.push({
+        name,
+        id,
+        path,
+        role: null,
+        summary: "",
+        parent: from.id,
+        source: { file: MAP_FILE, line: line + 1 },
+      });
+      contexts.push({ name, id, role: null, summary: "", groups: [], parent: from.id, inline: true });
+      homes.push(contexts.at(-1)!);
+    }
+    const to = listed(edit.kind === "move" ? edit.context : slug(edit.group));
+    const destination = home(to.id);
+    if (group !== null && !destination.groups.includes(group))
       throw new Error("Choose a Group in this Bounded Context.");
-    if (moving.context === destination.id && moving.group === edit.group) return changes;
-    const newId = destination.id + "/" + slug(moving.name);
-    if (model.terms.some((t) => t !== moving && t.id === newId))
+    if (single && from.id === to.id && single.group === group) return changes;
+    const ids = new Map(members.map((t) => [t.id, to.id + "/" + slug(t.name)]));
+    const targets = new Set(ids.values());
+    if (model.terms.some((t) => !ids.has(t.id) && targets.has(t.id)))
       throw new Error("That Term already exists in the destination.");
-    const relocate = (id: string | null) => (id === moving.id ? newId : id);
+    const relocate = (id: string | null) => id && (ids.get(id) ?? id);
     const projected: Model = {
       ...model,
+      contexts,
       terms: model.terms.map((t) => ({
         ...t,
-        ...(t === moving ? { id: newId, context: destination.id, group: edit.group } : {}),
+        ...(ids.has(t.id) ? { id: ids.get(t.id)!, context: destination.id, group } : {}),
         relations: t.relations.map((r) => ({ ...r, target: relocate(r.target) })),
         mentions: t.mentions.map((m) => ({ ...m, target: relocate(m.target) })),
         replacedBy: relocate(t.replacedBy),
       })),
     };
-    if (moving.context !== destination.id) {
+    if (from.id !== destination.id) {
       // Patch only the affected ends. A moved Term can both use and be used by others.
       for (const t of model.terms) {
         if (!t.source?.line) continue;
         const qualify = (line: number, target: string | null) => {
-          if (!target || (t !== moving && target !== moving.id)) return;
-          const source = t === moving ? destination.id : t.context;
-          const other = target === moving.id ? destination.id : term(target).context;
+          if (!target || (!ids.has(t.id) && !ids.has(target))) return;
+          const source = ids.has(t.id) ? destination.id : t.context;
+          const other = ids.has(target) ? destination.id : term(target).context;
           const at = open(t.source!.file).lines[line - 1];
           if (!/\*\*.+?\*\*(?:\s*\([^()]+\))?\s*$/.test(at.text))
             throw new Error("Could not locate a Term Relationship.");
@@ -437,7 +510,7 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
           );
         };
         for (const r of t.relations) if (r.source?.line) qualify(r.source.line, r.target);
-        if ((t.replacedBy && (t === moving || t.replacedBy === moving.id)) || (t === moving && t.renamedFrom.length)) {
+        if ((t.replacedBy && (ids.has(t.id) || ids.has(t.replacedBy))) || (ids.has(t.id) && t.renamedFrom.length)) {
           const f = open(t.source.file);
           const { start, stop } = termLines(
             f.lines.map((l) => l.text),
@@ -446,14 +519,14 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
           for (let i = start + 1; i < stop; i++) {
             const line = f.lines[i];
             if (/^\s*(?:[-*+]\s+)?_Replaced by_\s*:/i.test(line.text)) qualify(i + 1, t.replacedBy);
-            if (t === moving && /^\s*(?:[-*+]\s+)?_Renamed from_\s*:/i.test(line.text)) {
+            if (ids.has(t.id) && /^\s*(?:[-*+]\s+)?_Renamed from_\s*:/i.test(line.text)) {
               line.text = line.text.replace(
                 /(_Renamed from_\s*:\s*)(.+)/i,
                 (_, prefix, names: string) =>
                   prefix +
                   names
                     .split(",")
-                    .map((n) => (n.includes("(") ? n : n.trimEnd() + " (" + home(moving.context).name + ")"))
+                    .map((n) => (n.includes("(") ? n : n.trimEnd() + " (" + home(from.id).name + ")"))
                     .join(","),
               );
             }
@@ -461,24 +534,44 @@ export async function editGlossary(files: ModelFiles, edit: GlossaryEdit): Promi
         }
       }
     }
-    const source = open(from.path),
-      dest = open(to.path);
-    const { start, stop } = termLines(
-      source.lines.map((l) => l.text),
-      moving,
-    );
-    const content = source.lines.splice(start, stop - start);
-    const { stop: end } = groupRange(
-      dest.lines.map((l) => l.text),
-      edit.group,
-    );
-    let at = end;
-    while (at && !dest.lines[at - 1].text.trim()) at--;
-    const eol = dest.lines.find((l) => l.eol)?.eol || "\n";
-    if (at && !dest.lines[at - 1].eol) dest.lines[at - 1].eol = eol;
-    dest.lines.splice(at, 0, { text: "", eol }, ...content.map((l) => ({ text: l.text, eol })));
+    const source = open(from.path);
+    if (edit.kind === "promote") {
+      // Move the whole Group at once so internal references stay local and
+      // comments, term order and the opening description travel with it.
+      const { start, stop } = groupRange(
+        source.lines.map((l) => l.text),
+        edit.group,
+      );
+      const body = source.lines.splice(start, stop - start).slice(1);
+      const eol = source.lines.find((l) => l.eol)?.eol || "\n";
+      const at = members.length ? members[0].source!.line! - start - 2 : body.length;
+      const raw = (l: (typeof body)[number]) => l.text + l.eol;
+      const summary = body.slice(0, at).map(raw).join("").trim();
+      const terms = body.slice(at).map(raw).join("");
+      changes.set(
+        to.path,
+        ["# " + destination.name, "", ...(summary ? [summary, ""] : []), "## Language", "", terms].join(eol),
+      );
+    } else {
+      const moving = single!;
+      const dest = open(to.path);
+      const { start, stop } = termLines(
+        source.lines.map((l) => l.text),
+        moving,
+      );
+      const content = source.lines.splice(start, stop - start);
+      const { stop: end } = groupRange(
+        dest.lines.map((l) => l.text),
+        edit.group,
+      );
+      let at = end;
+      while (at && !dest.lines[at - 1].text.trim()) at--;
+      const eol = dest.lines.find((l) => l.eol)?.eol || "\n";
+      if (at && !dest.lines[at - 1].eol) dest.lines[at - 1].eol = eol;
+      dest.lines.splice(at, 0, { text: "", eol }, ...content.map((l) => ({ text: l.text, eol })));
+    }
     flush();
-    if (moving.context !== destination.id) await declarations(projected);
+    if (from.id !== destination.id) await declarations(projected);
     const actual = await readStaged();
     // Never silently rebind a Mention to a namesake, or lose a relationship.
     for (const expected of projected.terms) {

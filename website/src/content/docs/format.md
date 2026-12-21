@@ -50,6 +50,40 @@ You can also leave the entries flat. Clarity looks for the nearest enclosing dir
 
 If the map and folders give different parents, Clarity follows the map and reports [context-parent-mismatch](/Clarity/findings/#context-parent-mismatch). Run `clarity contexts` to check the result. See [what crosses a nested boundary](/Clarity/boundaries/#what-crosses-a-nested-boundary) and [try folding Viewing on the map](/Clarity/geographic-map-view/#explore-a-nested-context).
 
+## Plan before the folders exist
+
+Start with a Group when you are sorting Terms. Once Visibility needs its own language, open the Viewing page or select the Group on the map. In a local `clarity serve` session, press **E** and choose **Promote…** beside Visibility. The Group description becomes the context summary. Its Terms move together, and Clarity updates references and Outside Terms. Describe any dependency separately on the Context Map.
+
+You can write the same model by hand. Indent the child in the map and link to its heading in the shared file.
+
+```markdown title="GLOSSARY-MAP.md"
+## Contexts
+
+- [Viewing](viewing/GLOSSARY.md) `viewing`
+  - [Visibility](viewing/GLOSSARY.md#visibility) `visibility`
+```
+
+```markdown title="viewing/GLOSSARY.md"
+# Viewing
+
+## Language
+
+**Map**: A picture of the model.
+
+## Nested contexts
+
+### Visibility
+
+**Item**: Something that can be shown or hidden.
+
+**Edge**: A line between two **Item**s.
+- _connects_: **Item**
+```
+
+Run `clarity terms visibility` to see Item and Edge. Viewing still owns Map. The two contexts follow the same [boundary rules](/Clarity/boundaries/#what-crosses-a-nested-boundary) as contexts in separate folders. The [format reference](/Clarity/spec/glossary-format/#plan-several-contexts-in-one-file) shows how to give the child its own Groups and Outside Terms.
+
+When you have a directory for Visibility, select **Extract to Glossary…** on the child in Edit Mode. Choose an existing folder without a Glossary. The link now points to the new file. Visibility keeps its id, parent and Term ids. You can undo promotion and extraction separately.
+
 ## Define a term
 
 ```markdown title="voyages/GLOSSARY.md"

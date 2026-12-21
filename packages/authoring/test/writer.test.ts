@@ -490,3 +490,140 @@ test("declaring Outside Terms adds those a context uses, takes out those it does
   // Format version 1 declares none.
   assert.match((await declareOutsideTerms(inMemory(V1_FILES))).refused ?? "", /format version 1/);
 });
+
+const sharedMap = `---
+glossary-format: 3
+---
+# Planning
+
+## Contexts
+
+- [Viewing](view/GLOSSARY.md) \`view\`
+  - [Map Geography](view/GLOSSARY.md#map-geography) \`geography\`
+  - [Visibility](view/GLOSSARY.md#visibility) \`visibility\`
+    - [Filters](view/GLOSSARY.md#filters) \`filters\`
+- [Rendering](view/render/GLOSSARY.md) \`render\`
+`;
+const sharedFile = "view/GLOSSARY.md";
+const sharedFiles = {
+  "GLOSSARY-MAP.md": sharedMap,
+  "view/render/GLOSSARY.md": "# Rendering\n\n## Language\n",
+  [sharedFile]: `# Viewing
+
+## Language
+
+### Views
+
+**Map**: A diagram.
+
+## Nested contexts
+
+### Map Geography
+
+**Item**: A location.
+
+### Visibility
+
+**Item**: A thing shown on a **Map**.
+- _appears on_: **Map** (Viewing)
+
+#### From other contexts
+
+##### Viewing
+
+- **Map**
+
+### Filters
+
+What to show.
+
+#### Language
+
+##### Choices
+
+**Filter**: A choice.
+
+## Notes
+
+Keep this.
+`,
+};
+
+test("shared Glossary headings give distinct languages, physical lines and just one directory scope", async () => {
+  const loaded = await read(inMemory(sharedFiles));
+  const { model, diagnostics } = check(loaded);
+  assert.deepEqual(
+    diagnostics.filter((d) => d.severity === "error"),
+    [],
+  );
+  assert.deepEqual(loaded.files, ["GLOSSARY-MAP.md", sharedFile, "view/render/GLOSSARY.md"]);
+  assert.deepEqual(loaded.scopes, [
+    { context: "view", dir: "view" },
+    { context: "render", dir: "view/render" },
+  ]);
+  assert.deepEqual(
+    model.contexts.map((c) => [c.id, c.parent, c.groups]),
+    [
+      ["view", undefined, ["Views"]],
+      ["geography", "view", []],
+      ["visibility", "view", []],
+      ["filters", "visibility", ["Choices"]],
+      ["render", "view", []],
+    ],
+  );
+  assert.equal(model.contexts[3].summary, "What to show.");
+  assert.deepEqual(
+    model.terms.map((t) => t.id),
+    ["view/map", "geography/item", "visibility/item", "filters/filter"],
+  );
+  assert.deepEqual(model.contextRelationships, []);
+  const item = model.terms[2];
+  assert.deepEqual(item.source, { file: sharedFile, line: 17 });
+  assert.deepEqual(item.relations[0].source, { file: sharedFile, line: 18 });
+  assert.equal(item.relations[0].target, "view/map");
+  assert.equal(item.mentions[0].target, "view/map");
+  assert.deepEqual(model.outsideTerms[0].source, { file: sharedFile, line: 24 });
+  assert.equal(model.outsideTerms[0].context, "visibility");
+  assert.equal(model.terms[3].source?.line, 34);
+  const changed = await renamed(sharedFiles, "visibility/item", "Element");
+  assert.equal(changed.changed[0].file, sharedFile);
+  assert.equal(changed.changed[0].line, 17);
+  assert.match(changed.files[sharedFile], /\*\*Item\*\*: A location\./);
+  assert.match(changed.files[sharedFile], /\*\*Element\*\*: A thing/);
+  assert.ok(changed.files[sharedFile].endsWith("## Notes\n\nKeep this.\n"));
+});
+
+test("declare patches only the child that uses an Outside Term, without implicit inheritance", async () => {
+  const files = {
+    ...sharedFiles,
+    [sharedFile]: sharedFiles[sharedFile].replace("#### From other contexts\n\n##### Viewing\n\n- **Map**\n\n", ""),
+  };
+  const { diagnostics } = await checked(files);
+  assert.ok(diagnostics.some((d) => d.code === "undeclared-outside-term" && d.file === sharedFile));
+  const written = await declareOutsideTerms(inMemory(files));
+  assert.deepEqual(Object.keys(written.files), [sharedFile]);
+  assert.match(
+    written.files[sharedFile],
+    /### Visibility[\s\S]*#### From other contexts\n\n##### Viewing\n\n- \*\*Map\*\*\s+### Filters/,
+  );
+  assert.deepEqual((await declareOutsideTerms(inMemory({ ...files, ...written.files }))).files, {});
+});
+
+test("missing, duplicate, unindented and unlisted nested headings cannot silently import the parent's Terms", async () => {
+  const files = {
+    ...sharedFiles,
+    "GLOSSARY-MAP.md": sharedMap.replace("  - [Visibility]", "- [Visibility]").replace("#filters", "#missing"),
+    [sharedFile]: sharedFiles[sharedFile].replace("## Notes", "### Map Geography\n\n## Notes"),
+  };
+  const { model, diagnostics } = await checked(files);
+  for (const pattern of [/Indent a link/, /No heading for #missing/, /unique heading/, /#filters under/])
+    assert.ok(
+      diagnostics.some((d) => pattern.test(d.message)),
+      pattern.source,
+    );
+  assert.ok(!model.terms.some((t) => t.context === "filters"));
+  assert.deepEqual(
+    model.terms.filter((t) => t.context === "view").map((t) => t.name),
+    ["Map"],
+  );
+});

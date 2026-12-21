@@ -77,7 +77,9 @@ In the model, in code, in commit messages and in what you say to people, call a 
 
 ### Writing the model
 
-The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context, kept beside that context's code. You change the model by editing those files.
+The model is a `GLOSSARY-MAP.md` and the `GLOSSARY.md` files it lists. Indent a Nested Bounded Context under its parent in the map. Each has its own language and declares the Outside Terms it uses, including those of its parent.
+
+While planning, a nested context can share a file. A link like `viewing/GLOSSARY.md#visibility` selects `### Visibility` under `## Nested contexts`. Edit only that block for Visibility. Write Terms directly under its heading or use `#### Language` and `##### Group`. Its Outside Terms go under `#### From other contexts` and `##### Context name`. Keep the id and indentation when moving it to its own file. See `clarity format` for an example.
 
 ```markdown
 ### Group heading
@@ -127,7 +129,7 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 ## 1. Before you change anything
 
 1. Take the baseline: `clarity lint`.
-2. Find the Bounded Context the work belongs to: `clarity contexts`. A context's words apply to the directory its `GLOSSARY.md` is in, and everything below.
+2. Find the Bounded Context the work belongs to: `clarity contexts`. Check the map for the context's file and any heading fragment. Only the context linked without a fragment supplies that directory's code scope.
 3. Check whether the context is under Review: listed under `## To review` in the map, with Unreviewed terms. Leave an Unreviewed term's meaning as it is: the Review settles it with a Domain Owner. A change a Domain Owner asks for to such a context is made as to any other.
 4. Read that context: `clarity terms <context>`. Look up each term the work touches with `clarity term <name>`. It shows the definition, the Avoided Words, the relationships in and out, and which definitions mention the term. `clarity terms <context>` ends with the context's Outside Terms: the terms it uses from other contexts, each with the definition its own context gives it.
 

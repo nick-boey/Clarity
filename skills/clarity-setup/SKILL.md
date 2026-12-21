@@ -77,7 +77,9 @@ In the model, in code, in commit messages and in what you say to people, call a 
 
 ### Writing the model
 
-The model is a `GLOSSARY-MAP.md` and one `GLOSSARY.md` for each Bounded Context, kept beside that context's code. You change the model by editing those files.
+The model is a `GLOSSARY-MAP.md` and the `GLOSSARY.md` files it lists. Indent a Nested Bounded Context under its parent in the map. Each has its own language and declares the Outside Terms it uses, including those of its parent.
+
+While planning, a nested context can share a file. A link like `viewing/GLOSSARY.md#visibility` selects `### Visibility` under `## Nested contexts`. Edit only that block for Visibility. Write Terms directly under its heading or use `#### Language` and `##### Group`. Its Outside Terms go under `#### From other contexts` and `##### Context name`. Keep the id and indentation when moving it to its own file. See `clarity format` for an example.
 
 ```markdown
 ### Group heading
@@ -152,7 +154,7 @@ Take the first case that fits.
 1. What is the domain called, and what is it, in a sentence or two?
 2. Which Bounded Contexts does it have, and where is the code of each? A Bounded Context is a part of the domain inside which every word has one meaning. If they are not sure, start with one. More can be added later.
 
-Then write `GLOSSARY-MAP.md` at the root, and one glossary beside each context's code. `clarity format` shows both in full.
+Then write `GLOSSARY-MAP.md` at the root and glossaries beside the code. A nested context without a folder can share its parent’s file under `## Nested contexts`. `clarity format` shows both in full.
 
 ```markdown
 ---

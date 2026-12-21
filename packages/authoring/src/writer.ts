@@ -12,9 +12,10 @@ import {
   MAP_FILE,
   OUTSIDE_TERMS_SECTION,
   parseRelationValue,
-  read,
+  readParts,
   singulars,
 } from "./glossary-format.ts";
+import { sharedGlossaries } from "./shared-glossary.ts";
 import { FORMAT_VERSION_KEY, upgradeRelationshipLine } from "./glossary-md.ts";
 
 const key = (text: string): string => text.trim().toLowerCase();
@@ -92,10 +93,15 @@ function reword(text: string, from: string, to: string): string | null {
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Give a term a new name in every file of the model that uses it. Nothing is written to disk. */
-export async function rename(files: ModelFiles, { term: id, to: wanted }: Rename): Promise<Written> {
+export async function rename(files: ModelFiles, edit: Rename): Promise<Written> {
+  const shared = sharedGlossaries(files);
+  return shared.written(await renameParts(shared.source, edit));
+}
+
+export async function renameParts(files: ModelFiles, { term: id, to: wanted }: Rename): Promise<Written> {
   const refuse = (refused: string): Written => ({ files: {}, changed: [], leftAlone: [], refused });
   const to = wanted.trim().replace(/\s+/g, " ");
-  const translated = await read(files);
+  const translated = await readParts(files);
   const { model } = normalise(translated.model);
   const term = model.terms.find((t) => t.id === id);
   if (!term?.source?.line) return refuse(`There is no term "${id}".`);
@@ -447,7 +453,12 @@ function declareIn(files: ModelFiles, model: Model, out: Record<string, string>,
  * written to disk.
  */
 export async function declareOutsideTerms(files: ModelFiles): Promise<Written> {
-  const translated = await read(files);
+  const shared = sharedGlossaries(files);
+  return shared.written(await declareParts(shared.source));
+}
+
+async function declareParts(files: ModelFiles): Promise<Written> {
+  const translated = await readParts(files);
   if (translated.formatVersion !== FORMAT_VERSIONS[0]) {
     return {
       files: {},
@@ -470,10 +481,15 @@ export async function declareOutsideTerms(files: ModelFiles): Promise<Written> {
  * pattern. Each glossary declares the Outside Terms its context uses. Nothing is written to disk.
  */
 export async function upgrade(files: ModelFiles): Promise<Written> {
+  const shared = sharedGlossaries(files);
+  return shared.written(await upgradeParts(shared.source));
+}
+
+async function upgradeParts(files: ModelFiles): Promise<Written> {
   const refuse = (refused: string): Written => ({ files: {}, changed: [], leftAlone: [], refused });
   const mapText = files.read(MAP_FILE);
   if (mapText === null) return refuse(`There is no ${MAP_FILE} to upgrade.`);
-  const translated = await read(files);
+  const translated = await readParts(files);
   const newest = FORMAT_VERSIONS[0];
   if (translated.formatVersion === newest) return refuse(`The model is already written in format version ${newest}.`);
   const { model } = normalise(translated.model);

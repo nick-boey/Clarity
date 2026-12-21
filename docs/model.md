@@ -20,6 +20,7 @@ The [Glossary Format](glossary-format.md) reads this field from list indentation
 An unknown parent, including an external system, produces an `unknown-context` Error. A context containing itself directly or indirectly produces a `context-cycle` Error.
 Assembly drops the invalid parent link so the remaining model can be read.
 Containment leaves Term ids, declared Outside Terms and Context Relationships unchanged.
+A context written under a heading in a [shared Glossary](glossary-format.md) also has `"inline": true`. Its Source Locations point to the physical file and lines. Extracting it to a separate Glossary removes this flag and keeps the parent and ids.
 
 The model is plain JSON.
 `clarity export` prints it.

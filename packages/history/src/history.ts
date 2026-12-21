@@ -30,7 +30,7 @@ export { fileStore, memoryStore } from "./store.ts";
 export type { HistoryStore, StoreHeader, Stored } from "./store.ts";
 
 /** Goes up whenever a change to Clarity would make it read the same commits differently. */
-export const READER = 6;
+export const READER = 7;
 
 /** Raised when the past cannot be read at all: there is no repository, or no such commit. */
 export class HistoryError extends Error {}

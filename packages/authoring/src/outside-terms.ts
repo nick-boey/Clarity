@@ -66,7 +66,16 @@ export function updateOutsideTerms(
     for (const t of add) {
       const name = homes.find((h) => h.id === t.context)!.name;
       const items = pending.get(name) ?? [];
-      items.push(removed.get(key(t.name)) ?? "- **" + t.name + "**");
+      // If this use moved into a newly promoted Group's context, carry
+      // the author's note along with the declaration we removed above.
+      const moved =
+        c.parent &&
+        !before.contexts.some((oldContext) => oldContext.id === c.id) &&
+        previous.get(c.parent)?.has(t.id) &&
+        !wanted.get(c.parent)?.has(t.id)
+          ? before.outsideTerms.find((o) => o.context === c.parent && o.target === t.id)?.note
+          : undefined;
+      items.push(removed.get(key(t.name)) ?? "- **" + t.name + "**" + (moved ? ": " + moved : ""));
       pending.set(name, items);
     }
     if (start >= 0) {

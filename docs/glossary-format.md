@@ -11,7 +11,7 @@ Clarity's own model is written in it: start at [`GLOSSARY-MAP.md`](../GLOSSARY-M
 | File | Holds |
 | --- | --- |
 | `GLOSSARY-MAP.md` | The name of the domain, the list of glossaries and the Context Map. One per model. |
-| `<somewhere>/GLOSSARY.md` | The language of one Bounded Context. It is kept beside the code of that context. |
+| `<somewhere>/GLOSSARY.md` | The language of the Bounded Context beside its code. Nested Bounded Contexts can share this file while their folders are being planned. |
 
 `clarity init` writes a first map and a first glossary, and writes a map for glossaries that have none.
 
@@ -42,6 +42,72 @@ Map Geography and Visibility are siblings inside Viewing. Filters belongs to Vis
 A Glossary at the model root can be a parent. External systems never participate in nesting. A subdirectory with its own `GLOSSARY-MAP.md` starts a separate model.
 
 Containment creates no Context Relationship and grants no access to another context’s Terms. Declare Outside Terms for references to a parent, child or sibling and state dependencies under `## Relationships`. Keep ids stable when moving entries or files. Run `clarity contexts` to check the result.
+
+### Plan several contexts in one file
+
+A Group under `## Language` organises Terms within one language. When a Group needs its own definitions, give it a Bounded Context id in the map. The link can point at a heading in the same file while the code still shares a directory.
+
+```markdown
+## Contexts
+
+- [Viewing](viewing/GLOSSARY.md) `viewing` (core)
+  - [Visibility](viewing/GLOSSARY.md#visibility) `visibility` (core)
+  - [Map Geography](viewing/GLOSSARY.md#map-geography) `geography` (core)
+
+## Relationships
+
+- **Visibility -> Viewing**: The Map on which Items appear.
+```
+
+In `viewing/GLOSSARY.md`, keep the file owner's Terms under `## Language`. Give each child a third-level heading under `## Nested contexts`.
+
+```markdown
+# Viewing
+
+## Language
+
+### Views
+
+**Map**: A picture of the model.
+
+## Nested contexts
+
+### Visibility
+
+**Item**: Something that can be shown on a **Map**.
+- _appears on_: **Map** (Viewing)
+
+**Edge**: A line between two **Item**s.
+- _connects_: **Item**
+
+#### From other contexts
+
+##### Viewing
+
+- **Map**
+
+### Map Geography
+
+How the map is laid out.
+
+#### Language
+
+##### Paths
+
+**Crossing**: A path across a **Boundary**.
+- _crosses_: **Boundary**
+
+**Boundary**: The outline around one context.
+```
+
+- List the file once without a fragment. Only that context supplies the directory scope for code checks. Indent each heading link under its parent. The map sets the depth, so a grandchild also gets a `###` heading.
+- Use the heading's slug as the fragment. For example, `### Map Geography` gives `#map-geography`. Its id can be shorter, as in `geography` above. Use unique headings. Clarity reports a missing or duplicate heading as an Error and warns about a heading left out of the map.
+- Write a child's Terms directly under its title, or use `#### Language` with an optional summary above it and `#####` Groups below it. Write the child's Outside Terms under `#### From other contexts`, with one `#####` heading per source context. A new `##` heading returns to the file owner.
+- Each context owns its Terms. Here `visibility/edge` relates to `visibility/item` locally. The reference to `viewing/map` crosses a boundary. `clarity terms viewing` lists only Map. Use `clarity crossing viewing visibility` to see what crosses.
+
+In Edit Mode, **Promote…** on a Group moves its description and Terms into a nested context in the same file. The Group name supplies the new name and id. Term ids take the new context prefix. Clarity updates references and Outside Terms together. Add any Context Relationships explicitly.
+
+When a folder is ready, use **Extract to Glossary…** on the nested context. Choose an existing folder in the model without a Glossary. Clarity writes a standalone `GLOSSARY.md` and replaces the fragment link while keeping the indentation and ids. To do this by hand, move the child's block into the new file, remove two `#` marks from each heading, and add `## Language` if it was implicit. Update the link and run `clarity lint`.
 
 ## A glossary
 

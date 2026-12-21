@@ -7,7 +7,15 @@ import { definitionEditor } from "./definition.ts";
 import { contextHref, termHref } from "./graphs.ts";
 import { icon } from "./geographic/explore-icons.js";
 import { isTyping } from "./geographic/explore-shortcuts.ts";
-import { moveDialog, createDialog, relationshipDialog, pickTerm, cancelPick } from "./create.ts";
+import {
+  promoteDialog,
+  extractDialog,
+  moveDialog,
+  createDialog,
+  relationshipDialog,
+  pickTerm,
+  cancelPick,
+} from "./create.ts";
 import { published } from "./data.ts";
 
 let enabled = false;
@@ -78,6 +86,8 @@ function destination(app: App, edit: GlossaryEdit) {
   switch (edit.kind) {
     case "context":
       return context(slug(edit.name));
+    case "promote":
+      return context(slug(edit.group));
     case "move":
       return target(edit.context + "/" + edit.term.split("/").at(-1));
     case "renameGroup":
@@ -307,7 +317,9 @@ export function removal(app: App, edit: GlossaryEdit, label: string, selected = 
           ).length;
           detail =
             (edit.kind === "deleteContext"
-              ? "This deletes the entire Glossary file, including other Markdown, its Groups and its Context Relationships."
+              ? app.ix.contextsById.get(edit.context)?.inline
+                ? "This deletes the nested heading, its contents and its Context Relationships. The shared Glossary stays in place."
+                : "This deletes the entire Glossary file, including other Markdown, its Groups and its Context Relationships."
               : "This deletes the Group and its contents.") +
             " Terms removed: " +
             count +
@@ -401,7 +413,23 @@ export function contextNameField(app: App, id: string, name: string, group = fal
         : { kind: "renameContext", context: id, name: value },
     ),
   );
-  return frag(field, areaRemoval(app, id, group ? name : null, selected));
+  const action =
+    group || app.ix.contextsById.get(id)?.inline
+      ? h(
+          "span",
+          { class: "term-actions" },
+          h(
+            "button",
+            {
+              type: "button",
+              title: group ? "Promote to Nested Bounded Context" : "Extract to Glossary",
+              onclick: () => (group ? promoteDialog(app, id, name) : void extractDialog(app, id)),
+            },
+            group ? "Promote…" : "Extract to Glossary…",
+          ),
+        )
+      : null;
+  return frag(field, areaRemoval(app, id, group ? name : null, selected), action);
 }
 export function descriptionField(app: App, id: string, group: string | null = null) {
   const context = app.ix.contextsById.get(id);
