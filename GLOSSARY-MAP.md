@@ -13,8 +13,8 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - [History](packages/history/GLOSSARY.md) `history` (supporting)
 - [Checking](packages/checking/GLOSSARY.md) `checking` (core)
 - [Viewing](packages/viewing/GLOSSARY.md) `viewing` (core)
-- [Map Geography](packages/viewing/geography/GLOSSARY.md) `geography` (core)
-- [Visibility](packages/viewing/visibility/GLOSSARY.md) `visibility` (core)
+  - [Map Geography](packages/viewing/geography/GLOSSARY.md) `geography` (core)
+  - [Visibility](packages/viewing/visibility/GLOSSARY.md) `visibility` (core)
 - [Stewardship](packages/stewardship/GLOSSARY.md) `stewardship` (core)
 
 ## External systems

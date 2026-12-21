@@ -327,6 +327,7 @@ function mapChanges(
     (a, b) => [
       ["name", a.name, b.name],
       ["role", a.role ?? "", b.role ?? ""],
+      ["parent", a.parent ?? "", b.parent ?? ""],
       ["summary", a.summary, b.summary, [b.id]],
     ],
   );

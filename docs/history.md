@@ -34,7 +34,7 @@ Every difference between two Revisions is one of these.
 | `relation-added`, `relation-removed` | A term relationship that was not there before, or is no longer there. |
 | `relation-reworded` | A new verb between the same two terms. |
 | `quantity-changed` | A quantity changed, added or taken away. |
-| `context-map-changed` | A context, an external system or a relationship added, removed or changed, or the model renamed. |
+| `context-map-changed` | A context, an external system or a relationship added, removed or changed, or the model renamed. This includes a change to a context’s parent. Stating an already inferred parent leaves the model unchanged. |
 
 ### When a term is the same term
 

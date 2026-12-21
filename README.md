@@ -49,7 +49,16 @@ Options go before or after the command: `clarity --model docs lint` and `clarity
 ### Nested Bounded Contexts
 
 Use a Group to organise terms that share a language. Give a specialised area its own Glossary when it needs its own definitions.
-List both Glossaries in the same [Glossary Map](docs/glossary-format.md#nested-bounded-contexts). The nearest enclosing context is the parent.
+In the [Glossary Map](docs/glossary-format.md#nested-bounded-contexts), indent a child under its parent, even when the folders are peers.
+
+```markdown
+## Contexts
+
+- [Viewing](viewing/GLOSSARY.md) `viewing`
+  - [Visibility](visibility/GLOSSARY.md) `visibility`
+```
+
+For flat entries Clarity infers the parent from the nearest enclosing context directory. If the folders suggest a different parent, the map wins and `clarity lint` reports a Design Warning.
 Each context declares the terms it uses from outside, including those from its parent.
 
 In [Clarity’s map](https://nick-boey.github.io/Clarity/examples/clarity/#/explore?context=viewing), **Viewing** contains **Map Geography** and **Visibility**.
@@ -67,7 +76,7 @@ Open `clarity serve` on localhost with a version 3 Glossary Map. **E** switches 
 - In a Definition, type **@**, filter by name, then choose with the arrow keys and Enter. Escape closes the suggestions first. Bold text names a Term. Italic and inline code also work.
 - Choose **+** or press **C**, then **C** for a Bounded Context, **G** for a Group, **T** for a Term or **R** for a Relationship. New Terms are Proposed. Select two Terms on the Map or choose them from the list. Select either end of an existing Sentence to change its Terms or Quantity.
 - For a Context Relationship choose **Between Bounded Contexts** in the list and say what crosses the boundary. Check **Findings** beside **History** after making changes.
-- Outside a text field, **Delete** or **Backspace** asks to remove the selection. Deleting a Group removes its contents. Deleting a Bounded Context removes its Glossary file and Context Relationships. Resolve references from surviving Terms first.
+- Outside a text field, **Delete** or **Backspace** asks to remove the selection. Deleting a Group removes its contents. Deleting a Bounded Context removes its Glossary file and Context Relationships. The editor promotes its nested list entries one level and keeps their Glossaries. Resolve references from surviving Terms first.
 - **Ctrl/⌘ Z** undoes a saved command, including all affected files. **Ctrl/⌘ Shift Z** redoes it. Inside a field these shortcuts apply to the text. The Site keeps up to 100 commands in memory for the current session. Reloading the tab, restarting the server or changing the model externally can end that undo history.
 
 The Site edits the original Markdown. The Writer uses Source Locations and headings to find the lines to change, including declarations of Outside Terms. It checks the result before replacing the affected files and refuses a save if the Working Copy has changed. An edited paragraph may be rewrapped. Deleting an entire Bounded Context removes its whole Glossary, including Markdown outside the model.

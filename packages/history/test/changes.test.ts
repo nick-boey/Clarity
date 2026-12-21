@@ -291,3 +291,12 @@ test("a description in the context map that differs only by the name of a rename
   });
   assert.equal(changes.filter((c) => c.kind === "context-map-changed").length, 1);
 });
+
+test("changing a context's parent appears in History without moving its Terms", () => {
+  const before = model([term("Leg")]);
+  const after = model([term("Leg")], { contexts: [{ ...before.contexts[0], parent: "voyages" }, before.contexts[1]] });
+  const { changes } = compare(before, after);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].kind, "context-map-changed");
+  assert.deepEqual(changes[0].fields, [{ field: "parent", from: "", to: "voyages" }]);
+});

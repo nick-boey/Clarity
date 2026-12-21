@@ -16,7 +16,7 @@ The model is defined in [`packages/model`](../packages/model/src/model.ts), the 
 
 A nested context has a `parent` field holding the id of its immediate parent in the same model.
 Top-level contexts omit the field. For example, Clarity exports Visibility with `"id": "visibility"` and `"parent": "viewing"`.
-The [Glossary Format](glossary-format.md) derives this field from paths. Other Translators can supply it directly.
+The [Glossary Format](glossary-format.md) reads this field from list indentation in the Glossary Map and falls back to the nearest enclosing Glossary directory. Other Translators can supply it directly.
 An unknown parent, including an external system, produces an `unknown-context` Error. A context containing itself directly or indirectly produces a `context-cycle` Error.
 Assembly drops the invalid parent link so the remaining model can be read.
 Containment leaves Term ids, declared Outside Terms and Context Relationships unchanged.
@@ -238,7 +238,8 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | Code | Severity | Fires when |
 | --- | --- | --- |
 | `duplicate-term` | error | A context defines the same term twice. |
-| `unknown-context` | error | A term or a context relationship names a context that does not exist. |
+| `unknown-context` | error | A term, context relationship or parent link names an unknown context. |
+| `context-cycle` | error | A context contains itself directly or through other contexts. |
 | `dangling-relation` | error | The target of a term relationship does not resolve to a term. |
 | `ambiguous-target` | error | A loosely written target matches terms in several contexts. |
 | `missing-definition` | error | A term has no definition. |
@@ -268,7 +269,7 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 
 Migrate brings every term in `unreviewed`, and leaves each context it brings in under Review (`underReview`).
 While a context is under Review its Design Warnings are held back: the Warnings about how the model is designed, rather than how its files are written, which are for a Domain Owner to settle in a Review.
-They are `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relationship-points-downstream` and `renamed-from-current`.
+They are `context-parent-mismatch`, `orphan-term`, `unrelated-mention`, `undefined-mention`, `avoid-collides`, `narrative-break`, `ungrouped-term`, `uses-deprecated`, `deprecated-without-replacement`, `relationship-points-downstream` and `renamed-from-current`.
 In their place `check` gives one Note for the context, and returns them apart from the other Findings, for `clarity review` to list:
 
 | Code | Severity | Reported when |
