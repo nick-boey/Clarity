@@ -323,7 +323,10 @@ export async function runCli({
     case "contexts": {
       for (const c of model.contexts) {
         const n = model.terms.filter((t) => t.context === c.id).length;
-        print(`${c.name}  (${c.id}${c.role ? `, ${c.role}` : ""}, ${n} terms)\n  ${c.summary}\n`);
+        const parent = model.contexts.find((p) => p.id === c.parent);
+        print(
+          `${c.name}${parent ? " in " + parent.name : ""}  (${c.id}${c.role ? `, ${c.role}` : ""}, ${n} terms)\n  ${c.summary}\n`,
+        );
       }
       if (model.externalSystems.length) print("External systems:");
       for (const s of model.externalSystems) {

@@ -763,3 +763,27 @@ test("text under ## Language before any group belongs to no term, in any version
   });
   assert.ok(codes(diagnostics, "warning").includes("syntax"));
 });
+
+test("nesting follows the nearest enclosing context, without inheriting language or dependencies", async () => {
+  const { model: nested, diagnostics } = await read({
+    "GLOSSARY-MAP.md": `# Shipping
+
+## Contexts
+
+- [Stops](sea/routes/stops/GLOSSARY.md) \`stops\`
+- [Routing](sea/GLOSSARY.md) \`routing\`
+- [Inland](seaside/GLOSSARY.md) \`inland\`
+- [Shipping](GLOSSARY.md) \`shipping\`
+`,
+    "GLOSSARY.md": "# Shipping\n\n## Language\n\n**Cargo**: Goods.",
+    "sea/GLOSSARY.md": routing([]),
+    "sea/routes/stops/GLOSSARY.md": "# Stops\n\n## Language\n\n**Stop**: The end of a **Leg**.",
+    "seaside/GLOSSARY.md": "# Inland\n\n## Language\n\n**Road**: A way.",
+  });
+  assert.deepEqual(
+    nested.contexts.map((c) => c.parent),
+    ["routing", "shipping", "shipping", undefined],
+  );
+  assert.deepEqual(nested.contextRelationships, []);
+  assert.ok(codes(diagnostics).includes("undeclared-outside-term"));
+});

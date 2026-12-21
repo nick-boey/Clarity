@@ -7,6 +7,7 @@ const key = (context, group) => JSON.stringify([context, group]);
 export function navigationLevels({
   model,
   homes,
+  ancestors,
   tree,
   selection,
   groupLink,
@@ -211,7 +212,8 @@ export function navigationLevels({
       "div",
       {
         class: ["tree-branch", !shown && "muted-layer", c.external && "external-system"],
-        dataset: { layer: c.id },
+        dataset: { layer: c.id, parent: c.parent ?? "" },
+        style: c.parent ? "margin-inline-start:" + Math.min(ancestors.get(c.id).length, 6) * 14 + "px" : null,
       },
       h("div", { class: ["tree-row", active && "selected"] }, toggle, name, actions),
       open ? children(c, selection(), current, filter) : null,

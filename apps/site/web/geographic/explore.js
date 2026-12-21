@@ -5,7 +5,8 @@ import { slug } from "@clarity/model";
 import { h, frag } from "../dom.ts";
 import { navigationLevels } from "./explore-navigation.js";
 import { areaDetails, crossingDetails, crossingTitle, termOutside } from "./explore-details.js";
-import { crossingBetween, places } from "./crossings.js";
+import { contextTree, foldedCrossings } from "./nesting.js";
+import { crossingBetween, crossingSummary, pairKey, places } from "./crossings.js";
 import { mobileMap } from "./explore-mobile.js";
 import { mapTimeline } from "./explore-timeline.js";
 import { termOptions } from "./term-folds.js";
@@ -79,6 +80,25 @@ export function exploreView(app, fromPage) {
   // Whatever has Terms has a place on the map: each Bounded Context, and each External System that has Terms.
   const homes = places(model);
   const homesById = new Map(homes.map((home) => [home.id, home]));
+  const { branches, ancestors } = contextTree(homes);
+  const folded = new Set();
+  const representative = (id) => ancestors.get(id)?.find((parent) => folded.has(parent)) ?? id;
+  const original = crossingSummary(model).pairs;
+  let pairs = original;
+  function projectCrossings() {
+    if (!folded.size) {
+      pairs = original;
+      return;
+    }
+    // A hidden descendant must not reappear in an ancestor's totals.
+    const visible = new Map([...original].filter(([, p]) => !contextHidden(p.a) && !contextHidden(p.b)));
+    pairs = foldedCrossings(visible, representative);
+  }
+  function reveal(id) {
+    let changed = folded.delete(id);
+    for (const parent of ancestors.get(id) ?? []) if (folded.delete(parent)) changed = true;
+    if (changed) projectCrossings();
+  }
   let lists = reviewLists(app);
   const fromLink = homesById.get(query.get("context") ?? "");
   const requested = query.get("term") ?? "";
@@ -339,6 +359,27 @@ export function exploreView(app, fromPage) {
     }
   } catch {}
   const workspace = {
+    folded,
+    representative,
+    within: (id, parent) => id === parent || ancestors.get(id)?.includes(parent),
+    get pairs() {
+      return pairs;
+    },
+    toggleFold(id) {
+      if (!folded.delete(id)) folded.add(id);
+      projectCrossings();
+      if (
+        crossed ||
+        related ||
+        (active && (representative(active) !== active || (active === id && (selected || group))))
+      ) {
+        selected = related = crossed = group = undefined;
+        active = id;
+        area = { context: id };
+      }
+      drawInfo();
+      redraw("keep");
+    },
     refit: () => camera.fit(area ? areaBounds(area.context, area.group) : "selection"),
     expandedCrossings: new Set(),
     toggleCrossing(key) {
@@ -430,6 +471,7 @@ export function exploreView(app, fromPage) {
     model,
     homes,
     tree,
+    ancestors,
     expanded: expandedNav,
     selection: currentTerm,
     groupLink: (context, name) => h("button", { onclick: () => visit(context, name) }, name),
@@ -503,7 +545,7 @@ export function exploreView(app, fromPage) {
     const scroll = tree.scrollTop;
     tree.replaceChildren();
     const changed = changesByTerm(app);
-    for (const c of homes) {
+    for (const c of branches) {
       const shown = !contextHidden(c.id);
       const matchingChildren = matchingContexts.has(c.id) || (filter && c.groups.some((name) => matches(c.name, name)));
       if (filter && !matchingChildren && !matches(c.name)) continue;
@@ -565,6 +607,7 @@ export function exploreView(app, fromPage) {
     if (hidden.has(review?.term?.context)) review = undefined;
     if (related?.some((r) => hidden.has(r.term.context) || hidden.has(r.relation.target?.split("/")[0])))
       related = undefined;
+    projectCrossings();
     if (crossed && (hidden.has(crossed.from) || hidden.has(crossed.to))) crossed = undefined;
     if (hidden.has(area?.context ?? selected?.context)) {
       selected = area = undefined;
@@ -603,6 +646,7 @@ export function exploreView(app, fromPage) {
       if (show) set.delete(key);
       else set.add(key);
     root.dispatchEvent(new Event("dismisspreview"));
+    projectCrossings();
     drawInfo();
     redraw("keep");
   }
@@ -610,6 +654,7 @@ export function exploreView(app, fromPage) {
     const selection = visibilitySelection();
     if (!selection && !soloSelection) return;
     soloSelection = soloSelection?.key === selection?.key ? undefined : selection;
+    projectCrossings();
     root.dispatchEvent(new Event("dismisspreview"));
     redraw("keep");
   }
@@ -637,6 +682,10 @@ export function exploreView(app, fromPage) {
       })
       .filter(Boolean);
     if (!relations.length) return;
+    for (const { term, relation } of relations) {
+      reveal(term.context);
+      reveal(ix.termsById.get(relation.target)?.context);
+    }
     selectionScales.length = 0;
 
     const same = (a, b) => a.term === b.term && a.relation === b.relation;
@@ -661,6 +710,10 @@ export function exploreView(app, fromPage) {
   function cross(from, to, record = true) {
     if (hidden.has(from) || hidden.has(to) || !homesById.has(from) || !homesById.has(to)) return;
     selectionScales.length = 0;
+    if (!pairs.has(pairKey(from, to))) {
+      reveal(from);
+      reveal(to);
+    }
     const same = (crossed?.from === from && crossed?.to === to) || (crossed?.from === to && crossed?.to === from);
     if (record && !same) {
       rememberView();
@@ -681,6 +734,7 @@ export function exploreView(app, fromPage) {
   }
   function inspect(next, fit, record = true) {
     if (hidden.has(next.context) || !homesById.has(next.context)) return;
+    reveal(next.context);
     related = crossed = undefined;
     selectionScales.length = 0;
     if (soloSelection && soloSelection.key !== (next.group ? groupKey(next.context, next.group) : next.context))
@@ -707,6 +761,7 @@ export function exploreView(app, fromPage) {
     levels.reveal();
   }
   function frame(context, sub) {
+    reveal(context);
     if (hidden.has(context)) return;
 
     levels.openContext(homesById.get(context));
@@ -846,6 +901,7 @@ export function exploreView(app, fromPage) {
   function choose(term, reviewing = false, record = true) {
     if (pickTerm(term)) return;
     if (hidden.has(term.context)) return;
+    reveal(term.context);
     related = crossed = undefined;
     selectionScales.length = 0;
     if (soloSelection && soloSelection.key !== term.id) soloSelection = undefined;
@@ -1147,29 +1203,45 @@ export function exploreView(app, fromPage) {
     else if (pane === "history") content = historyView(app, linkedHistory);
     else if (pane === "findings") content = findingsPanel(app);
     else if (crossed) {
-      const found = crossingBetween(model, crossed.from, crossed.to);
-      const total =
-        found.out.relationships.length +
-        found.back.relationships.length +
-        found.out.mentions.length +
-        found.back.mentions.length;
-      content = frag(
-        heading(
-          found.relationship ? "Context Relationship" : "Crossing",
-          [place(crossed.from), place(crossed.to)],
-          frag(
-            crossingTitle(app, crossed.from, crossed.to),
-            found.relationship && crossingRemoval(app, found.relationship, true),
+      const aggregate = pairs.get(pairKey(crossed.from, crossed.to));
+      if (aggregate?.sources) {
+        content = frag(
+          heading(
+            "Folded Crossings",
+            [place(crossed.from), place(crossed.to)],
+            "Connections",
+            [plural(aggregate.sources.length, "Crossing")],
+            "context-title",
           ),
-          [
-            plural(found.out.relationships.length + found.back.relationships.length, "relationship"),
-            plural(found.out.mentions.length + found.back.mentions.length, "mention"),
-            !total && "nothing crosses",
-          ],
-          "context-title",
-        ),
-        crossingDetails(app, crossed.from, crossed.to),
-      );
+          ...aggregate.sources.map(({ a, b }) =>
+            frag(h("h2", {}, crossingTitle(app, a, b)), crossingDetails(app, a, b)),
+          ),
+        );
+      } else {
+        const found = crossingBetween(model, crossed.from, crossed.to);
+        const total =
+          found.out.relationships.length +
+          found.back.relationships.length +
+          found.out.mentions.length +
+          found.back.mentions.length;
+        content = frag(
+          heading(
+            found.relationship ? "Context Relationship" : "Crossing",
+            [place(crossed.from), place(crossed.to)],
+            frag(
+              crossingTitle(app, crossed.from, crossed.to),
+              found.relationship && crossingRemoval(app, found.relationship, true),
+            ),
+            [
+              plural(found.out.relationships.length + found.back.relationships.length, "relationship"),
+              plural(found.out.mentions.length + found.back.mentions.length, "mention"),
+              !total && "nothing crosses",
+            ],
+            "context-title",
+          ),
+          crossingDetails(app, crossed.from, crossed.to),
+        );
+      }
     } else if (related) {
       const [{ term, relation }] = related;
       const target = app.ix.termsById.get(relation.target);
@@ -1212,8 +1284,8 @@ export function exploreView(app, fromPage) {
               "group-title",
             )
           : heading(
-              context.external ? "External System" : "Bounded Context",
-              [],
+              context.external ? "External System" : context.parent ? "Nested Bounded Context" : "Bounded Context",
+              ancestors.get(context.id).map((id) => place(id)),
               contextNameField(app, context.id, context.name, false, true),
               [
                 context.role,
@@ -1222,6 +1294,16 @@ export function exploreView(app, fromPage) {
               ],
               "context-title",
             ),
+        !area.group && homes.some((c) => c.parent === context.id)
+          ? h(
+              "section",
+              { class: "area-details" },
+              h("h2", {}, "Nested contexts"),
+              ...homes
+                .filter((c) => c.parent === context.id)
+                .map((c) => h("button", { class: "area-row", onclick: () => visit(c.id) }, c.name)),
+            )
+          : null,
         areaDetails(app, area, visit, cross),
       );
     } else if (selected) {
@@ -1367,7 +1449,7 @@ export function exploreView(app, fromPage) {
   }
   function centreSelection() {
     if (crossed) {
-      camera.centre(map.querySelector(".highway.chosen .edge-reach"));
+      camera.centre(map.querySelector(".highway.chosen .edge-reach, .rim-card.chosen"));
       return;
     }
     if (related) {
@@ -1837,7 +1919,7 @@ export function exploreView(app, fromPage) {
         return;
       }
       firstClick = event.target.closest(
-        ".tree-name,.nav-term,.context-name,.group-name,.nodes a,.folded-term[href],.edge.selectable,.edge-label.selectable,.highway.selectable,.highway-count",
+        ".tree-name,.nav-term,.context-name,.group-name,.nodes a,.folded-term[href],.edge.selectable,.edge-label.selectable,.highway.selectable,.rim-crossing.selectable,.highway-count",
       )
         ? { timeStamp: event.timeStamp, x: event.clientX, y: event.clientY }
         : undefined;

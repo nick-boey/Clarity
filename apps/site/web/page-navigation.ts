@@ -1,6 +1,7 @@
 import type { App } from "./app.ts";
 import { h } from "./dom.ts";
 import { editing } from "./editing.ts";
+import { contextTree } from "./geographic/nesting.js";
 import { navigationLevels } from "./geographic/explore-navigation.js";
 import { contextHref } from "./graphs.ts";
 import { anchorId, plural } from "./ui.ts";
@@ -8,6 +9,7 @@ import { anchorId, plural } from "./ui.ts";
 /** Page links retain their addresses and tab selection inside the same tree used by the map. */
 export function pageTree(app: App, side: HTMLElement, tools: HTMLElement) {
   const { model, ix } = app;
+  const { branches, ancestors } = contextTree(model.contexts);
   const homes = [...model.contexts, ...model.externalSystems.filter((x) => x.groups.length)];
   const tree = h("div");
   const selected = () =>
@@ -29,6 +31,7 @@ export function pageTree(app: App, side: HTMLElement, tools: HTMLElement) {
   const levels = navigationLevels({
     model,
     homes,
+    ancestors,
     tree: side,
     selection: selected,
     groupLink,
@@ -76,7 +79,7 @@ export function pageTree(app: App, side: HTMLElement, tools: HTMLElement) {
         actions: h("span", { class: "side-count", title: plural(stats.terms, "Term") }, stats.terms),
       });
     }
-    tree.replaceChildren(...model.contexts.map(branch));
+    tree.replaceChildren(...branches.map(branch));
     if (model.externalSystems.length) {
       tree.append(
         h("p", { class: "side-heading" }, "External systems"),

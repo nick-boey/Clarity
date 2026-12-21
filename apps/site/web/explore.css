@@ -123,7 +123,7 @@ main:has(.explore) {
 }
 .explore-map.edges-selected
   :is(
-    .highway:not(.open, .chosen),
+    :is(.highway, .rim-crossing):not(.open, .chosen),
     .highway-count:not(.open, .chosen),
     .junction,
     .edge:not(.direct, .area-route),
@@ -926,7 +926,7 @@ main:has(.explore) {
   bottom: calc(100% + 44px);
 }
 .explore-map .overview-scale .context-heading {
-  bottom: 50%;
+  bottom: var(--local-centre, 50%);
   transform: translateY(50%);
   align-items: center;
 }
@@ -3305,6 +3305,21 @@ main > .view > .selection-heading h1 {
 .explore-map .junction.open {
   display: none;
 }
+/* A shared Crossing has no path to point at. Give its dot a wider hit area. */
+.explore-map .rim-crossing {
+  width: calc(7 * var(--path-unit));
+  height: calc(7 * var(--path-unit));
+  transform-box: fill-box;
+  transform: translate(-50%, -50%);
+  fill: var(--forest);
+  stroke: transparent;
+  stroke-width: calc(16 * var(--path-unit));
+}
+.explore-map .rim-crossing.selectable {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+  outline: none;
+}
 /* The one path between two contexts. It is chosen as a whole. */
 .explore-map .highways .highway.selectable {
   pointer-events: auto;
@@ -3399,7 +3414,7 @@ main > .view > .selection-heading h1 {
 .explore-map .highway-count .metric-name .metric-arrow :is(line, polyline) {
   stroke: var(--context-colour);
 }
-.explore-map .model-world:not(.term-scale) .highway-count:not(.pointed, .focused, .chosen) {
+.explore-map .model-world:not(.term-scale) .highway-count:not(.pointed, .focused, .chosen, .aggregate) {
   display: none;
 }
 /* Pointing at a path, or choosing it, brings its metrics up to a size that can be read. */
@@ -3407,7 +3422,8 @@ main > .view > .selection-heading h1 {
   transform: scale(max(1.4, 1.15 * var(--badge-scale, 1)));
 }
 .explore-map .highway-count.chosen:not(.following) {
-  transform: scale(max(1.4, 1.15 * var(--badge-scale, 1))) translate(var(--metric-dock-x), var(--metric-dock-y));
+  transform: scale(max(1.4, 1.15 * var(--badge-scale, 1)))
+    translate(var(--metric-dock-x, 0px), var(--metric-dock-y, 0px));
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -3806,4 +3822,67 @@ main > .view > .selection-heading h1 {
     min-width: 28px;
     padding-inline: 3px;
   }
+}
+
+.explore .tree-branch[data-parent]:not([data-parent=""]) {
+  border-inline-start: 1px solid color-mix(in srgb, var(--context-colour) 30%, transparent);
+}
+.explore-map .context-fold {
+  position: absolute;
+  right: calc(100% + 0.4em);
+  top: 0.18em;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  font: inherit;
+  line-height: 1;
+  color: var(--context-colour);
+  background: var(--panel);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.explore-map .context-fold:hover {
+  background: var(--context-colour);
+  color: var(--panel);
+}
+.explore-map .context-folded .context-heading {
+  bottom: 50%;
+  transform: translateY(50%);
+  align-items: center;
+}
+.explore-map :is(.context-folded, .overview-scale .model-context) .context-fold {
+  right: auto;
+  top: 100%;
+}
+
+.map-terrain .upland.elevation {
+  fill: light-dark(#dea64113, #f7ce810c);
+}
+.map-terrain .contour.elevation-line {
+  stroke: light-dark(#95612355, #e5be8055);
+  stroke-width: 1.4;
+}
+.explore-map .overview-scale .model-context:has(.context-fold) .context-heading {
+  --maximum: 14;
+}
+.explore-map .overview-scale .model-context:has(.context-fold) .context-summary {
+  display: none;
+}
+
+.explore-map .fold-summary {
+  font-size: 0.72em;
+  font-weight: 500;
+  color: var(--ink-2);
+  margin-bottom: 0.65em;
+}
+.explore-map .overview-scale .fold-summary,
+.explore-map .overview-scale .highway-count.aggregate:not(.pointed, .focused, .chosen) {
+  display: none;
+}
+
+.explore-map .model-world:not(.overview-scale) .model-context:not([data-depth="0"], .context-folded) .context-heading {
+  bottom: calc(100% + 134px);
 }

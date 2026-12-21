@@ -45,10 +45,17 @@ The model asks for no Check, so none was run.
 
 ## contexts
 
-`clarity contexts` lists context names, IDs, roles and term counts, followed by external systems.
+`clarity contexts` lists context names, IDs, roles and term counts, followed by external systems. A nested context names its immediate parent. Each count covers only the terms defined in that context.
 
 ```text
-Domain Modelling  (model, core, 28 terms)
+Viewing  (viewing, core, 15 terms)
+  How people and agents read, explore and question a domain model through its views.
+
+Map Geography in Viewing  (geography, core, 3 terms)
+  How the landscape locates each part of the model and shows what crosses its boundaries.
+
+Visibility in Viewing  (visibility, core, 6 terms)
+  What the reader can see at each scale and how to reveal or fold parts of the map.
 ```
 
 ## map

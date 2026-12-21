@@ -263,6 +263,15 @@ export function planHighways(plots, headings, joined) {
   // Try straight links and elbows first, then parallel tracks in the gaps
   // between plots. Short neighbouring links get first choice of the direct path.
   for (const [key, { a, b }] of [...pairs].toSorted((x, y) => x[1].length - y[1].length)) {
+    // Only a path reaching a descendant may use the gaps inside a plateau.
+    // Keep its local Terms and every unrelated plateau out of bounds.
+    const ancestors = new Set();
+    for (const end of [a, b]) {
+      for (let p = byId.get(end.parent); p; p = byId.get(p.parent)) ancestors.add(p);
+    }
+    const obstacles = ancestors.size
+      ? plots.map((p) => (ancestors.has(p) ? { ...p, height: p.localHeight } : p))
+      : plots;
     let best;
     let min = Infinity;
     const ac = middle(a),
@@ -276,7 +285,7 @@ export function planHighways(plots, headings, joined) {
           v = points[i];
         cost += distance(u, v);
         if (cost >= min) return;
-        if (plots.some((p) => crosses(u, v, p, 42)) || headings.some((h) => crosses(u, v, h, 17))) return;
+        if (obstacles.some((p) => crosses(u, v, p, 42)) || headings.some((h) => crosses(u, v, h, 17))) return;
         if (used.some((g) => crosses(u, v, g, 44))) cost += 2500;
         for (const lane of lanes) {
           if (!crosses(u, v, lane, 46)) continue;

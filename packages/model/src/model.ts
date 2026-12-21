@@ -35,6 +35,8 @@ export interface Finding {
 }
 
 export interface Context {
+  /** Immediate enclosing Bounded Context. This grants no access to its Terms. */
+  parent?: string;
   id: string;
   name: string;
   summary: string;
@@ -175,6 +177,8 @@ export interface RawTerm {
 }
 
 export interface RawContext {
+  /** Immediate enclosing Bounded Context. This grants no access to its Terms. */
+  parent?: string;
   id?: string;
   name?: string;
   summary?: string;
@@ -417,6 +421,7 @@ export function normalise(raw: RawModel): Normalised {
 
   const contexts: Context[] = (raw.contexts ?? []).map((c) => ({
     id: c.id ?? slug(c.name ?? ""),
+    ...(c.parent ? { parent: c.parent } : {}),
     name: c.name ?? c.id ?? "",
     summary: (c.summary ?? "").trim(),
     role: c.role ?? null,
@@ -427,6 +432,37 @@ export function normalise(raw: RawModel): Normalised {
     ...(c.underReview ? { underReview: true as const } : {}),
     ...(c.source ? { source: c.source } : {}),
   }));
+  // Directory nesting cannot cycle, but other Translators can supply
+  // arbitrary ids. Keep every context reachable even in an invalid model.
+  const byId = new Map(contexts.map((c) => [c.id, c]));
+  for (const context of contexts) {
+    const seen = new Set([context.id]);
+    let current = context;
+    while (current.parent) {
+      const parent = byId.get(current.parent);
+      if (!parent || seen.has(parent.id)) {
+        const location = { source: current.source };
+        if (parent)
+          report(
+            "error",
+            "context-cycle",
+            `Nesting "${current.name}" within "${parent.name}" would make a Bounded Context contain itself.`,
+            location,
+          );
+        else
+          report(
+            "error",
+            "unknown-context",
+            `The parent "${current.parent}" of "${current.name}" is not a Bounded Context.`,
+            location,
+          );
+        delete current.parent;
+        break;
+      }
+      seen.add(parent.id);
+      current = parent;
+    }
+  }
   const externalSystems: ExternalSystem[] = (raw.externalSystems ?? []).map((s) => ({
     id: s.id ?? slug(s.name ?? ""),
     name: s.name ?? s.id ?? "",

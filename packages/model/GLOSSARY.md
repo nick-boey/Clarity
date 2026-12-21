@@ -15,6 +15,11 @@ What a domain model is made of and how its parts fit together.
 - _has_: any number of **Group**
 - _has_: at most one **Role**
 
+**Nested Bounded Context**: A **Bounded Context** within a parent Bounded Context. It keeps its own language and can contain further Bounded Contexts. Containment alone creates no **Context Relationship**. A word used from a parent, child or sibling is an **Outside Term**.
+- _Status_: proposed
+- _Is a_: **Bounded Context**
+- _belongs to_: exactly one **Bounded Context**
+
 **Role**: Whether a **Bounded Context** is core to the business, supports it, or is generic and could be bought in.
 - _Avoid_: Tier, Importance
 
