@@ -84,6 +84,10 @@ What a domain model is made of and how its parts fit together.
 - _belongs to_: exactly one **Bounded Context**
 - _has_: any number of **Mention**
 
+**Question Title**: The brief name an **Open Question** goes by, written before the question itself. No two Open Questions of a **Bounded Context** have the same one. The rest of an Open Question may be put in other words and it is still the same question; with another Question Title it is another question.
+- _Status_: proposed
+- _names_: exactly one **Open Question**
+
 **Relationship**: An explicitly defined connection between either two **Term**s or two **Bounded Context**s. The first is a **Term Relationship** and the second a **Context Relationship**. Either is stated by the end that needs the other, and points at what is needed.
 - _Status_: proposed
 
