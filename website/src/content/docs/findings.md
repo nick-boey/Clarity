@@ -131,6 +131,18 @@ No term relationship connects a term and no other definition mentions it. If Leg
 
 A term has `- _Status_: proposed`. Ask the owner to confirm, revise or remove it. Leave it proposed while the decision is open.
 
+### open-question
+
+A glossary has a question under `## Open questions`. Ask a Domain Owner of the context it names. When it is answered, write the answer into the model and take the question out.
+
+### untitled-question
+
+An open question has nothing before its first colon, or no colon. Give it a brief title, for example `- Change of ship: whether it starts a new **Leg**.` History follows a question by its title, so without one any rewording looks like a new question.
+
+### duplicate-question
+
+Two open questions in one glossary have the same title. Give each its own so History can tell them apart.
+
 ### unreviewed-term
 
 A term has `- _Status_: unreviewed`, and its context is listed under `## Contexts` rather than `## To review`. Migrate brings terms in Unreviewed, and Review takes each out of that state. If the context's review has not finished, move its line back under `## To review`. Otherwise go through the term with the owner: accept it, reword it, deprecate it or take it out.
@@ -159,7 +171,7 @@ Multiple contexts define a target such as Customer, and the current context cann
 
 ### undefined-mention
 
-A definition mentions `**TEU**` but no glossary defines it. Define the term or remove the bold markup if it is ordinary text.
+A definition mentions `**TEU**` but no glossary defines it. Define the term or remove the bold markup if it is ordinary text. An open question that mentions a term you have since taken out is reported too: if the question is settled, take it out as well.
 
 ### unqualified-target
 
@@ -183,7 +195,7 @@ A term of Routing relates to Voyage in Voyage Scheduling, or its definition ment
 
 ### unused-outside-term
 
-A glossary declares `- **Voyage**` under `## From other contexts`, and none of its terms relates to Voyage or mentions it. Take the line out, or run `clarity declare`.
+A glossary declares `- **Voyage**` under `## From other contexts`, and none of its terms or open questions relates to Voyage or mentions it. Take the line out, or run `clarity declare`.
 
 ### dangling-outside-term
 

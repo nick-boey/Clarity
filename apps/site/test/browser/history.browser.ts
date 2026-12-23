@@ -17,6 +17,7 @@ before(async () => {
 });
 after(() => browser.close());
 
+const ROUTING = "routing/GLOSSARY.md";
 const TRACKING = "tracking/GLOSSARY.md";
 const DWELL_TIME = /^\*\*Dwell Time\*\*: .*$/m;
 
@@ -95,6 +96,55 @@ describe("the History of a model with commits and changes not yet committed", ()
 
     await watched.show(termHash("tracking/quay-time"), ".view.term .reading-list.timeline");
     assert.equal(await page.locator(".reading-list.timeline .badge.uncommitted").innerText(), "not yet committed");
+    await watched.check("at the end");
+  });
+});
+
+describe("the Open Questions of a model with commits", () => {
+  let model: Fixture;
+  let site: RunningSite;
+  let watched: Watched;
+  before(async () => {
+    model = fixture({ git: true });
+    const routing = readFileSync(join(model.dir, ROUTING), "utf8");
+    const asking = (...questions: string[]): string =>
+      routing.replace("\n## From other contexts", `\n## Open questions\n\n${questions.join("\n")}\n$&`);
+    const kept = "- **Leg** -> **Itinerary**: whether a **Leg** outlives its ship.";
+    model.commit("Add the model");
+    model.commit("Ask", { [ROUTING]: asking(kept, "- **Itinerary**: who may change one.") });
+    model.commit("Answer one", { [ROUTING]: asking(kept) });
+    site = await model.serve();
+    watched = await openPage(browser, site);
+  });
+  after(async () => {
+    await watched?.close();
+    await site?.stop();
+    model?.remove();
+  });
+
+  test("each term a question mentions shows it, and its Timeline tells when it was asked and settled", async () => {
+    const { page } = watched;
+    const questions = page.locator(".view.term .term-questions .open-questions > li");
+    const told = page.locator(".reading-list.timeline > li", { hasText: /Question (asked|settled)/ });
+    await watched.show(`${termHash("routing/itinerary")}?at=timeline`, ".view.term .reading-list.timeline");
+    assert.equal(await questions.count(), 1);
+    assert.match(await questions.innerText(), /whether a Leg outlives its ship/);
+    assert.equal(await told.count(), 3);
+    assert.match(await told.first().innerText(), /Question settled: "Itinerary: who may change one\."/);
+    // The other term it mentions tells the same question, and links back.
+    await watched.show(`${termHash("routing/leg")}?at=timeline`, ".view.term .reading-list.timeline");
+    assert.equal(await questions.count(), 1);
+    assert.equal(await questions.locator("a.term-link", { hasText: "Itinerary" }).count(), 1);
+    assert.equal(await told.count(), 1);
+    await watched.check("on a term");
+  });
+
+  test("the Review page and the context list what is open", async () => {
+    const { page } = watched;
+    await watched.show("#/review?category=Open%20questions", ".view.review .open-questions");
+    assert.equal(await page.locator(".view.review .open-questions > li").count(), 1);
+    await watched.show("#/context/routing", ".view.context .context-questions");
+    assert.equal(await page.locator(".view.context .open-questions > li").count(), 1);
     await watched.check("at the end");
   });
 });

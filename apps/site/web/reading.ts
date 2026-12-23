@@ -1,4 +1,5 @@
 import type { ModelChange, Commit } from "@clarity/history/changes";
+import { mentionsTerm } from "@clarity/model";
 import type { Term, Relation, Source } from "@clarity/model";
 import { definition as editDefinition, editableTerm, termActions } from "./editing.ts";
 import { orderSteps } from "./order.ts";
@@ -22,6 +23,7 @@ import {
   sentence,
   sourceFileButton,
   sourceLines,
+  questionList,
   sourceRef,
   statusBadge,
   termLink,
@@ -40,6 +42,7 @@ export function termDetails(
   const inbound = (ix.incoming.get(id) ?? []).filter((i) => i.from !== term);
   const mentioners = (ix.mentionedBy.get(id) ?? []).filter((t) => !inbound.some((i) => i.from === t));
   const findings = (app.findingsByTerm.get(id) ?? []).filter((d) => d.code !== "proposed-term");
+  const questions = app.model.openQuestions.filter((q) => mentionsTerm(q, id));
   const count = term.relations.length + inbound.length;
   const pending: ModelChange[] = app.past ? uncommittedOf(app.past, id) : [];
   const committed = app.past ? lineageOfTerm(app.past, id)?.changes : [];
@@ -87,6 +90,14 @@ export function termDetails(
       : null,
     replacementNotice(app, term),
     avoidLine(term),
+    questions.length
+      ? h(
+          "section",
+          { class: "term-questions", "aria-label": "Open questions" },
+          h("p", { class: "term-questions-title" }, questions.length === 1 ? "Open question" : "Open questions"),
+          questionList(app, questions, { readIn: term.context, self: id }),
+        )
+      : null,
     findings.length
       ? h(
           "div",

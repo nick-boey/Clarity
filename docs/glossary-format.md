@@ -147,7 +147,36 @@ How a **Cargo** is to get where it is going.
 
 A glossary with nothing but terms and definitions is a valid one.
 Any other `##` section is prose for people and is not read, so it is the place for what was considered and left out.
-The one exception is `## From other contexts`.
+There are two exceptions: `## Open questions` and `## From other contexts`.
+
+## Open questions
+
+What is not settled about the language of a context is a list under `## Open questions`, after `## Language`.
+
+```markdown
+## Open questions
+
+- Change of ship at a berth: whether it starts a new **Leg**.
+- Swapped ship: whether a **Leg** is still one when another ship sails its **Voyage**.
+  - _Asked of_: Voyage Scheduling
+  - _Option_: It is one **Leg** on two **Voyage**s.
+  - _Option_: It is two.
+```
+
+- Each list item is one question. It may run on over several lines, indented or not, until a blank line, a heading or the next item.
+- Every term named in **bold** anywhere in it is a mention. The question is shown with each of those terms, in `clarity term`, on the Site and in the [History](history.md), so a question about how two terms stand to each other belongs to both.
+- Each opens with a brief title and a colon. The title is what the question is known by: the question's id is the id of its context and a hash of the title, as `routing/4752d0ab`, whatever the bold, capitals and spacing. Reword the rest as you like and it is still the same question; write another title and it is another question. Choose a title that will last, and give no two questions of a context the same one. A title is at most 80 characters.
+- The title may name terms in **bold**: `**Leg**: whether …` is a question whose title is Leg. Renaming a term keeps the question the same one, although its id changes with its title, as a term's own id does.
+- A question with no title is still read, and reported as `untitled-question`. Two with one title are a `duplicate-question`. Both are Warnings.
+- A question that names no term is about the context.
+- A term of another context is declared under `## From other contexts`, as for a definition. `clarity declare` writes the line.
+- `_Asked of_` names the context whose Domain Owner can answer, when it is not this one. Each `_Option_` is an answer put forward. Both may be left out, and both are indented under the question.
+- A question is settled by taking it out. The History keeps the commit that asked it and the commit that settled it.
+- Anything in the section that is not in the list is prose. Nothing written there is ever an Error, so a glossary that had such a section before Clarity read it is still read.
+- A term may be Accepted and have an Open Question. The question changes nothing about its status.
+
+A nested context in a shared file writes its own under `#### Open questions`.
+The section is read in every version of the format.
 
 ## Outside Terms
 
@@ -354,7 +383,7 @@ The Translator's Writer rewrites every line of the model that names the term:
 - every term relationship that points at it, in its own glossary and in others, with a context in brackets kept as it is;
 - every line that declares it as an Outside Term of another context;
 - `_Is a_`, `_State of_` and `_Replaced by_` lines that name it;
-- every mention of it in bold in a definition, with a plural or possessive ending kept as it was written: `**Leg**s`, `**Legs**` and `**Leg**'s` become `**Passage**s`, `**Passages**` and `**Passage**'s`;
+- every mention of it in bold in a definition or an Open Question, with a plural or possessive ending kept as it was written: `**Leg**s`, `**Legs**` and `**Leg**'s` become `**Passage**s`, `**Passages**` and `**Passage**'s`;
 - a `_Renamed from_` item under the term, after `_Avoid_`, `_Status_` and `_Replaced by_`, so that [History](history.md) reads one term renamed and not one removed and another added. A term that already has the item has the old name added to it.
 
 A mention is rewritten only where the model reads it as this term, so a term of the same name in another context is left alone.

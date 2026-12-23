@@ -37,7 +37,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Avoid_: Diff, Delta, Edit
 - _Kind_: event
 - _comes from_: at most one **Commit**
-- _belongs to_: at most one **Lineage**
+- _belongs to_: any number of **Lineage**
 
 **Lineage**: One **Term** followed through every **Revision**, whatever it was called and whichever **Bounded Context** it was in at the time. The **Model Change**s of a Lineage are the whole story of that Term: counting them says how often it has changed.
 - _Avoid_: Identity, Thread, Stream
@@ -105,6 +105,20 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Kind_: event
 - _Is a_: **Model Change**
 
+### Changes to an Open Question
+
+**Question Asked**: An **Open Question** that was not in the **Revision** before. It is part of the story of every **Term** the Open Question mentions, and is shown in the **Lineage** of each.
+- _Kind_: event
+- _Is a_: **Model Change**
+
+**Question Settled**: An **Open Question** taken out of the model, because it has been answered or no longer matters. It is shown in the **Lineage** of every **Term** the Open Question mentioned.
+- _Kind_: event
+- _Is a_: **Model Change**
+
+**Question Amended**: An **Open Question** put in other words, or asked of another **Bounded Context**, and still open. It keeps a correction to the wording from being read as one Open Question settled and another asked.
+- _Kind_: event
+- _Is a_: **Model Change**
+
 ### Keeping it to hand
 
 **History Store**: A kept copy of the **Model Change**s of a **History**, in order, so that questions about the past can be answered without reading every commit again: how often a **Term** has changed, say, or when a **Term Relationship** first appeared. It holds nothing that cannot be rebuilt from the commits, and can be thrown away at any time.
@@ -140,6 +154,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - **Kind**
 - **Status**
 - **Replacement**
+- **Open Question**
 - **Term Relationship**
 - **Verb**
 - **Quantity**

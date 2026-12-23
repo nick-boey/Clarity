@@ -141,6 +141,24 @@ export interface Term {
   source?: Source;
 }
 
+/** Something about the language of a context that is not settled, until a Domain Owner answers it. */
+export interface OpenQuestion {
+  /** "<context id>/<hash of its title>", as a term has its context and its name. Of the whole text where it has no title. */
+  id: string;
+  /** The id of the context that holds it. */
+  context: string;
+  /** The brief name before the first colon, as it was written. Left out where there is none. */
+  title?: string;
+  /** The whole of it as it was written, title included, with the terms it mentions in bold. */
+  text: string;
+  /** The id of the context whose Domain Owner can answer it: the one that holds it, unless another is named. */
+  askedOf: string;
+  /** The answers put forward, where there are any. */
+  options?: string[];
+  mentions: Mention[];
+  source?: Source;
+}
+
 export interface Model {
   name: string;
   summary: string;
@@ -149,6 +167,8 @@ export interface Model {
   contextRelationships: ContextRelationship[];
   /** The Outside Terms each context declares, in the order written. Empty where the Authored Format declares none. */
   outsideTerms: OutsideTerm[];
+  /** In the order their contexts are listed, and then as written. */
+  openQuestions: OpenQuestion[];
   terms: Term[];
 }
 
@@ -223,6 +243,16 @@ export interface RawOutsideTerm {
   source?: Source;
 }
 
+export interface RawOpenQuestion {
+  /** The id or the name of the context that holds it. */
+  context?: string;
+  text?: string;
+  /** The id or the name of the context it is asked of, where that is another. */
+  askedOf?: string;
+  options?: string[];
+  source?: Source;
+}
+
 export interface RawModel {
   name?: string;
   summary?: string;
@@ -235,6 +265,7 @@ export interface RawModel {
    * an Authored Format that declares none, a name is looked for in every context.
    */
   outsideTerms?: RawOutsideTerm[];
+  openQuestions?: RawOpenQuestion[];
   terms?: RawTerm[];
 }
 
@@ -390,6 +421,26 @@ export function slug(text: string): string {
 }
 
 const key = (text: string): string => text.trim().toLowerCase();
+
+/** A Question Title is brief: what comes before a colon further on than this is part of the question. */
+const LONGEST_TITLE = 80;
+
+/** The title an Open Question opens with: what is written before its first colon. */
+function questionTitle(text: string): string | undefined {
+  const title = /^(.+?)\s*:(?=\s|$)/.exec(text)?.[1];
+  return title && title.replaceAll("**", "").length <= LONGEST_TITLE ? title : undefined;
+}
+
+/**
+ * The id an Open Question has by its context and its title, the title as FNV-1a in eight hexadecimal digits. Bold, capitals and
+ * spacing make no difference. It is worked out here so that the browser gives the same one.
+ */
+export function questionId(context: string, title: string): string {
+  let hash = 0x811c9dc5;
+  for (const character of key(title.replaceAll("**", "")).replace(/\s+/g, " "))
+    hash = Math.imul(hash ^ character.codePointAt(0)!, 0x01000193);
+  return `${context}/${(hash >>> 0).toString(16).padStart(8, "0")}`;
+}
 
 /** The forms a word in running prose may stand for: "Legs" -> "Leg", "Itineraries" -> "Itinerary". */
 function singulars(text: string): string[] {
@@ -711,10 +762,50 @@ export function normalise(raw: RawModel): Normalised {
         report("error", "dangling-relation", `"${term.name}" is replaced by "${text}", which is not a term.`, term);
     }
 
-    // The terms a definition mentions in bold: its own context first, then the Outside Terms its
-    // context declares. Where none are declared by the format: related contexts, then any.
+    term.mentions = mentionsIn(term.definition, term.context, `The definition of "${term.name}"`, term, term);
+  }
+
+  const openQuestions: OpenQuestion[] = (raw.openQuestions ?? []).map((q) => {
+    const context = endIds.get(key(q.context ?? "")) ?? q.context ?? "";
+    const text = (q.text ?? "").replace(/\s+/g, " ").trim();
+    const title = questionTitle(text);
+    const options = (q.options ?? []).map((o) => o.trim()).filter(Boolean);
+    const askedOf = q.askedOf === undefined ? context : endIds.get(key(q.askedOf));
+    const at = { source: q.source };
+    if (!askedOf)
+      report(
+        "warning",
+        "unknown-context",
+        `An Open Question of ${nameOfHome(context)} is asked of "${q.askedOf}", which is neither a context nor an external system.`,
+        at,
+      );
+    return {
+      id: questionId(context, title ?? text),
+      context,
+      ...(title ? { title } : {}),
+      text,
+      askedOf: askedOf ?? context,
+      ...(options.length ? { options } : {}),
+      mentions: mentionsIn([text, ...options].join("\n"), context, "An Open Question", at),
+      ...(q.source ? { source: q.source } : {}),
+    };
+  });
+
+  /**
+   * The terms some prose of a context mentions in bold: its own context first, then the Outside
+   * Terms the context declares. Where none are declared by the format: related contexts, then any.
+   * A definition does not mention the term it defines, which is `self`.
+   */
+  function mentionsIn(
+    prose: string,
+    context: string,
+    what: string,
+    at: { source?: Source; id?: string },
+    self?: Term,
+  ): Mention[] {
+    const mentions: Mention[] = [];
     const seen = new Set<string>();
-    for (const match of term.definition.matchAll(/\*\*([^*]+)\*\*/g)) {
+    for (const match of prose.matchAll(/\*\*([^*]+)\*\*/g)) {
       const text = match[1].trim();
       if (seen.has(key(text))) continue;
       seen.add(key(text));
@@ -722,13 +813,13 @@ export function normalise(raw: RawModel): Normalised {
       let ambiguous = false;
       let undeclared: Term[] = [];
       for (const form of singulars(text)) {
-        const own = byContext.get(term.context)?.get(key(form));
+        const own = byContext.get(context)?.get(key(form));
         if (own) {
           target = own;
           break;
         }
         if (declares) {
-          const listed = declared.get(term.context)?.get(key(form));
+          const listed = declared.get(context)?.get(key(form));
           if (listed?.length) {
             target = listed[0];
             ambiguous = listed.length > 1;
@@ -737,18 +828,15 @@ export function normalise(raw: RawModel): Normalised {
           if (!undeclared.length) {
             undeclared = terms.filter(
               (o) =>
-                o.context !== term.context &&
-                key(o.name) === key(form) &&
-                byContext.get(o.context)?.get(key(form)) === o,
+                o.context !== context && key(o.name) === key(form) && byContext.get(o.context)?.get(key(form)) === o,
             );
           }
           continue;
         }
         const others = terms.filter(
-          (o) =>
-            o.context !== term.context && key(o.name) === key(form) && byContext.get(o.context)?.get(key(form)) === o,
+          (o) => o.context !== context && key(o.name) === key(form) && byContext.get(o.context)?.get(key(form)) === o,
         );
-        const near = others.filter((o) => areRelated(term.context, o.context));
+        const near = others.filter((o) => areRelated(context, o.context));
         if (near.length === 1 || (near.length === 0 && others.length === 1)) {
           target = near[0] ?? others[0] ?? null;
           break;
@@ -759,26 +847,27 @@ export function normalise(raw: RawModel): Normalised {
           break;
         }
       }
-      if (target === term) continue;
+      if (target && target === self) continue;
       if (!target && undeclared.length) {
         const homes = undeclared.map((o) => nameOfHome(o.context));
         report(
           "warning",
           "undeclared-outside-term",
-          `The definition of "${term.name}" (${nameOfHome(term.context)}) mentions **${text}**, which ${homes.join(" and ")} ${homes.length === 1 ? "defines" : "each define"} and ${nameOfHome(term.context)} does not declare, so the mention points at nothing. Declare "${undeclared[0].name}" among its Outside Terms, under ${homes.length === 1 ? homes[0] : "the context that is meant"}.`,
-          term,
+          `${what} (${nameOfHome(context)}) mentions **${text}**, which ${homes.join(" and ")} ${homes.length === 1 ? "defines" : "each define"} and ${nameOfHome(context)} does not declare, so the mention points at nothing. Declare "${undeclared[0].name}" among its Outside Terms, under ${homes.length === 1 ? homes[0] : "the context that is meant"}.`,
+          at,
         );
       }
-      term.mentions.push({
+      mentions.push({
         text,
         target: target ? target.id : null,
         ...(ambiguous ? { ambiguous: true as const } : {}),
         ...(!target && undeclared.length ? { undeclared: undeclared.map((o) => o.id) } : {}),
       });
     }
+    return mentions;
   }
 
-  // What each context uses of the others: the terms its own terms relate to or mention.
+  // What each context uses of the others: the terms its own terms relate to or mention, and those its Open Questions do.
   const used = new Map<string, Set<string>>();
   for (const term of terms) {
     const ids = used.get(term.context) ?? new Set<string>();
@@ -787,12 +876,17 @@ export function normalise(raw: RawModel): Normalised {
     for (const mention of term.mentions) if (mention.target) ids.add(mention.target);
     if (term.replacedBy) ids.add(term.replacedBy);
   }
+  for (const question of openQuestions) {
+    const ids = used.get(question.context) ?? new Set<string>();
+    used.set(question.context, ids);
+    for (const mention of question.mentions) if (mention.target) ids.add(mention.target);
+  }
   for (const entry of outsideTerms) {
     if (!entry.target || used.get(entry.context)?.has(entry.target)) continue;
     report(
       "warning",
       "unused-outside-term",
-      `${nameOfHome(entry.context)} declares "${entry.name}" from ${nameOfHome(entry.from)}, and none of its terms relates to it or mentions it. Take the line out.`,
+      `${nameOfHome(entry.context)} declares "${entry.name}" from ${nameOfHome(entry.from)}, and none of its terms or Open Questions relates to it or mentions it. Take the line out.`,
       entry,
     );
   }
@@ -816,6 +910,7 @@ export function normalise(raw: RawModel): Normalised {
     externalSystems,
     contextRelationships,
     outsideTerms,
+    openQuestions,
     terms,
   };
   return { model, diagnostics, areRelated };
@@ -887,6 +982,14 @@ export interface OutsideUse {
   note?: string;
 }
 
+/** Whether an Open Question mentions a term. */
+export const mentionsTerm = (question: OpenQuestion, id: string): boolean =>
+  question.mentions.some((m) => m.target === id);
+
+/** The Open Questions of one context: those it holds, and those another context asks of its Domain Owner. */
+export const questionsOf = (model: Model, context: string): OpenQuestion[] =>
+  model.openQuestions.filter((q) => q.context === context || q.askedOf === context);
+
 /**
  * The terms of other contexts that one context relates to or mentions, in the order the Context
  * Map lists the contexts they come from, and then as they are written there.
@@ -899,6 +1002,10 @@ export function outsideTermsOf(model: Model, context: string): OutsideUse[] {
     for (const id of [...term.relations.map((r) => r.target), ...term.mentions.map((m) => m.target)]) {
       if (id && byId.get(id)?.context !== context) ids.add(id);
     }
+  }
+  for (const question of model.openQuestions) {
+    if (question.context !== context) continue;
+    for (const { target } of question.mentions) if (target && byId.get(target)?.context !== context) ids.add(target);
   }
   const notes = new Map(
     model.outsideTerms.filter((o) => o.context === context && o.target).map((o) => [o.target!, o] as const),

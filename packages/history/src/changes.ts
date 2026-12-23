@@ -2,7 +2,8 @@
 // Comparing is pure: it knows nothing of Git, and works on any two models. Nothing here needs
 // Node, so a browser can use all of it.
 
-import type { Model, Relation, Term } from "@clarity/model";
+import { questionId } from "@clarity/model";
+import type { Model, OpenQuestion, Relation, Term } from "@clarity/model";
 
 /** What every change to a Term, or to a Relation of a Term, says about that Term. */
 interface OfTerm {
@@ -113,6 +114,42 @@ export interface ContextMapChanged {
   fields?: { field: string; from: string; to: string }[];
 }
 
+/** One Term that an Open Question mentions, as a change to the Open Question tells of it. */
+export interface MentionedTerm {
+  /** The id of the Term after the change, or before it for a Term that was removed. */
+  term: string;
+  /** How the question writes it. */
+  text: string;
+  /** The Lineage of the Term. A History gives one; a comparison on its own does not. */
+  lineage?: string;
+}
+
+interface OfQuestion {
+  /** The id of the context whose Open Question it is. */
+  context: string;
+  /** The id of the question, by its title, as it is now or last was. */
+  id: string;
+  /** The question as it reads now, or as it last read. */
+  question: string;
+  /** Every Term it mentions, or mentioned before. The change belongs to the Lineage of each. */
+  mentions: MentionedTerm[];
+}
+
+export interface QuestionAsked extends OfQuestion {
+  kind: "question-asked";
+}
+
+export interface QuestionSettled extends OfQuestion {
+  kind: "question-settled";
+}
+
+export interface QuestionAmended extends OfQuestion {
+  kind: "question-amended";
+  fields: { field: "wording" | "context" | "asked of" | "options"; from: string; to: string }[];
+}
+
+export type QuestionChange = QuestionAsked | QuestionSettled | QuestionAmended;
+
 export type TermChange =
   | TermAdded
   | TermRemoved
@@ -122,7 +159,7 @@ export type TermChange =
   | StatusChanged
   | TermAmended;
 export type RelationChange = RelationAdded | RelationRemoved | RelationReworded | QuantityChanged;
-export type ModelChange = TermChange | RelationChange | ContextMapChanged;
+export type ModelChange = TermChange | RelationChange | QuestionChange | ContextMapChanged;
 
 export const CHANGE_KINDS: readonly ModelChange["kind"][] = [
   "term-added",
@@ -136,6 +173,9 @@ export const CHANGE_KINDS: readonly ModelChange["kind"][] = [
   "relation-removed",
   "relation-reworded",
   "quantity-changed",
+  "question-asked",
+  "question-settled",
+  "question-amended",
   "context-map-changed",
 ];
 
@@ -159,6 +199,7 @@ export const EMPTY_MODEL: Model = {
   externalSystems: [],
   contextRelationships: [],
   outsideTerms: [],
+  openQuestions: [],
   terms: [],
 };
 
@@ -357,6 +398,96 @@ function mapChanges(
 }
 
 /**
+ * The Open Questions of the two models, compared. One with the same title is the same one, however
+ * the rest of it is worded. One without a title is the same only while it is worded the same.
+ */
+function questionChanges(
+  before: Model,
+  after: Model,
+  now: Map<string, string>,
+  same: (from: string, to: string, was: Place, is: Place) => boolean,
+): QuestionChange[] {
+  const arrived = new Set(after.openQuestions);
+  const gone = new Set(before.openQuestions);
+  const kept: [OpenQuestion, OpenQuestion][] = [];
+  const alike = (b: OpenQuestion, a: OpenQuestion): boolean => same(b.text, a.text, [b.context], [a.context]);
+  const keep = (b: OpenQuestion, a: OpenQuestion): void => {
+    kept.push([b, a]);
+    gone.delete(b);
+    arrived.delete(a);
+  };
+  /** A title that differs only by the name of a renamed Term is the same title. */
+  const titledAlike = (b: OpenQuestion, a: OpenQuestion): boolean =>
+    b.title !== undefined &&
+    a.title !== undefined &&
+    (questionId(a.context, b.title) === a.id || same(b.title, a.title, [b.context], [a.context]));
+  // The same context before another. Where a title was given twice, the wording says which is which.
+  for (const here of [true, false]) {
+    for (const matches of [alike, titledAlike]) {
+      for (const a of arrived) {
+        const b = [...gone].find((q) => (q.context === a.context) === here && matches(q, a));
+        if (b) keep(b, a);
+      }
+    }
+  }
+
+  const mentioned = (...sides: { question: OpenQuestion; old: boolean }[]): MentionedTerm[] => {
+    const found = new Map<string, MentionedTerm>();
+    for (const { question, old } of sides) {
+      for (const { text, target } of question.mentions) {
+        if (!target) continue;
+        // A Term that has gone keeps the id it had.
+        const is = old ? now.get(target) : target;
+        const term = is && !is.startsWith("gone:") ? is : target;
+        if (!found.has(term)) found.set(term, { term, text });
+      }
+    }
+    return [...found.values()];
+  };
+  const contextName = (id: string, model: Model): string =>
+    [...model.contexts, ...model.externalSystems].find((c) => c.id === id)?.name ?? id;
+  const changes: QuestionChange[] = [];
+  for (const q of gone)
+    changes.push({
+      kind: "question-settled",
+      context: q.context,
+      id: q.id,
+      question: q.text,
+      mentions: mentioned({ question: q, old: true }),
+    });
+  for (const [b, a] of kept) {
+    const fields: QuestionAmended["fields"] = [];
+    if (!alike(b, a)) fields.push({ field: "wording", from: b.text, to: a.text });
+    if (b.context !== a.context)
+      fields.push({ field: "context", from: contextName(b.context, before), to: contextName(a.context, after) });
+    // A question that moves with its context is still asked of the context that holds it.
+    if (b.askedOf !== a.askedOf && !(b.askedOf === b.context && a.askedOf === a.context))
+      fields.push({ field: "asked of", from: contextName(b.askedOf, before), to: contextName(a.askedOf, after) });
+    const options = (q: OpenQuestion): string => (q.options ?? []).join("; ");
+    if (!same(options(b), options(a), [b.context], [a.context]))
+      fields.push({ field: "options", from: options(b), to: options(a) });
+    if (fields.length)
+      changes.push({
+        kind: "question-amended",
+        context: a.context,
+        id: a.id,
+        question: a.text,
+        mentions: mentioned({ question: a, old: false }, { question: b, old: true }),
+        fields,
+      });
+  }
+  for (const q of arrived)
+    changes.push({
+      kind: "question-asked",
+      context: q.context,
+      id: q.id,
+      question: q.text,
+      mentions: mentioned({ question: q, old: false }),
+    });
+  return changes;
+}
+
+/**
  * Every difference between two models, as Model Changes. A Term is the same Term on both sides
  * when it has the same id, when the later one gives the earlier name as a Former Name, when it
  * has moved to another context under the same name, or when it keeps its definition word for word.
@@ -509,6 +640,7 @@ export function compare(before: Model, after: Model): Comparison {
       if (!settled.has(relation)) changes.push({ kind: "relation-added", ...of, relation: ref(relation, afterById) });
     }
   }
+  changes.push(...questionChanges(before, after, now, sameText));
   return { changes, pairs };
 }
 
@@ -554,6 +686,6 @@ export interface Lineage {
   name: string;
   /** Every name it has gone by, oldest first. */
   names: string[];
-  /** Its Model Changes, oldest first: those to the Term and those to the Relations it starts. */
+  /** Its Model Changes, oldest first: those to the Term, to the Relations it starts and to the Open Questions that mention it. */
   changes: Dated[];
 }

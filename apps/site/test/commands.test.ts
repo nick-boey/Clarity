@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { Commands, snapshot } from "../src/commands.ts";
+import { translator } from "@clarity/authoring";
+import * as checking from "@clarity/checking";
 import type { GlossaryEdit } from "@clarity/authoring/glossary-edit";
 
 function setup(t: TestContext) {
@@ -542,4 +544,35 @@ test("promotion carries a parent's Outside Term note when the last use moves", a
   await run({ kind: "promote", context: "orders", group: "Dispatch" });
   assert.match(get(file), /##### Shipping\n\n- \*\*Parcel\*\*: Only an addressed one\./);
   assert.equal(get(file).match(/Only an addressed one/g)?.length, 1);
+});
+
+test("moving, renaming and deleting keep the Open Questions that mention a Term readable", async (t) => {
+  const { root, get, put, run } = setup(t);
+  const orders = "orders/GLOSSARY.md";
+  const shipping = "shipping/GLOSSARY.md";
+  await run({ kind: "context", name: "Shipping", folder: "shipping", summary: "How orders travel." });
+  await run({ kind: "term", context: "shipping", group: null, name: "Parcel", definition: "Packed goods." });
+  put(
+    orders,
+    "# Orders\n\n## Language\n\n**Order**: Goods someone has ordered.\n\n**Receipt**: Proof of payment.\n\n## Open questions\n\n- **Receipt**: whether an **Order** has one.\n  - _Asked of_: Shipping\n",
+  );
+  const problems = async () => {
+    const { model, diagnostics } = await translator.load(root);
+    return checking
+      .check({ model, diagnostics })
+      .diagnostics.filter((d) => d.severity === "error")
+      .map((d) => d.message);
+  };
+  await run({ kind: "move", term: "orders/receipt", context: "shipping", group: null });
+  assert.match(get(orders), /### Shipping\n\n- \*\*Receipt\*\*/);
+  assert.deepEqual(await problems(), []);
+  await run({ kind: "rename", term: "shipping/receipt", name: "Proof" });
+  assert.match(get(orders), /- \*\*Proof\*\*: whether an \*\*Order\*\* has one\./);
+  await run({ kind: "renameContext", context: "shipping", name: "Dispatch" });
+  assert.match(get(orders), /_Asked of_: Dispatch/);
+  await assert.rejects(run({ kind: "deleteContext", context: "shipping" }), /Settle the Open Question of Orders/);
+  await run({ kind: "deleteTerm", term: "shipping/proof" });
+  assert.doesNotMatch(get(orders), /From other contexts/);
+  assert.deepEqual(await problems(), []);
+  assert.match(get(shipping), /\*\*Parcel\*\*/);
 });

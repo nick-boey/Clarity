@@ -109,6 +109,7 @@ While planning, a nested context can share a file. A link like `viewing/GLOSSARY
 - Any other key is a verb, and the item is a relationship between two terms: `- _<verb>_: [quantity] **Target** [(Other Context)]`. The quantity is `exactly one`, `at most one`, `any number of` or `one or more`, and may be left out. The target is spelled as it is defined, in the singular. The other context's name follows in brackets when, and only when, the target is defined there.
 - `## From other contexts`, at the end of a glossary, declares its Outside Terms: every term of another context that a relationship of the glossary points at or a definition mentions. Each is `- **Name**` under a `### ` heading that names the context it comes from. A note may follow the name after a colon, to say what the term means here; the definition stays in the context that owns the term. A name that is neither a term of the context nor declared there points at nothing, and lint reports it as an `undeclared-outside-term`.
 - After you state a relationship or write a mention that crosses a boundary, declare the term, or run `clarity declare`, which writes every missing line, takes out those no longer used and keeps each note. Write a note only in a Domain Owner's words.
+- `## Open questions`, after `## Language`, holds what is not settled: a list item for each question, `- Brief title: whether …`, naming in **bold** every term it touches. The title is what the question is known by: keep it when you reword the rest, and give no two questions of a glossary the same one. Under it, indented, `- _Asked of_: Other Context` says whose Domain Owner can answer when that is not this context's, and each `- _Option_: …` is an answer put forward. The question is shown with every term it mentions, and `clarity questions` lists them all. You may write one on your own, since it decides nothing. Only a Domain Owner's answer takes one out.
 - Any other `##` section of a glossary is prose for people and is not read.
 
 ### Write in Narrative Order
@@ -144,12 +145,13 @@ Gather the items for this context only, in this order. Each item appears once, u
 1. **Errors and Warnings.** From `clarity lint`, those whose file is this context's glossary, and those about a relationship of this context in the Context Map, such as a term that points at a context the map does not say this one needs. For a context under Review, add the Design Warnings held back for it, from `clarity review <context>`.
 2. **Unreviewed and Proposed terms.** From `clarity review <context>`. Take the Unreviewed terms a group at a time, in the order they are written.
 3. **What has changed since the last Review.** From `clarity comparison <tag>` (or the commit the owner named): terms added, renamed, redefined or moved, relationships added, removed or reworded.
-4. **Deprecated terms, and names shared with another context.** From `clarity review`.
-5. **What crosses the boundary.** From `clarity terms <context>`, the context's Outside Terms: each term it uses from another context, with the definition its own context gives it and what this context says of it. From `clarity map`, each relationship of this context in the Context Map, with its note and the count of what crosses.
-6. **The sentences.** From `clarity sentences <context>`: the relationships nobody has changed, to be read through if time allows.
-7. **The Narrative Order.** From `clarity terms <context>`: the groups and the terms of each, by name only, in the order they are written. It is one item, and it comes last because the answers before it may add, move or take out terms.
+4. **Open Questions.** From `clarity questions <context>`: those the context holds, and those another context asks of it. Leave one whose answer is not this owner's to give.
+5. **Deprecated terms, and names shared with another context.** From `clarity review`.
+6. **What crosses the boundary.** From `clarity terms <context>`, the context's Outside Terms: each term it uses from another context, with the definition its own context gives it and what this context says of it. From `clarity map`, each relationship of this context in the Context Map, with its note and the count of what crosses.
+7. **The sentences.** From `clarity sentences <context>`: the relationships nobody has changed, to be read through if time allows.
+8. **The Narrative Order.** From `clarity terms <context>`: the groups and the terms of each, by name only, in the order they are written. It is one item, and it comes last because the answers before it may add, move or take out terms.
 
-Keep the sitting short enough to finish. Tell the owner how many items there are under each heading. If headings 1 to 4 hold more than about twenty items, agree with the owner which part to do now, a group of terms at a time, and leave the rest for the next sitting. Headings 5 to 7 are done only when the others are finished, and may be left for another day.
+Keep the sitting short enough to finish. Tell the owner how many items there are under each heading. If headings 1 to 5 hold more than about twenty items, agree with the owner which part to do now, a group of terms at a time, and leave the rest for the next sitting. Headings 5 to 7 are done only when the others are finished, and may be left for another day.
 
 ## 3. Ask one question at a time
 
@@ -190,11 +192,11 @@ Change the glossary straight after each answer, then run `clarity lint`.
 | That sentence is false | Remove the relationship, or change its verb, quantity or target as they say. |
 | Move this term, or this group | Move it where they say, with every line that belongs to it. Change nothing else about it. |
 | Something is missing | Add the term or relationship in their words. If it names a term of another context, run `clarity declare`. A term they dictate and accept in the same breath needs no status line; otherwise it is Proposed. |
-| Open | Change nothing. Add a line to the `## Open questions` section at the end of the glossary: the term, the question, and who can answer it. Create the section if it is not there. It is prose, and Clarity does not read it. |
+| Open | Change nothing. Add a line to the `## Open questions` section at the end of the glossary: `- Brief title: the question`, with every term it touches in **bold**. If another context's Domain Owner must answer, add `- _Asked of_: Other Context` indented under it, and name the person in the question if the owner does. Create the section if it is not there. |
 
 A term becomes Accepted only when the Domain Owner says so about that term. "They all look fine" covers the terms they have been shown in this sitting and no others. Never accept the rest of a context in bulk.
 
-When an open question is settled later, take its line out of `## Open questions`.
+When a Domain Owner settles an open question, write their answer into the model and take the question out in the same commit. The History then shows, for every term the question mentions, when it was asked and when it was settled. Say in the commit message what the answer was.
 
 ## 5. Close the sitting
 

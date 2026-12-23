@@ -30,7 +30,7 @@ export { fileStore, memoryStore } from "./store.ts";
 export type { HistoryStore, StoreHeader, Stored } from "./store.ts";
 
 /** Goes up whenever a change to Clarity would make it read the same commits differently. */
-export const READER = 7;
+export const READER = 11;
 
 /** Raised when the past cannot be read at all: there is no repository, or no such commit. */
 export class HistoryError extends Error {}
@@ -125,6 +125,10 @@ function stamp(state: Lineages, changes: ModelChange[], pairs: Pair[]): void {
 
   for (const change of changes) {
     if (change.kind === "context-map-changed") continue;
+    if ("mentions" in change) {
+      for (const mention of change.mentions) mention.lineage = after.get(mention.term) ?? before.get(mention.term);
+      continue;
+    }
     const gone = change.kind === "term-removed" || !after.has(change.term);
     change.lineage = gone ? before.get(change.term) : after.get(change.term);
     if ("relation" in change && change.relation.target) {
@@ -141,7 +145,8 @@ function replay(revisions: StoredRevision[]): Lineages {
   const state: Lineages = { of: new Map(), ended: [], joined: new Map(), next: 1 };
   for (const { changes } of revisions) {
     for (const change of changes) {
-      if (change.kind === "context-map-changed" || !change.lineage) continue;
+      // An Open Question starts and ends no Lineage.
+      if (change.kind === "context-map-changed" || "mentions" in change || !change.lineage) continue;
       const number = Number(change.lineage.slice(1));
       if (number >= state.next) state.next = number + 1;
       switch (change.kind) {
@@ -256,7 +261,14 @@ function lineagesOf(revisions: StoredRevision[], state: Lineages): Map<string, L
   const whole = (id: string): string => wholeLineage(state, id);
   for (const { commit, changes } of revisions) {
     for (const change of changes) {
-      if (change.kind === "context-map-changed" || !change.lineage) continue;
+      if (change.kind === "context-map-changed") continue;
+      if ("mentions" in change) {
+        // It is part of the story of every Term it mentions.
+        const ids = new Set(change.mentions.flatMap((m) => (m.lineage ? [whole(m.lineage)] : [])));
+        for (const id of ids) lineages.get(id)?.changes.push({ commit, change });
+        continue;
+      }
+      if (!change.lineage) continue;
       const id = whole(change.lineage);
       const lineage = lineages.get(id) ?? { id, term: null, name: change.name, names: [], changes: [] };
       lineages.set(id, lineage);

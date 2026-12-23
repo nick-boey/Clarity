@@ -9,7 +9,7 @@ import { append, h } from "../dom.ts";
 import { icon } from "../geographic/explore-icons.js";
 import { historyFilters } from "../history-filters.ts";
 import { historyRange } from "../history-range.ts";
-import { termOfLineage } from "../past.ts";
+import { termOfLineage, termsOfChange } from "../past.ts";
 import type { Term } from "@clarity/model";
 import type { Child } from "../dom.ts";
 import { termHref } from "../graphs.ts";
@@ -192,9 +192,10 @@ function mostChanged(app: App, past: Past, entries: StoredRevision[]): HTMLEleme
   const totals = new Map<Term, number>();
   for (const r of entries)
     for (const change of r.changes) {
-      if (!("term" in change)) continue;
-      const term = termOfLineage(app, past, change.lineage);
-      if (term) totals.set(term, (totals.get(term) ?? 0) + 1);
+      for (const { lineage } of termsOfChange(change)) {
+        const term = termOfLineage(app, past, lineage);
+        if (term) totals.set(term, (totals.get(term) ?? 0) + 1);
+      }
     }
   const ranked = [...totals]
     .map(([term, n]) => ({ term, n }))

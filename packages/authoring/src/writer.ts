@@ -313,6 +313,28 @@ export async function renameParts(files: ModelFiles, { term: id, to: wanted }: R
     note(entry.source.file, entry.source.line, `an Outside Term of ${contextName(entry.context)}`);
   }
 
+  // Where an Open Question mentions it. A question runs on until the next item, or a heading.
+  for (const question of model.openQuestions) {
+    if (!question.source?.line) continue;
+    const { file: path, line: first } = question.source;
+    const lines = open(path)?.lines ?? [];
+    for (let line = first; line <= lines.length; line++) {
+      const at = lines[line - 1];
+      if (line > first && /^(?:#{1,6}|[-*+])\s/.test(at.text)) break;
+      if (line > first && /^\S/.test(at.text) && !lines[line - 2].text.trim()) break;
+      inTerms.add(`${path}:${line}`);
+      const next = at.text.replace(BOLD, (whole, inner: string) => {
+        const word = inner.trim();
+        const meantHere = question.mentions.some((m) => m.target === id && key(m.text) === key(word));
+        const said = meantHere ? reword(word, from, to) : null;
+        return said ? `**${inner.replace(word, said)}**` : whole;
+      });
+      if (next === at.text) continue;
+      at.text = next;
+      note(path, line, `an Open Question of ${contextName(question.context)}`);
+    }
+  }
+
   // What still says the old name in plain words: prose, summaries, the map, lists of Avoided Words.
   // Bold words inside a term are left out, since each of those was either renamed or means another term.
   // Plain words are never rewritten: the same word may be ordinary English there.
@@ -337,18 +359,18 @@ export async function renameParts(files: ModelFiles, { term: id, to: wanted }: R
   return { files: out, changed: changed.toSorted(inOrder), leftAlone: leftAlone.toSorted(inOrder) };
 }
 
-/** The terms of other contexts that each context's own terms relate to or mention, by the context that uses them. */
+/** The terms of other contexts that each context's own terms and Open Questions relate to or mention, by the context that uses them. */
 export function outsideUses(model: Model): Map<string, Set<string>> {
   const byId = new Map(model.terms.map((t) => [t.id, t]));
   const uses = new Map<string, Set<string>>();
-  for (const term of model.terms) {
-    const ids = uses.get(term.context) ?? new Set<string>();
-    uses.set(term.context, ids);
+  for (const user of [...model.terms, ...model.openQuestions]) {
+    const ids = uses.get(user.context) ?? new Set<string>();
+    uses.set(user.context, ids);
     const add = (id: string | null): void => {
-      if (id && byId.get(id)?.context !== term.context) ids.add(id);
+      if (id && byId.get(id)?.context !== user.context) ids.add(id);
     };
-    for (const relation of term.relations) add(relation.target);
-    for (const mention of term.mentions) {
+    if ("relations" in user) for (const relation of user.relations) add(relation.target);
+    for (const mention of user.mentions) {
       add(mention.target);
       // A name that only one other context defines is the one that was meant.
       if (!mention.target && mention.undeclared?.length === 1) add(mention.undeclared[0]);

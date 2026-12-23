@@ -1,7 +1,7 @@
 import { timePoint, timelinePoints } from "../timeline.ts";
 import { changeSentence } from "@clarity/viewing";
 import { h } from "../dom.ts";
-import { lineageOfTerm } from "../past.ts";
+import { lineageOfTerm, termsOfChange } from "../past.ts";
 import { plural } from "../ui.ts";
 import { icon, tool } from "./explore-icons.js";
 const date = new Intl.DateTimeFormat("en-GB", {
@@ -22,7 +22,7 @@ function events(past, id, revisions) {
   const recorded = revisions
     .flatMap(({ commit, changes }) => {
       const relevant = changes.filter(
-        (c) => "term" in c && (matches(c.lineage) || ("relation" in c && matches(c.targetLineage))),
+        (c) => termsOfChange(c).some((t) => matches(t.lineage)) || ("relation" in c && matches(c.targetLineage)),
       );
       return relevant.length
         ? [
@@ -36,7 +36,7 @@ function events(past, id, revisions) {
     })
     .toSorted((a, b) => a.time - b.time);
   const pending = past.uncommitted.filter(
-    (c) => "term" in c && (c.term === id || ("relation" in c && c.relation.target === id)),
+    (c) => termsOfChange(c).some((t) => t.term === id) || ("relation" in c && c.relation.target === id),
   );
   return {
     recorded,

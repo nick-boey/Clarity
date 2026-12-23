@@ -1,12 +1,14 @@
 import { h, frag } from "../dom.ts";
 import { changeLine } from "../changes.ts";
+import { termsOfChange } from "../past.ts";
 import { termLink } from "../ui.ts";
 export function changesByTerm(app) {
   const byId = new Map();
   for (const change of app.past?.uncommitted ?? []) {
-    if (!("term" in change)) continue;
-    if (!byId.has(change.term)) byId.set(change.term, []);
-    byId.get(change.term).push(change);
+    for (const { term } of termsOfChange(change)) {
+      if (!byId.has(term)) byId.set(term, []);
+      byId.get(term).push(change);
+    }
   }
   return byId;
 }

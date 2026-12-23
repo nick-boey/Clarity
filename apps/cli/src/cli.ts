@@ -16,12 +16,14 @@ import {
   index,
   narrativeOrder,
   outsideTermsOf,
+  questionsOf,
   verbs,
 } from "@clarity/model";
 import type { Context, ExternalSystem, Finding, Model, Severity, Term, Translator } from "@clarity/model";
 import {
   contextMapMermaid,
   contextRelationshipSentence,
+  questionLines,
   relationSentence,
   termCard,
   termGraphMermaid,
@@ -47,10 +49,11 @@ export const HELP = `Usage: clarity <command> [options]
   terms [context]            List terms in Narrative Order, grouped as the context groups them, and
                              then the Outside Terms the context takes from others, each with its definition.
                              --order dependency lists them from the most primitive to the most advanced.
-  term <name> [-c context]   Everything about one term: definition, relations in and out, mentions.
+  term <name> [-c context]   Everything about one term: definition, Open Questions, relations in and out, mentions.
   sentences [context]        Every relation read back as a sentence, to be confirmed or disputed.
-  review [context]           What needs a person: unreviewed, proposed and deprecated terms, and warnings,
+  review [context]           What needs a person: unreviewed, proposed and deprecated terms, Open Questions and warnings,
                              with the Design Warnings held back while a context is under Review.
+  questions [context]        The Open Questions, by the context whose Domain Owner can answer each. --json for the records.
   verbs [verb] [--json]      The verbs the relations use, most used first, to be merged over time.
   mermaid [context|map]      A Mermaid diagram drawn from the model.
   stats                      Sizes: files, lines, terms, relations.
@@ -408,6 +411,9 @@ export async function runCli({
           print(heading ? `\n## ${heading}` : "");
           for (const t of inGroup) print(line(t, null));
         }
+        const questions = questionsOf(model, c.id);
+        if (questions.length) print("\n## Open questions");
+        for (const q of questions) for (const l of questionLines(model, q, c.id)) print(l.replace(/\*\*/g, ""));
         // What the context takes from others, with each meaning read where it is defined, so the
         // context can be read without leaving it.
         const outside = outsideTermsOf(model, c.id);
@@ -476,6 +482,12 @@ export async function runCli({
         terms.filter((t) => t.status === "proposed").map((t) => `${name(t)}: ${t.definition.replace(/\*\*/g, "")}`),
       );
       section(
+        "Open Questions",
+        (only ? questionsOf(model, only.id) : model.openQuestions).map(
+          (q) => `${q.text.replace(/\*\*/g, "")} [for ${homeName(model, q.askedOf)}]`,
+        ),
+      );
+      section(
         "Deprecated",
         terms
           .filter((t) => t.status === "deprecated")
@@ -499,6 +511,25 @@ export async function runCli({
         "Same name, different contexts",
         findings.filter((d) => d.code === "shared-name").map((d) => d.message),
       );
+      return 0;
+    }
+    case "questions": {
+      const only = args[0] ? findContext(args.join(" ")) : null;
+      if (args[0] && !only) return fail(`No context "${args.join(" ")}". Try: ${homes.map((c) => c.id).join(", ")}`);
+      const questions = only ? questionsOf(model, only.id) : model.openQuestions;
+      if (json) {
+        print(JSON.stringify(questions, null, 2));
+        return 0;
+      }
+      for (const id of new Set(questions.map((q) => q.askedOf))) {
+        print(`# For a Domain Owner of ${homeName(model, id)}\n`);
+        for (const q of questions.filter((o) => o.askedOf === id)) {
+          for (const line of questionLines(model, q, id)) print(line.replace(/\*\*/g, ""));
+          print(`    ${q.id}${q.source?.file ? `  ${q.source.file}${q.source.line ? `:${q.source.line}` : ""}` : ""}`);
+        }
+        print();
+      }
+      print(questions.length ? `${questions.length} open.` : "No question is open.");
       return 0;
     }
     case "verbs": {
@@ -567,6 +598,7 @@ export async function runCli({
         terms: model.terms.length,
         relations: model.terms.reduce((n, t) => n + t.relations.length, 0),
         contextRelationships: model.contextRelationships.length,
+        openQuestions: model.openQuestions.length,
       };
       if (json) print(JSON.stringify(stats, null, 2));
       else

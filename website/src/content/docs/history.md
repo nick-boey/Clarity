@@ -22,6 +22,10 @@ Run `clarity timeline Leg`. The timeline follows the same name within a context 
 
 A definition that mentions the term changes its text when the term is renamed. Clarity doesn’t report it as redefined when the new name is the only difference. If the definition changed in another way too, it’s reported as usual.
 
+## Follow a question
+
+An [open question](/Clarity/format/#keep-a-question-open) is recorded when it first appears in a glossary and again when it is deleted. Both appear in the timeline of every term the question mentions. History knows a question by its title, the words before the first colon. Reword the rest and the timeline shows it as amended. Change the title and the timeline shows one question settled and another asked. Say how it was answered in the message of the commit that deletes it.
+
 ## Unreadable commits
 
 A missing file or malformed glossary can prevent Clarity from reading an old revision in full. It marks that revision **Unreadable** and compares the readable revisions on either side. You can see the combined change, but you can’t assign individual edits to the skipped commit.

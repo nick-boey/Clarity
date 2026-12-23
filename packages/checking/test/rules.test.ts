@@ -254,3 +254,29 @@ test("a group written before every group its terms are tied to is a break", () =
   assert.equal(broken.length, 1);
   assert.match(broken[0].message, /The group "Billing".*The first is "Money"/);
 });
+
+test("an Open Question without a title, or with one that another has, is a Warning", () => {
+  const { model, diagnostics } = check({
+    model: {
+      contexts: [{ name: "Routing" }, { name: "Tracking" }],
+      openQuestions: [
+        { context: "Routing", text: "**Length**: how long." },
+        { context: "Routing", text: "length : who decides." },
+        { context: "Tracking", text: "Length: how long." },
+        { context: "Routing", text: "What do we sail at 10:30?" },
+        { context: "Routing", text: `${"A long way round ".repeat(6)}: is this a title?` },
+      ],
+      terms: [],
+    },
+    diagnostics: [],
+  });
+  const [first, second, third] = model.openQuestions;
+  assert.match(first.id, /^routing\/[0-9a-f]{8}$/);
+  assert.equal(first.id, second.id);
+  // The same title in another context is another question.
+  assert.equal(third.id, first.id.replace("routing/", "tracking/"));
+  assert.deepEqual(
+    diagnostics.map((d) => d.code).filter((code) => code.endsWith("-question") && code !== "open-question"),
+    ["duplicate-question", "untitled-question", "untitled-question"],
+  );
+});

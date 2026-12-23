@@ -1,7 +1,7 @@
 // The queue of things that need a person: what is proposed, what is deprecated, what the lint rules
 // found, and the names that mean different things in different contexts.
 
-import type { Finding, Term } from "@clarity/model";
+import type { Finding, OpenQuestion, Term } from "@clarity/model";
 import type { App } from "../app.ts";
 import { fold } from "../changes.ts";
 import { proposalBody } from "../reading.ts";
@@ -18,6 +18,7 @@ import {
   kindBadge,
   plural,
   prose,
+  questionList,
   ruleHelp,
   sentence,
   sourceRef,
@@ -41,13 +42,13 @@ export function reviewQueue(app: App) {
   const orphans = data.diagnostics.filter((d) => d.code === "orphan-term");
   const shared = [...app.sharedNames.values()];
   const notes = data.diagnostics.filter(
-    (d) => d.severity === "info" && !["proposed-term", "shared-name"].includes(d.code),
+    (d) => d.severity === "info" && !["proposed-term", "shared-name", "open-question"].includes(d.code),
   );
 
-  return { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes };
+  return { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes, questions: model.openQuestions };
 }
 export function reviewView(app: App): HTMLDivElement {
-  const { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes } = reviewQueue(app);
+  const { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes, questions } = reviewQueue(app);
   const at = app.route.query.get("at");
   const linkedProposal = [...unreviewed, ...proposed].find((t) => anchorId(t.id) === at);
   const linkedOrphan = orphans.some((d) => d.term && anchorId(d.term) === at);
@@ -55,6 +56,7 @@ export function reviewView(app: App): HTMLDivElement {
     ["Errors", errors.length, "error", () => byRule(app, errors)],
     ["Unreviewed terms", unreviewed.length, "unreviewed", () => proposedSection(app, unreviewed, linkedProposal)],
     ["Proposed terms", proposed.length, "proposed", () => proposedSection(app, proposed, linkedProposal)],
+    ["Open questions", questions.length, "info", () => questionsSection(app, questions)],
     ["Deprecated terms", deprecated.length, "deprecated", () => deprecatedSection(app, deprecated)],
     ["Warnings", warnings.length, "warning", () => byRule(app, warnings)],
     [
@@ -103,6 +105,8 @@ export function reviewView(app: App): HTMLDivElement {
       "Terms brought in by Migrate in the words of an older glossary. Nobody has considered them yet: a Review takes each through with a person who owns the domain.",
     "Proposed terms":
       "Does the business use each word this way? Check the definition and its Term Relationships before deciding.",
+    "Open questions":
+      "What is not settled about the language. Each is for a Domain Owner of the context it is listed under. Once it is answered, take it out of the glossary: the History keeps when it was asked and when it was settled.",
     "Deprecated terms":
       "Words the model says are no longer to be used. Check that each names its replacement and that nothing still leans on it.",
     Warnings: "Things that are allowed but usually mean the model and the business have drifted apart.",
@@ -179,6 +183,22 @@ function proposedSection(app: App, terms: Term[], linked?: Term): HTMLDivElement
       proposal.id = anchorId(t.id);
       return proposal;
     }),
+  );
+}
+
+/** The Open Questions, under the context whose Domain Owner can answer each. */
+function questionsSection(app: App, questions: OpenQuestion[]): HTMLElement[] {
+  return [...new Set(questions.map((q) => q.askedOf))].map((context) =>
+    h(
+      "section",
+      { class: "group" },
+      h("h3", { class: "group-title" }, contextLink(app, context)),
+      questionList(
+        app,
+        questions.filter((q) => q.askedOf === context),
+        { readIn: context },
+      ),
+    ),
   );
 }
 

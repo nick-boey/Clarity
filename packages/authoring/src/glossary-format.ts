@@ -24,6 +24,10 @@
 //   - **Voyage**
 //   - **Port Call**: Here, only one where cargo is loaded or unloaded.
 //
+// What is not settled about its terms is a list under "## Open questions":
+//
+//   - **Leg**: whether a change of ship at one berth starts a new one.
+//
 // A name in bold that is neither a term of the glossary's own context nor declared there points at
 // nothing. What a declared term means is read from the context that defines it.
 //
@@ -40,6 +44,7 @@ import type {
   RawContextRelationship,
   RawExternalSystem,
   RawModel,
+  RawOpenQuestion,
   RawOutsideTerm,
   RawRelation,
   RawTerm,
@@ -68,6 +73,8 @@ export const FORMAT = "Glossary Format";
 export const FORMAT_VERSIONS: readonly string[] = ["3", "2", "1"];
 /** The heading of the section of a glossary that declares its Outside Terms. */
 export const OUTSIDE_TERMS_SECTION = "From other contexts";
+/** The heading of the section of a glossary that holds its Open Questions. */
+export const OPEN_QUESTIONS_SECTION = "Open questions";
 /**
  * What each edition added to the one before it. Version 2 added the map's "## To review" section
  * and the status "unreviewed": a model that states version 1 and uses either is told to state 2.
@@ -1002,6 +1009,48 @@ export function outsideTermsDeclared(
   return out;
 }
 
+/**
+ * The Open Questions a glossary holds under "## Open questions": a list item for each, which runs
+ * on until the next item, a heading or a paragraph of its own. Under it, "_Asked of_" names the
+ * context whose Domain Owner can answer, and each "_Option_" is an answer put forward. Anything
+ * else in the section is prose, so nothing written there can be an error.
+ */
+export function openQuestions(sections: Section[], file: string, context: string): RawOpenQuestion[] {
+  const out: RawOpenQuestion[] = [];
+  for (const section of sections) {
+    if (key(section.title) !== key(OPEN_QUESTIONS_SECTION)) continue;
+    let question: (RawOpenQuestion & { text: string; options: string[] }) | null = null;
+    let inFence = false;
+    let afterBlank = false;
+    for (const { text, line } of section.lines) {
+      const trimmed = text.trim();
+      if (trimmed.startsWith("```")) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+      if (!trimmed) {
+        afterBlank = true;
+        continue;
+      }
+      const item = /^[-*+]\s+(.*)$/.exec(trimmed);
+      const indented = /^\s/.test(text);
+      // The bullet of a "_Key_: value" item may already have been taken off.
+      const keyed = /^_([^_]+)_\s*:\s*(.*)$/.exec(item ? item[1] : trimmed);
+      const said = question && keyed ? key(keyed[1]) : "";
+      if (question && keyed && said === "asked of") question.askedOf = keyed[2].trim();
+      else if (question && keyed && said === "option") question.options.push(keyed[2]);
+      else if (item && !indented) {
+        question = { context, text: item[1], options: [], source: { file, line } };
+        out.push(question);
+      } else if (/^#{1,6}\s/.test(trimmed) || (afterBlank && !indented)) question = null;
+      else if (question) question.text += ` ${item ? item[1] : trimmed}`;
+      afterBlank = false;
+    }
+  }
+  return out;
+}
+
 /** Flag what a "## Relationships" section says that no relation line says. */
 function checkProse(
   sections: Section[],
@@ -1451,6 +1500,7 @@ async function readModel(source: ModelFiles, parts: boolean): Promise<Loaded> {
     context: string;
   }[] = [];
   const outside: RawOutsideTerm[] = [];
+  const questions: RawOpenQuestion[] = [];
   for (const { entry, text } of files) {
     if (text === null) continue;
     const context = systemIds.has(entry.id)
@@ -1524,6 +1574,7 @@ async function readModel(source: ModelFiles, parts: boolean): Promise<Loaded> {
       model.terms.push({ ...term, context: entry.id });
     }
     outside.push(...outsideTermsDeclared(glossary.sections, entry.path, entry.id, diagnostics));
+    questions.push(...openQuestions(glossary.sections, entry.path, entry.id));
     sectionsToCheck.push({
       sections: glossary.sections,
       file: entry.path,
@@ -1540,6 +1591,7 @@ async function readModel(source: ModelFiles, parts: boolean): Promise<Loaded> {
   for (const { sections, file, context } of sectionsToCheck) checkProse(sections, file, context, model, diagnostics);
   // Format versions 1 and 2 declared no Outside Terms, and with no map there is nothing to declare them against.
   if (mapText !== null && !writesPatterns(formatVersion)) model.outsideTerms = outside;
+  model.openQuestions = questions;
 
   return {
     ...finish(model, diagnostics),

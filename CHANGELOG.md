@@ -11,6 +11,9 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
+- Write what is not settled about a context under `## Open questions`. Each list item is an Open Question with a brief title before a colon, shown with every Term it mentions in `clarity term`, on the Site and on the Geographic Map. `clarity questions` lists them under the Bounded Context whose Domain Owner can answer. A glossary that already had such a section needs no change, and nothing in it can be an Error.
+- History records when an Open Question is asked, amended and settled, in the Lineage of every Term it mentions. It knows a question by its title, so the rest can be reworded. The History is read again once after upgrading.
+
 ## 0.9.0 (2026-12-21)
 
 Glossary Format: 3, 2, 1
