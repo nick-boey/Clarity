@@ -271,9 +271,10 @@ test("an Open Question without a title, or with one that another has, is a Warni
     diagnostics: [],
   });
   const [first, second, third] = model.openQuestions;
-  assert.match(first.id, /^[0-9a-f]{8}$/);
+  assert.match(first.id, /^routing\/[0-9a-f]{8}$/);
   assert.equal(first.id, second.id);
-  assert.equal(first.id, third.id);
+  // The same title in another context is another question.
+  assert.equal(third.id, first.id.replace("routing/", "tracking/"));
   assert.deepEqual(
     diagnostics.map((d) => d.code).filter((code) => code.endsWith("-question") && code !== "open-question"),
     ["duplicate-question", "untitled-question", "untitled-question"],

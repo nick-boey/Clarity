@@ -143,7 +143,7 @@ export interface Term {
 
 /** Something about the language of a context that is not settled, until a Domain Owner answers it. */
 export interface OpenQuestion {
-  /** A hash of its title, or of the whole text where it has none. Unique within the context that holds it. */
+  /** "<context id>/<hash of its title>", as a term has its context and its name. Of the whole text where it has no title. */
   id: string;
   /** The id of the context that holds it. */
   context: string;
@@ -432,14 +432,14 @@ function questionTitle(text: string): string | undefined {
 }
 
 /**
- * The id an Open Question has by its title: FNV-1a, in eight hexadecimal digits. Bold, capitals and
+ * The id an Open Question has by its context and its title, the title as FNV-1a in eight hexadecimal digits. Bold, capitals and
  * spacing make no difference. It is worked out here so that the browser gives the same one.
  */
-export function questionId(title: string): string {
+export function questionId(context: string, title: string): string {
   let hash = 0x811c9dc5;
   for (const character of key(title.replaceAll("**", "")).replace(/\s+/g, " "))
     hash = Math.imul(hash ^ character.codePointAt(0)!, 0x01000193);
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return `${context}/${(hash >>> 0).toString(16).padStart(8, "0")}`;
 }
 
 /** The forms a word in running prose may stand for: "Legs" -> "Leg", "Itineraries" -> "Itinerary". */
@@ -780,7 +780,7 @@ export function normalise(raw: RawModel): Normalised {
         at,
       );
     return {
-      id: questionId(title ?? text),
+      id: questionId(context, title ?? text),
       context,
       ...(title ? { title } : {}),
       text,

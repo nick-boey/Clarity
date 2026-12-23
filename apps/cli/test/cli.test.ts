@@ -166,7 +166,7 @@ test("questions, term and review tell what is open, and to whom it is asked", ()
   assert.equal(code, 0);
   assert.match(
     out,
-    /# For a Domain Owner of Voyages\n\n- Leg: how long\.\n {4}- A day\.\n {4}[0-9a-f]{8} {2}routing\/GLOSSARY\.md:9/,
+    /# For a Domain Owner of Voyages\n\n- Leg: how long\.\n {4}- A day\.\n {4}routing\/[0-9a-f]{8} {2}routing\/GLOSSARY\.md:9/,
   );
   assert.match(clarity(dir, "questions", "voyages").out, /1 open\./);
   assert.match(clarity(dir, "term", "Voyage").out, /^Voyage/);

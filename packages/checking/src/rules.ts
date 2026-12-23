@@ -280,7 +280,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
         question.source,
         question.context,
       );
-    else if (titles.has(`${question.context}/${question.id}`))
+    else if (titles.has(question.id))
       report(
         "warning",
         "duplicate-question",
@@ -289,7 +289,7 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
         question.source,
         question.context,
       );
-    titles.add(`${question.context}/${question.id}`);
+    titles.add(question.id);
     report(
       "info",
       "open-question",

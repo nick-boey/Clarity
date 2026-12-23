@@ -391,3 +391,16 @@ test("a question keeps its story when a term in its title is renamed and the res
   assert.deepEqual(kinds(told), ["question-amended"]);
   assert.deepEqual(about(told[0]), ["routing/leg"]);
 });
+
+test("a question that keeps its title and moves to another context is amended", () => {
+  const before = model([term("Leg")], { openQuestions: [asks("Length: how long.")] });
+  const after = model([term("Leg")], { openQuestions: [asks("Length: how long, in days.", { context: "voyages" })] });
+  const [moved, ...rest] = compare(before, after).changes;
+  assert.deepEqual(rest, []);
+  assert.ok(moved.kind === "question-amended");
+  assert.match(moved.id, /^voyages\/[0-9a-f]{8}$/);
+  assert.deepEqual(
+    moved.fields.map((f) => f.field),
+    ["wording", "context"],
+  );
+});

@@ -70,7 +70,7 @@ Between two Revisions an Open Question is the same one when:
 2. it has the same title in another context; or
 3. it has no title, and is worded the same.
 
-Its title is what comes before its first colon, and a hash of that is its `id`, which every change to it carries. A new title is one question settled and another asked, and so is any change to the wording of a question that has no title.
+Its title is what comes before its first colon, and its `id` is its context's id and a hash of that, which every change to it carries. A new title is one question settled and another asked, and so is any change to the wording of a question that has no title.
 Whether a question was answered or dropped is not recorded: the message of the commit that settled it is the place to say.
 
 ### When a term relationship is the same one

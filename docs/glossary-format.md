@@ -165,7 +165,7 @@ What is not settled about the language of a context is a list under `## Open que
 
 - Each list item is one question. It may run on over several lines, indented or not, until a blank line, a heading or the next item.
 - Every term named in **bold** anywhere in it is a mention. The question is shown with each of those terms, in `clarity term`, on the Site and in the [History](history.md), so a question about how two terms stand to each other belongs to both.
-- Each opens with a brief title and a colon. The title is what the question is known by: a hash of it is the question's id, whatever the bold, capitals and spacing. Reword the rest as you like and it is still the same question; write another title and it is another question. Choose a title that will last, and give no two questions of a context the same one. A title is at most 80 characters.
+- Each opens with a brief title and a colon. The title is what the question is known by: the question's id is the id of its context and a hash of the title, as `routing/4752d0ab`, whatever the bold, capitals and spacing. Reword the rest as you like and it is still the same question; write another title and it is another question. Choose a title that will last, and give no two questions of a context the same one. A title is at most 80 characters.
 - The title may name terms in **bold**: `**Leg**: whether …` is a question whose title is Leg. Renaming a term keeps the question the same one, although its id changes with its title, as a term's own id does.
 - A question with no title is still read, and reported as `untitled-question`. Two with one title are a `duplicate-question`. Both are Warnings.
 - A question that names no term is about the context.

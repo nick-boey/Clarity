@@ -74,7 +74,7 @@ The model is plain JSON.
   // What is not settled about the language, in the order the contexts are listed and then as written.
   "openQuestions": [
     {
-      "id": "7825bfeb",           // a hash of the title, or of the whole text where there is none
+      "id": "routing/7825bfeb",        // "<context id>/<hash of title>", assigned by the core; of the whole text where there is no title
       "context": "routing",            // the context that holds it
       "title": "Change of ship at a berth",   // optional: what is written before the first colon
       "text": "Change of ship at a berth: whether it starts a new **Leg**.",

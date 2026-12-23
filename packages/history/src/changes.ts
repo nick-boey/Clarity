@@ -2,6 +2,7 @@
 // Comparing is pure: it knows nothing of Git, and works on any two models. Nothing here needs
 // Node, so a browser can use all of it.
 
+import { questionId } from "@clarity/model";
 import type { Model, OpenQuestion, Relation, Term } from "@clarity/model";
 
 /** What every change to a Term, or to a Relation of a Term, says about that Term. */
@@ -419,7 +420,7 @@ function questionChanges(
   const titledAlike = (b: OpenQuestion, a: OpenQuestion): boolean =>
     b.title !== undefined &&
     a.title !== undefined &&
-    (b.id === a.id || same(b.title, a.title, [b.context], [a.context]));
+    (questionId(a.context, b.title) === a.id || same(b.title, a.title, [b.context], [a.context]));
   // The same context before another. Where a title was given twice, the wording says which is which.
   for (const here of [true, false]) {
     for (const matches of [alike, titledAlike]) {

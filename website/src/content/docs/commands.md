@@ -113,7 +113,7 @@ Revision  [History / Reading the past]  (concept)
 # For a Domain Owner of Voyage Scheduling
 
 - Swapped ship: whether a Leg is still one when another ship sails its Voyage.
-    4752d0ab  routing/GLOSSARY.md:40
+    routing/4752d0ab  routing/GLOSSARY.md:40
 
 1 open.
 ```
