@@ -1,7 +1,16 @@
 import { descriptionField, crossingText, editing } from "../editing.ts";
-import { outsideTermsOf } from "@clarity/model";
+import { outsideTermsOf, questionsOf } from "@clarity/model";
 import { h } from "../dom.ts";
-import { linkTermNames, plural, prose, relationshipSentence, sentence, sourceRef, termLink } from "../ui.ts";
+import {
+  linkTermNames,
+  plural,
+  prose,
+  questionList,
+  relationshipSentence,
+  sentence,
+  sourceRef,
+  termLink,
+} from "../ui.ts";
 import { crossingBetween, crossingCount, crossingSummary } from "./crossings.js";
 import { icon } from "./explore-icons.js";
 
@@ -234,6 +243,9 @@ export function areaDetails(app, area, visit, cross) {
         ),
       );
     }
+    const questions = questionsOf(model, context.id);
+    if (questions.length)
+      head.append(h("h2", {}, "Open questions"), questionList(app, questions, { readIn: context.id }));
     const outside = outsideTermsOf(model, context.id);
     if (outside.length) {
       head.append(h("h2", {}, "From other contexts"));

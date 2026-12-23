@@ -892,3 +892,114 @@ test("a cycle between map nesting and directory nesting is an error", async () =
     [undefined, "routing"],
   );
 });
+
+const QUESTIONS = `
+## Open questions
+
+What we have still to ask.
+
+- **Leg**: whether an **Itinerary** can have none,
+  or only one.
+- **Leg** -> **Voyage**: whether a **Leg** is still one when its ship is swapped.
+  - _Asked of_: Voyages
+  - _Option_: It is one Leg on two **Voyage**s.
+  - _Option_: It is two Legs.
+
+This is prose, and - so is this.
+
+* Whether this context is the right one.
+
+\`\`\`
+- **Nothing**: in an example.
+\`\`\`
+`;
+
+test("the list under Open questions is read, with the terms each question mentions", async () => {
+  const { model: asked, diagnostics } = await read({
+    "GLOSSARY-MAP.md": MAP,
+    "voyages/GLOSSARY.md": VOYAGES,
+    "routing/GLOSSARY.md": routing([]) + QUESTIONS + OUTSIDE,
+  });
+  assert.deepEqual(
+    diagnostics.filter((d) => d.severity !== "info" && d.code !== "orphan-term").map((d) => d.message),
+    [],
+  );
+  assert.deepEqual(
+    asked.openQuestions.map((q) => [q.text, q.askedOf, q.mentions.map((m) => m.target)]),
+    [
+      [
+        "**Leg**: whether an **Itinerary** can have none, or only one.",
+        "routing",
+        ["routing/leg", "routing/itinerary"],
+      ],
+      [
+        "**Leg** -> **Voyage**: whether a **Leg** is still one when its ship is swapped.",
+        "voyages",
+        ["routing/leg", "voyages/voyage"],
+      ],
+      ["Whether this context is the right one.", "routing", []],
+    ],
+  );
+  assert.deepEqual(asked.openQuestions[1].options, ["It is one Leg on two **Voyage**s.", "It is two Legs."]);
+  assert.equal(diagnostics.filter((d) => d.code === "open-question").length, 3);
+});
+
+test("what is wrong with an Open Question is never an Error, so the model can still be read", async () => {
+  const { diagnostics } = await read({
+    "GLOSSARY-MAP.md": MAP,
+    "voyages/GLOSSARY.md": VOYAGES,
+    "routing/GLOSSARY.md":
+      routing([]) +
+      "\n## Open questions\n\n- **Voyage**: whose it is.\n- **Quay**: whether we say it.\n  - _Asked of_: Nobody\n",
+  });
+  assert.deepEqual(
+    diagnostics
+      .filter((d) => d.severity !== "info" && d.code !== "orphan-term")
+      .map((d) => [d.severity, d.code, d.line]),
+    [
+      ["warning", "undeclared-outside-term", 18],
+      ["warning", "unknown-context", 19],
+      ["warning", "undefined-mention", 19],
+    ],
+  );
+});
+
+test("a nested context in a shared Glossary has Open Questions of its own", async () => {
+  const { model: asked, diagnostics } = await read({
+    "GLOSSARY-MAP.md": `# Shipping
+
+## Contexts
+
+- [Routing](routing/GLOSSARY.md) \`routing\`
+  - [Ports](routing/GLOSSARY.md#ports) \`ports\`
+`,
+    "routing/GLOSSARY.md": `${routing([])}
+## Open questions
+
+- **Leg**: how long.
+
+## Nested contexts
+
+### Ports
+
+**Quay**: Where a ship ties up.
+
+**Berth**: A place at a **Quay**.
+
+#### Open questions
+
+- **Quay**: how wide.
+`,
+  });
+  assert.deepEqual(
+    diagnostics.filter((d) => d.severity === "error"),
+    [],
+  );
+  assert.deepEqual(
+    asked.openQuestions.map((q) => [q.context, q.text, q.source?.line]),
+    [
+      ["routing", "**Leg**: how long.", 18],
+      ["ports", "**Quay**: how wide.", 30],
+    ],
+  );
+});

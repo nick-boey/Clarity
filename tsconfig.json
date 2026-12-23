@@ -7,7 +7,6 @@
     "apps/cli",
     "apps/site/src",
     "apps/site/payload.ts",
-    "prototypes",
     "scripts",
     "test"
   ]

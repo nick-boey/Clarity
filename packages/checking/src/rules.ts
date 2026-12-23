@@ -268,6 +268,29 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
     );
   }
 
+  // A Question is reported so that it is not lost, and never as something wrong.
+  for (const question of model.openQuestions) {
+    report(
+      "info",
+      "open-question",
+      `${contextName(question.context)} has an Open Question${question.askedOf === question.context ? "" : ` for ${contextName(question.askedOf)}`}: ${question.text.replaceAll("**", "")}`,
+      null,
+      question.source,
+      question.context,
+    );
+    for (const mention of question.mentions) {
+      if (mention.target || mention.undeclared?.length) continue;
+      report(
+        "warning",
+        "undefined-mention",
+        `An Open Question of ${contextName(question.context)} mentions **${mention.text}**, which is not a term. If the term was taken out, the question may be settled: take it out too.`,
+        null,
+        question.source,
+        question.context,
+      );
+    }
+  }
+
   // Narrative Order cannot be worked out, but a break in it can be seen: a term, or a group, that
   // is tied to nothing read before it and is not used by what comes straight after it.
   for (const context of model.contexts) {

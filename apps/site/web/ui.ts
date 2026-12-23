@@ -3,7 +3,7 @@ import { prosePattern } from "./definition.ts";
 // The pieces every view is built from: term links, badges, definitions with their mentions linked,
 // relations read back as sentences, lint findings and the raw source lines behind a Sentence.
 
-import type { ContextRelationship, Finding, Relation, Term } from "@clarity/model";
+import type { ContextRelationship, Finding, OpenQuestion, Relation, Term } from "@clarity/model";
 import { contextRelationshipSentenceParts, relationSentenceParts } from "@clarity/viewing";
 import { sourceRef } from "./source.ts";
 export { sourceLines, sourceFileButton, sourceRef } from "./source.ts";
@@ -89,6 +89,7 @@ export const RULES: Record<string, string> = {
   "is-a-cycle": "“Is a kind of” relationships form a loop.",
   "shared-name":
     "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",
+  "open-question": "Something about the language is not settled, and waits for a Domain Owner to answer it.",
   "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
 };
 export const ruleHelp = (code: string): string =>
@@ -330,6 +331,49 @@ export function termFindings(app: App, term: Term, { notes = false }: { notes?: 
     "div",
     { class: "findings" },
     list.map((d) => finding(app, d)),
+  );
+}
+
+/**
+ * Open Questions as a list, each with the terms it mentions linked. One read in a context whose
+ * Domain Owner cannot answer it says whose can.
+ */
+export function questionList(
+  app: App,
+  questions: OpenQuestion[],
+  { readIn, self }: { readIn: string; self?: string },
+): HTMLUListElement {
+  const written = (question: OpenQuestion, text: string): DocumentFragment =>
+    // The term whose page this is stands in bold, and is not linked to itself.
+    prose(app, {
+      definition: text,
+      mentions: question.mentions.filter((m) => !self || m.target !== self),
+      context: question.context,
+    });
+  return h(
+    "ul",
+    { class: "open-questions" },
+    questions.map((q) =>
+      h(
+        "li",
+        {},
+        h("p", {}, written(q, q.text)),
+        q.options?.length
+          ? h(
+              "ul",
+              { class: "question-options" },
+              q.options.map((option) => h("li", {}, written(q, option))),
+            )
+          : null,
+        h(
+          "p",
+          { class: "question-facts" },
+          q.askedOf !== readIn ? h("span", {}, "For a Domain Owner of ", contextLink(app, q.askedOf)) : null,
+          q.context !== readIn ? h("span", {}, "Asked in ", contextLink(app, q.context)) : null,
+          sourceRef(app, q.source),
+        ),
+      ),
+    ),
   );
 }
 

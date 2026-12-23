@@ -37,7 +37,7 @@ const panes = {
 const pressed = (button, on) => button.setAttribute("aria-pressed", String(on));
 function reviewLists(app) {
   const list = new Map();
-  const { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes } = reviewQueue(app);
+  const { unreviewed, proposed, deprecated, errors, warnings, orphans, shared, notes, questions } = reviewQueue(app);
   const about = (d) => ({
     term: app.ix.termsById.get(d.term ?? ""),
     finding: d,
@@ -57,6 +57,14 @@ function reviewLists(app) {
   list.set(
     "Unreviewed terms",
     unreviewed.map((term) => ({ term })),
+  );
+  // A question steps to the first Term it mentions, and is shown there with its Definition.
+  list.set(
+    "Open questions",
+    questions.map((q) => ({
+      term: app.ix.termsById.get(q.mentions.find((m) => m.target)?.target ?? ""),
+      finding: { severity: "info", code: "open-question", message: q.text.replaceAll("**", ""), ...q.source },
+    })),
   );
   list.set("Errors", errors.map(about));
   list.set(

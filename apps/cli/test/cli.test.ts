@@ -148,3 +148,26 @@ test("terms lists a context in Dependency Order when asked, and term says where 
   assert.equal(wrong.code, 2);
   assert.match(wrong.err, /narrative, dependency/);
 });
+
+test("questions, term and review tell what is open, and to whom it is asked", () => {
+  const dir = emptyRepository();
+  write(
+    dir,
+    "GLOSSARY-MAP.md",
+    "---\nglossary-format: 3\n---\n\n# Shipping\n\n## Contexts\n\n- [Routing](routing/GLOSSARY.md) `routing`\n- [Voyages](voyages/GLOSSARY.md) `voyages`\n",
+  );
+  write(
+    dir,
+    "routing/GLOSSARY.md",
+    "# Routing\n\n## Language\n\n**Leg**: One part of a way.\n\n## Open questions\n\n- **Leg**: how long.\n  - _Asked of_: Voyages\n  - _Option_: A day.\n",
+  );
+  write(dir, "voyages/GLOSSARY.md", "# Voyages\n\n## Language\n\n**Voyage**: One sailing.\n");
+  const { out, code } = clarity(dir, "questions");
+  assert.equal(code, 0);
+  assert.match(out, /# For a Domain Owner of Voyages\n\n- Leg: how long\.\n {4}- A day\.\n {4}routing\/GLOSSARY\.md:9/);
+  assert.match(clarity(dir, "questions", "voyages").out, /1 open\./);
+  assert.match(clarity(dir, "term", "Voyage").out, /^Voyage/);
+  assert.doesNotMatch(clarity(dir, "term", "Voyage").out, /Open Questions/);
+  assert.match(clarity(dir, "term", "Leg").out, /Open Questions, not settled:\n {4}- .*how long\. {2}\[for Voyages\]/);
+  assert.match(clarity(dir, "review").out, /Open Questions \(1\)\n {2}- Leg: how long\. \[for Voyages\]/);
+});

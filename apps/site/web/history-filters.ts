@@ -102,6 +102,8 @@ export function historyFilters(app: App, past: Past, route: URLSearchParams, cha
         c.what === "relationship" && (c.subject.startsWith(name + " → ") || c.subject.includes(" → " + name + " ("))
       );
     }
+    if ("mentions" in c)
+      return (!term && !group && c.context === context) || c.mentions.some((m) => includes(m.term, m.lineage));
     return (
       includes(c.term, c.lineage) ||
       ("relation" in c && includes(c.relation.target, c.targetLineage)) ||

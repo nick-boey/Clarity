@@ -627,3 +627,37 @@ test("missing, duplicate, unindented and unlisted nested headings cannot silentl
     ["Map"],
   );
 });
+
+const questionsOfRouting = (text: string): ModelFiles => {
+  const texts: Record<string, string> = {
+    "GLOSSARY-MAP.md": MAP.replace("- **Voyages -> Routing**", "- **Voyages <-> Routing**").replace(
+      "- [Billing](billing/GLOSSARY.md) `billing` (generic)\n",
+      "",
+    ),
+    "routing/GLOSSARY.md": `# Routing\n\nA way.\n\n## Language\n\n**Leg**: One part of a way.\n\n## Open questions\n\n${text}`,
+    "voyages/GLOSSARY.md": "# Voyages\n\nSailings.\n\n## Language\n\n**Voyage**: One sailing.\n",
+  };
+  return { paths: () => Object.keys(texts), read: (path) => texts[path] ?? null };
+};
+
+test("a rename reaches the Open Questions that mention the term, and nothing after them", async () => {
+  const files = questionsOfRouting(
+    "- **Leg**: whether two **Leg**s\n  make one **Leg**.\n\nWe asked about **Leg** twice.\n",
+  );
+  const { files: written, leftAlone } = await rename(files, { term: "routing/leg", to: "Passage" });
+  const text = written["routing/GLOSSARY.md"];
+  assert.match(text, /- \*\*Passage\*\*: whether two \*\*Passage\*\*s\n {2}make one \*\*Passage\*\*\./);
+  assert.match(text, /We asked about \*\*Leg\*\* twice\./);
+  assert.deepEqual(
+    leftAlone.filter((l) => l.file.startsWith("routing/")).map((l) => l.what),
+    ["We asked about **Leg** twice."],
+  );
+});
+
+test("declare keeps an Outside Term that only an Open Question mentions", async () => {
+  const files = questionsOfRouting("- **Leg**: whether a **Voyage** has one.\n");
+  const { files: written } = await declareOutsideTerms(files);
+  assert.match(written["routing/GLOSSARY.md"], /## From other contexts\n\n### Voyages\n\n- \*\*Voyage\*\*\n/);
+  const again = await declareOutsideTerms({ ...files, read: (path) => written[path] ?? files.read(path) });
+  assert.deepEqual(again.files, {});
+});

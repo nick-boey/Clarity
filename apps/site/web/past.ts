@@ -60,9 +60,15 @@ export function changeCount(past: Past, termId: string): number {
   return lineageOfTerm(past, termId)?.changes.length ?? 0;
 }
 
+/** The Terms a Model Change is told of: every one an Open Question mentions, or the one it is about. */
+export function termsOfChange(change: ModelChange): { term: string; lineage?: string }[] {
+  if (change.kind === "context-map-changed") return [];
+  return "mentions" in change ? change.mentions : [{ term: change.term, lineage: change.lineage }];
+}
+
 /** What the Working Copy changes about one term and is not yet committed. */
 export function uncommittedOf(past: Past, termId: string): ModelChange[] {
-  return past.uncommitted.filter((change) => change.kind !== "context-map-changed" && change.term === termId);
+  return past.uncommitted.filter((change) => termsOfChange(change).some((t) => t.term === termId));
 }
 
 /** The term a Lineage is now, when that term is still in the model shown. */

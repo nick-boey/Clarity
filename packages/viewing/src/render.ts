@@ -1,9 +1,9 @@
 // Plain-text and Mermaid renderings of the model, shared by the CLI and the local site.
 // The central idea: every relation can be read back as a sentence a domain expert can dispute.
 
-import { ORDERS, homeName, index, step, termsInOrder } from "@clarity/model";
+import { ORDERS, homeName, index, mentionsTerm, step, termsInOrder } from "@clarity/model";
 import type { ModelChange, RelationRef } from "@clarity/history/changes";
-import type { ContextRelationship, Model, Relation, Step, Term } from "@clarity/model";
+import type { ContextRelationship, Model, OpenQuestion, Relation, Step, Term } from "@clarity/model";
 
 /** One piece of a sentence. A piece that names a term or an end of a relationship says which. */
 export interface SentencePart {
@@ -98,6 +98,15 @@ export function orderLine(order: string, at: Step, scope: string): string {
   return `${ORDER_NAMES[order] ?? order}, ${at.position} of ${at.of} in ${scope}: ${where}.`;
 }
 
+/**
+ * An Open Question as lines of text: the question, then the answers put forward. It says who can
+ * answer when that is not the context it is read in.
+ */
+export function questionLines(model: Model, question: OpenQuestion, readIn = question.context): string[] {
+  const asked = question.askedOf === readIn ? "" : `  [for ${homeName(model, question.askedOf)}]`;
+  return [`- ${question.text}${asked}`, ...(question.options ?? []).map((option) => `    - ${option}`)];
+}
+
 /** Everything known about one term, as text an agent or a person can read in a terminal. */
 export function termCard(model: Model, term: Term): string {
   const { termsById, homesById: contextsById, incoming, mentionedBy, replaces } = index(model);
@@ -107,6 +116,11 @@ export function termCard(model: Model, term: Term): string {
   lines.push(`${term.name}  [${context?.name ?? term.context}${term.group ? ` / ${term.group}` : ""}]  (${flags})`);
   lines.push("");
   lines.push(`  ${term.definition}`);
+  const questions = model.openQuestions.filter((q) => mentionsTerm(q, term.id));
+  if (questions.length) {
+    lines.push("", "  Open Questions, not settled:");
+    for (const q of questions) lines.push(...questionLines(model, q, term.context).map((l) => `    ${l}`));
+  }
   if (term.avoid.length) lines.push("", `  Avoid: ${term.avoid.join(", ")}`);
   if (term.renamedFrom.length)
     lines.push(
@@ -288,6 +302,8 @@ function relationRead(name: string, relation: RelationRef, label = relation.labe
   return [name, label ?? relation.type, quantity, relation.targetName].filter(Boolean).join(" ");
 }
 
+const unmarked = (text: string): string => text.replaceAll("**", "");
+
 const MAP_SUBJECTS: Record<string, string> = {
   model: "The model",
   context: "The context",
@@ -327,6 +343,14 @@ export function changeSentence(change: ModelChange, contextName: (id: string) =>
       return `"${relationRead(change.name, change.relation, change.from)}" now reads "${relationRead(change.name, change.relation)}".`;
     case "quantity-changed":
       return `"${relationRead(change.name, { ...change.relation, cardinality: undefined })}" went from ${quantity(change.from)} to ${quantity(change.to)}.`;
+    case "question-asked":
+      return `Question asked: "${unmarked(change.question)}"`;
+    case "question-settled":
+      return `Question settled: "${unmarked(change.question)}"`;
+    case "question-amended":
+      return `Question amended: "${unmarked(change.question)}" (${change.fields
+        .map((f) => `${f.field} was ${f.from ? `"${unmarked(f.from)}"` : "none"}`)
+        .join("; ")})`;
     case "context-map-changed": {
       const subject = change.what === "model" ? MAP_SUBJECTS.model : `${MAP_SUBJECTS[change.what]} ${change.subject}`;
       if (change.change !== "changed") return `${subject} was ${change.change}.`;
@@ -349,6 +373,9 @@ const CHANGE_LABELS: Record<ModelChange["kind"], [one: string, many: string]> = 
   "relation-removed": ["term relationship removed", "term relationships removed"],
   "relation-reworded": ["term relationship reworded", "term relationships reworded"],
   "quantity-changed": ["quantity changed", "quantities changed"],
+  "question-asked": ["question asked", "questions asked"],
+  "question-settled": ["question settled", "questions settled"],
+  "question-amended": ["question amended", "questions amended"],
   "context-map-changed": ["change to the context map", "changes to the context map"],
 };
 

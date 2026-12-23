@@ -105,6 +105,19 @@ Match the file title to the name in the map. Group terms under third-level headi
 
 `_Avoid_` records tempting synonyms. `_Kind_` tells readers what the term represents. A term with no status is accepted, so explicitly mark draft definitions `proposed`.
 
+## Keep a question open
+
+Some words aren’t settled yet. Write what you still need to ask under `## Open questions`, after the terms.
+
+```markdown title="routing/GLOSSARY.md"
+## Open questions
+
+- **Leg** -> **Voyage**: whether a **Leg** is still one when its ship is swapped for another.
+  - _Asked of_: Voyage Scheduling
+```
+
+The question appears with every term it names in bold. When it’s answered, update the terms and delete the question. [History](/Clarity/history/#follow-a-question) keeps when it was asked and when it was settled.
+
 ## Refer to another context
 
 In Routing, add this line immediately below the definition of Leg, without a blank line.

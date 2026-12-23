@@ -409,6 +409,7 @@ async function editParts(files: ModelFiles, edit: GlossaryEdit): Promise<Map<str
         if (!path || !files.read(path)) continue;
         let fenced = false,
           language = false,
+          questions = false,
           outside = false;
         const relations = new Set(
           model.terms.filter((t) => t.source?.file === path).flatMap((t) => t.relations.map((r) => r.source?.line)),
@@ -419,9 +420,15 @@ async function editParts(files: ModelFiles, edit: GlossaryEdit): Promise<Map<str
           if (fenced) continue;
           if (/^##\s+/.test(trimmed)) {
             language = /^##\s+Language$/.test(trimmed);
+            questions = /^##\s+Open questions$/i.test(trimmed);
             outside = /^##\s+From other contexts$/i.test(trimmed);
           } else if (outside && /^#{3,6}\s+/.test(trimmed) && same(trimmed.replace(/^#+\s+/, ""))) {
             l.text = l.text.replace(/^(\s*#+\s+).*?(\s*)$/, (_, prefix, end) => prefix + name + end);
+          } else if (questions) {
+            l.text = l.text.replace(
+              /^(\s*(?:[-*+]\s+)?_Asked of_\s*:\s*)(.*?)(\s*)$/i,
+              (all, prefix: string, asked: string, end: string) => (same(asked) ? prefix + name + end : all),
+            );
           } else if (
             language &&
             annotation.test(l.text) &&
@@ -491,6 +498,10 @@ async function editParts(files: ModelFiles, edit: GlossaryEdit): Promise<Map<str
         relations: t.relations.map((r) => ({ ...r, target: relocate(r.target) })),
         mentions: t.mentions.map((m) => ({ ...m, target: relocate(m.target) })),
         replacedBy: relocate(t.replacedBy),
+      })),
+      openQuestions: model.openQuestions.map((q) => ({
+        ...q,
+        mentions: q.mentions.map((m) => ({ ...m, target: relocate(m.target) })),
       })),
     };
     if (from.id !== destination.id) {
@@ -588,6 +599,13 @@ async function editParts(files: ModelFiles, edit: GlossaryEdit): Promise<Map<str
           "Moving this Term would change what " + expected.name + " refers to. Resolve the conflicting names first.",
         );
     }
+    projected.openQuestions.forEach((expected, i) => {
+      const found = actual.openQuestions[i]?.mentions ?? [];
+      if (expected.mentions.some((m) => m.target && !found.some((n) => n.text === m.text && n.target === m.target)))
+        throw new Error(
+          `Moving this Term would change what an Open Question of ${home(expected.context).name} refers to. Resolve the conflicting names first.`,
+        );
+    });
     return changes;
   }
   const owner = "term" in edit ? term(edit.term) : undefined;
@@ -612,6 +630,10 @@ async function editParts(files: ModelFiles, edit: GlossaryEdit): Promise<Map<str
         (uses(t.replacedBy) || t.mentions.some((m) => uses(m.target)) || t.relations.some((r) => uses(r.target))),
     );
     if (ref) throw new Error(`Remove the reference from ${ref.name} in ${home(ref.context).name} first.`);
+    // A question outlives a Term it mentions, but not the context its Outside Terms are declared from.
+    const asked = model.openQuestions.find((q) => q.context !== id && q.mentions.some((m) => uses(m.target)));
+    if (asked && edit.kind === "deleteContext")
+      throw new Error(`Settle the Open Question of ${home(asked.context).name} that mentions this context first.`);
   }
   if (edit.kind === "deleteContext") {
     if (!source?.line) throw new Error("This context has no line in the Glossary Map.");

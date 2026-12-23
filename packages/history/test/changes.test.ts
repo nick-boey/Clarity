@@ -300,3 +300,68 @@ test("changing a context's parent appears in History without moving its Terms", 
   assert.equal(changes[0].kind, "context-map-changed");
   assert.deepEqual(changes[0].fields, [{ field: "parent", from: "", to: "voyages" }]);
 });
+
+const asks = (text: string, more: object = {}) => ({ context: "routing", text, ...more });
+const about = (change: ModelChange): string[] => ("mentions" in change ? change.mentions.map((m) => m.term) : []);
+
+test("an Open Question is asked when it appears and settled when it goes, and names every term it mentions", () => {
+  const terms = [term("Itinerary"), term("Leg"), term("Port")];
+  const without = model(terms);
+  const withOne = model(terms, { openQuestions: [asks("**Leg**: whether an **Itinerary** can have none.")] });
+  const [asked, ...more] = compare(without, withOne).changes;
+  assert.deepEqual(more, []);
+  assert.equal(asked.kind, "question-asked");
+  assert.deepEqual(about(asked), ["routing/leg", "routing/itinerary"]);
+  const [settled, ...rest] = compare(withOne, without).changes;
+  assert.deepEqual(rest, []);
+  assert.equal(settled.kind, "question-settled");
+  assert.deepEqual(about(settled), ["routing/leg", "routing/itinerary"]);
+});
+
+test("a question put in other words is amended, and tells the terms it mentioned before and mentions now", () => {
+  const terms = [term("Itinerary"), term("Leg"), term("Port")];
+  const before = model(terms, { openQuestions: [asks("**Leg**: whether an **Itinerary** can have none.")] });
+  const after = model(terms, { openQuestions: [asks("**Leg**: whether it always ends at a **Port**.")] });
+  const [amended, ...rest] = compare(before, after).changes;
+  assert.deepEqual(rest, []);
+  assert.ok(amended.kind === "question-amended");
+  assert.deepEqual(
+    amended.fields.map((f) => f.field),
+    ["wording"],
+  );
+  assert.deepEqual(about(amended), ["routing/leg", "routing/port", "routing/itinerary"]);
+});
+
+test("a question that opens as two others do is not guessed to be either", () => {
+  const terms = [term("Leg")];
+  const before = model(terms, { openQuestions: [asks("**Leg**: how long."), asks("**Leg**: how wide.")] });
+  const after = model(terms, { openQuestions: [asks("**Leg**: how high.")] });
+  assert.deepEqual(kinds(compare(before, after).changes), ["question-settled", "question-settled", "question-asked"]);
+});
+
+test("a question is the same one when a term it mentions is renamed, and settled when a term leaves with it", () => {
+  const openQuestions = [asks("**Stretch**: how long one can be.")];
+  const before = model([term("Itinerary"), term("Stretch")], { openQuestions });
+  const after = model([term("Itinerary"), term("Leg", { renamedFrom: [{ name: "Stretch" }] })], {
+    openQuestions: [asks("**Leg**: how long one can be.")],
+  });
+  assert.ok(!kinds(compare(before, after).changes).some((kind) => kind.startsWith("question-")));
+  const [removed, settled] = compare(before, model([term("Itinerary")])).changes;
+  assert.equal(removed.kind, "term-removed");
+  assert.equal(settled.kind, "question-settled");
+  assert.deepEqual(about(settled), ["routing/stretch"]);
+});
+
+test("a question asked of another context, or given an answer to choose from, is amended", () => {
+  const terms = [term("Leg")];
+  const before = model(terms, { openQuestions: [asks("**Leg**: how long.")] });
+  const after = model(terms, {
+    openQuestions: [asks("**Leg**: how long.", { askedOf: "voyages", options: ["A day."] })],
+  });
+  const [amended] = compare(before, after).changes;
+  assert.ok(amended.kind === "question-amended");
+  assert.deepEqual(amended.fields, [
+    { field: "asked of", from: "Routing", to: "Voyages" },
+    { field: "options", from: "", to: "A day." },
+  ]);
+});

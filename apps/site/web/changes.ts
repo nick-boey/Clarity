@@ -99,6 +99,21 @@ export function changeLine(app: App, change: ModelChange, { committed, self, key
   // A committed change says which Lineage it is of. One in the Working Copy names the term as it is now.
   const find = (lineage: string | undefined, id: string | null): Term | undefined =>
     committed ? termOfLineage(app, past, lineage) : id ? app.ix.termsById.get(id) : undefined;
+  if ("mentions" in change) {
+    // The question reads as it was written, with each Term it mentions linked to what it is now.
+    const plain = change.question.replaceAll("**", "");
+    const at = text.indexOf(plain);
+    const mentions = change.mentions.flatMap((m) => {
+      const term = find(m.lineage, m.term);
+      return term && term.id !== self ? [{ text: m.text, target: term.id }] : [];
+    });
+    const question = prose(app, { definition: change.question, mentions, context: change.context });
+    return h(
+      "div",
+      { class: "change" },
+      h("span", { class: "sentence" }, text.slice(0, at), question, text.slice(at + plain.length)),
+    );
+  }
   const subject = find(change.lineage, change.term);
   const target = "relation" in change ? find(change.targetLineage, change.relation.target) : undefined;
 

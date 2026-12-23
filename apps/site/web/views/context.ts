@@ -1,7 +1,7 @@
 import { contextNameField, descriptionField, editing } from "../editing.ts";
 // One Bounded Context, with its language and its neighbours on the Context Map.
 
-import { outsideTermsOf } from "@clarity/model";
+import { outsideTermsOf, questionsOf } from "@clarity/model";
 import type { Context, ContextRelationship, Relation, Term } from "@clarity/model";
 import type { App } from "../app.ts";
 import { diagramFold } from "../changes.ts";
@@ -18,6 +18,7 @@ import {
   prose,
   segmented,
   joinList,
+  questionList,
   sourceRef,
   statusBadge,
   termEntry,
@@ -171,7 +172,20 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
         ],
       ),
     ),
+    !showNeighbours && openQuestions(app, context),
     !showNeighbours && outsideTerms(app, context),
+  );
+}
+
+/** What is not settled about a context, with what other contexts ask of it. */
+function openQuestions(app: App, context: Context): HTMLElement | null {
+  const questions = questionsOf(app.model, context.id);
+  if (!questions.length) return null;
+  return h(
+    "section",
+    { class: "context-questions" },
+    h("h2", {}, "Open questions ", h("span", { class: "tally" }, questions.length)),
+    questionList(app, questions, { readIn: context.id }),
   );
 }
 

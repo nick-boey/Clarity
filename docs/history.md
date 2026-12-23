@@ -34,6 +34,9 @@ Every difference between two Revisions is one of these.
 | `relation-added`, `relation-removed` | A term relationship that was not there before, or is no longer there. |
 | `relation-reworded` | A new verb between the same two terms. |
 | `quantity-changed` | A quantity changed, added or taken away. |
+| `question-asked` | An Open Question that was not there before. |
+| `question-settled` | An Open Question that is no longer there. |
+| `question-amended` | An Open Question in other words, in another context, asked of another context or with other options. |
 | `context-map-changed` | A context, an external system or a relationship added, removed or changed, or the model renamed. This includes a change to a context’s parent. Stating an already inferred parent leaves the model unchanged. |
 
 ### When a term is the same term
@@ -56,6 +59,19 @@ Renaming a term changes the text of every definition that mentions it. A definit
 - **What still counts as a change.** A mention that gains or loses its bold, or goes from one to many, has changed.
 - **Whose name it is.** A name stands for the renamed term unless another term in the same context has that name. Where Routing renames its Leg and Voyage Scheduling keeps a Leg of its own, a definition in Voyage Scheduling that goes from Leg to Stretch now names another term, and is reported.
 - **The context map.** The same holds for the summary of the model, of a context and of an external system, and for the description of a relationship. For a relationship, the contexts looked at are the two it joins; for the summary of the model or of an external system, all of them.
+
+### When an Open Question is the same one
+
+A change to an Open Question is in the Lineage of every term the question mentions, so `clarity timeline` tells it for each of them. The change lists those terms under `mentions`, and has no `term` of its own. One that is amended is told for the terms it mentioned before as well as those it mentions now.
+
+Between two Revisions an Open Question is the same one when:
+
+1. it says the same thing in the same context, with a renamed term read as the same name; or
+2. it says the same thing in another context; or
+3. it opens with the same terms, up to its first colon, in the same context, and only one question that left and one that arrived do.
+
+Anything else is one question settled and another asked.
+Whether a question was answered or dropped is not recorded: the message of the commit that settled it is the place to say.
 
 ### When a term relationship is the same one
 

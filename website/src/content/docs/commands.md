@@ -90,7 +90,7 @@ Visibility in Viewing  (visibility, core, 6 terms)
 
 ## term
 
-`clarity term Revision -c history` shows the definition, term relationships and mentions. Use `-c` or `--context` to distinguish names shared by multiple contexts. Use `--json` for matching term records.
+`clarity term Revision -c history` shows the definition, open questions, term relationships and mentions. Use `-c` or `--context` to distinguish names shared by multiple contexts. Use `--json` for matching term records.
 
 ```text
 Revision  [History / Reading the past]  (concept)
@@ -105,9 +105,22 @@ Revision  [History / Reading the past]  (concept)
 - A History follows exactly one Mainline.
 ```
 
+## questions
+
+`clarity questions [context]` lists the open questions, under the context whose Domain Owner can answer each, with the file and line. Name a context to see those it holds and those asked of it. Add `--json` for the records.
+
+```text
+# For a Domain Owner of Voyage Scheduling
+
+- Leg -> Voyage: whether a Leg is still one when its ship is swapped for another.
+    routing/GLOSSARY.md:40
+
+1 open.
+```
+
 ## review
 
-`clarity review` gathers proposals, deprecated terms, errors, warnings and names shared across contexts.
+`clarity review` gathers proposals, open questions, deprecated terms, errors, warnings and names shared across contexts.
 
 ```text
 Deprecated (1)

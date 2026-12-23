@@ -452,3 +452,47 @@ test("a model in a directory that held none before began there, and is not taken
     [["Start an example", undefined, undefined]],
   );
 });
+
+const withQuestions = (path: string, ...questions: string[]): Record<string, string> => ({
+  [path]: `${routing(ITINERARY, STRETCH)["routing/GLOSSARY.md"]}\n## Open questions\n\n${questions.map((q) => `- ${q}`).join("\n")}\n`,
+});
+
+test("a question is asked and settled in the Lineage of every term it mentions, and of no other", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit("Ask", withQuestions("routing/GLOSSARY.md", "**Stretch**: whether an **Itinerary** can have none."));
+  repo.commit("Answer it", routing(ITINERARY, STRETCH));
+  const history = await open(repo);
+  assert.deepEqual(kinds(history.revisions[1]), ["question-asked"]);
+  assert.deepEqual(kinds(history.revisions[2]), ["question-settled"]);
+  for (const name of ["Stretch", "Itinerary"])
+    assert.deepEqual(told(lineage(history, name)).slice(-2), ["Ask: question-asked", "Answer it: question-settled"]);
+  assert.ok(!told(lineage(history, "Voyage")).some((line) => line.includes("question")));
+  assert.equal(history.lineages.size, 3);
+});
+
+test("a question stays with a term that is renamed while it is open", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit("Ask", withQuestions("routing/GLOSSARY.md", "**Stretch**: how long one can be."));
+  const leg = "**Leg**: One part of a journey.\n- _Renamed from_: Stretch";
+  const renamed = routing(ITINERARY.replace("Stretch", "Leg"), leg);
+  repo.commit("Rename", {
+    "routing/GLOSSARY.md": `${renamed["routing/GLOSSARY.md"]}\n## Open questions\n\n- **Leg**: how long one can be.\n`,
+  });
+  repo.commit("Answer it", renamed);
+  const history = await open(repo);
+  const questions = told(lineage(history, "Leg")).filter((line) => line.includes("question"));
+  assert.deepEqual(questions, ["Ask: question-asked", "Answer it: question-settled"]);
+});
+
+test("a question settled in the commit that takes a term out ends that term's story", async () => {
+  const repo = repository();
+  start(repo);
+  repo.commit("Ask", withQuestions("routing/GLOSSARY.md", "**Stretch**: whether we say it."));
+  repo.commit("We do not", routing("**Itinerary**: A way from one place to another."));
+  const history = await open(repo);
+  const story = told(lineage(history, "Stretch"));
+  assert.ok(story.includes("We do not: term-removed"));
+  assert.ok(story.includes("We do not: question-settled"));
+});

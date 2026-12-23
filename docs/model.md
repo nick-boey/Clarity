@@ -71,6 +71,18 @@ The model is plain JSON.
     }
   ],
 
+  // What is not settled about the language, in the order the contexts are listed and then as written.
+  "openQuestions": [
+    {
+      "context": "routing",            // the context that holds it
+      "text": "**Leg**: whether a change of ship at one berth starts a new one.",
+      "askedOf": "voyage-scheduling",  // whose Domain Owner can answer; the same as "context" unless another is named
+      "options": ["It does."],         // optional: the answers put forward
+      "mentions": [{ "text": "Leg", "target": "routing/leg" }],   // as for a term, below
+      "source": { "file": "routing/GLOSSARY.md", "line": 40 }
+    }
+  ],
+
   "terms": [
     {
       "id": "booking/cargo",           // "<context id>/<slug of name>", assigned by the core
@@ -247,9 +259,9 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `invalid-value` | error | A `kind`, a `status`, the `type` of a term relationship or a `cardinality` is not one of the allowed values. |
 | `deprecated-without-replacement` | warning | A deprecated term names no `replacedBy`. |
 | `uses-deprecated` | warning | A term relationship targets, or a definition mentions, a deprecated term. |
-| `undefined-mention` | warning | A definition puts a word in **bold** that is not a term anywhere in the model. |
-| `undeclared-outside-term` | warning | A term relationship targets, or a definition mentions, a term of another context that the context does not declare among its Outside Terms. Such a mention points at nothing. |
-| `unused-outside-term` | warning | A context declares an Outside Term that none of its terms relates to or mentions. |
+| `undefined-mention` | warning | A definition or an Open Question puts a word in **bold** that is not a term anywhere in the model. |
+| `undeclared-outside-term` | warning | A term relationship targets, or a definition or an Open Question mentions, a term of another context that the context does not declare among its Outside Terms. Such a mention points at nothing. |
+| `unused-outside-term` | warning | A context declares an Outside Term that none of its terms or Open Questions relates to or mentions. |
 | `dangling-outside-term` | error | A context declares an Outside Term that the context it is said to come from does not have. |
 | `ambiguous-outside-term` | error | A context declares the same name from two contexts. |
 | `duplicate-outside-term` | warning | A context declares the same term from the same context twice. |
@@ -265,6 +277,7 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `shared-name` | info | The same name is defined in more than one context (expected in DDD, listed so a person can check each is deliberate). |
 | `unreviewed-term` | warning | A term is `unreviewed`, and its context is not under Review. |
 | `proposed-term` | info | A term is still `proposed`. |
+| `open-question` | info | A context has an Open Question. |
 
 ### A context under Review
 
