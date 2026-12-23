@@ -165,7 +165,7 @@ What is not settled about the language of a context is a list under `## Open que
 
 - Each list item is one question. It may run on over several lines, indented or not, until a blank line, a heading or the next item.
 - Every term named in **bold** anywhere in it is a mention. The question is shown with each of those terms, in `clarity term`, on the Site and in the [History](history.md), so a question about how two terms stand to each other belongs to both.
-- Open with the terms it is about and a colon where you can: `- **Leg**: …`. Rewording what follows is then read as the same question amended, and not as one settled and another asked. An arrow between two terms is for the reader and means nothing more.
+- Open with the terms it is about and a colon where you can: `- **Leg**: …`. The [History](history.md#when-an-open-question-is-the-same-one) then follows the question more surely when its wording changes. An arrow between two terms is for the reader and means nothing more.
 - A question that names no term is about the context.
 - A term of another context is declared under `## From other contexts`, as for a definition. `clarity declare` writes the line.
 - `_Asked of_` names the context whose Domain Owner can answer, when it is not this one. Each `_Option_` is an answer put forward. Both may be left out, and both are indented under the question.

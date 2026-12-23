@@ -397,9 +397,37 @@ function mapChanges(
 /** What a question opens with, up to its first colon, where that names the Terms it is about. */
 const opening = (question: OpenQuestion): string | null => /^(\*\*[^:]*):/.exec(question.text)?.[1] ?? null;
 
+/** How alike two questions that open with the same Terms must be to be one question in other words. */
+const REWORDED = 0.6;
+/** The same, where they open with different Terms: the same words asked of another Term are another question. */
+const REWORDED_ELSEWHERE = 0.8;
+
+/**
+ * How alike two texts are, from 0 to 1: the share of their pairs of neighbouring letters that both
+ * have. A slip in one word costs little, and so does moving words about.
+ */
+function likeness(one: string, other: string): number {
+  const pairsOf = (text: string): string[] =>
+    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).flatMap((word) => {
+      const padded = ` ${word} `;
+      return Array.from({ length: padded.length - 1 }, (_, i) => padded.slice(i, i + 2));
+    });
+  const [a, b] = [pairsOf(one), pairsOf(other)];
+  const left = new Map<string, number>();
+  for (const pair of b) left.set(pair, (left.get(pair) ?? 0) + 1);
+  let shared = 0;
+  for (const pair of a) {
+    const n = left.get(pair) ?? 0;
+    if (!n) continue;
+    left.set(pair, n - 1);
+    shared += 1;
+  }
+  return a.length + b.length ? (2 * shared) / (a.length + b.length) : 1;
+}
+
 /**
  * The Open Questions of the two models, compared. One that is worded the same is the same one. So
- * is one that opens with the same Terms, where only one question left and one arrived that do.
+ * is one that is worded nearly the same in the same context.
  */
 function questionChanges(
   before: Model,
@@ -422,14 +450,27 @@ function questionChanges(
       if (b) keep(b, a);
     }
   }
-  const opensAlike = (b: OpenQuestion, a: OpenQuestion): boolean => {
-    const [was, is] = [opening(b), opening(a)];
-    return b.context === a.context && was !== null && is !== null && same(was, is, [b.context], [a.context]);
-  };
-  for (const a of arrived) {
-    const olds = [...gone].filter((b) => opensAlike(b, a));
-    if (olds.length === 1 && [...arrived].filter((q) => opensAlike(olds[0], q)).length === 1) keep(olds[0], a);
+  // Then the closest in wording, best first, so that each question goes to the one most like it.
+  const names = new Map(after.terms.map((t) => [t.id, t.name]));
+  /** The words of a question before the change, with each Term it mentions called what it is called now. */
+  const asNow = (q: OpenQuestion, text: string): string =>
+    text.replace(/\*\*([^*]+)\*\*/g, (whole, name: string) => {
+      const target = q.mentions.find((m) => m.text.toLowerCase() === name.trim().toLowerCase())?.target;
+      return names.get((target && now.get(target)) ?? "") ?? whole;
+    });
+  const close: { b: OpenQuestion; a: OpenQuestion; score: number }[] = [];
+  for (const b of gone) {
+    for (const a of arrived) {
+      if (b.context !== a.context) continue;
+      const [was, is] = [opening(b), opening(a)];
+      const opensAlike = was === null || is === null ? was === is : same(was, is, [b.context], [a.context]);
+      // The Terms both open with say nothing of whether the same thing is asked of them.
+      const rest = (q: OpenQuestion): string => (opensAlike ? q.text.slice(opening(q)?.length ?? 0) : q.text);
+      const score = likeness(asNow(b, rest(b)), rest(a));
+      if (score >= (opensAlike ? REWORDED : REWORDED_ELSEWHERE)) close.push({ b, a, score });
+    }
   }
+  for (const { b, a } of close.toSorted((x, y) => y.score - x.score)) if (gone.has(b) && arrived.has(a)) keep(b, a);
 
   const mentioned = (...sides: { question: OpenQuestion; old: boolean }[]): MentionedTerm[] => {
     const found = new Map<string, MentionedTerm>();

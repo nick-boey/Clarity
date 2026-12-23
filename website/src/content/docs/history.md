@@ -24,7 +24,7 @@ A definition that mentions the term changes its text when the term is renamed. C
 
 ## Follow a question
 
-An [open question](/Clarity/format/#keep-a-question-open) is recorded when it first appears in a glossary and again when it is deleted. Both appear in the timeline of every term the question mentions. If you reword a question but keep the terms it opens with, the timeline shows it as amended. Say how it was answered in the message of the commit that deletes it.
+An [open question](/Clarity/format/#keep-a-question-open) is recorded when it first appears in a glossary and again when it is deleted. Both appear in the timeline of every term the question mentions. If you reword a question and it still reads much the same, the timeline shows it as amended. If you replace it with a different one, the timeline shows one settled and one asked. Say how it was answered in the message of the commit that deletes it.
 
 ## Unreadable commits
 

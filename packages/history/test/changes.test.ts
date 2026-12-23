@@ -321,7 +321,9 @@ test("an Open Question is asked when it appears and settled when it goes, and na
 test("a question put in other words is amended, and tells the terms it mentioned before and mentions now", () => {
   const terms = [term("Itinerary"), term("Leg"), term("Port")];
   const before = model(terms, { openQuestions: [asks("**Leg**: whether an **Itinerary** can have none.")] });
-  const after = model(terms, { openQuestions: [asks("**Leg**: whether it always ends at a **Port**.")] });
+  const after = model(terms, {
+    openQuestions: [asks("**Leg**: whether an **Itinerary** can have none at a **Port**.")],
+  });
   const [amended, ...rest] = compare(before, after).changes;
   assert.deepEqual(rest, []);
   assert.ok(amended.kind === "question-amended");
@@ -329,10 +331,10 @@ test("a question put in other words is amended, and tells the terms it mentioned
     amended.fields.map((f) => f.field),
     ["wording"],
   );
-  assert.deepEqual(about(amended), ["routing/leg", "routing/port", "routing/itinerary"]);
+  assert.deepEqual(about(amended), ["routing/leg", "routing/itinerary", "routing/port"]);
 });
 
-test("a question that opens as two others do is not guessed to be either", () => {
+test("questions that open alike and ask different things are not one question", () => {
   const terms = [term("Leg")];
   const before = model(terms, { openQuestions: [asks("**Leg**: how long."), asks("**Leg**: how wide.")] });
   const after = model(terms, { openQuestions: [asks("**Leg**: how high.")] });
@@ -364,4 +366,47 @@ test("a question asked of another context, or given an answer to choose from, is
     { field: "asked of", from: "Routing", to: "Voyages" },
     { field: "options", from: "", to: "A day." },
   ]);
+});
+
+test("a question answered in the commit that asks another of the same term is settled", () => {
+  const terms = [term("Leg")];
+  const before = model(terms, { openQuestions: [asks("**Leg**: how long is it?")] });
+  const after = model(terms, { openQuestions: [asks("**Leg**: who owns one?")] });
+  assert.deepEqual(kinds(compare(before, after).changes), ["question-settled", "question-asked"]);
+});
+
+test("a slip put right is an amendment, whether or not the question opens with a term", () => {
+  const terms = [term("Leg")];
+  for (const [was, is] of [
+    ["How lng is a **Leg**?", "How long is a **Leg**?"],
+    ["**Leg**: how lng?", "**Leg**: how long?"],
+  ]) {
+    const before = model(terms, { openQuestions: [asks(was)] });
+    const after = model(terms, { openQuestions: [asks(is)] });
+    assert.deepEqual(kinds(compare(before, after).changes), ["question-amended"]);
+  }
+});
+
+test("the same words asked of another term are another question", () => {
+  const terms = [term("Leg"), term("Port")];
+  const before = model(terms, { openQuestions: [asks("**Leg**: how long is it?")] });
+  const after = model(terms, { openQuestions: [asks("**Port**: how long is it?")] });
+  assert.deepEqual(kinds(compare(before, after).changes), ["question-settled", "question-asked"]);
+});
+
+test("each of several reworded questions goes to the one most like it, across a rename", () => {
+  const before = model([term("Stretch")], {
+    openQuestions: [asks("**Stretch**: how long one can be."), asks("**Stretch**: who may change one.")],
+  });
+  const after = model([term("Leg", { renamedFrom: [{ name: "Stretch" }] })], {
+    openQuestions: [asks("**Leg**: who can change one."), asks("**Leg**: how long one may be.")],
+  });
+  const amended = compare(before, after).changes.filter((c) => c.kind === "question-amended");
+  assert.deepEqual(
+    new Map(amended.map((c) => [c.fields[0].from, c.fields[0].to])),
+    new Map([
+      ["**Stretch**: how long one can be.", "**Leg**: how long one may be."],
+      ["**Stretch**: who may change one.", "**Leg**: who can change one."],
+    ]),
+  );
 });

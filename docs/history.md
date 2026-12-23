@@ -68,9 +68,12 @@ Between two Revisions an Open Question is the same one when:
 
 1. it says the same thing in the same context, with a renamed term read as the same name; or
 2. it says the same thing in another context; or
-3. it opens with the same terms, up to its first colon, in the same context, and only one question that left and one that arrived do.
+3. it says nearly the same thing in the same context.
+
+Nearly the same is a measure of the letters the two share, from 0 to 1. Where both open with the same terms, up to the first colon, only what follows is measured, and 0.6 is enough. Where they open with different terms the whole question is measured, and must reach 0.8, because the same words asked of another term are usually another question. Where several could match, the closest are matched first.
 
 Anything else is one question settled and another asked.
+This is a judgement on the wording alone, so it can be wrong: a question rewritten from end to end is told as settled and asked, and two short questions that differ by a word may be told as one amended. Settling one question and asking a similar one in separate commits leaves no doubt.
 Whether a question was answered or dropped is not recorded: the message of the commit that settled it is the place to say.
 
 ### When a term relationship is the same one
