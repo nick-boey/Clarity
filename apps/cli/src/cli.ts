@@ -525,7 +525,7 @@ export async function runCli({
         print(`# For a Domain Owner of ${homeName(model, id)}\n`);
         for (const q of questions.filter((o) => o.askedOf === id)) {
           for (const line of questionLines(model, q, id)) print(line.replace(/\*\*/g, ""));
-          if (q.source?.file) print(`    ${q.source.file}${q.source.line ? `:${q.source.line}` : ""}`);
+          print(`    ${q.id}${q.source?.file ? `  ${q.source.file}${q.source.line ? `:${q.source.line}` : ""}` : ""}`);
         }
         print();
       }

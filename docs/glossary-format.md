@@ -156,8 +156,8 @@ What is not settled about the language of a context is a list under `## Open que
 ```markdown
 ## Open questions
 
-- **Leg**: whether a change of ship at one berth starts a new one.
-- **Leg** -> **Voyage**: whether a **Leg** is still one when its ship is swapped for another.
+- Change of ship at a berth: whether it starts a new **Leg**.
+- Swapped ship: whether a **Leg** is still one when another ship sails its **Voyage**.
   - _Asked of_: Voyage Scheduling
   - _Option_: It is one **Leg** on two **Voyage**s.
   - _Option_: It is two.
@@ -165,7 +165,9 @@ What is not settled about the language of a context is a list under `## Open que
 
 - Each list item is one question. It may run on over several lines, indented or not, until a blank line, a heading or the next item.
 - Every term named in **bold** anywhere in it is a mention. The question is shown with each of those terms, in `clarity term`, on the Site and in the [History](history.md), so a question about how two terms stand to each other belongs to both.
-- Open with the terms it is about and a colon where you can: `- **Leg**: …`. The [History](history.md#when-an-open-question-is-the-same-one) then follows the question more surely when its wording changes. An arrow between two terms is for the reader and means nothing more.
+- Each opens with a brief title and a colon. The title is what the question is known by: a hash of it is the question's id, whatever the bold, capitals and spacing. Reword the rest as you like and it is still the same question; write another title and it is another question. Choose a title that will last, and give no two questions of a context the same one. A title is at most 80 characters.
+- The title may name terms in **bold**: `**Leg**: whether …` is a question whose title is Leg. Renaming a term keeps the question the same one, although its id changes with its title, as a term's own id does.
+- A question with no title is still read, and reported as `untitled-question`. Two with one title are a `duplicate-question`. Both are Warnings.
 - A question that names no term is about the context.
 - A term of another context is declared under `## From other contexts`, as for a definition. `clarity declare` writes the line.
 - `_Asked of_` names the context whose Domain Owner can answer, when it is not this one. Each `_Option_` is an answer put forward. Both may be left out, and both are indented under the question.

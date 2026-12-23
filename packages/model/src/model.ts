@@ -143,9 +143,13 @@ export interface Term {
 
 /** Something about the language of a context that is not settled, until a Domain Owner answers it. */
 export interface OpenQuestion {
+  /** A hash of its title, or of the whole text where it has none. Unique within the context that holds it. */
+  id: string;
   /** The id of the context that holds it. */
   context: string;
-  /** As it was written, with the terms it mentions in bold. */
+  /** The brief name before the first colon, as it was written. Left out where there is none. */
+  title?: string;
+  /** The whole of it as it was written, title included, with the terms it mentions in bold. */
   text: string;
   /** The id of the context whose Domain Owner can answer it: the one that holds it, unless another is named. */
   askedOf: string;
@@ -417,6 +421,26 @@ export function slug(text: string): string {
 }
 
 const key = (text: string): string => text.trim().toLowerCase();
+
+/** A Question Title is brief: what comes before a colon further on than this is part of the question. */
+const LONGEST_TITLE = 80;
+
+/** The title an Open Question opens with: what is written before its first colon. */
+function questionTitle(text: string): string | undefined {
+  const title = /^(.+?)\s*:(?=\s|$)/.exec(text)?.[1];
+  return title && title.replaceAll("**", "").length <= LONGEST_TITLE ? title : undefined;
+}
+
+/**
+ * The id an Open Question has by its title: FNV-1a, in eight hexadecimal digits. Bold, capitals and
+ * spacing make no difference. It is worked out here so that the browser gives the same one.
+ */
+export function questionId(title: string): string {
+  let hash = 0x811c9dc5;
+  for (const character of key(title.replaceAll("**", "")).replace(/\s+/g, " "))
+    hash = Math.imul(hash ^ character.codePointAt(0)!, 0x01000193);
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
 
 /** The forms a word in running prose may stand for: "Legs" -> "Leg", "Itineraries" -> "Itinerary". */
 function singulars(text: string): string[] {
@@ -744,6 +768,7 @@ export function normalise(raw: RawModel): Normalised {
   const openQuestions: OpenQuestion[] = (raw.openQuestions ?? []).map((q) => {
     const context = endIds.get(key(q.context ?? "")) ?? q.context ?? "";
     const text = (q.text ?? "").replace(/\s+/g, " ").trim();
+    const title = questionTitle(text);
     const options = (q.options ?? []).map((o) => o.trim()).filter(Boolean);
     const askedOf = q.askedOf === undefined ? context : endIds.get(key(q.askedOf));
     const at = { source: q.source };
@@ -755,7 +780,9 @@ export function normalise(raw: RawModel): Normalised {
         at,
       );
     return {
+      id: questionId(title ?? text),
       context,
+      ...(title ? { title } : {}),
       text,
       askedOf: askedOf ?? context,
       ...(options.length ? { options } : {}),

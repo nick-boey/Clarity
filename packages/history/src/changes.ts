@@ -126,6 +126,8 @@ export interface MentionedTerm {
 interface OfQuestion {
   /** The id of the context whose Open Question it is. */
   context: string;
+  /** The id of the question, by its title, as it is now or last was. */
+  id: string;
   /** The question as it reads now, or as it last read. */
   question: string;
   /** Every Term it mentions, or mentioned before. The change belongs to the Lineage of each. */
@@ -394,40 +396,9 @@ function mapChanges(
   return changes;
 }
 
-/** What a question opens with, up to its first colon, where that names the Terms it is about. */
-const opening = (question: OpenQuestion): string | null => /^(\*\*[^:]*):/.exec(question.text)?.[1] ?? null;
-
-/** How alike two questions that open with the same Terms must be to be one question in other words. */
-const REWORDED = 0.6;
-/** The same, where they open with different Terms: the same words asked of another Term are another question. */
-const REWORDED_ELSEWHERE = 0.8;
-
 /**
- * How alike two texts are, from 0 to 1: the share of their pairs of neighbouring letters that both
- * have. A slip in one word costs little, and so does moving words about.
- */
-function likeness(one: string, other: string): number {
-  const pairsOf = (text: string): string[] =>
-    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).flatMap((word) => {
-      const padded = ` ${word} `;
-      return Array.from({ length: padded.length - 1 }, (_, i) => padded.slice(i, i + 2));
-    });
-  const [a, b] = [pairsOf(one), pairsOf(other)];
-  const left = new Map<string, number>();
-  for (const pair of b) left.set(pair, (left.get(pair) ?? 0) + 1);
-  let shared = 0;
-  for (const pair of a) {
-    const n = left.get(pair) ?? 0;
-    if (!n) continue;
-    left.set(pair, n - 1);
-    shared += 1;
-  }
-  return a.length + b.length ? (2 * shared) / (a.length + b.length) : 1;
-}
-
-/**
- * The Open Questions of the two models, compared. One that is worded the same is the same one. So
- * is one that is worded nearly the same in the same context.
+ * The Open Questions of the two models, compared. One with the same title is the same one, however
+ * the rest of it is worded. One without a title is the same only while it is worded the same.
  */
 function questionChanges(
   before: Model,
@@ -444,33 +415,20 @@ function questionChanges(
     gone.delete(b);
     arrived.delete(a);
   };
+  /** A title that differs only by the name of a renamed Term is the same title. */
+  const titledAlike = (b: OpenQuestion, a: OpenQuestion): boolean =>
+    b.title !== undefined &&
+    a.title !== undefined &&
+    (b.id === a.id || same(b.title, a.title, [b.context], [a.context]));
+  // The same context before another. Where a title was given twice, the wording says which is which.
   for (const here of [true, false]) {
-    for (const a of arrived) {
-      const b = [...gone].find((q) => (q.context === a.context) === here && alike(q, a));
-      if (b) keep(b, a);
+    for (const matches of [alike, titledAlike]) {
+      for (const a of arrived) {
+        const b = [...gone].find((q) => (q.context === a.context) === here && matches(q, a));
+        if (b) keep(b, a);
+      }
     }
   }
-  // Then the closest in wording, best first, so that each question goes to the one most like it.
-  const names = new Map(after.terms.map((t) => [t.id, t.name]));
-  /** The words of a question before the change, with each Term it mentions called what it is called now. */
-  const asNow = (q: OpenQuestion, text: string): string =>
-    text.replace(/\*\*([^*]+)\*\*/g, (whole, name: string) => {
-      const target = q.mentions.find((m) => m.text.toLowerCase() === name.trim().toLowerCase())?.target;
-      return names.get((target && now.get(target)) ?? "") ?? whole;
-    });
-  const close: { b: OpenQuestion; a: OpenQuestion; score: number }[] = [];
-  for (const b of gone) {
-    for (const a of arrived) {
-      if (b.context !== a.context) continue;
-      const [was, is] = [opening(b), opening(a)];
-      const opensAlike = was === null || is === null ? was === is : same(was, is, [b.context], [a.context]);
-      // The Terms both open with say nothing of whether the same thing is asked of them.
-      const rest = (q: OpenQuestion): string => (opensAlike ? q.text.slice(opening(q)?.length ?? 0) : q.text);
-      const score = likeness(asNow(b, rest(b)), rest(a));
-      if (score >= (opensAlike ? REWORDED : REWORDED_ELSEWHERE)) close.push({ b, a, score });
-    }
-  }
-  for (const { b, a } of close.toSorted((x, y) => y.score - x.score)) if (gone.has(b) && arrived.has(a)) keep(b, a);
 
   const mentioned = (...sides: { question: OpenQuestion; old: boolean }[]): MentionedTerm[] => {
     const found = new Map<string, MentionedTerm>();
@@ -492,6 +450,7 @@ function questionChanges(
     changes.push({
       kind: "question-settled",
       context: q.context,
+      id: q.id,
       question: q.text,
       mentions: mentioned({ question: q, old: true }),
     });
@@ -510,6 +469,7 @@ function questionChanges(
       changes.push({
         kind: "question-amended",
         context: a.context,
+        id: a.id,
         question: a.text,
         mentions: mentioned({ question: a, old: false }, { question: b, old: true }),
         fields,
@@ -519,6 +479,7 @@ function questionChanges(
     changes.push({
       kind: "question-asked",
       context: q.context,
+      id: q.id,
       question: q.text,
       mentions: mentioned({ question: q, old: false }),
     });

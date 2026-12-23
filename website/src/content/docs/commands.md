@@ -107,13 +107,13 @@ Revision  [History / Reading the past]  (concept)
 
 ## questions
 
-`clarity questions [context]` lists the open questions, under the context whose Domain Owner can answer each, with the file and line. Name a context to see those it holds and those asked of it. Add `--json` for the records.
+`clarity questions [context]` lists the open questions, under the context whose Domain Owner can answer each, with its id, file and line. Name a context to see those it holds and those asked of it. Add `--json` for the records.
 
 ```text
 # For a Domain Owner of Voyage Scheduling
 
-- Leg -> Voyage: whether a Leg is still one when its ship is swapped for another.
-    routing/GLOSSARY.md:40
+- Swapped ship: whether a Leg is still one when another ship sails its Voyage.
+    4752d0ab  routing/GLOSSARY.md:40
 
 1 open.
 ```

@@ -74,8 +74,10 @@ The model is plain JSON.
   // What is not settled about the language, in the order the contexts are listed and then as written.
   "openQuestions": [
     {
+      "id": "7825bfeb",           // a hash of the title, or of the whole text where there is none
       "context": "routing",            // the context that holds it
-      "text": "**Leg**: whether a change of ship at one berth starts a new one.",
+      "title": "Change of ship at a berth",   // optional: what is written before the first colon
+      "text": "Change of ship at a berth: whether it starts a new **Leg**.",
       "askedOf": "voyage-scheduling",  // whose Domain Owner can answer; the same as "context" unless another is named
       "options": ["It does."],         // optional: the answers put forward
       "mentions": [{ "text": "Leg", "target": "routing/leg" }],   // as for a term, below
@@ -278,6 +280,8 @@ A [Check](checks.md) is not a Rule: it tests code against the model, runs only w
 | `unreviewed-term` | warning | A term is `unreviewed`, and its context is not under Review. |
 | `proposed-term` | info | A term is still `proposed`. |
 | `open-question` | info | A context has an Open Question. |
+| `untitled-question` | warning | An Open Question has no title before its first colon. |
+| `duplicate-question` | warning | Two Open Questions of one context have the same title. |
 
 ### A context under Review
 

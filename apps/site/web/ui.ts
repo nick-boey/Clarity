@@ -90,6 +90,9 @@ export const RULES: Record<string, string> = {
   "shared-name":
     "The same name is defined in more than one context. That is normal, but each meaning should be deliberate.",
   "open-question": "Something about the language is not settled, and waits for a Domain Owner to answer it.",
+  "untitled-question":
+    "An Open Question has no title before its first colon, so the History can follow it only while its wording stays the same.",
+  "duplicate-question": "Two Open Questions of one context have the same title, so the History cannot tell them apart.",
   "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
 };
 export const ruleHelp = (code: string): string =>
@@ -357,7 +360,13 @@ export function questionList(
       h(
         "li",
         {},
-        h("p", {}, written(q, q.text)),
+        h(
+          "p",
+          {},
+          q.title
+            ? [h("span", { class: "question-title" }, written(q, q.title)), written(q, q.text.slice(q.title.length))]
+            : written(q, q.text),
+        ),
         q.options?.length
           ? h(
               "ul",
@@ -371,6 +380,7 @@ export function questionList(
           q.askedOf !== readIn ? h("span", {}, "For a Domain Owner of ", contextLink(app, q.askedOf)) : null,
           q.context !== readIn ? h("span", {}, "Asked in ", contextLink(app, q.context)) : null,
           sourceRef(app, q.source),
+          h("code", { title: "The id of this question, from its title" }, q.id),
         ),
       ),
     ),

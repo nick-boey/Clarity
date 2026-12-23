@@ -112,11 +112,11 @@ Some words aren’t settled yet. Write what you still need to ask under `## Open
 ```markdown title="routing/GLOSSARY.md"
 ## Open questions
 
-- **Leg** -> **Voyage**: whether a **Leg** is still one when its ship is swapped for another.
+- Swapped ship: whether a **Leg** is still one when another ship sails its **Voyage**.
   - _Asked of_: Voyage Scheduling
 ```
 
-The question appears with every term it names in bold. When it’s answered, update the terms and delete the question. [History](/Clarity/history/#follow-a-question) keeps when it was asked and when it was settled.
+Start with a brief title and a colon. History knows the question by its title, so you can reword the rest without starting a new question. The question appears with every term it names in bold. When it’s answered, update the terms and delete the question. [History](/Clarity/history/#follow-a-question) keeps when it was asked and when it was settled.
 
 ## Refer to another context
 

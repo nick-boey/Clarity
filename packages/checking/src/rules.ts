@@ -269,7 +269,27 @@ export function applyRules(model: Model, areRelated: Between): Finding[] {
   }
 
   // A Question is reported so that it is not lost, and never as something wrong.
+  const titles = new Set<string>();
   for (const question of model.openQuestions) {
+    if (!question.title)
+      report(
+        "warning",
+        "untitled-question",
+        `An Open Question of ${contextName(question.context)} has no title. Write a brief one before it, with a colon after, so that the History can follow it when its wording changes.`,
+        null,
+        question.source,
+        question.context,
+      );
+    else if (titles.has(`${question.context}/${question.id}`))
+      report(
+        "warning",
+        "duplicate-question",
+        `${contextName(question.context)} has two Open Questions with the title "${question.title.replaceAll("**", "")}". Give each its own, so that the History can tell them apart.`,
+        null,
+        question.source,
+        question.context,
+      );
+    titles.add(`${question.context}/${question.id}`);
     report(
       "info",
       "open-question",

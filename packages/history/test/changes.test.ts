@@ -334,13 +334,6 @@ test("a question put in other words is amended, and tells the terms it mentioned
   assert.deepEqual(about(amended), ["routing/leg", "routing/itinerary", "routing/port"]);
 });
 
-test("questions that open alike and ask different things are not one question", () => {
-  const terms = [term("Leg")];
-  const before = model(terms, { openQuestions: [asks("**Leg**: how long."), asks("**Leg**: how wide.")] });
-  const after = model(terms, { openQuestions: [asks("**Leg**: how high.")] });
-  assert.deepEqual(kinds(compare(before, after).changes), ["question-settled", "question-settled", "question-asked"]);
-});
-
 test("a question is the same one when a term it mentions is renamed, and settled when a term leaves with it", () => {
   const openQuestions = [asks("**Stretch**: how long one can be.")];
   const before = model([term("Itinerary"), term("Stretch")], { openQuestions });
@@ -368,45 +361,33 @@ test("a question asked of another context, or given an answer to choose from, is
   ]);
 });
 
-test("a question answered in the commit that asks another of the same term is settled", () => {
-  const terms = [term("Leg")];
-  const before = model(terms, { openQuestions: [asks("**Leg**: how long is it?")] });
-  const after = model(terms, { openQuestions: [asks("**Leg**: who owns one?")] });
-  assert.deepEqual(kinds(compare(before, after).changes), ["question-settled", "question-asked"]);
+test("a question is known by its title, however the rest is reworded", () => {
+  const between = (was: string[], is: string[]): string[] =>
+    kinds(
+      compare(
+        model([term("Leg")], { openQuestions: was.map((q) => asks(q)) }),
+        model([term("Leg")], { openQuestions: is.map((q) => asks(q)) }),
+      ).changes,
+    );
+  assert.deepEqual(between(["Length: how long a **Leg** is."], ["Length: who decides, and when."]), [
+    "question-amended",
+  ]);
+  assert.deepEqual(between(["**Leg** length: how long."], ["leg  Length: how long."]), ["question-amended"]);
+  assert.deepEqual(between(["Length: how long."], ["Duration: how long."]), ["question-settled", "question-asked"]);
+  assert.deepEqual(between(["How lng is a **Leg**?"], ["How long is a **Leg**?"]), [
+    "question-settled",
+    "question-asked",
+  ]);
+  // Given twice, a title leaves the wording to say which question is which.
+  assert.deepEqual(between(["Length: a.", "Length: b."], ["Length: b."]), ["question-settled"]);
 });
 
-test("a slip put right is an amendment, whether or not the question opens with a term", () => {
-  const terms = [term("Leg")];
-  for (const [was, is] of [
-    ["How lng is a **Leg**?", "How long is a **Leg**?"],
-    ["**Leg**: how lng?", "**Leg**: how long?"],
-  ]) {
-    const before = model(terms, { openQuestions: [asks(was)] });
-    const after = model(terms, { openQuestions: [asks(is)] });
-    assert.deepEqual(kinds(compare(before, after).changes), ["question-amended"]);
-  }
-});
-
-test("the same words asked of another term are another question", () => {
-  const terms = [term("Leg"), term("Port")];
-  const before = model(terms, { openQuestions: [asks("**Leg**: how long is it?")] });
-  const after = model(terms, { openQuestions: [asks("**Port**: how long is it?")] });
-  assert.deepEqual(kinds(compare(before, after).changes), ["question-settled", "question-asked"]);
-});
-
-test("each of several reworded questions goes to the one most like it, across a rename", () => {
-  const before = model([term("Stretch")], {
-    openQuestions: [asks("**Stretch**: how long one can be."), asks("**Stretch**: who may change one.")],
-  });
+test("a question keeps its story when a term in its title is renamed and the rest is reworded", () => {
+  const before = model([term("Stretch")], { openQuestions: [asks("**Stretch** length: how long.")] });
   const after = model([term("Leg", { renamedFrom: [{ name: "Stretch" }] })], {
-    openQuestions: [asks("**Leg**: who can change one."), asks("**Leg**: how long one may be.")],
+    openQuestions: [asks("**Leg** length: how long, in days.")],
   });
-  const amended = compare(before, after).changes.filter((c) => c.kind === "question-amended");
-  assert.deepEqual(
-    new Map(amended.map((c) => [c.fields[0].from, c.fields[0].to])),
-    new Map([
-      ["**Stretch**: how long one can be.", "**Leg**: how long one may be."],
-      ["**Stretch**: who may change one.", "**Leg**: who can change one."],
-    ]),
-  );
+  const told = compare(before, after).changes.filter((c) => "mentions" in c);
+  assert.deepEqual(kinds(told), ["question-amended"]);
+  assert.deepEqual(about(told[0]), ["routing/leg"]);
 });

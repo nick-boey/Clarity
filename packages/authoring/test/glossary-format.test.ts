@@ -907,7 +907,7 @@ What we have still to ask.
 
 This is prose, and - so is this.
 
-* Whether this context is the right one.
+* Boundary: whether this context is the right one.
 
 \`\`\`
 - **Nothing**: in an example.
@@ -937,7 +937,7 @@ test("the list under Open questions is read, with the terms each question mentio
         "voyages",
         ["routing/leg", "voyages/voyage"],
       ],
-      ["Whether this context is the right one.", "routing", []],
+      ["Boundary: whether this context is the right one.", "routing", []],
     ],
   );
   assert.deepEqual(asked.openQuestions[1].options, ["It is one Leg on two **Voyage**s.", "It is two Legs."]);

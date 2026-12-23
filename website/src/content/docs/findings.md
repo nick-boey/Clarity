@@ -135,6 +135,14 @@ A term has `- _Status_: proposed`. Ask the owner to confirm, revise or remove it
 
 A glossary has a question under `## Open questions`. Ask a Domain Owner of the context it names. When it is answered, write the answer into the model and take the question out.
 
+### untitled-question
+
+An open question has nothing before its first colon, or no colon. Give it a brief title, for example `- Change of ship: whether it starts a new **Leg**.` History follows a question by its title, so without one any rewording looks like a new question.
+
+### duplicate-question
+
+Two open questions in one glossary have the same title. Give each its own so History can tell them apart.
+
 ### unreviewed-term
 
 A term has `- _Status_: unreviewed`, and its context is listed under `## Contexts` rather than `## To review`. Migrate brings terms in Unreviewed, and Review takes each out of that state. If the context's review has not finished, move its line back under `## To review`. Otherwise go through the term with the owner: accept it, reword it, deprecate it or take it out.
