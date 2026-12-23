@@ -82,11 +82,10 @@ What a domain model is made of and how its parts fit together.
 
 **Open Question**: Something about the language of a **Bounded Context** that is not settled, written down beside its **Term**s until a **Domain Owner** answers it. It names the Terms it touches as **Mention**s, so that whoever reads one of them sees what is still open. It is not a **Status**: a Term that is **Accepted** may have an Open Question. It is asked when it is written down, and settled when it is taken out.
 - _belongs to_: exactly one **Bounded Context**
+- _is identified by_: exactly one **Question Title**
 - _has_: any number of **Mention**
 
 **Question Title**: The brief name an **Open Question** goes by, written before the question itself. No two Open Questions of a **Bounded Context** have the same one. The rest of an Open Question may be put in other words and it is still the same question; with another Question Title it is another question.
-- _Status_: proposed
-- _names_: exactly one **Open Question**
 
 **Relationship**: An explicitly defined connection between either two **Term**s or two **Bounded Context**s. The first is a **Term Relationship** and the second a **Context Relationship**. Either is stated by the end that needs the other, and points at what is needed.
 - _Status_: proposed
