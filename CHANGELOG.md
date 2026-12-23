@@ -11,8 +11,15 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
-- Write what is not settled about a context under `## Open questions`. Each list item is an Open Question with a brief title before a colon, shown with every Term it mentions in `clarity term`, on the Site and on the Geographic Map. `clarity questions` lists them under the Bounded Context whose Domain Owner can answer. A glossary that already had such a section needs no change, and nothing in it can be an Error.
-- History records when an Open Question is asked, amended and settled, in the Lineage of every Term it mentions. It knows a question by its title, so the rest can be reworded. The History is read again once after upgrading.
+## 0.10.0 (2026-12-23)
+
+Glossary Format: 3, 2, 1
+
+- Write what is not settled about a context as a list under `## Open questions`. Open each question with a brief title and a colon, and put the Terms it touches in bold. Indent `_Asked of_` under it to name another context whose Domain Owner can answer, and `_Option_` for each answer put forward.
+- See an Open Question beside every Term it mentions, in `clarity term`, on the Site and on the Geographic Map. Run `clarity questions` to list them under the Bounded Context whose Domain Owner can answer. `clarity review` and the Review page list them too.
+- Follow a question in the History. The Timeline of every Term it mentions shows when it was asked, amended and settled. A question is known by its title, so you can reword the rest. The History is read again once after upgrading.
+- If a glossary already has an `## Open questions` section, its list is now read. Nothing in it can be an Error. `clarity lint` gives a Warning for a question with no title, for two with the same title in one context, and for a name in bold that is not a Term or that the glossary does not declare.
+- Run `clarity skills install` again to update the Skills. They now write Open Questions in this form, and take one out only when a Domain Owner has answered it.
 
 ## 0.9.0 (2026-12-21)
 
