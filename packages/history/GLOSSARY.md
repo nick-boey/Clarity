@@ -37,7 +37,7 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Avoid_: Diff, Delta, Edit
 - _Kind_: event
 - _comes from_: at most one **Commit**
-- _belongs to_: at most one **Lineage**
+- _belongs to_: any number of **Lineage**
 
 **Lineage**: One **Term** followed through every **Revision**, whatever it was called and whichever **Bounded Context** it was in at the time. The **Model Change**s of a Lineage are the whole story of that Term: counting them says how often it has changed.
 - _Avoid_: Identity, Thread, Stream
@@ -108,17 +108,14 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 ### Changes to an Open Question
 
 **Question Asked**: An **Open Question** that was not in the **Revision** before. It is part of the story of every **Term** the Open Question mentions, and is shown in the **Lineage** of each.
-- _Status_: proposed
 - _Kind_: event
 - _Is a_: **Model Change**
 
 **Question Settled**: An **Open Question** taken out of the model, because it has been answered or no longer matters. It is shown in the **Lineage** of every **Term** the Open Question mentioned.
-- _Status_: proposed
 - _Kind_: event
 - _Is a_: **Model Change**
 
 **Question Amended**: An **Open Question** put in other words, or asked of another **Bounded Context**, and still open. It keeps a correction to the wording from being read as one Open Question settled and another asked.
-- _Status_: proposed
 - _Kind_: event
 - _Is a_: **Model Change**
 
@@ -142,10 +139,6 @@ How a domain model has changed over time, and how that is kept quick to ask abou
 - _Avoid_: Reindex, Replay, Reset
 - _Kind_: action
 - _works on_: exactly one **History Store**
-
-## Open questions
-
-- **Model Change** -> **Lineage**: whether one can belong to several. A **Question Asked** is told in the Lineage of every **Term** its **Open Question** mentions, and the model says at most one.
 
 ## From other contexts
 

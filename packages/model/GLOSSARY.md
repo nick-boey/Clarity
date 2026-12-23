@@ -36,7 +36,7 @@ What a domain model is made of and how its parts fit together.
 - _Avoid_: Description, Meaning
 - _has_: any number of **Mention**
 
-**Mention**: A use of another **Term**'s name inside a **Definition**, written in bold so that it can be followed and checked.
+**Mention**: A use of another **Term**'s name inside a **Definition** or an **Open Question**, written in bold so that it can be followed and checked.
 - _Avoid_: Reference, Link
 - _points at_: exactly one **Term**
 
@@ -81,7 +81,6 @@ What a domain model is made of and how its parts fit together.
 - _stands in for_: exactly one **Term**
 
 **Open Question**: Something about the language of a **Bounded Context** that is not settled, written down beside its **Term**s until a **Domain Owner** answers it. It names the Terms it touches as **Mention**s, so that whoever reads one of them sees what is still open. It is not a **Status**: a Term that is **Accepted** may have an Open Question. It is asked when it is written down, and settled when it is taken out.
-- _Status_: proposed
 - _belongs to_: exactly one **Bounded Context**
 - _has_: any number of **Mention**
 
@@ -143,10 +142,6 @@ What a domain model is made of and how its parts fit together.
 What was considered and deliberately left out. Each can be taken up later.
 
 - **Aggregate**: Evans's boundary around things that are changed together and reached only through one of them. Clarity has no word for it. A Term Relationship with the Verb "has" says that one Term has another, and says nothing about which owns which. It will be taken up when a model needs to say that.
-
-## Open questions
-
-- **Mention**: whether it takes in the names an **Open Question** writes in bold. Its **Definition** speaks only of a name inside a Definition.
 
 ## From other contexts
 
