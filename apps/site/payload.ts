@@ -1,6 +1,7 @@
 // What the Site's server answers with and the front end reads. Both import these types from here,
 // so the two cannot drift apart. Types only: nothing in this file runs.
 
+import type { ModuleSurvey } from "@clarity/checking/module-map";
 import type { Lineage, ModelChange, StoredRevision } from "@clarity/history/changes";
 import type { Finding, Model } from "@clarity/model";
 
@@ -52,6 +53,9 @@ export interface HistoryPayload {
   uncommittedError?: string;
   error?: string;
 }
+
+/** What /api/modules answers with: the Module Map set beside the code. */
+export type ModulesPayload = ModuleSurvey;
 
 /** One line of a model file and its number, counted from 1. */
 export interface SourceLine {

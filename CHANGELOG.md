@@ -11,6 +11,9 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
+- Say which Modules of your code are built for which Bounded Contexts, in a `MODULE-MAP.md` beside the glossary map. Add `checks: module-map` to the front matter of the map, and `clarity check` reports a Module that holds two contexts, a context decided in several Modules, a term declared twice and a dependency the Context Map does not have. This is a trial, and its format may change.
+- Open **Modules** on the Site to see every Module against every Bounded Context. Choose a context or a number to see which types are named for its Terms. The selected context stays selected when you switch to the Geographic Map.
+
 ## 0.10.0 (2026-12-23)
 
 Glossary Format: 3, 2, 1

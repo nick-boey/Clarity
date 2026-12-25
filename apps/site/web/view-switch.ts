@@ -30,7 +30,19 @@ export function mapHref(route: Route, ix: Index): string {
       return "#/explore?" + new URLSearchParams({ context: id, ...(group ? { group } : {}) });
     }
   }
+  if (kind === "modules") {
+    const context = route.query.get("context");
+    if (context && ix.contextsById.has(context)) return "#/explore?" + new URLSearchParams({ context });
+  }
   return kind === "findings" || kind === "review" || kind === "history" ? "#/explore?panel=" + kind : "#/";
+}
+
+/** The Module Matrix, with the Bounded Context of the present page still selected. */
+export function modulesHref(route: Route, ix: Index): string {
+  const [kind, ...parts] = route.parts;
+  if (kind === "modules") return "#" + route.path + (route.query.size ? "?" + route.query : "");
+  const context = kind === "context" ? parts[0] : kind === "term" ? ix.termsById.get(parts.join("/"))?.context : null;
+  return "#/modules" + (context && ix.contextsById.has(context) ? "?" + new URLSearchParams({ context }) : "");
 }
 
 export function viewSwitch(current: "map" | "page") {

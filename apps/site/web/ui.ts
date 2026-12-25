@@ -93,6 +93,25 @@ export const RULES: Record<string, string> = {
   "untitled-question":
     "An Open Question has no title before its first colon, so the History can follow it only while its wording stays the same.",
   "duplicate-question": "Two Open Questions of one context have the same title, so the History cannot tell them apart.",
+  "module-map-missing": "There is no MODULE-MAP.md, so there is nothing to compare the code with.",
+  "module-syntax": "A line of the Module Map could not be read as written.",
+  "unknown-module-role": "The Module Map gives a Module a role that does not exist.",
+  "unknown-module-context": "The Module Map says a Module is built for a context the model does not have.",
+  "unknown-module-group": "The Module Map says a Module is built for a Group its context does not have.",
+  "duplicate-module": "Two Modules are said to lie in the same place.",
+  "missing-module-path": "A Module is said to lie where there is nothing.",
+  "mixed-module":
+    "One Module decides for several contexts. Each language is easier to keep apart in a Module of its own.",
+  "unmapped-context": "The types of a Module are named for a context it is not said to be built for.",
+  "split-context": "Several Modules decide for the same context, so a change to its language has to be made in each.",
+  "shared-group":
+    "Several Modules decide for the same Group. That is normal, but each should decide something different.",
+  "term-in-several-modules":
+    "Several Modules each declare a type for the same term. They may drift apart, or mean different things.",
+  "undeclared-dependency":
+    "One Module depends on another, and the Context Map does not say that its context needs the other's.",
+  "code-outside-modules": "Projects that no Module of the Module Map holds.",
+  "context-without-module": "Contexts that no Module is said to be built for.",
   "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
 };
 export const ruleHelp = (code: string): string =>

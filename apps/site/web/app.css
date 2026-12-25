@@ -3300,3 +3300,138 @@ a.order-step:hover,
   font-style: italic;
   pointer-events: none;
 }
+
+/* ---------------------------------------------------------------- Module Matrix */
+
+.matrix-frame {
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.matrix th {
+  padding: 5px 12px;
+  font-weight: 500;
+  text-align: left;
+}
+.matrix thead th {
+  padding-top: 12px;
+  vertical-align: bottom;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.matrix thead th:not(:first-child) {
+  min-width: 78px;
+  padding-inline: 6px;
+  text-align: center;
+}
+.matrix .matrix-heading th {
+  padding-top: 18px;
+  font-weight: 650;
+}
+.matrix tbody tr:not(.matrix-heading) > * {
+  border-top: 1px solid var(--line);
+}
+.matrix tbody th[scope="row"] {
+  min-width: 128px;
+}
+.matrix td {
+  height: 34px;
+  padding: 2px 3px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.matrix td > a.cell {
+  color: var(--ink);
+  text-decoration: none;
+}
+.matrix thead a {
+  text-decoration: none;
+}
+.matrix a:hover {
+  text-decoration: underline;
+}
+.matrix .module-role {
+  margin-left: 8px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.matrix .cell {
+  display: block;
+  min-height: 28px;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  line-height: 25px;
+}
+.matrix .cell.built {
+  background: color-mix(in srgb, var(--context-colour) 14%, transparent);
+}
+.matrix .cell.built.decides {
+  background: color-mix(in srgb, var(--context-colour) 38%, transparent);
+  font-weight: 650;
+}
+.matrix td > a.cell.unmapped {
+  border: 1.5px dashed var(--warning);
+  color: var(--warning);
+  font-weight: 650;
+}
+.matrix td > a.cell.stray,
+.matrix .elsewhere {
+  color: var(--ink-3);
+}
+.matrix .cell[aria-current] {
+  border: 1.5px solid var(--accent);
+}
+.matrix .selected-column {
+  background: color-mix(in srgb, var(--context-colour) 9%, transparent);
+}
+.matrix thead .selected-column {
+  font-weight: 650;
+}
+.matrix-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 14px 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.matrix-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.matrix-key .cell {
+  width: 26px;
+  min-height: 18px;
+  border: 1.5px solid transparent;
+  border-radius: 5px;
+}
+.matrix-key .cell.built {
+  background: color-mix(in srgb, var(--context-colour) 14%, transparent);
+}
+.matrix-key .cell.decides {
+  background: color-mix(in srgb, var(--context-colour) 38%, transparent);
+}
+.matrix-key .cell.unmapped {
+  border: 1.5px dashed var(--warning);
+}
+.matrix-key label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+.matrix-detail li {
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.matrix-detail code {
+  margin-right: 8px;
+}

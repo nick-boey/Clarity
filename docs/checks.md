@@ -68,6 +68,71 @@ The built-in Check knows no programming language, so it reads less exactly than 
 - A regular expression written as a literal is read as code. A quote inside one hides the rest of that line.
 - A file of more than a megabyte, or one that is not text, is not read.
 
+## The second Check: `module-map`
+
+The code is split into the Modules a team means it to have, along the lines of the domain.
+
+The Module Map is a file named `MODULE-MAP.md` beside `GLOSSARY-MAP.md`.
+It is not part of the Glossary Format: it names contexts and their Groups, and no glossary names a Module.
+So the domain is settled first, then the Module Map, then the code.
+
+```markdown
+# Modules
+
+## Booking application
+
+- [Routing](src/routing) `domain` for **Routing**: Finds a way for the cargo.
+- [Prices](src/prices) `domain` for **Booking** (Prices), **Billing**: What a voyage costs.
+- [Routing storage](src/storage/routing) `adapter` for **Routing**: Keeps Itineraries.
+- [Host](src/host) `host`: Puts the others together.
+```
+
+A `##` heading sorts the Modules, for example by the application they belong to.
+Each Module is a list item: a link to where its code lies, its Module Role, `for` and the contexts it is built for, and a note after a colon.
+Groups in brackets say it is built for only that part of the context.
+A Module with no `for` is built for no context.
+Where one Module lies inside another, the innermost holds the code.
+
+| Module Role | What it does |
+| --- | --- |
+| `domain` | Decides what is true. This is the role when none is written. |
+| `contract` | Says what is passed between Modules or applications. |
+| `adapter` | Connects a domain to storage, a service or a device. |
+| `client` | Shows a domain to people, or calls it. |
+| `host` | Puts the others together and runs them. |
+
+Only Modules in the domain role are held to one context, since the others repeat a domain's words legitimately.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `mixed-module` | warning | A domain Module is built for more than one context. |
+| `unmapped-context` | warning | A domain Module's types are named for several terms of a context it is not built for. |
+| `split-context` | warning | Several domain Modules are built for one context, and not each for Groups of its own. |
+| `term-in-several-modules` | warning | Several domain Modules declare a type named exactly for one term. |
+| `undeclared-dependency` | warning | A Module refers to another, and the Context Map does not relate their contexts that way round. A host is not held to this. |
+| `shared-group` | note | Several domain Modules are built for one Group. |
+| `code-outside-modules` | note | Projects lie in no Module. |
+| `context-without-module` | note | No Module is built for a context. |
+
+A Module Map that cannot be read as written, or that names something that is not there, gives an Error.
+
+| Option | Value | Meaning |
+| --- | --- | --- |
+| `module-map-least` | A number | How many terms of a context a Module's types must be named for before `unmapped-context` is reported. Without it, 3. |
+
+The Site draws the same comparison as the Module Matrix, under **Modules**.
+
+### What it takes from the code
+
+- **Declared types.** `class`, `record`, `struct`, `interface`, `enum`, `type`, `trait` and `protocol`, in TypeScript, JavaScript, C#, F#, Java, Kotlin, Swift, Go, Rust, Python and PHP. A term of several words counts anywhere in the name, as in `VoyageScheduleStore`. A term of one word counts only when it is the whole name.
+- **References.** `ProjectReference` in .NET projects, and the dependencies of a `package.json` on another package of the repository. An import from one directory to another is not read.
+- Tests, fixtures and generated files are left out.
+
+### What it cannot tell
+
+- A name is evidence and not proof. Two unrelated ideas can share a name, and code can hold a domain without naming a type for it.
+- A term name that several contexts define is not counted for any of them.
+
 ## The Port
 
 A `CheckAdapter` carries out one Check. It is given the model and the Context Scopes and gives back Findings.

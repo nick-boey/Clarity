@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
+import { CHECK_ADAPTERS, MODULE_MAP, check, runChecks, surveyModules } from "@clarity/checking";
 import type { CheckAdapter } from "@clarity/checking";
 import {
   ORDERS,
@@ -244,6 +244,15 @@ export async function runCli({
       modelDir,
       loadModel: loadChecked,
       loadHistory: () => historyPayload({ translator, modelDir, branch: option("branch") }),
+      loadModules: async () => {
+        const read = await load(modelDir);
+        return surveyModules({
+          model: check(read).model,
+          dir: modelDir,
+          leftOut: read.leftOut ?? [],
+          options: read.checks?.find((c) => c.check === MODULE_MAP)?.options ?? {},
+        });
+      },
       port: Number(option("port") ?? process.env.PORT ?? 4600),
     });
     return undefined; // keeps running

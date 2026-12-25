@@ -243,6 +243,70 @@ Stop is deprecated but readers have no alternative. When Port Call takes its pla
 
 A current definition or term relationship still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.
 
+## Modules
+
+`clarity check` reports these, not `clarity lint`, and only where the model asks for the `module-map` Check. See [Checks](/Clarity/spec/checks/).
+
+### module-map-missing
+
+The model asks for the Check and there is no `MODULE-MAP.md` beside `GLOSSARY-MAP.md`. Write one, or take `module-map` out of `checks:`.
+
+### module-syntax
+
+A line of the Module Map starts as a Module and does not go on as one. After the link come the role, `for` and the contexts in bold, and then a colon and a note. See [the format](/Clarity/spec/checks/).
+
+### unknown-module-role
+
+A Module has a role such as `service`. Use `domain`, `contract`, `adapter`, `client` or `host`.
+
+### unknown-module-context
+
+A Module is built for a context the model does not have. Correct the name, or add the context to `GLOSSARY-MAP.md` first: the domain leads.
+
+### unknown-module-group
+
+A Module is built for a Group its context does not have. Use the heading as the glossary writes it.
+
+### duplicate-module
+
+Two Modules lie in the same directory. List it once.
+
+### missing-module-path
+
+A Module is said to lie in a directory that is not there. Correct the path after a move.
+
+### mixed-module
+
+One Module in the domain role is built for two contexts, for example Routing and Billing. Split it along the contexts, or ask the owner whether the two are one context. A context and one nested in it count as one.
+
+### unmapped-context
+
+Types of a Module are named for several terms of a context it is not said to be built for. Move them to a Module of that context, or say in the Module Map that this one is built for it too.
+
+### split-context
+
+Several Modules in the domain role are built for the same context. Say which Groups each is built for, or bring them together. A Module that only stores, shows or passes on what another decides has another role.
+
+### shared-group
+
+Several Modules in the domain role are built for the same Group. This is often right. Check that each decides something different.
+
+### term-in-several-modules
+
+Several Modules in the domain role each declare a type named exactly for one term, such as `Voyage`. Keep one, or use another word where the meaning is different.
+
+### undeclared-dependency
+
+A project or package of one Module refers to one of another, and the Context Map does not say that its context needs the other's. Add the relationship if the owner agrees it is meant, or take the reference out.
+
+### code-outside-modules
+
+Projects that lie in no Module. Add the ones that matter to the Module Map.
+
+### context-without-module
+
+Contexts that no Module is built for. The domain may be ahead of the code, or the map may not be finished.
+
 ## Review
 
 ### under-review

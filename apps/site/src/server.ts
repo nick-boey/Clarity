@@ -5,6 +5,7 @@
 // makes it from the source on each request, and built.ts serves what the build made ahead of time.
 
 import { FORMAT, GLOSSARY_FILE, MAP_FILE } from "@clarity/authoring";
+import { MODULE_MAP_FILE } from "@clarity/checking/module-map";
 import { Commands, snapshot, editableRevision, MAX_SOURCE_BYTES } from "./commands.ts";
 import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
@@ -13,7 +14,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { basename, extname, join, resolve, sep } from "node:path";
 import type { Finding, Model } from "@clarity/model";
-import type { ErrorPayload, HistoryPayload, ModelPayload, ReloadEvent, SourcePayload } from "../payload.ts";
+import type {
+  ErrorPayload,
+  HistoryPayload,
+  ModelPayload,
+  ModulesPayload,
+  ReloadEvent,
+  SourcePayload,
+} from "../payload.ts";
 
 export type { HistoryPayload } from "../payload.ts";
 
@@ -150,6 +158,8 @@ export interface ServeOptions {
   loadModel: () => Promise<{ model: Model; diagnostics: Finding[] }>;
   /** Reads the History of the model and what the Working Copy changes. Without it the Site has no History to show. */
   loadHistory?: () => Promise<HistoryPayload>;
+  /** Reads the Module Map and sets it beside the code. Without it the Site has no Module Matrix to show. */
+  loadModules?: () => Promise<ModulesPayload>;
   port?: number;
   /** Defaults to the loopback address: the site is for the person at this machine. */
   host?: string;
@@ -163,7 +173,15 @@ export interface Site {
 
 /** Start a Site that sends the browser the files it is given. */
 export async function startSite(
-  { format, modelDir, loadModel, loadHistory, port = 4600, host = process.env.HOST ?? "127.0.0.1" }: ServeOptions,
+  {
+    format,
+    modelDir,
+    loadModel,
+    loadHistory,
+    loadModules,
+    port = 4600,
+    host = process.env.HOST ?? "127.0.0.1",
+  }: ServeOptions,
   browser: BrowserFiles,
 ): Promise<Site> {
   const root = resolve(modelDir);
@@ -223,13 +241,17 @@ export async function startSite(
   await reload();
 
   let timer: NodeJS.Timeout | undefined;
+  let moduleMapChanged = false;
   const changed = (filename: string | null): void => {
     if (ignored(filename)) return;
+    if (filename === MODULE_MAP_FILE) moduleMapChanged = true;
     clearTimeout(timer);
     timer = setTimeout(() => {
+      const mapped = moduleMapChanged;
+      moduleMapChanged = false;
       // The watcher also sees our own atomic replacements and unrelated source changes.
       // Repainting twice would discard the next field the author has already focused.
-      if (commands && state.revision) {
+      if (commands && state.revision && !mapped) {
         try {
           if (snapshot(root).revision === state.revision) return;
         } catch {
@@ -253,7 +275,7 @@ export async function startSite(
   const send = (
     res: ServerResponse,
     status: number,
-    body: string | Buffer | ModelPayload | HistoryPayload | SourcePayload | ErrorPayload,
+    body: string | Buffer | ModelPayload | HistoryPayload | ModulesPayload | SourcePayload | ErrorPayload,
     type = "application/json; charset=utf-8",
   ): void => {
     const payload = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -397,6 +419,14 @@ export async function startSite(
     if (path === "/api/history") {
       if (!loadHistory) return send(res, 404, { error: "This site was started without a History to show." });
       history(loadHistory).then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/modules") {
+      if (!loadModules) return send(res, 404, { error: "This site was started without a Module Map to show." });
+      loadModules().then(
         (payload) => send(res, 200, payload),
         (error: unknown) => send(res, 500, { error: thrown(error).message }),
       );

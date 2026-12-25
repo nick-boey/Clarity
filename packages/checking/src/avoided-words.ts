@@ -111,10 +111,10 @@ export function wordsOf(name: string): string[] {
 }
 
 /** A word or phrase with nothing but its letters and digits, so that however a name joins its words it reads the same. */
-const joined = (text: string): string => wordsOf(text).join("");
+export const joined = (text: string): string => wordsOf(text).join("");
 
 /** What a run of words may stand for when it is a plural. */
-function singulars(text: string): string[] {
+export function singulars(text: string): string[] {
   const forms = [text];
   if (text.endsWith("ies")) forms.push(`${text.slice(0, -3)}y`);
   if (text.endsWith("es")) forms.push(text.slice(0, -2));

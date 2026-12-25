@@ -11,7 +11,7 @@ test("the finding reference covers every code in the Rules, normalisation and th
     const path = "packages/" + area + "/src/";
     for (const name of readdirSync(new URL("../" + path, import.meta.url))) {
       if (!name.endsWith(".ts")) continue;
-      const findings = /(?:report\(\s*"(?:error|warning|info)",\s*|\bcode:\s*)"([\w-]+)"/g;
+      const findings = /(?:report\(\s*"(?:error|warning|info)",\s*|\bcode:\s*|\b(?:error|warn)\(\s*)"([\w-]+)"/g;
       for (const [, code] of read(path + name).matchAll(findings)) codes.add(code);
     }
   }

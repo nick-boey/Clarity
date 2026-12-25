@@ -19,7 +19,7 @@ import { readPast } from "./past.ts";
 import type { Past } from "./past.ts";
 import { finding, plural, RULES } from "./ui.ts";
 import { pageTree } from "./page-navigation.ts";
-import { mapHref, navigation } from "./view-switch.ts";
+import { mapHref, modulesHref, navigation } from "./view-switch.ts";
 import { icon } from "./geographic/explore-icons.js";
 import { contextView } from "./views/context.ts";
 import { historyView } from "./views/history.ts";
@@ -28,6 +28,7 @@ import { isTyping } from "./geographic/explore-shortcuts.ts";
 import { stepFrom } from "./order.ts";
 import { installTermPreview } from "./geographic/term-preview.js";
 import { mountTerrain } from "./geographic/terrain.js";
+import { forgetModules, modulesView } from "./views/modules.ts";
 import { overview } from "./views/overview.ts";
 import { reviewQueue, reviewView } from "./views/review.ts";
 import { searchModel, searchView } from "./views/search.ts";
@@ -444,6 +445,7 @@ function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
     };
   }
   if (kind === "review") return { view: reviewView(loaded), title: "Review" };
+  if (kind === "modules") return { view: modulesView(loaded), title: "Module Matrix" };
   if (kind === "verbs") return { view: verbsView(loaded), title: "Verbs" };
   if (kind === "findings") return { view: findingsPanel(loaded), title: "Findings" };
   if (kind === "history") return { view: historyView(loaded), title: "History" };
@@ -639,6 +641,8 @@ document.addEventListener("click", (event) => {
 window.addEventListener("hashchange", () => {
   // A commit changes the History without changing a file, so nothing announces it. Ask on the way in.
   if (parseRoute().parts[0] === "history") void refreshHistory();
+  // Nor does a change to the code. Read it again on the way in.
+  if (app.route.parts[0] !== "modules") forgetModules();
   const mode = pendingScroll;
   pendingScroll = null;
   if (mode === "top") return render({ scroll: "top" });
@@ -714,6 +718,8 @@ function chrome(): void {
           )
         : null,
     }),
+    // A published example has no code to set beside its model.
+    published ? null : item(modulesHref(route, ix), "Modules", { active: kind === "modules" }),
     item("#/verbs", "Verbs", {
       active: kind === "verbs",
       extra: h("span", { class: "side-meta" }, h("span", { class: "side-count" }, verbs(model).length)),
