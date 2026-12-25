@@ -127,6 +127,7 @@ Clarity describes itself in the Glossary Format.
 | Domain Modelling | [`packages/model`](packages/model/GLOSSARY.md) | What a domain model is made of, and the one form of it that everything else works on. |
 | Authoring | [`packages/authoring`](packages/authoring/GLOSSARY.md) | How a model is written in files, and how those files are read. |
 | History | [`packages/history`](packages/history/GLOSSARY.md) | How a model has changed over time. |
+| Architecture | [`packages/architecture`](packages/architecture/GLOSSARY.md) | What software is made of, which part of the domain each piece is built for, and where it runs. |
 | Checking | [`packages/checking`](packages/checking/GLOSSARY.md) | Finding what is wrong or doubtful in a model, and in what is supposed to follow it. |
 | Viewing | [`packages/viewing`](packages/viewing/GLOSSARY.md) | How people and agents read, explore and question a model through its Views. |
 | Viewing → Map Geography | [`packages/viewing/geography`](packages/viewing/geography/GLOSSARY.md) | Where contexts, groups and crossings appear on the map. |
@@ -149,7 +150,8 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
 | [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format: its Parser, and a Writer that renames a term. |
-| [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the first Check. |
+| [`packages/architecture`](packages/architecture) | The Module Map, the Architecture Model and the Translator for LikeC4. |
+| [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the Checks. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
 | [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |

@@ -86,11 +86,16 @@ How people and agents read, explore and question a domain model through its view
 - _shows_: any number of **Finding** (Checking)
 
 **Module Matrix**: A **View** that sets every **Module** of a **Module Map** against every **Bounded Context**. Each place in it says whether the Module is meant for that context, and how many of the context's **Term**s its code declares. A context spread down a column, or a Module spread along a row, can be seen at a glance.
+- _Kind_: concept
+- _Is a_: **View**
+- _shows_: exactly one **Module Map** (Architecture)
+- _shows_: any number of **Finding** (Checking)
+
+**Architecture View**: A **View** that draws one **Diagram** of an **Architecture Model**. It keeps the **Selection**: when a **Bounded Context** is chosen, the **Element**s built for it stand out from the rest.
 - _Status_: proposed
 - _Kind_: concept
 - _Is a_: **View**
-- _shows_: exactly one **Module Map** (Checking)
-- _shows_: any number of **Finding** (Checking)
+- _shows_: exactly one **Diagram** (Architecture)
 
 ## Design decision
 
@@ -122,14 +127,20 @@ The Model Map traces actual term relationships. The Context Map records the decl
 - **Model Change**
 - **Lineage**
 
+### Architecture
+
+- **Module**
+- **Module Map**
+- **Architecture Model**
+- **Element**
+- **Diagram**
+
 ### Checking
 
 - **Finding**
 - **Error**
 - **Warning**
 - **Design Warning**
-- **Module**
-- **Module Map**
 
 ### Map Geography
 

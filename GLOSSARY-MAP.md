@@ -4,13 +4,14 @@ glossary-format: 3
 
 # Clarity
 
-Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into six top-level Bounded Contexts covering what a model is, how it is written, how it has changed, how it is checked, how people view and explore it, and who decides what its words mean.
+Clarity keeps a team's domain model beside its code, in a form that people and agents can both read, question and correct. A model is written in files, translated into one common form, checked, and shown back as views. It is split into seven top-level Bounded Contexts covering what a model is, how it is written, how it has changed, what software is built from it, how it is checked, how people view and explore it, and who decides what its words mean.
 
 ## Contexts
 
 - [Domain Modelling](packages/model/GLOSSARY.md) `model` (core)
 - [Authoring](packages/authoring/GLOSSARY.md) `authoring` (supporting)
 - [History](packages/history/GLOSSARY.md) `history` (supporting)
+- [Architecture](packages/architecture/GLOSSARY.md) `architecture` (supporting)
 - [Checking](packages/checking/GLOSSARY.md) `checking` (core)
 - [Viewing](packages/viewing/GLOSSARY.md) `viewing` (core)
   - [Map Geography](packages/viewing/geography/GLOSSARY.md) `geography` (core)
@@ -26,6 +27,8 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 ## Relationships
 
 - **Authoring -> Domain Modelling**: The Domain Model that the Glossary Format records.
+- **Architecture -> Domain Modelling**: The Bounded Contexts and Groups that a Module is built for.
+- **Checking -> Architecture**: The Module Map and the Architecture Model, which a Check compares with the code and with each other.
 - **Checking -> Domain Modelling**: The Domain Model that every Rule is applied to, and the Avoided Words and Deprecated Terms that a Check looks for.
 - **Viewing <-> Map Geography**: The Geographic Map View shows boundaries and Crossings, whose positions are fixed on the map.
 - **Map Geography -> Domain Modelling**: The Bounded Contexts and Groups that shape the terrain and the dependencies that meet at a Crossing.
@@ -35,6 +38,7 @@ Clarity keeps a team's domain model beside its code, in a form that people and a
 - **Authoring -> Checking**: Findings, which Authoring delivers as Feedback at the Source Location of what each is about.
 - **Checking -> Authoring**: The Clarity Domain Model format that Rules read.
 - **Viewing -> Authoring**: The Clarity Domain Model format that Views read.
+- **Viewing -> Architecture**: The Module Map and the Diagrams that a View shows for a Selection.
 - **Viewing -> Checking**: Findings, which identify Terms and Bounded Contexts that need attention. A View shows them beside the Terms and gathers them into the Review Queue.
 - **History -> Domain Modelling**: The Domain Model as it stood at a Commit, and the Terms and Term Relationships that a Model Change is about.
 - **History -> Authoring**: The Translator, which reads the files of each commit into a Revision.
