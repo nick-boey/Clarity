@@ -31,7 +31,7 @@ test("the Module Matrix sets Modules against contexts, keeps the Selection and f
   await page.getByText("mixed-module").waitFor();
 
   await watched.show(`#/context/${first.id}`, ".view.context");
-  await page.getByRole("link", { name: "Modules", exact: true }).click();
+  await page.getByRole("link", { name: "Architecture", exact: true }).click();
   await page.locator("th.selected-column").getByText(first.name, { exact: true }).waitFor();
   await page.getByRole("link", { name: `One, ${first.name}: built for it, 1 term named by its types` }).click();
   await page.locator(".matrix-detail").getByText(`src/one/a.ts:1`).waitFor();

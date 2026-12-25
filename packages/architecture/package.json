@@ -1,0 +1,15 @@
+{
+  "name": "@clarity/architecture",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Architecture: the Module Map, the Architecture Model, and how one is read from LikeC4.",
+  "type": "module",
+  "exports": {
+    ".": "./src/architecture.ts",
+    "./likec4": "./src/likec4.ts",
+    "./module-map": "./src/module-map.ts"
+  },
+  "dependencies": {
+    "@clarity/model": "*"
+  }
+}

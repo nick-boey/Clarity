@@ -17,7 +17,7 @@ const LABEL_PAD = 5;
 
 type Direction = "RIGHT" | "DOWN";
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
@@ -96,6 +96,8 @@ export interface Figure {
 }
 
 let elk: Layouter | null = null;
+/** The layout engine, made when the first diagram is drawn. */
+export const layouter = (): Layouter => (elk ??= new window.ELK());
 let pen: CanvasRenderingContext2D | null = null;
 let fontFamily: string;
 const geometries = new Map<string, Geometry>();
@@ -134,7 +136,6 @@ async function geometry(graph: SizedGraph, direction: Direction): Promise<Geomet
   ]);
   const known = geometries.get(key);
   if (known) return known;
-  elk ??= new window.ELK();
   const root: ElkNode = {
     id: "root",
     layoutOptions: {
@@ -175,7 +176,7 @@ async function geometry(graph: SizedGraph, direction: Direction): Promise<Geomet
     })),
   };
   // ELK fills in every position and size it is asked for, so the zeros below are never used.
-  const result: ElkNode = await elk.layout(root);
+  const result: ElkNode = await layouter().layout(root);
   const found: Geometry = {
     width: Math.ceil(result.width ?? 0),
     height: Math.ceil(result.height ?? 0),
@@ -234,7 +235,7 @@ export function roundedPath(points: Point[], radius = 7): string {
   return `${d} L${last.x},${last.y}`;
 }
 
-function arrowHead(points: Point[]): SVGPolygonElement {
+export function arrowHead(points: Point[]): SVGPolygonElement {
   const tip = points[points.length - 1];
   let from = points[points.length - 2];
   for (let i = points.length - 2; i >= 0 && Math.hypot(tip.x - from.x, tip.y - from.y) < 0.5; i--) from = points[i];

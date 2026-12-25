@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { load } from "@clarity/authoring";
 import type { Finding } from "@clarity/model";
 import { CHECK_ADAPTERS, check, runChecks, surveyModules } from "../src/check.ts";
-import type { ModuleSurvey } from "../src/module-map.ts";
+import type { ModuleSurvey } from "@clarity/architecture/module-map";
 
 const MAP = `---
 glossary-format: 3

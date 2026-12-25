@@ -5,7 +5,8 @@
 // makes it from the source on each request, and built.ts serves what the build made ahead of time.
 
 import { FORMAT, GLOSSARY_FILE, MAP_FILE } from "@clarity/authoring";
-import { MODULE_MAP_FILE } from "@clarity/checking/module-map";
+import { MODULE_MAP_FILE } from "@clarity/architecture/module-map";
+import { LIKEC4_FILE } from "@clarity/architecture/likec4";
 import { Commands, snapshot, editableRevision, MAX_SOURCE_BYTES } from "./commands.ts";
 import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
@@ -15,6 +16,7 @@ import { createRequire } from "node:module";
 import { basename, extname, join, resolve, sep } from "node:path";
 import type { Finding, Model } from "@clarity/model";
 import type {
+  ArchitecturePayload,
   ErrorPayload,
   HistoryPayload,
   ModelPayload,
@@ -160,6 +162,8 @@ export interface ServeOptions {
   loadHistory?: () => Promise<HistoryPayload>;
   /** Reads the Module Map and sets it beside the code. Without it the Site has no Module Matrix to show. */
   loadModules?: () => Promise<ModulesPayload>;
+  /** Reads the Architecture Model and the Module Map. Without it the Site has no Diagrams to show. */
+  loadArchitecture?: () => Promise<ArchitecturePayload>;
   port?: number;
   /** Defaults to the loopback address: the site is for the person at this machine. */
   host?: string;
@@ -179,6 +183,7 @@ export async function startSite(
     loadModel,
     loadHistory,
     loadModules,
+    loadArchitecture,
     port = 4600,
     host = process.env.HOST ?? "127.0.0.1",
   }: ServeOptions,
@@ -241,17 +246,23 @@ export async function startSite(
   await reload();
 
   let timer: NodeJS.Timeout | undefined;
-  let moduleMapChanged = false;
+  // What lies outside the glossaries. A change to one of these has to redraw the page all the same.
+  let architectureChanged = false;
+  /** Reading an Architecture Model takes seconds, so pages that ask at the same time share one answer. */
+  let asked: Promise<ArchitecturePayload> | null = null;
   const changed = (filename: string | null): void => {
     if (ignored(filename)) return;
-    if (filename === MODULE_MAP_FILE) moduleMapChanged = true;
+    asked = null;
+    if (filename === MODULE_MAP_FILE || (filename && LIKEC4_FILE.test(filename.replaceAll("\\", "/")))) {
+      architectureChanged = true;
+    }
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const mapped = moduleMapChanged;
-      moduleMapChanged = false;
+      const redraw = architectureChanged;
+      architectureChanged = false;
       // The watcher also sees our own atomic replacements and unrelated source changes.
       // Repainting twice would discard the next field the author has already focused.
-      if (commands && state.revision && !mapped) {
+      if (commands && state.revision && !redraw) {
         try {
           if (snapshot(root).revision === state.revision) return;
         } catch {
@@ -275,7 +286,15 @@ export async function startSite(
   const send = (
     res: ServerResponse,
     status: number,
-    body: string | Buffer | ModelPayload | HistoryPayload | ModulesPayload | SourcePayload | ErrorPayload,
+    body:
+      | string
+      | Buffer
+      | ModelPayload
+      | HistoryPayload
+      | ModulesPayload
+      | ArchitecturePayload
+      | SourcePayload
+      | ErrorPayload,
     type = "application/json; charset=utf-8",
   ): void => {
     const payload = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -427,6 +446,19 @@ export async function startSite(
     if (path === "/api/modules") {
       if (!loadModules) return send(res, 404, { error: "This site was started without a Module Map to show." });
       loadModules().then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/architecture") {
+      if (!loadArchitecture) return send(res, 404, { error: "This site was started without an Architecture Model." });
+      const mine = (asked ??= loadArchitecture());
+      const done = (): void => {
+        if (asked === mine) asked = null;
+      };
+      mine.then(done, done);
+      mine.then(
         (payload) => send(res, 200, payload),
         (error: unknown) => send(res, 500, { error: thrown(error).message }),
       );

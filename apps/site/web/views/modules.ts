@@ -1,13 +1,14 @@
 // The Module Matrix: every Module of the Module Map against every Bounded Context, so that a
 // context spread over several Modules, or a Module that holds several contexts, shows at a glance.
 
-import type { DeclaredTerm, SurveyedModule } from "@clarity/checking/module-map";
+import type { DeclaredTerm, SurveyedModule } from "@clarity/architecture/module-map";
 import type { ErrorPayload, ModulesPayload } from "../../payload.ts";
 import type { App } from "../app.ts";
 import { fold } from "../changes.ts";
 import { append, h } from "../dom.ts";
 import type { Child } from "../dom.ts";
 import { contextHref } from "../graphs.ts";
+import { architectureTabs } from "./architecture.ts";
 import { finding, pageHeading, plural, sourceRef, termLink } from "../ui.ts";
 
 /** What /api/modules last answered with, for one load of the model. Reading the code can take a second or two. */
@@ -28,7 +29,7 @@ async function fetchModules(): Promise<ModulesPayload> {
 export function modulesView(app: App): HTMLDivElement {
   const page = h("div", { class: "view modules" }, pageHeading(app, "Module Matrix"));
   const body = h("div", {});
-  page.append(body);
+  page.append(architectureTabs(app, "modules"), body);
   if (kept?.version !== app.data.version) kept = { version: app.data.version, survey: fetchModules() };
   const reading = kept;
   if (reading.ready) {

@@ -30,19 +30,34 @@ export function mapHref(route: Route, ix: Index): string {
       return "#/explore?" + new URLSearchParams({ context: id, ...(group ? { group } : {}) });
     }
   }
-  if (kind === "modules") {
+  if (isArchitecture(kind)) {
     const context = route.query.get("context");
     if (context && ix.contextsById.has(context)) return "#/explore?" + new URLSearchParams({ context });
   }
   return kind === "findings" || kind === "review" || kind === "history" ? "#/explore?panel=" + kind : "#/";
 }
 
-/** The Module Matrix, with the Bounded Context of the present page still selected. */
-export function modulesHref(route: Route, ix: Index): string {
+/** The pages about the architecture: the Module Matrix, and an Architecture View for each kind of Diagram. */
+export const ARCHITECTURE_PAGES = ["modules", "structure", "sequence", "deployment"] as const;
+export type ArchitecturePage = (typeof ARCHITECTURE_PAGES)[number];
+export const isArchitecture = (kind: string | undefined): kind is ArchitecturePage =>
+  (ARCHITECTURE_PAGES as readonly (string | undefined)[]).includes(kind);
+
+/** A page about the architecture, with what is chosen on the present page still chosen. */
+export function architectureHref(route: Route, ix: Index, page: ArchitecturePage): string {
   const [kind, ...parts] = route.parts;
-  if (kind === "modules") return "#" + route.path + (route.query.size ? "?" + route.query : "");
-  const context = kind === "context" ? parts[0] : kind === "term" ? ix.termsById.get(parts.join("/"))?.context : null;
-  return "#/modules" + (context && ix.contextsById.has(context) ? "?" + new URLSearchParams({ context }) : "");
+  const query = new URLSearchParams();
+  if (isArchitecture(kind)) {
+    // A Diagram belongs to one page. What is chosen in it does not.
+    for (const name of ["context", "module", "element", "only"]) {
+      const value = route.query.get(name);
+      if (value) query.set(name, value);
+    }
+  } else {
+    const context = kind === "context" ? parts[0] : kind === "term" ? ix.termsById.get(parts.join("/"))?.context : null;
+    if (context && ix.contextsById.has(context)) query.set("context", context);
+  }
+  return `#/${page}${query.size ? `?${query}` : ""}`;
 }
 
 export function viewSwitch(current: "map" | "page") {

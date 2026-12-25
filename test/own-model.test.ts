@@ -11,7 +11,7 @@ test("Clarity's own domain model has no errors and no warnings", async () => {
   const { model, diagnostics } = check(await load(dir));
   assert.deepEqual(
     model.contexts.map((c) => c.id),
-    ["model", "authoring", "history", "checking", "viewing", "geography", "visibility", "stewardship"],
+    ["model", "authoring", "history", "architecture", "checking", "viewing", "geography", "visibility", "stewardship"],
   );
   assert.deepEqual(
     model.contexts.filter((c) => c.parent === "viewing").map((c) => c.id),

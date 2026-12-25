@@ -8,11 +8,11 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
+import { MODULE_MAP_FILE, readModuleMap } from "@clarity/architecture/module-map";
+import type { BuiltFor, DeclaredTerm, Module, ModuleSurvey, SurveyedModule } from "@clarity/architecture/module-map";
 import type { Finding, Model, Source, Term } from "@clarity/model";
 import { codeOnly, joined, singulars, wordsOf } from "./avoided-words.ts";
 import type { CheckAdapter, CheckInput } from "./checks.ts";
-import { MODULE_MAP_FILE, readModuleMap } from "./module-map.ts";
-import type { BuiltFor, DeclaredTerm, Module, ModuleSurvey, SurveyedModule } from "./module-map.ts";
 
 export const MODULE_MAP = "module-map";
 

@@ -5,10 +5,10 @@
   "description": "Checking: the Rules applied to a Clarity Domain Model, the Port for Checks of code against it, and the Findings they give.",
   "type": "module",
   "exports": {
-    ".": "./src/check.ts",
-    "./module-map": "./src/module-map.ts"
+    ".": "./src/check.ts"
   },
   "dependencies": {
+    "@clarity/architecture": "*",
     "@clarity/model": "*"
   },
   "devDependencies": {

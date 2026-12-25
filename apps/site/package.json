@@ -8,6 +8,7 @@
     ".": "./src/from-source.ts"
   },
   "dependencies": {
+    "@clarity/architecture": "*",
     "@clarity/authoring": "*",
     "@clarity/checking": "*",
     "@clarity/history": "*",

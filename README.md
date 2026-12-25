@@ -150,7 +150,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
 | [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format: its Parser, and a Writer that renames a term. |
-| [`packages/architecture`](packages/architecture) | The Module Map, the Architecture Model and the Translator for LikeC4. |
+| [`packages/architecture`](packages/architecture) | The Module Map, the Architecture Model and how one is read from LikeC4. |
 | [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the Checks. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |

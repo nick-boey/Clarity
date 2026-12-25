@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL("../" + path, import.meta.ur
 
 test("the finding reference covers every code in the Rules, normalisation and the Translator", () => {
   const codes = new Set<string>();
-  for (const area of ["authoring", "checking", "model"]) {
+  for (const area of ["architecture", "authoring", "checking", "model"]) {
     const path = "packages/" + area + "/src/";
     for (const name of readdirSync(new URL("../" + path, import.meta.url))) {
       if (!name.endsWith(".ts")) continue;

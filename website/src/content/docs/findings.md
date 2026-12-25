@@ -307,6 +307,46 @@ Projects that lie in no Module. Add the ones that matter to the Module Map.
 
 Contexts that no Module is built for. The domain may be ahead of the code, or the map may not be finished.
 
+## Architecture
+
+These come from the Check `architecture`, which sets an Architecture Model written in LikeC4 beside the Module Map.
+
+### architecture-missing
+
+There is no LikeC4 configuration beside `GLOSSARY-MAP.md`. Add a `likec4.config.json` there, or stop asking for the Check.
+
+### architecture-unreadable
+
+LikeC4 is not installed in the repository, or it could not read a file. A file it cannot read is missing from every Diagram. Run `npx likec4 validate` to see everything LikeC4 says about it.
+
+### architecture-unchecked
+
+LikeC4 handed over the Architecture Model and did not say whether it could read every file, so parts may be missing. Run `npx likec4 validate`.
+
+### several-architectures
+
+There are several LikeC4 projects, and only the one with most Elements is read.
+
+### unknown-element-module
+
+An Element names a Module that the Module Map does not have. Write the path as `MODULE-MAP.md` has it.
+
+### misplaced-element
+
+An Element lies in one that cannot hold it. A system holds containers and components, a container holds components, and nothing but a system holds a container. Move the Element, or correct the tag that gives its Level.
+
+### component-without-container
+
+Components that lie straight in a system, so nothing says what runs them. Put each in the container that does.
+
+### module-without-element
+
+Modules that no Element is built from. Name each in the metadata of the Element that its code goes into.
+
+### undrawn-dependency
+
+The code of one Module depends on another, and the Architecture Model has no Connection between their Elements. Add the Connection, or take the dependency out of the code.
+
 ## Review
 
 ### under-review

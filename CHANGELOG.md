@@ -12,7 +12,9 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 Glossary Format: 3, 2, 1
 
 - Say which Modules of your code are built for which Bounded Contexts, in a `MODULE-MAP.md` beside the glossary map. Add `checks: module-map` to the front matter of the map, and `clarity check` reports a Module that holds two contexts, a context decided in several Modules, a term declared twice and a dependency the Context Map does not have. This is a trial, and its format may change.
-- Open **Modules** on the Site to see every Module against every Bounded Context. Choose a context or a number to see which types are named for its Terms. The selected context stays selected when you switch to the Geographic Map.
+- Open **Architecture** on the Site to see every Module against every Bounded Context. Choose a context or a number to see which types are named for its Terms. The selected context stays selected when you switch to the Geographic Map.
+- See your architecture beside your domain. If the repository has a LikeC4 model, **Architecture** also draws its views as Structure, Sequence and Deployment Diagrams, laid out by Clarity. Choose a Bounded Context to light up the parts built for it, and it stays chosen from one Diagram to the next. Choose a part to see its Modules, contexts and connections.
+- Tie the two together with `metadata { module "src/routing" }` on a LikeC4 element, and add `checks: architecture` to the front matter of the map. `clarity check` then reports an element at the wrong C4 level, a part that names no known Module, a dependency the drawing leaves out and any file LikeC4 could not read. LikeC4 stays your own dependency, and Clarity works without it. This is a trial too.
 
 ## 0.10.0 (2026-12-23)
 

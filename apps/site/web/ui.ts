@@ -112,6 +112,17 @@ export const RULES: Record<string, string> = {
     "One Module depends on another, and the Context Map does not say that its context needs the other's.",
   "code-outside-modules": "Projects that no Module of the Module Map holds.",
   "context-without-module": "Contexts that no Module is said to be built for.",
+  "architecture-missing": "There is no Architecture Model to read. Clarity reads one written in LikeC4.",
+  "architecture-unreadable":
+    "LikeC4 could not read a part of the Architecture Model, so it is missing from every Diagram.",
+  "architecture-unchecked": "LikeC4 did not say whether it could read every file, so a Diagram may lack a part.",
+  "several-architectures": "There is more than one LikeC4 project, and only the largest is shown.",
+  "unknown-element-module": "An Element names a Module that the Module Map does not have.",
+  "misplaced-element": "An Element lies in one that cannot hold it: a system holds containers, which hold components.",
+  "component-without-container": "Components that lie straight in a system, so nothing says what runs them.",
+  "module-without-element": "Modules that no Element of the Architecture Model is built from.",
+  "undrawn-dependency":
+    "The code of one Module depends on another, and the Architecture Model shows no Connection between them.",
   "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
 };
 export const ruleHelp = (code: string): string =>

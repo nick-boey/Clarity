@@ -1,7 +1,8 @@
 // What the Site's server answers with and the front end reads. Both import these types from here,
 // so the two cannot drift apart. Types only: nothing in this file runs.
 
-import type { ModuleSurvey } from "@clarity/checking/module-map";
+import type { Architecture } from "@clarity/architecture";
+import type { Module, ModuleSurvey } from "@clarity/architecture/module-map";
 import type { Lineage, ModelChange, StoredRevision } from "@clarity/history/changes";
 import type { Finding, Model } from "@clarity/model";
 
@@ -56,6 +57,14 @@ export interface HistoryPayload {
 
 /** What /api/modules answers with: the Module Map set beside the code. */
 export type ModulesPayload = ModuleSurvey;
+
+/** What /api/architecture answers with: the Architecture Model and the Modules its Elements are built from. */
+export interface ArchitecturePayload {
+  /** Null when there is none, or it could not be read. The findings say which. */
+  architecture: Architecture | null;
+  modules: Module[];
+  findings: Finding[];
+}
 
 /** One line of a model file and its number, counted from 1. */
 export interface SourceLine {

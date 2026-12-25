@@ -120,7 +120,7 @@ A Module Map that cannot be read as written, or that names something that is not
 | --- | --- | --- |
 | `module-map-least` | A number | How many terms of a context a Module's types must be named for before `unmapped-context` is reported. Without it, 3. |
 
-The Site draws the same comparison as the Module Matrix, under **Modules**.
+The Site draws the same comparison as the Module Matrix, under **Architecture**.
 
 ### What it takes from the code
 
@@ -132,6 +132,51 @@ The Site draws the same comparison as the Module Matrix, under **Modules**.
 
 - A name is evidence and not proof. Two unrelated ideas can share a name, and code can hold a domain without naming a type for it.
 - A term name that several contexts define is not counted for any of them.
+
+## The third Check: `architecture`
+
+The Architecture Model fits the Module Map above it and the levels of C4.
+
+An Architecture Model says what the software is made of, how its parts use each other and where they run.
+Clarity reads one written in [LikeC4](https://likec4.dev), and the repository supplies LikeC4 itself: a `likec4.config.json` beside `GLOSSARY-MAP.md`, and the package `likec4` installed there, in a directory just below or in one above.
+Clarity takes only the data from LikeC4. It lays out and draws every Diagram itself.
+
+An Element names the Modules it is built from by their paths in the Module Map, as `module` in its metadata:
+
+```likec4
+routing = component "Routing" {
+    metadata {
+        module "src/routing"
+    }
+}
+
+shop = container "Shop" {
+    metadata {
+        module ["src/orders", "src/prices"]
+    }
+}
+```
+
+An Element is for the contexts that its own Modules, and those of the Elements in it, are built for.
+Nobody writes those contexts down a second time, and Clarity does not guess them from names.
+So the domain is settled first, then the Module Map, then the Architecture Model.
+
+A tag or a kind named `person`, `system`, `container` or `component` gives an Element its Level.
+A shape of `person` does too. An Element with none of these is a grouping, and what holds it is asked instead.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `architecture-missing` | error | There is no LikeC4 configuration beside the map. |
+| `architecture-unreadable` | error | LikeC4 is not installed, or it could not read a file. LikeC4 leaves such a file out of what it exports without a word. |
+| `unknown-element-module` | error | An Element names a Module that the Module Map does not have. |
+| `architecture-unchecked` | warning | LikeC4 did not say whether it could read every file. |
+| `several-architectures` | warning | There are several LikeC4 projects. Only the one with most Elements is read. |
+| `misplaced-element` | warning | An Element lies in one that cannot hold it, such as a container in a container. |
+| `component-without-container` | note | Components lie straight in a system. |
+| `module-without-element` | note | No Element names a Module. |
+| `undrawn-dependency` | note | One Module refers to another, and no Connection runs between their Elements, what is in them or what holds them. |
+
+The Site draws the Diagrams under **Architecture**: a view as a Structure Diagram, a dynamic view as a Sequence Diagram and a deployment view as a Deployment Diagram.
 
 ## The Port
 
