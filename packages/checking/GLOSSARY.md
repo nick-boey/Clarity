@@ -39,6 +39,27 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 - _Avoid_: Code owner, Path mapping
 - _belongs to_: exactly one **Bounded Context** (Domain Modelling)
 
+**Module**: A part of a codebase that a team builds and changes as one unit, such as a project, a package or a folder. A team means it for one or more **Bounded Context**s, or for some of their **Group**s, or for none when it only supports other Modules.
+- _Status_: proposed
+- _Kind_: concept
+- _is built for_: any number of **Bounded Context** (Domain Modelling)
+- _has_: exactly one **Module Role**
+
+**Module Role**: What a **Module** does for the domain it is built for. One in the domain role decides what is true. The other roles are contract, adapter, client and host, and each may repeat a domain's words without deciding anything.
+- _Status_: proposed
+- _Kind_: value
+
+**Module Map**: What a team means its code to be: each **Module**, where its code lies, its **Module Role** and the **Bounded Context**s it is built for. It is written after the **Domain Model** and follows it. A **Check** compares the code with it.
+- _Status_: proposed
+- _Kind_: concept
+- _has_: any number of **Module**
+
+## Open questions
+
+- Architecture as a context: whether **Module**, **Module Role** and **Module Map** belong in Checking, or in a Bounded Context of their own once deployments and sequences are described too.
+  - _Option_: Keep them in Checking while a Check is all that reads them.
+  - _Option_: Add an Architecture context that needs Domain Modelling, and that Checking and Viewing need.
+
 ## From other contexts
 
 ### Domain Modelling
@@ -47,6 +68,7 @@ Finding what is wrong or doubtful in a domain model, and in whatever is supposed
 - **Bounded Context**
 - **Term**
 - **Avoided Word**
+- **Group**
 - **Deprecated**
 - **Term Relationship**
 

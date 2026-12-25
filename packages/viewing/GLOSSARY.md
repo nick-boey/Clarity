@@ -85,6 +85,13 @@ How people and agents read, explore and question a domain model through its view
 - _Status_: proposed
 - _shows_: any number of **Finding** (Checking)
 
+**Module Matrix**: A **View** that sets every **Module** of a **Module Map** against every **Bounded Context**. Each place in it says whether the Module is meant for that context, and how many of the context's **Term**s its code declares. A context spread down a column, or a Module spread along a row, can be seen at a glance.
+- _Status_: proposed
+- _Kind_: concept
+- _Is a_: **View**
+- _shows_: exactly one **Module Map** (Checking)
+- _shows_: any number of **Finding** (Checking)
+
 ## Design decision
 
 The local Site and published examples currently open in the Geographic Map View. Other map views and tree views can present the same model. No one view has priority in the language of the model. Start with the whole model or follow a link straight to a proposal. Keep the definition and the map together so a reader can check the meaning of a change before deciding on it.
@@ -121,6 +128,8 @@ The Model Map traces actual term relationships. The Context Map records the decl
 - **Error**
 - **Warning**
 - **Design Warning**
+- **Module**
+- **Module Map**
 
 ### Map Geography
 
