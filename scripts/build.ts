@@ -52,8 +52,9 @@ page = replaceOnce(page, /src="\/app\.ts"/, 'src="/app.js"');
 writeFileSync(at("dist/web/index.html"), page);
 
 // What the command line reads as it runs and cannot be bundled: the Skills it installs, what they
-// share, the standing instructions, and the description of the format that `clarity format` prints.
+// share, the standing instructions, and the two descriptions that `clarity format` prints.
 cpSync(at("skills"), at("dist/skills"), { recursive: true });
 copyFileSync(at("packages/stewardship/ground-rules.md"), at("dist/ground-rules.md"));
 copyFileSync(at("packages/stewardship/standing-instructions.md"), at("dist/standing-instructions.md"));
-copyFileSync(at("docs/glossary-format.md"), at("dist/glossary-format.md"));
+for (const name of ["glossary-format.md", "architecture-format.md"])
+  copyFileSync(at(`docs/${name}`), at(`dist/${name}`));

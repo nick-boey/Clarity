@@ -4,6 +4,7 @@
 import type { DeclaredTerm, SurveyedModule } from "@clarity/architecture/module-map";
 import type { ErrorPayload, ModulesPayload } from "../../payload.ts";
 import type { App } from "../app.ts";
+import { moduleDocuments } from "./documents.ts";
 import { fold } from "../changes.ts";
 import { append, h } from "../dom.ts";
 import type { Child } from "../dom.ts";
@@ -26,27 +27,23 @@ async function fetchModules(): Promise<ModulesPayload> {
   return payload;
 }
 
-export function modulesView(app: App): HTMLDivElement {
-  const page = h("div", { class: "view modules" }, pageHeading(app, "Module Matrix"));
-  const body = h("div", {});
-  page.append(architectureTabs(app, "modules"), body);
+/** Fill a place from the survey of the code: at once where it has been read, and otherwise when it has. */
+export function withModules(app: App, draw: (survey: ModulesPayload) => Child[]): HTMLDivElement {
+  const place = h("div", {});
   if (kept?.version !== app.data.version) kept = { version: app.data.version, survey: fetchModules() };
   const reading = kept;
-  if (reading.ready) {
-    append(body, matrix(app, reading.ready));
-    return page;
-  }
-  body.append(h("p", { class: "loading", role: "status" }, "Reading the code…"));
+  if (reading.ready) return append(place, draw(reading.ready));
+  place.append(h("p", { class: "loading", role: "status" }, "Reading the code…"));
   void app.wait(
     reading.survey.then(
       (survey) => {
         reading.ready = survey;
-        body.replaceChildren();
-        append(body, matrix(app, survey));
+        place.replaceChildren();
+        append(place, draw(survey));
       },
       (error: unknown) => {
         if (kept === reading) kept = null;
-        body.replaceChildren(
+        place.replaceChildren(
           h(
             "p",
             { class: "alarm", role: "alert" },
@@ -56,19 +53,48 @@ export function modulesView(app: App): HTMLDivElement {
       },
     ),
   );
-  return page;
+  return place;
 }
 
-function matrix(app: App, { modules, findings }: ModulesPayload): Child[] {
-  if (!modules)
+export function modulesView(app: App): HTMLDivElement {
+  return h(
+    "div",
+    { class: "view modules" },
+    pageHeading(app, "Module Matrix"),
+    architectureTabs(app, "modules"),
+    withModules(app, (survey) => matrix(app, survey)),
+  );
+}
+
+/** The Modules built for one context, or that hold types named for its terms, with what is wrong there. */
+export function contextModules(app: App, id: string): HTMLElement {
+  return withModules(app, ({ modules, findings }) => {
+    if (!modules) return [h("h2", {}, "Modules"), ...noMap()];
+    const problems = findings.filter((f) => f.context === id && f.severity !== "info");
     return [
-      h(
-        "p",
-        { class: "lede" },
-        "There is no Module Map yet. Write a file named MODULE-MAP.md beside GLOSSARY-MAP.md, with a line for each Module that says where its code lies and which Bounded Contexts it is built for:",
-      ),
-      h("pre", {}, "- [Routing](src/routing) `domain` for **Routing**: Finds a way for the cargo."),
+      detail(app, modules, id, undefined, "Modules"),
+      problems.length
+        ? h(
+            "div",
+            { class: "findings" },
+            problems.map((f) => finding(app, f)),
+          )
+        : null,
     ];
+  });
+}
+
+const noMap = (): Child[] => [
+  h(
+    "p",
+    { class: "lede" },
+    "There is no Module Map yet. Write a file named MODULE-MAP.md beside GLOSSARY-MAP.md, with a line for each Module that says where its code lies and which Bounded Contexts it is built for:",
+  ),
+  h("pre", {}, "- [Routing](src/routing) `domain` for **Routing**: Finds a way for the cargo."),
+];
+
+function matrix(app: App, { modules, findings }: ModulesPayload): Child[] {
+  if (!modules) return noMap();
 
   const { query } = app.route;
   const context = app.ix.contextsById.get(query.get("context") ?? "");
@@ -243,13 +269,22 @@ function moduleAt(modules: SurveyedModule[], file = ""): SurveyedModule | undefi
 }
 
 /** Which types are named for the terms of one context, in one Module or in each. */
-function detail(app: App, modules: SurveyedModule[], id: string, only: SurveyedModule | undefined): HTMLElement {
+function detail(
+  app: App,
+  modules: SurveyedModule[],
+  id: string,
+  only: SurveyedModule | undefined,
+  title?: string,
+): HTMLElement {
   const context = app.ix.contextsById.get(id)!;
   const holding = (only ? [only] : modules).flatMap((m) => {
     const terms = m.terms.filter((t) => t.context === id);
     const built = m.builtFor.find((b) => b.context === id);
     return terms.length || built ? [{ module: m, terms, built }] : [];
   });
+  // First what decides, then what else is built for it, then what only names some of its terms.
+  const rank = ({ module: m, built }: (typeof holding)[number]): number => (built ? (m.role === "domain" ? 0 : 1) : 2);
+  holding.sort((a, b) => rank(a) - rank(b));
   const line = (t: DeclaredTerm): HTMLLIElement => {
     const term = app.ix.termsById.get(t.term);
     // The type named for the term and nothing more says the most, so it is the one shown.
@@ -267,10 +302,11 @@ function detail(app: App, modules: SurveyedModule[], id: string, only: SurveyedM
   return h(
     "section",
     { class: "matrix-detail" },
-    h("h2", {}, h("a", { href: contextHref(id) }, context.name), only ? ` in ${only.name}` : null),
+    h("h2", {}, title ?? h("a", { href: contextHref(id) }, context.name), only ? ` in ${only.name}` : null),
+    holding.length ? null : h("p", { class: "empty" }, "No Module is built for this context."),
     holding.map(({ module: m, terms, built }) => {
       const groups = built?.groups ?? [];
-      const body = [
+      const body = (): Child[] => [
         h(
           "p",
           { class: "hint" },
@@ -280,8 +316,9 @@ function detail(app: App, modules: SurveyedModule[], id: string, only: SurveyedM
         terms.length
           ? h("ul", {}, terms.toSorted((x, y) => x.term.localeCompare(y.term)).map(line))
           : h("p", { class: "empty" }, "None of its types is named for a term of this context."),
+        moduleDocuments(app, m.path),
       ];
-      if (only) return body;
+      if (only) return body();
       return fold(
         app,
         `${id}|${m.path}`,

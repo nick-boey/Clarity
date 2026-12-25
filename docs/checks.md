@@ -72,34 +72,7 @@ The built-in Check knows no programming language, so it reads less exactly than 
 
 The code is split into the Modules a team means it to have, along the lines of the domain.
 
-The Module Map is a file named `MODULE-MAP.md` beside `GLOSSARY-MAP.md`.
-It is not part of the Glossary Format: it names contexts and their Groups, and no glossary names a Module.
-So the domain is settled first, then the Module Map, then the code.
-
-```markdown
-# Modules
-
-## Booking application
-
-- [Routing](src/routing) `domain` for **Routing**: Finds a way for the cargo.
-- [Prices](src/prices) `domain` for **Booking** (Prices), **Billing**: What a voyage costs.
-- [Routing storage](src/storage/routing) `adapter` for **Routing**: Keeps Itineraries.
-- [Host](src/host) `host`: Puts the others together.
-```
-
-A `##` heading sorts the Modules, for example by the application they belong to.
-Each Module is a list item: a link to where its code lies, its Module Role, `for` and the contexts it is built for, and a note after a colon.
-Groups in brackets say it is built for only that part of the context.
-A Module with no `for` is built for no context.
-Where one Module lies inside another, the innermost holds the code.
-
-| Module Role | What it does |
-| --- | --- |
-| `domain` | Decides what is true. This is the role when none is written. |
-| `contract` | Says what is passed between Modules or applications. |
-| `adapter` | Connects a domain to storage, a service or a device. |
-| `client` | Shows a domain to people, or calls it. |
-| `host` | Puts the others together and runs them. |
+The Module Map is a file named `MODULE-MAP.md` beside `GLOSSARY-MAP.md`. [How architecture is written down](architecture-format.md#module-mapmd) says how to write one.
 
 Only Modules in the domain role are held to one context, since the others repeat a domain's words legitimately.
 
@@ -138,31 +111,7 @@ The Site draws the same comparison as the Module Matrix, under **Architecture**.
 The Architecture Model fits the Module Map above it and the levels of C4.
 
 An Architecture Model says what the software is made of, how its parts use each other and where they run.
-Clarity reads one written in [LikeC4](https://likec4.dev), and the repository supplies LikeC4 itself: a `likec4.config.json` beside `GLOSSARY-MAP.md`, and the package `likec4` installed there, in a directory just below or in one above.
-Clarity takes only the data from LikeC4. It lays out and draws every Diagram itself.
-
-An Element names the Modules it is built from by their paths in the Module Map, as `module` in its metadata:
-
-```likec4
-routing = component "Routing" {
-    metadata {
-        module "src/routing"
-    }
-}
-
-shop = container "Shop" {
-    metadata {
-        module ["src/orders", "src/prices"]
-    }
-}
-```
-
-An Element is for the contexts that its own Modules, and those of the Elements in it, are built for.
-Nobody writes those contexts down a second time, and Clarity does not guess them from names.
-So the domain is settled first, then the Module Map, then the Architecture Model.
-
-A tag or a kind named `person`, `system`, `container` or `component` gives an Element its Level.
-A shape of `person` does too. An Element with none of these is a grouping, and what holds it is asked instead.
+Clarity reads one written in [LikeC4](https://likec4.dev), and an Element names its Modules in its metadata. [How architecture is written down](architecture-format.md#the-architecture-model) says how.
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
@@ -177,6 +126,21 @@ A shape of `person` does too. An Element with none of these is a grouping, and w
 | `undrawn-dependency` | note | One Module refers to another, and no Connection runs between their Elements, what is in them or what holds them. |
 
 The Site draws the Diagrams under **Architecture**: a view as a Structure Diagram, a dynamic view as a Sequence Diagram and a deployment view as a Deployment Diagram.
+
+## The fourth Check: `documents`
+
+The Documents and Decision Records can be found, and tied to the model, as `clarity.toml` says.
+What they say is for people to judge, and this Check does not judge it.
+A repository without a `clarity.toml` uses the defaults, which [How architecture is written down](architecture-format.md#claritytoml) lists.
+
+| Code | Severity | Reported when |
+| --- | --- | --- |
+| `settings-unreadable` | error | `clarity.toml` is not valid TOML. |
+| `unknown-setting` | error | `clarity.toml` has a setting Clarity does not know, one with the wrong kind of value, or patterns for a context the model does not have. |
+| `unknown-decision-context` | warning | The front matter of a Decision Record names a context the model does not have. |
+| `decision-without-context` | note | Decision Records are tied to no context. |
+
+The Site lists the same Findings under **Documents**, whether or not the model asks for this Check.
 
 ## The Port
 

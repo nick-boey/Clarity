@@ -141,6 +141,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | Path | What it is |
 | --- | --- |
 | [`docs/glossary-format.md`](docs/glossary-format.md) | The Glossary Format: how a model is written in `GLOSSARY.md` files. |
+| [`docs/architecture-format.md`](docs/architecture-format.md) | How architecture is written down: the Module Map, the link from LikeC4, Documents, Decision Records and `clarity.toml`. |
 | [`docs/model.md`](docs/model.md) | The Clarity Domain Model: the one form every format is read into, and the Rules applied to it. |
 | [`docs/history.md`](docs/history.md) | History: how a model's past is read from Git commits, and kept. |
 | [`docs/skills.md`](docs/skills.md) | The Skills: what they are, how they are installed in a repository, and how they are checked. |
@@ -150,7 +151,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`docs/several-repositories.md`](docs/several-repositories.md) | A proposal, not built: how a model could be kept in several repositories. |
 | [`packages/model`](packages/model) | The Clarity Domain Model itself. |
 | [`packages/authoring`](packages/authoring) | The Translator for the Glossary Format: its Parser, and a Writer that renames a term. |
-| [`packages/architecture`](packages/architecture) | The Module Map, the Architecture Model and how one is read from LikeC4. |
+| [`packages/architecture`](packages/architecture) | The Module Map, the Architecture Model and how one is read from LikeC4, and the Documents and Decision Records. |
 | [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the Checks. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |

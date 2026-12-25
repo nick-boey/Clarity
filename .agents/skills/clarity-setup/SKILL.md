@@ -32,8 +32,13 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | The findings about the code, where the model asks for a Check | `clarity check` |
 | What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
+| How the architecture beside the model is written | `clarity format architecture` |
 
 `clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx --no -- clarity`: use that wherever these Skills write `clarity`. Keep `--no` and `--`: where Clarity is not installed, `npx clarity` fetches an unrelated package of that name, and `--no` stops it; `--` keeps npx from taking Clarity's options, such as `--model`, as its own. If neither runs, stop and tell the person. Do not carry on without it.
+
+### The domain leads the architecture
+
+A repository can keep its architecture beside the model: Modules in `MODULE-MAP.md`, an Architecture Model in LikeC4, Documents such as `ARCHITECTURE.md`, and Decision Records. Run `clarity format architecture` before you write any of them. The order is one way: the domain is settled first, then the Modules, then the architecture. Never change what a word means, or where a Bounded Context ends, to suit how the code is split. Put that to a Domain Owner as a question. How the software is built stays out of the glossaries: it goes in the Module Map or a Document.
 
 ### Take a baseline first
 
@@ -138,6 +143,7 @@ Change nothing yet. Find out:
 - **A model.** Is there a `GLOSSARY-MAP.md`? Run `clarity lint`: `map-missing` means there is none.
 - **A Legacy Glossary.** A glossary, a list of terms or a ubiquitous-language document written before Clarity was used: look in the root, in `docs/`, in the README and beside the code.
 - **The files agents read.** Which of `AGENTS.md`, `CLAUDE.md` and the like does the repository have? Does any hold the lines between `<!-- clarity:begin -->` and `<!-- clarity:end -->` already?
+- **What is written about the architecture.** Is there a `MODULE-MAP.md`, a `likec4.config.json`, or an `ARCHITECTURE.md` beside the code? Where are the Decision Records, often called ADRs, kept?
 - **How `clarity` is run here.** Plainly as `clarity`, as `npx --no -- clarity`, or through something else, such as a script of the repository's own.
 
 Tell the person what you found, in a few lines.
@@ -190,7 +196,7 @@ They go in a file the repository already gives its agents, or a new one. That fi
 1. Do they want the Standing Instructions?
 2. In which file? `AGENTS.md` is read by most agents. Claude Code reads `CLAUDE.md` and not `AGENTS.md`. They may want one, both, or another file.
 
-If the request already answers both, do not ask again. If it does not, the model's start does not wait on the answer: section 3 is done by now, so finish with section 5, write nothing here, and end your report with the two questions.
+If the request already answers both, do not ask again. If it does not, the model's start does not wait on the answer: section 3 is done by now, so go on to section 5, write nothing here, and end your report with the two questions.
 
 To write them:
 
@@ -205,7 +211,13 @@ To write them:
    - If there is no such file, make it with the block alone.
    - Leave every other line of the file exactly as it was.
 
-## 5. Check, commit and report
+## 5. Say where the Documents are, if Clarity would not find them
+
+`clarity serve` shows the Markdown files beside each `GLOSSARY.md`, and the Decision Records in `docs/adr`. If section 2 found them there, or found none, write nothing. If they lie elsewhere, or the front matter of the Decision Records uses other keys, show the person a `clarity.toml` that finds them, and write it beside `GLOSSARY-MAP.md` if they agree. `clarity format architecture` lists every setting. Write only what differs from the defaults.
+
+Do not start a Module Map or an Architecture Model here. Say in your report that they can follow once the contexts are settled.
+
+## 6. Check, commit and report
 
 1. `clarity lint` shows no Error. `clarity contexts` lists what you wrote.
 2. If you wrote the Standing Instructions, check that every line outside the two marks is as it was.

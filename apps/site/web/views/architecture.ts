@@ -12,9 +12,11 @@ import type { ItemLook } from "../architecture-drawing.ts";
 import { append, h } from "../dom.ts";
 import type { Child } from "../dom.ts";
 import { contextHref } from "../graphs.ts";
-import { finding, pageHeading, plural } from "../ui.ts";
+import { finding, pageHeading, plural, segmented } from "../ui.ts";
 import { ARCHITECTURE_PAGES, architectureHref } from "../view-switch.ts";
 import type { ArchitecturePage } from "../view-switch.ts";
+import { architectureDocuments } from "./documents.ts";
+import { contextModules } from "./modules.ts";
 
 const PAGES: Record<ArchitecturePage, { tab: string; title: string }> = {
   modules: { tab: "Modules", title: "Module Matrix" },
@@ -22,6 +24,9 @@ const PAGES: Record<ArchitecturePage, { tab: string; title: string }> = {
   sequence: { tab: "Sequence", title: "Sequence" },
   deployment: { tab: "Deployment", title: "Deployment" },
 };
+const DIAGRAM_KINDS: DiagramKind[] = ["structure", "sequence", "deployment"];
+const UNLINKED =
+  "No Element says which Module it is built from, so nothing here can be tied to a Bounded Context. Give an Element metadata with its module, as the path in the Module Map.";
 const NONE: Record<DiagramKind, string> = {
   structure: "The Architecture Model has no Structure Diagram. In LikeC4, write a view.",
   sequence: "The Architecture Model has no Sequence Diagram. In LikeC4, write a dynamic view.",
@@ -63,27 +68,28 @@ async function fetchArchitecture(): Promise<ArchitecturePayload> {
   return payload;
 }
 
-export function architectureView(app: App, kind: DiagramKind): HTMLDivElement {
-  const page = h("div", { class: "view architecture" }, pageHeading(app, PAGES[kind].title));
-  const body = h("div", {});
-  page.append(architectureTabs(app, kind), body);
+/** The reading for the present load of the model. */
+function reading(app: App): NonNullable<typeof kept> {
   if (kept?.version !== app.data.version) kept = { version: app.data.version, reading: fetchArchitecture() };
-  const now = kept;
-  if (now.ready) {
-    append(body, contents(app, kind, now.ready));
-    return page;
-  }
-  body.append(h("p", { class: "loading", role: "status" }, "Reading the Architecture Model…"));
+  return kept;
+}
+
+/** Fill a place from the Architecture Model: at once where it has been read, and otherwise when it has. */
+function withArchitecture(app: App, draw: (payload: ArchitecturePayload) => Child[]): HTMLDivElement {
+  const place = h("div", {});
+  const now = reading(app);
+  if (now.ready) return append(place, draw(now.ready));
+  place.append(h("p", { class: "loading", role: "status" }, "Reading the Architecture Model…"));
   void app.wait(
     now.reading.then(
       (payload) => {
         now.ready = payload;
-        body.replaceChildren();
-        append(body, contents(app, kind, payload));
+        place.replaceChildren();
+        append(place, draw(payload));
       },
       (error: unknown) => {
         if (kept === now) kept = null;
-        body.replaceChildren(
+        place.replaceChildren(
           h(
             "p",
             { class: "alarm", role: "alert" },
@@ -93,7 +99,81 @@ export function architectureView(app: App, kind: DiagramKind): HTMLDivElement {
       },
     ),
   );
-  return page;
+  return place;
+}
+
+export function architectureView(app: App, kind: DiagramKind): HTMLDivElement {
+  return h(
+    "div",
+    { class: "view architecture" },
+    pageHeading(app, PAGES[kind].title),
+    architectureTabs(app, kind),
+    withArchitecture(app, (payload) => contents(app, kind, payload)),
+  );
+}
+
+/** What is built for one Bounded Context: its Modules, and the Diagrams that show them. */
+export function contextArchitecture(app: App, id: string): HTMLElement {
+  const context = app.ix.contextsById.get(id)!;
+  return h(
+    "div",
+    { class: "architecture" },
+    architectureDocuments(app, id),
+    contextModules(app, id),
+    withArchitecture(app, (payload) => contextDiagrams(app, context, payload)),
+  );
+}
+
+function contextDiagrams(app: App, context: Context, payload: ArchitecturePayload): Child[] {
+  const { architecture, modules, findings } = payload;
+  const heading = h("h2", {}, "Diagrams");
+  if (!architecture) return [heading, ...missing(app, findings)];
+  const { contexts } = know(architecture, modules);
+  const showing = architecture.diagrams.filter((d) =>
+    d.items.some((i) => i.element && contexts.get(i.element)?.has(context.id)),
+  );
+  const kinds = DIAGRAM_KINDS.filter((kind) => showing.some((d) => d.kind === kind));
+  const all = h("a", { href: `#/structure?${new URLSearchParams({ context: context.id })}` }, "See every Diagram");
+  if (!kinds.length)
+    return [
+      heading,
+      h(
+        "p",
+        { class: "empty" },
+        architecture.elements.some((e) => e.modules.length)
+          ? "No Diagram shows anything built for this context. "
+          : UNLINKED + " ",
+        all,
+        ".",
+      ),
+    ];
+  const kind = kinds.find((k) => k === app.route.query.get("diagrams")) ?? kinds[0];
+  return [
+    heading,
+    h(
+      "div",
+      { class: "diagram-kinds" },
+      segmented(
+        app,
+        "diagrams",
+        kinds.map((k) => [k, `${PAGES[k].tab} ${showing.filter((d) => d.kind === k).length}`]),
+        kind,
+        "Diagrams",
+      ),
+      all,
+    ),
+    contents(app, kind, { ...payload, architecture: { ...architecture, diagrams: showing } }, context),
+  ];
+}
+
+/** Where each Diagram is shown, by the id the team gave it. */
+export async function diagramHrefs(app: App): Promise<Map<string, string>> {
+  try {
+    const { architecture } = await reading(app).reading;
+    return new Map(architecture?.diagrams.map((d) => [d.id, `#/${d.kind}?${new URLSearchParams({ diagram: d.id })}`]));
+  } catch {
+    return new Map();
+  }
 }
 
 /** What the views ask of the Architecture Model again and again, worked out once. */
@@ -147,11 +227,17 @@ function focusIn(diagram: Diagram, chosen: (item: DiagramItem) => boolean): Focu
   return { on, near, around: new Set([...on, ...near].flatMap(holders)), touches };
 }
 
-function contents(app: App, kind: DiagramKind, { architecture, modules, findings }: ArchitecturePayload): Child[] {
+/** The Diagrams of one kind. On the page of a context, `within` is that context and only its own are handed over. */
+function contents(
+  app: App,
+  kind: DiagramKind,
+  { architecture, modules, findings }: ArchitecturePayload,
+  within?: Context,
+): Child[] {
   if (!architecture) return missing(app, findings);
   const known = know(architecture, modules);
   const { query } = app.route;
-  const context = app.ix.contextsById.get(query.get("context") ?? "");
+  const context = within ?? app.ix.contextsById.get(query.get("context") ?? "");
   const module = query.get("module");
   const element =
     known.elements.get(query.get("element") ?? "") ??
@@ -179,12 +265,23 @@ function contents(app: App, kind: DiagramKind, { architecture, modules, findings
   const focus = focusIn(diagram, chosen);
   const only = query.get("only") === "1" && focus.on.size > 0;
   return [
-    toolbar(app, { architecture, known, diagrams, showing, diagram, context, element, canNarrow: focus.on.size > 0 }),
+    toolbar(app, {
+      architecture,
+      known,
+      diagrams,
+      showing,
+      diagram,
+      context,
+      element,
+      canNarrow: focus.on.size > 0,
+      within,
+    }),
     diagram.description ? h("p", { class: "hint diagram-says" }, diagram.description) : null,
     anyChosen && !focus.on.size ? elsewhere(architecture, showing, (element ?? context)!.name, chosen) : null,
     drawing(app, diagram, known, focus, { anyChosen: focus.on.size > 0, only, element }),
-    element ? detail(app, architecture, known, element) : null,
-    problems(app, findings),
+    element ? detail(app, architecture, known, element, within) : null,
+    // What is wrong with the whole belongs on the page about the whole, unless a part may be missing here.
+    problems(app, within ? findings.filter((f) => f.severity === "error") : findings),
   ];
 }
 
@@ -224,7 +321,7 @@ function elsewhere(
     "p",
     { class: "hint", role: "status" },
     !linked
-      ? "No Element says which Module it is built from, so nothing here can be tied to a Bounded Context. Give an Element metadata with its module, as the path in the Module Map."
+      ? UNLINKED
       : showing.length
         ? `${name} is not in this Diagram. It is in ${plural(showing.length, "other")} of the list above.`
         : others.length
@@ -244,6 +341,7 @@ function toolbar(
     context,
     element,
     canNarrow,
+    within,
   }: {
     architecture: Architecture;
     known: Known;
@@ -253,6 +351,7 @@ function toolbar(
     context: Context | undefined;
     element: Element | undefined;
     canNarrow: boolean;
+    within: Context | undefined;
   },
 ): HTMLElement {
   const go = (changes: Record<string, string | null>): void => {
@@ -296,7 +395,7 @@ function toolbar(
     "div",
     { class: "architecture-tools" },
     h("label", {}, "Diagram", which),
-    h("label", {}, "Bounded Context", about),
+    within ? null : h("label", {}, "Bounded Context", about),
     h(
       "label",
       { title: "Leave out all but what is chosen and what it is connected to" },
@@ -419,7 +518,13 @@ function moduleLink({ path, name, builtFor }: Module): HTMLAnchorElement {
 }
 
 /** Everything about one Element: its Modules, its contexts, its Connections and the Diagrams it is in. */
-function detail(app: App, architecture: Architecture, known: Known, element: Element): HTMLElement {
+function detail(
+  app: App,
+  architecture: Architecture,
+  known: Known,
+  element: Element,
+  inside: Context | undefined,
+): HTMLElement {
   const link = (e: Element): HTMLAnchorElement =>
     h(
       "a",
@@ -459,7 +564,6 @@ function detail(app: App, architecture: Architecture, known: Known, element: Ele
   const row = (label: string, ...value: Child[]): Child => [h("dt", {}, label), h("dd", {}, ...value)];
   const listed = <T>(items: T[], draw: (item: T) => Child): Child =>
     items.map((item, i) => [i ? ", " : null, draw(item)]);
-  const pages: DiagramKind[] = ["structure", "sequence", "deployment"];
   return h(
     "section",
     { class: "element-detail" },
@@ -482,7 +586,7 @@ function detail(app: App, architecture: Architecture, known: Known, element: Ele
             listed(contexts, (c) => h("a", { href: contextHref(c.id) }, c.name)),
           )
         : null,
-      pages.map((page) => {
+      DIAGRAM_KINDS.map((page) => {
         const drawn = architecture.diagrams.filter(
           (d) => d.kind === page && d.items.some((i) => i.element === element.id),
         );
@@ -490,7 +594,16 @@ function detail(app: App, architecture: Architecture, known: Known, element: Ele
           ? row(
               `In ${PAGES[page].tab}`,
               listed(drawn, (d) =>
-                h("a", { href: `#/${page}?` + new URLSearchParams({ diagram: d.id, element: element.id }) }, d.title),
+                h(
+                  "a",
+                  {
+                    href: inside
+                      ? app.withQuery({ diagrams: page, diagram: d.id, element: element.id })
+                      : `#/${page}?${new URLSearchParams({ diagram: d.id, element: element.id })}`,
+                    dataset: { keepScroll: "1" },
+                  },
+                  d.title,
+                ),
               ),
             )
           : null;

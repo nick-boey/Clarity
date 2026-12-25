@@ -347,6 +347,26 @@ Modules that no Element is built from. Name each in the metadata of the Element 
 
 The code of one Module depends on another, and the Architecture Model has no Connection between their Elements. Add the Connection, or take the dependency out of the code.
 
+## Documents and Decision Records
+
+These come from the [`documents` Check](/Clarity/spec/checks/), and the Site lists them under **Documents**.
+
+### settings-unreadable
+
+`clarity.toml` is not valid TOML. Clarity uses the defaults until you correct the line it names.
+
+### unknown-setting
+
+`clarity.toml` has a setting that Clarity does not know, or one with the wrong kind of value. That setting keeps its default. [Architecture format](/Clarity/spec/architecture-format/#claritytoml) lists them all. Patterns for a context the model does not have are reported here too. Use the context's id, as `clarity contexts` shows it.
+
+### unknown-decision-context
+
+The front matter of a Decision Record names a context the model does not have. Write the id or the name of one it has.
+
+### decision-without-context
+
+Decision Records that are tied to no context, so no context's page shows them. Add `contexts` to their front matter, or link to them from a Document beside the glossary. One that is about the whole repository can stay as it is.
+
 ## Review
 
 ### under-review

@@ -9,17 +9,21 @@ const specs = {
   model: "Domain model",
   history: "History internals",
   checks: "Checks",
+  "architecture-format": "Architecture format",
 };
 const target = resolve(root, "website/src/content/docs/spec");
 await mkdir(target, { recursive: true });
-for (const [name, title] of Object.entries(specs)) {
-  const original = await readFile(resolve(root, `docs/${name}.md`), "utf8");
+for (const [spec, title] of Object.entries(specs)) {
+  const original = await readFile(resolve(root, `docs/${spec}.md`), "utf8");
   const body = original
     .replace(/^# .+\n/, "")
     .replaceAll("](../", `](${repo}/`)
-    .replace(/\]\((history|model|glossary-format|checks)\.md\)/g, "](/Clarity/spec/$1/)")
+    .replace(
+      /\]\((history|model|glossary-format|architecture-format|checks)\.md(#[\w-]+)?\)/g,
+      (_, name, at = "") => `](/Clarity/spec/${name}/${at})`,
+    )
     .replaceAll("](screenshots/", "](../../../../../docs/screenshots/");
-  await writeFile(resolve(target, name + ".md"), `---\ntitle: ${title}\n---\n${body}`);
+  await writeFile(resolve(target, spec + ".md"), `---\ntitle: ${title}\n---\n${body}`);
 }
 for (const [name, dir, start] of [
   ["clarity", "."],

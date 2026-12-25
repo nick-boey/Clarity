@@ -14,11 +14,13 @@ export { AVOIDED_WORDS, DEFAULT_EXTENSIONS, avoidedWords } from "./avoided-words
 import { moduleMap } from "./module-survey.ts";
 export { MODULE_MAP, moduleMap, surveyModules } from "./module-survey.ts";
 import { architecture } from "./architecture-survey.ts";
+import { documents } from "./documents.ts";
+export { DOCUMENTS, documents } from "./documents.ts";
 export { ARCHITECTURE, architecture, surveyArchitecture } from "./architecture-survey.ts";
 export type { ArchitectureSurvey } from "./architecture-survey.ts";
 
 /** The Check Adapters built into Clarity. A Check runs only when the model's files ask for it. */
-export const CHECK_ADAPTERS: readonly CheckAdapter[] = [avoidedWords, moduleMap, architecture];
+export const CHECK_ADAPTERS: readonly CheckAdapter[] = [avoidedWords, moduleMap, architecture, documents];
 
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 

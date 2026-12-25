@@ -32,8 +32,13 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | The findings about the code, where the model asks for a Check | `clarity check` |
 | What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
+| How the architecture beside the model is written | `clarity format architecture` |
 
 `clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx --no -- clarity`: use that wherever these Skills write `clarity`. Keep `--no` and `--`: where Clarity is not installed, `npx clarity` fetches an unrelated package of that name, and `--no` stops it; `--` keeps npx from taking Clarity's options, such as `--model`, as its own. If neither runs, stop and tell the person. Do not carry on without it.
+
+### The domain leads the architecture
+
+A repository can keep its architecture beside the model: Modules in `MODULE-MAP.md`, an Architecture Model in LikeC4, Documents such as `ARCHITECTURE.md`, and Decision Records. Run `clarity format architecture` before you write any of them. The order is one way: the domain is settled first, then the Modules, then the architecture. Never change what a word means, or where a Bounded Context ends, to suit how the code is split. Put that to a Domain Owner as a question. How the software is built stays out of the glossaries: it goes in the Module Map or a Document.
 
 ### Take a baseline first
 
@@ -139,6 +144,8 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 **A person asks for a change to the language.** "Call it a Stretch from now on." "A Booking can now have two Customers." Change the model first, as section 3 says. Then carry the change into the code with `clarity-synchronise`, or say plainly in your report that the code still owes it.
 
 **Your work meets a concept the model has no word for.** First check that it really is missing: search `clarity terms` for the idea, not only the word, and check the Avoided Words. If a term already means it, use that term. If none does and the word passes the Admission Rule, Propose a term (section 3, "Add a term"). If it fails the Admission Rule, it is a detail of the software: name it as you would any code, and keep it out of the model.
+
+**Your work adds or moves part of the software.** That changes no language, so it changes no glossary. Where the repository has a `MODULE-MAP.md`, give a new Module its line there and say which contexts it is built for. Then give its Element in the Architecture Model the same path as `module`. Write the reasons in the `ARCHITECTURE.md` beside the glossary, or in a Decision Record that names its contexts in its front matter. `clarity format architecture` shows each. If you cannot say which context a Module is built for, ask.
 
 **The code and the model disagree.** Do not change the model to match the code. Either the code is behind, which is work for `clarity-synchronise`, or the model is wrong, which is a question for a Domain Owner. Report it and leave the model alone. Change the model to match the code only when a Domain Owner, shown both, tells you directly that the code is right.
 

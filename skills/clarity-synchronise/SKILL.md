@@ -34,8 +34,13 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | The findings about the code, where the model asks for a Check | `clarity check` |
 | What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
+| How the architecture beside the model is written | `clarity format architecture` |
 
 `clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx --no -- clarity`: use that wherever these Skills write `clarity`. Keep `--no` and `--`: where Clarity is not installed, `npx clarity` fetches an unrelated package of that name, and `--no` stops it; `--` keeps npx from taking Clarity's options, such as `--model`, as its own. If neither runs, stop and tell the person. Do not carry on without it.
+
+### The domain leads the architecture
+
+A repository can keep its architecture beside the model: Modules in `MODULE-MAP.md`, an Architecture Model in LikeC4, Documents such as `ARCHITECTURE.md`, and Decision Records. Run `clarity format architecture` before you write any of them. The order is one way: the domain is settled first, then the Modules, then the architecture. Never change what a word means, or where a Bounded Context ends, to suit how the code is split. Put that to a Domain Owner as a question. How the software is built stays out of the glossaries: it goes in the Module Map or a Document.
 
 ### Take a baseline first
 
@@ -171,6 +176,13 @@ Judge each match by its meaning, not its spelling:
 
 Then check the relationships. Write a second table from `clarity sentences <context>`, one row to a sentence: the sentence, where the code holds the same two things, and whether the code agrees. Look at each quantity ("exactly one" in the model, a list in the code), each direction, and each "is a kind of". A sentence with nothing written against it has not been checked. Note also any relationship the code has and the model does not.
 
+Where the repository has a `MODULE-MAP.md`, check the shape of the code too:
+
+- Each Module the map builds for this context still lies at the path it gives, and new code for the context lies in one of them.
+- A domain Module holds one context, and a context, or each of its Groups, is decided in one Module. If the model asks for the Check `module-map`, take its findings. Otherwise compare them by hand.
+- Where there is an Architecture Model, the Element for each of those Modules names the Module's path as `module` in its metadata.
+- The `ARCHITECTURE.md` beside the glossary, and the Decision Records about the context, say why the code has its shape. Read them before you plan to change it. Do not undo a decision without asking.
+
 Last, look for domain words the code uses that the model has no term for and no Avoided Word for. List them. Do not add them to the model: that is `clarity-maintain`.
 
 ## 4. Write the plan
@@ -183,6 +195,8 @@ Sort the findings into steps small enough for a person to review one at a time:
 2. Names first, structure after. A rename that changes no behaviour comes before a refactoring that makes a relationship true.
 3. Each step leaves the build and the tests passing.
 
+Moving code from one Module to another, or splitting a Module, is a step of its own and is marked as below: the people who own the code decide how it is split.
+
 Mark any step that changes what others depend on: a public interface, a stored field or column, a message or file format, a URL, a configuration key. Renaming these can break things outside the scope. Do not make such a change silently. If a person is there, show them the plan and ask about the marked steps. If not, do the unmarked steps and report the marked ones as owed.
 
 ## 5. Carry it out
@@ -192,7 +206,8 @@ For each step:
 1. Make the change, with the tools the language gives for a safe rename where it has them.
 2. Run the build and the tests. If one fails, fix the step or undo it. Never weaken a test to get past it.
 3. Search again for the old word. The step is done when nothing is left but the matches you decided to leave.
-4. Commit the step on its own, with a message in the model's words: "Rename Stop to Port Call in Voyage Scheduling".
+4. If the step moved or renamed a Module, bring what names it into line in the same step: its line in `MODULE-MAP.md`, `module` in the metadata of its Element, `modules` in the front matter of a Decision Record, and the Document that explains it. Leave the text of a Decision Record as it is: it records what was decided at the time.
+5. Commit the step on its own, with a message in the model's words: "Rename Stop to Port Call in Voyage Scheduling".
 
 ## 6. Stop and report when the code shows the model is wrong
 

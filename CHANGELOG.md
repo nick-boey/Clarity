@@ -15,6 +15,10 @@ Glossary Format: 3, 2, 1
 - Open **Architecture** on the Site to see every Module against every Bounded Context. Choose a context or a number to see which types are named for its Terms. The selected context stays selected when you switch to the Geographic Map.
 - See your architecture beside your domain. If the repository has a LikeC4 model, **Architecture** also draws its views as Structure, Sequence and Deployment Diagrams, laid out by Clarity. Choose a Bounded Context to light up the parts built for it, and it stays chosen from one Diagram to the next. Choose a part to see its Modules, contexts and connections.
 - Tie the two together with `metadata { module "src/routing" }` on a LikeC4 element, and add `checks: architecture` to the front matter of the map. `clarity check` then reports an element at the wrong C4 level, a part that names no known Module, a dependency the drawing leaves out and any file LikeC4 could not read. LikeC4 stays your own dependency, and Clarity works without it. This is a trial too.
+- Open a Bounded Context and choose **Architecture** to see the Modules built for it, what is wrong with them and every Diagram that shows it. The pages under **Architecture** in the sidebar still show the whole.
+- Read what is written about a context where its Terms are. **Documents** on its page lists the Markdown files beside its `GLOSSARY.md`, such as `ARCHITECTURE.md`, and the Decision Records about it. **Documents** in the sidebar lists them all. Links between them, and mentions such as "ADR 0012", open on the Site.
+- Say which files count in a `clarity.toml` beside the glossary map, with patterns that can reach into subfolders and settings of its own for any context. It also says where Decision Records lie and how they are tied to contexts. Without one, Clarity looks beside each glossary and in `docs/adr`. Add `checks: documents` to have `clarity check` report a Decision Record that names an unknown context.
+- Run `clarity format architecture` to print how all of this is written. Run `clarity skills install` again, so that the Skills follow it.
 
 ## 0.10.0 (2026-12-23)
 

@@ -37,7 +37,7 @@ Wrote routing/GLOSSARY.md
 
 ## check
 
-`clarity check` runs the Checks the model asks for against the code. A model asks for one in the front matter of its map, as in `checks: avoided-words`; with none asked for, nothing runs. `checks: module-map` compares the code with `MODULE-MAP.md`, and `checks: architecture` compares a LikeC4 model with that map. Each finding has the file and line of what it is about. Exit status 1 means there were errors. Use `--json` for an array of findings. See [Checks](/Clarity/spec/checks/).
+`clarity check` runs the Checks the model asks for against the code. A model asks for one in the front matter of its map, as in `checks: avoided-words`; with none asked for, nothing runs. `checks: module-map` compares the code with `MODULE-MAP.md`, and `checks: architecture` compares a LikeC4 model with that map. `checks: documents` checks `clarity.toml` and the Decision Records it finds. Each finding has the file and line of what it is about. Exit status 1 means there were errors. Use `--json` for an array of findings. See [Checks](/Clarity/spec/checks/).
 
 ```text
 The model asks for no Check, so none was run.
@@ -234,7 +234,7 @@ added     .agents/skills/clarity-maintain/SKILL.md
 
 ## format
 
-`clarity format` prints the Glossary Format in full: how a glossary and a map are written, and what the Translator reports. It is what an agent reads before it writes a model.
+`clarity format` prints the Glossary Format in full: how a glossary and a map are written, and what the Translator reports. It is what an agent reads before it writes a model. `clarity format architecture` prints how the architecture beside it is written: `MODULE-MAP.md`, the LikeC4 link, `ARCHITECTURE.md`, Decision Records and `clarity.toml`.
 
 ```text
 # The Glossary Format

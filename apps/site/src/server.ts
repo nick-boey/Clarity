@@ -5,8 +5,8 @@
 // makes it from the source on each request, and built.ts serves what the build made ahead of time.
 
 import { FORMAT, GLOSSARY_FILE, MAP_FILE } from "@clarity/authoring";
-import { MODULE_MAP_FILE } from "@clarity/architecture/module-map";
 import { LIKEC4_FILE } from "@clarity/architecture/likec4";
+import { SETTINGS_FILE } from "@clarity/architecture/settings";
 import { Commands, snapshot, editableRevision, MAX_SOURCE_BYTES } from "./commands.ts";
 import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
@@ -17,6 +17,8 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import type { Finding, Model } from "@clarity/model";
 import type {
   ArchitecturePayload,
+  DocumentPayload,
+  DocumentsPayload,
   ErrorPayload,
   HistoryPayload,
   ModelPayload,
@@ -50,8 +52,15 @@ const TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
 };
+
+/** The pictures a Document may show. */
+const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
 
 const DEBOUNCE_MS = 100;
 const MAX_SOURCE_LINES = 400;
@@ -164,6 +173,10 @@ export interface ServeOptions {
   loadModules?: () => Promise<ModulesPayload>;
   /** Reads the Architecture Model and the Module Map. Without it the Site has no Diagrams to show. */
   loadArchitecture?: () => Promise<ArchitecturePayload>;
+  /** Finds the Documents and Decision Records. Without it the Site has none to show. */
+  loadDocuments?: () => Promise<DocumentsPayload>;
+  /** Reads one Markdown file, by its path from the root. Null when there is none. */
+  loadDocument?: (path: string) => Promise<DocumentPayload | null>;
   port?: number;
   /** Defaults to the loopback address: the site is for the person at this machine. */
   host?: string;
@@ -184,6 +197,8 @@ export async function startSite(
     loadHistory,
     loadModules,
     loadArchitecture,
+    loadDocuments,
+    loadDocument,
     port = 4600,
     host = process.env.HOST ?? "127.0.0.1",
   }: ServeOptions,
@@ -247,19 +262,21 @@ export async function startSite(
 
   let timer: NodeJS.Timeout | undefined;
   // What lies outside the glossaries. A change to one of these has to redraw the page all the same.
-  let architectureChanged = false;
+  let surroundingsChanged = false;
+  const surrounds = (path: string): boolean =>
+    path === SETTINGS_FILE ||
+    LIKEC4_FILE.test(path) ||
+    (/\.(md|markdown)$/i.test(path) && basename(path) !== GLOSSARY_FILE && basename(path) !== MAP_FILE);
   /** Reading an Architecture Model takes seconds, so pages that ask at the same time share one answer. */
   let asked: Promise<ArchitecturePayload> | null = null;
   const changed = (filename: string | null): void => {
     if (ignored(filename)) return;
     asked = null;
-    if (filename === MODULE_MAP_FILE || (filename && LIKEC4_FILE.test(filename.replaceAll("\\", "/")))) {
-      architectureChanged = true;
-    }
+    if (filename && surrounds(filename.replaceAll("\\", "/"))) surroundingsChanged = true;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const redraw = architectureChanged;
-      architectureChanged = false;
+      const redraw = surroundingsChanged;
+      surroundingsChanged = false;
       // The watcher also sees our own atomic replacements and unrelated source changes.
       // Repainting twice would discard the next field the author has already focused.
       if (commands && state.revision && !redraw) {
@@ -293,6 +310,8 @@ export async function startSite(
       | HistoryPayload
       | ModulesPayload
       | ArchitecturePayload
+      | DocumentsPayload
+      | DocumentPayload
       | SourcePayload
       | ErrorPayload,
     type = "application/json; charset=utf-8",
@@ -320,11 +339,17 @@ export async function startSite(
     res.end(req.method === "HEAD" ? undefined : code);
   };
 
-  const sendFile = (req: IncomingMessage, res: ServerResponse, path: string): void => {
+  const sendFile = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    path: string,
+    headers: Record<string, string> = {},
+  ): void => {
     if (extname(path) === ".ts" && browser.script) return sendScript(req, res, path, browser.script);
     res.writeHead(200, {
-      "content-type": TYPES[extname(path)] ?? "application/octet-stream",
+      "content-type": TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
       "cache-control": "no-cache",
+      ...headers,
     });
     if (req.method === "HEAD") {
       res.end();
@@ -463,6 +488,33 @@ export async function startSite(
         (error: unknown) => send(res, 500, { error: thrown(error).message }),
       );
       return undefined;
+    }
+    if (path === "/api/documents") {
+      if (!loadDocuments) return send(res, 404, { error: "This site was started without Documents to show." });
+      loadDocuments().then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/document") {
+      const file = url.searchParams.get("path") ?? "";
+      if (!loadDocument) return send(res, 404, { error: "This site was started without Documents to show." });
+      loadDocument(file).then(
+        (payload) =>
+          payload
+            ? send(res, 200, payload)
+            : send(res, 404, { error: `There is no Markdown file at ${file || "that path"}.` }),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/document-image") {
+      const file = url.searchParams.get("path");
+      const image = file && !ignored(file) && IMAGES.has(extname(file).toLowerCase()) ? fileInside(root, file) : null;
+      if (!image) return send(res, 404, { error: "There is no such picture." });
+      // An SVG can hold a script. Opened by its own address it is to run none.
+      return sendFile(req, res, image, { "content-security-policy": "sandbox" });
     }
     if (path === "/api/events") {
       res.writeHead(200, {

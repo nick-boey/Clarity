@@ -3647,3 +3647,192 @@ a.order-step:hover,
     margin-bottom: 8px;
   }
 }
+
+/* ---------------------------------------------------------------- Documents and Decision Records */
+
+.document-list,
+.decision-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.document-list li,
+.decision-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.document-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+.document-list .row-meta {
+  overflow-wrap: anywhere;
+}
+.decision-list li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px;
+}
+.decision-list .row-meta {
+  display: block;
+  margin: 0;
+  text-align: left;
+}
+.decision-list .past a:not(.row-meta a) {
+  color: var(--ink-3);
+}
+.filed-as {
+  white-space: nowrap;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.decision-status {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.decision-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 10px 0;
+}
+.decision-tools .hint {
+  margin: 0;
+}
+.decision-find {
+  width: min(100%, 320px);
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.context .architecture > div + div {
+  margin-top: 30px;
+}
+.diagram-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.document-body {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.document-body > :is(p, ul, ol, blockquote) {
+  max-width: 76ch;
+}
+.document-body :is(h2, h3, h4, h5, h6) {
+  scroll-margin-top: 16px;
+}
+.document-body li {
+  margin: 5px 0;
+}
+.document-body li.task {
+  list-style: none;
+}
+.document-body li.task > input {
+  margin: 0 7px 0 -20px;
+}
+.document-body blockquote {
+  margin: 16px 0;
+  padding: 1px 18px;
+  border-left: 3px solid var(--line);
+  color: var(--ink-2);
+}
+.document-body pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--sunken);
+}
+.document-body img {
+  max-width: 100%;
+  height: auto;
+}
+.document-body .table-frame {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+.document-body table {
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.document-body :is(th, td) {
+  min-width: 90px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.document-body th {
+  background: var(--sunken);
+}
+.document-body .align-right {
+  text-align: right;
+}
+.document-body .align-center {
+  text-align: center;
+}
+.file-link {
+  border-bottom: 1px dotted var(--ink-3);
+}
+.document-outline {
+  margin: 14px 0;
+  font-size: 14px;
+}
+.document-outline ul {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.document-outline li {
+  margin: 6px 0;
+  line-height: 1.35;
+}
+.document-outline .depth-3 {
+  padding-left: 14px;
+}
+.document-outline summary {
+  color: var(--ink-2);
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (min-width: 1180px) {
+  .document-page.outlined {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 230px;
+    align-items: start;
+    gap: 36px;
+  }
+  .document-page.outlined .document-outline {
+    order: 1;
+    position: sticky;
+    top: 16px;
+    overflow-y: auto;
+    max-height: calc(100vh - 32px);
+  }
+}
+@media (max-width: 760px) {
+  /* Four tabs fit on a phone, and scroll on their own on one that is narrower still. */
+  .section-bar [role="tablist"] {
+    min-width: 0;
+    overflow: auto hidden;
+    gap: 11px;
+  }
+  .section-bar [role="tab"] {
+    margin-bottom: 0;
+    font-size: 14px;
+  }
+  .decision-list li {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

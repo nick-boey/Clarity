@@ -6,7 +6,7 @@ The words used here are defined in [`packages/stewardship/GLOSSARY.md`](../packa
 
 | Skill | The job | Changes |
 | --- | --- | --- |
-| [`clarity-setup`](../skills/clarity-setup/SKILL.md) | Make a repository ready: the command runs, the standing instructions are in, the model has a place to start. | The standing instructions, and an empty model if there is none. No terms. |
+| [`clarity-setup`](../skills/clarity-setup/SKILL.md) | Make a repository ready: the command runs, the standing instructions are in, the model has a place to start. | The standing instructions, an empty model if there is none, and a `clarity.toml` if the Documents lie somewhere unusual. No terms. |
 | [`clarity-migrate`](../skills/clarity-migrate/SKILL.md) | Bring a Legacy Glossary into the Glossary Format, one step each time it is asked: first the map and the split into Bounded Contexts, then one context at a time. | The model. Every term comes in Proposed. |
 | [`clarity-maintain`](../skills/clarity-maintain/SKILL.md) | Change the model when the people who own the domain change their language. | The model. The code follows. |
 | [`clarity-synchronise`](../skills/clarity-synchronise/SKILL.md) | Bring the code into line with the model. | The code, never the model. |

@@ -123,6 +123,10 @@ export const RULES: Record<string, string> = {
   "module-without-element": "Modules that no Element of the Architecture Model is built from.",
   "undrawn-dependency":
     "The code of one Module depends on another, and the Architecture Model shows no Connection between them.",
+  "settings-unreadable": "clarity.toml is not valid TOML, so the defaults are used.",
+  "unknown-setting": "clarity.toml says something that Clarity does not know.",
+  "unknown-decision-context": "A Decision Record names a context that the model does not have.",
+  "decision-without-context": "Decision Records that are tied to no context.",
   "proposed-term": "A term is proposed and waits for a person to accept or reject it.",
 };
 export const ruleHelp = (code: string): string =>
@@ -486,10 +490,11 @@ export function segmented(
   name: string,
   options: [value: string, label: string][],
   current: string,
+  groupLabel = "Language",
 ): HTMLDivElement {
   return h(
     "div",
-    { class: "segmented", role: "group", "aria-label": "Language" },
+    { class: "segmented", role: "group", "aria-label": groupLabel },
     options.map(([value, label]) =>
       h(
         "a",

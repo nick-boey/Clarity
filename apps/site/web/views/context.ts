@@ -27,6 +27,9 @@ import {
   ROLE_HELP,
 } from "../ui.ts";
 import { termGraphMermaid } from "@clarity/viewing";
+import { published } from "../data.ts";
+import { contextArchitecture } from "./architecture.ts";
+import { contextDocuments } from "./documents.ts";
 import { relationshipList } from "./overview.ts";
 
 export function contextView(app: App, id: string): HTMLDivElement | null {
@@ -43,7 +46,12 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   const connected = terms.filter((t) => t.relations.length || app.ix.incoming.get(t.id)?.length).length;
   const stats = app.contextStats.get(id)!;
   const mode = route.query.get("view") === "sentences" ? "sentences" : "glossary";
-  const showNeighbours = route.query.get("panel") === "neighbours";
+  // A published example has no code or files beside its model, and an External System has none here.
+  const beside = published || external ? [] : (["architecture", "documents"] as const);
+  const panels = ["language", "neighbours", ...beside] as const;
+  const panel = panels.find((p) => p === route.query.get("panel")) ?? "language";
+  const showNeighbours = panel === "neighbours";
+  const showLanguage = panel === "language";
   const relationships = model.contextRelationships.filter((r) => r.upstream === id || r.downstream === id);
   const groups = [...context.groups, null]
     .map((group) => ({ group, terms: terms.filter((t) => (t.group ?? null) === group) }))
@@ -100,13 +108,14 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
         { class: "section-bar", id: "language" },
         pageTabs(
           "Bounded context",
-          [
-            { id: "language", label: "Language", href: app.withQuery({ panel: null, at: null }) },
-            { id: "neighbours", label: "Neighbours", href: app.withQuery({ panel: "neighbours", at: null }) },
-          ],
-          showNeighbours ? "neighbours" : "language",
+          panels.map((name) => ({
+            id: name,
+            label: name[0].toUpperCase() + name.slice(1),
+            href: app.withQuery({ panel: name === "language" ? null : name, at: null }),
+          })),
+          panel,
         ),
-        !showNeighbours &&
+        showLanguage &&
           segmented(
             app,
             "view",
@@ -116,6 +125,19 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
             ],
             mode,
           ),
+      ),
+      beside.map((name) =>
+        h(
+          "div",
+          {
+            id: `${name}-panel`,
+            role: "tabpanel",
+            "aria-labelledby": `${name}-tab`,
+            hidden: panel !== name,
+            tabindex: 0,
+          },
+          panel === name && (name === "architecture" ? contextArchitecture(app, id) : contextDocuments(app, id)),
+        ),
       ),
       h(
         "div",
@@ -137,10 +159,10 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
           id: "language-panel",
           role: "tabpanel",
           "aria-labelledby": "language-tab",
-          hidden: showNeighbours,
+          hidden: !showLanguage,
           tabindex: 0,
         },
-        !showNeighbours && [
+        showLanguage && [
           h("h2", { class: "visually-hidden" }, "Language"),
           mode === "glossary"
             ? h(
@@ -172,8 +194,8 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
         ],
       ),
     ),
-    !showNeighbours && openQuestions(app, context),
-    !showNeighbours && outsideTerms(app, context),
+    showLanguage && openQuestions(app, context),
+    showLanguage && outsideTerms(app, context),
   );
 }
 

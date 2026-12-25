@@ -23,6 +23,7 @@ import { architectureHref, isArchitecture, mapHref, navigation } from "./view-sw
 import { icon } from "./geographic/explore-icons.js";
 import { architectureView, forgetArchitecture } from "./views/architecture.ts";
 import { contextView } from "./views/context.ts";
+import { documentView, documentsView } from "./views/documents.ts";
 import { historyView } from "./views/history.ts";
 import { exploreView } from "./geographic/explore.js";
 import { isTyping } from "./geographic/explore-shortcuts.ts";
@@ -450,6 +451,11 @@ function viewFor(loaded: App, route: Route, fromPage: boolean): Drawn {
   if (kind === "structure") return { view: architectureView(loaded, kind), title: "Structure" };
   if (kind === "sequence") return { view: architectureView(loaded, kind), title: "Sequence" };
   if (kind === "deployment") return { view: architectureView(loaded, kind), title: "Deployment" };
+  if (kind === "documents") return { view: documentsView(loaded), title: "Documents" };
+  if (kind === "document") {
+    const path = rest.join("/");
+    return { view: documentView(loaded, path), title: path.slice(path.lastIndexOf("/") + 1) };
+  }
   if (kind === "verbs") return { view: verbsView(loaded), title: "Verbs" };
   if (kind === "findings") return { view: findingsPanel(loaded), title: "Findings" };
   if (kind === "history") return { view: historyView(loaded), title: "History" };
@@ -731,6 +737,7 @@ function chrome(): void {
       : item(isArchitecture(kind) ? route.hash : architectureHref(route, ix, "modules"), "Architecture", {
           active: isArchitecture(kind),
         }),
+    published ? null : item("#/documents", "Documents", { active: kind === "documents" || kind === "document" }),
     item("#/verbs", "Verbs", {
       active: kind === "verbs",
       extra: h("span", { class: "side-meta" }, h("span", { class: "side-count" }, verbs(model).length)),

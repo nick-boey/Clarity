@@ -2,6 +2,7 @@
 // so the two cannot drift apart. Types only: nothing in this file runs.
 
 import type { Architecture } from "@clarity/architecture";
+import type { DocumentContent, DocumentSurvey } from "@clarity/architecture/document";
 import type { Module, ModuleSurvey } from "@clarity/architecture/module-map";
 import type { Lineage, ModelChange, StoredRevision } from "@clarity/history/changes";
 import type { Finding, Model } from "@clarity/model";
@@ -57,6 +58,12 @@ export interface HistoryPayload {
 
 /** What /api/modules answers with: the Module Map set beside the code. */
 export type ModulesPayload = ModuleSurvey;
+
+/** What /api/documents answers with: the Documents and Decision Records, and the contexts each is about. */
+export type DocumentsPayload = DocumentSurvey;
+
+/** What /api/document answers with: what one of them says. */
+export type DocumentPayload = DocumentContent;
 
 /** What /api/architecture answers with: the Architecture Model and the Modules its Elements are built from. */
 export interface ArchitecturePayload {

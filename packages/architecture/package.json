@@ -6,10 +6,18 @@
   "type": "module",
   "exports": {
     ".": "./src/architecture.ts",
+    "./document": "./src/document.ts",
+    "./documents": "./src/documents.ts",
     "./likec4": "./src/likec4.ts",
-    "./module-map": "./src/module-map.ts"
+    "./module-map": "./src/module-map.ts",
+    "./settings": "./src/settings.ts"
   },
   "dependencies": {
-    "@clarity/model": "*"
+    "@clarity/model": "*",
+    "marked": "^18.4.4",
+    "smol-toml": "^1.9.1"
+  },
+  "devDependencies": {
+    "@clarity/authoring": "*"
   }
 }
