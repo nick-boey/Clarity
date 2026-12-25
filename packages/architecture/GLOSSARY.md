@@ -74,6 +74,18 @@ What a team's software is made of, which part of the domain each piece of it is 
 - _Kind_: concept
 - _runs_: any number of **Element**
 
+### What is written about it
+
+**Document**: Something a team wrote for people to read about a **Bounded Context** and the software built for it, such as why that software has its shape. One that lies beside a glossary is about the context of that glossary.
+- _Status_: proposed
+- _Kind_: concept
+- _is about_: any number of **Bounded Context** (Domain Modelling)
+
+**Decision Record**: A **Document** of one decision a team made: what was decided, why, and what else was considered. It keeps its place once a later one takes over from it, and says so.
+- _Status_: proposed
+- _Kind_: concept
+- _Is a_: **Document**
+
 ## From other contexts
 
 ### Domain Modelling
