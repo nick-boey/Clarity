@@ -14,7 +14,7 @@ What a team's software is made of, which part of the domain each piece of it is 
 **Module Role**: What a **Module** does for the domain it is built for. One in the domain role decides what is true. The other roles are contract, adapter, client and host, and each may repeat a domain's words without deciding anything.
 - _Kind_: value
 
-**Module Map**: What a team means its code to be: each **Module**, where its code lies, its **Module Role** and the **Bounded Context**s it is built for. It is written after the **Domain Model** and follows it. A **Check** compares the code with it.
+**Module Map**: What a team means its code to be: each **Module**, where its code lies, its **Module Role** and the **Bounded Context**s it is built for. It is written after the **Domain Model** and follows it.
 - _Kind_: concept
 - _has_: any number of **Module**
 
@@ -77,12 +77,10 @@ What a team's software is made of, which part of the domain each piece of it is 
 ### What is written about it
 
 **Document**: Something a team wrote for people to read about a **Bounded Context** and the software built for it, such as why that software has its shape. One that lies beside a glossary is about the context of that glossary.
-- _Status_: proposed
 - _Kind_: concept
 - _is about_: any number of **Bounded Context** (Domain Modelling)
 
 **Decision Record**: A **Document** of one decision a team made: what was decided, why, and what else was considered. It keeps its place once a later one takes over from it, and says so.
-- _Status_: proposed
 - _Kind_: concept
 - _Is a_: **Document**
 
@@ -93,7 +91,3 @@ What a team's software is made of, which part of the domain each piece of it is 
 - **Domain Model**
 - **Bounded Context**
 - **Group**
-
-### Checking
-
-- **Check**
