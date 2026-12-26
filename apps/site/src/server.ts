@@ -40,7 +40,10 @@ export interface BrowserFiles {
 }
 
 /** The layout engine for the diagrams. It is a dependency, served from wherever it is installed. */
-const ELK = createRequire(import.meta.url).resolve("elkjs/lib/elk.bundled.js");
+const installed = createRequire(import.meta.url);
+const ELK = installed.resolve("elkjs/lib/elk.bundled.js");
+/** Draws the Mermaid in a Document, and is served in the same way. */
+const PELE = installed.resolve("pele");
 
 const SCRIPT_TYPE = "text/javascript; charset=utf-8";
 
@@ -205,7 +208,7 @@ export async function startSite(
   browser: BrowserFiles,
 ): Promise<Site> {
   const root = resolve(modelDir);
-  const shared: Record<string, string> = { ...browser.shared, "/vendor/elk.js": ELK };
+  const shared: Record<string, string> = { ...browser.shared, "/vendor/elk.js": ELK, "/vendor/pele.js": PELE };
 
   /** What /api/model answers with. `model` is always the last one that loaded. */
   const state: ModelPayload = {

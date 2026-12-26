@@ -29,10 +29,12 @@ await build({
 });
 
 // The front end. The two packages it imports go into the bundle, so the page needs no import map.
+// Pele stays outside: it is as large as the rest together, and fetched only for a Document with Mermaid.
 await build({
   input: at("apps/site/web/app.ts"),
   platform: "browser",
-  output: { file: at("dist/web/app.js"), format: "esm", codeSplitting: false },
+  external: ["pele"],
+  output: { file: at("dist/web/app.js"), format: "esm", codeSplitting: false, paths: { pele: "/vendor/pele.js" } },
   logLevel: "warn",
 });
 

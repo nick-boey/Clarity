@@ -48,7 +48,8 @@
     "docs:dev": "npm --prefix website run dev"
   },
   "dependencies": {
-    "elkjs": "^0.12.2"
+    "elkjs": "^0.12.2",
+    "pele": "^1.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

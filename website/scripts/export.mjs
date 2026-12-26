@@ -50,6 +50,8 @@ export async function exportSite(directory, destination, start = "") {
     outdir: destination,
     entryNames: "[name]",
     bundle: true,
+    // An exported Site has no Documents, so it never fetches what draws the Mermaid in them.
+    external: ["pele"],
     format: "esm",
     target: "es2022",
     minify: true,

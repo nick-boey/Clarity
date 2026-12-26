@@ -3781,6 +3781,24 @@ a.order-step:hover,
 .document-body .align-center {
   text-align: center;
 }
+.mermaid-picture {
+  --pele-bg: var(--panel);
+  --pele-fg: var(--ink);
+  --pele-muted: var(--ink-3);
+  --pele-line: var(--edge);
+  --pele-surface: var(--panel);
+  --pele-surface-alt: var(--sunken);
+  --pele-border: var(--node-line);
+  --pele-accent: var(--context-colour);
+  --pele-font: var(--font);
+  --pele-font-mono: var(--mono);
+  overflow-x: auto;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
 .file-link {
   border-bottom: 1px dotted var(--ink-3);
 }

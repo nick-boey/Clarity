@@ -8,6 +8,7 @@ import { fold } from "../changes.ts";
 import { append, h } from "../dom.ts";
 import type { Child } from "../dom.ts";
 import { contextHref } from "../graphs.ts";
+import { drawMermaid } from "../mermaid.ts";
 import { contextLink, finding, joinList, pageHeading, selectionHeading } from "../ui.ts";
 import { diagramHrefs } from "./architecture.ts";
 
@@ -300,7 +301,8 @@ function drawn(blocks: Block[], here: Here): Child[] {
       return h(tag, { id: headingId(b.id) }, ...text(b.content));
     }
     if (b.type === "paragraph") return h("p", {}, ...text(b.content));
-    if (b.type === "code") return h("pre", { tabindex: "0" }, h("code", {}, b.text));
+    if (b.type === "code")
+      return h("pre", { tabindex: "0", dataset: { language: b.language.toLowerCase() } }, h("code", {}, b.text));
     if (b.type === "quote") return h("blockquote", {}, ...drawn(b.content, here));
     if (b.type === "rule") return h("hr");
     if (b.type === "list") {
@@ -409,6 +411,7 @@ export function documentView(app: App, path: string): HTMLDivElement {
         body,
       ),
     );
+    void app.wait(drawMermaid(body));
     // A Document beside an Architecture Model names its Diagrams in code, as in `shop-parts`.
     if (body.querySelector('.file-link[title$=".c4"], .file-link[title$=".likec4"]'))
       void diagramHrefs(app).then((hrefs) => {

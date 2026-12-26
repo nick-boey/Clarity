@@ -100,7 +100,8 @@ Leave the parts and the connections to the Architecture Model, and name the Diag
 Where a Document links to a `.c4` file, the Site turns the id of a Diagram in code, such as `` `shop-parts` ``, into a link to that Diagram.
 
 A link from one Markdown file to another opens the other on the Site.
-Diagrams written in Mermaid are shown as the text they are.
+A code block marked `mermaid` is drawn as a picture, by [Pele](https://pele.run). One that cannot be drawn is shown as text, with the reason.
+Use Mermaid for a sketch that explains the prose. Clarity does not read it as part of the Architecture Model, so nothing in it is tied to a context.
 
 ## Decision Records
 
