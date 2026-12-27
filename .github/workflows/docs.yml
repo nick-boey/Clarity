@@ -27,7 +27,7 @@ jobs:
             website/package-lock.json
       - run: npm ci
       - run: npm ci --prefix website
-      - run: node --test test/docs.test.ts
+      - run: node --test test/docs.test.ts website/test/*.test.mjs
       - run: npm run docs
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

@@ -8,7 +8,7 @@ import { findingsPanel } from "./views/findings.ts";
 import { index, verbs } from "@clarity/model";
 import type { Finding, Index, Model, Source, Term } from "@clarity/model";
 import type { ErrorPayload, HelloEvent, HistoryPayload, ModelPayload } from "../payload.ts";
-import { fetchPayload, published } from "./data.ts";
+import { fetchPayload, holds, published } from "./data.ts";
 import { diagram } from "./diagram.ts";
 import type { DiagramOptions } from "./diagram.ts";
 import { append, h } from "./dom.ts";
@@ -731,13 +731,14 @@ function chrome(): void {
           )
         : null,
     }),
-    // A published example has no code to set beside its model.
-    published
-      ? null
-      : item(isArchitecture(kind) ? route.hash : architectureHref(route, ix, "modules"), "Architecture", {
+    holds("architecture")
+      ? item(isArchitecture(kind) ? route.hash : architectureHref(route, ix, "modules"), "Architecture", {
           active: isArchitecture(kind),
-        }),
-    published ? null : item("#/documents", "Documents", { active: kind === "documents" || kind === "document" }),
+        })
+      : null,
+    holds("documents")
+      ? item("#/documents", "Documents", { active: kind === "documents" || kind === "document" })
+      : null,
     item("#/verbs", "Verbs", {
       active: kind === "verbs",
       extra: h("span", { class: "side-meta" }, h("span", { class: "side-count" }, verbs(model).length)),

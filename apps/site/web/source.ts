@@ -1,7 +1,7 @@
 import type { Source } from "@clarity/model";
 import type { SourceLine } from "../payload.ts";
 import type { App } from "./app.ts";
-import { fetchSource } from "./data.ts";
+import { fetchSource, published } from "./data.ts";
 import { h } from "./dom.ts";
 import { editing, pendingEdits, submit } from "./editing.ts";
 import { icon } from "./geographic/explore-icons.js";
@@ -23,6 +23,9 @@ export function sourceRef(
 ): HTMLSpanElement | null {
   if (!source?.file) return null;
   const label = `${source.file}${source.line ? `:${source.line}` : ""}`;
+  // An exported copy holds the Markdown it shows, and never the code.
+  if (published && !source.file.endsWith(".md"))
+    return h("span", { class: "source-ref" }, h("code", {}, buttonLabel ?? label));
   const id = `${app.route.path}|${label}`;
   const holder = h("span", { class: "source-ref" });
   const panel = h("div", { class: "source-inline" });

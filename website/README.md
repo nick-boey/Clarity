@@ -13,7 +13,9 @@ Edit the guides in `website/src/content/docs`. The build reads the specification
 
 The contour map scrolls with the guides by default. Turn off **Scroll background** below the sidebar links to keep it fixed. The browser remembers this setting across documentation pages.
 
-To export another model from a Git repository, run `node website/scripts/export.mjs PATH_TO_MODEL OUTPUT_DIRECTORY`. Choose an empty output directory. Serve the files over HTTP. A copy contains the glossary sources, history and any uncommitted model edits.
+To export another model from a Git repository, run `node website/scripts/export.mjs PATH_TO_MODEL OUTPUT_DIRECTORY`. Choose an empty output directory. Serve the files over HTTP. A copy contains the glossary sources, history and any uncommitted model edits, and the Module Map, Architecture Model and Documents if the repository has them. LikeC4 has to be installed there for its Architecture Model to be read.
+
+Run `node --test website/test/*.mjs` after changing the export.
 
 ## Publish
 

@@ -5,10 +5,11 @@
 import type { Architecture, Diagram, DiagramItem, DiagramKind, DiagramLine, Element } from "@clarity/architecture";
 import type { Module } from "@clarity/architecture/module-map";
 import type { Context } from "@clarity/model";
-import type { ArchitecturePayload, ErrorPayload } from "../../payload.ts";
+import type { ArchitecturePayload } from "../../payload.ts";
 import type { App } from "../app.ts";
 import { drawBoxes, drawSequence } from "../architecture-drawing.ts";
 import type { ItemLook } from "../architecture-drawing.ts";
+import { fetchBeside } from "../data.ts";
 import { append, h } from "../dom.ts";
 import type { Child } from "../dom.ts";
 import { contextHref } from "../graphs.ts";
@@ -61,16 +62,10 @@ export function forgetArchitecture(): void {
   kept = null;
 }
 
-async function fetchArchitecture(): Promise<ArchitecturePayload> {
-  const response = await fetch("/api/architecture");
-  const payload: ArchitecturePayload | ErrorPayload = await response.json();
-  if ("error" in payload) throw new Error(payload.error);
-  return payload;
-}
-
 /** The reading for the present load of the model. */
 function reading(app: App): NonNullable<typeof kept> {
-  if (kept?.version !== app.data.version) kept = { version: app.data.version, reading: fetchArchitecture() };
+  if (kept?.version !== app.data.version)
+    kept = { version: app.data.version, reading: fetchBeside<ArchitecturePayload>("architecture") };
   return kept;
 }
 

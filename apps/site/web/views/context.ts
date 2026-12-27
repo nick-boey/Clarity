@@ -27,7 +27,7 @@ import {
   ROLE_HELP,
 } from "../ui.ts";
 import { termGraphMermaid } from "@clarity/viewing";
-import { published } from "../data.ts";
+import { holds } from "../data.ts";
 import { contextArchitecture } from "./architecture.ts";
 import { contextDocuments } from "./documents.ts";
 import { relationshipList } from "./overview.ts";
@@ -46,8 +46,8 @@ export function contextView(app: App, id: string): HTMLDivElement | null {
   const connected = terms.filter((t) => t.relations.length || app.ix.incoming.get(t.id)?.length).length;
   const stats = app.contextStats.get(id)!;
   const mode = route.query.get("view") === "sentences" ? "sentences" : "glossary";
-  // A published example has no code or files beside its model, and an External System has none here.
-  const beside = published || external ? [] : (["architecture", "documents"] as const);
+  // An External System has no code or files here.
+  const beside = external ? [] : (["architecture", "documents"] as const).filter(holds);
   const panels = ["language", "neighbours", ...beside] as const;
   const panel = panels.find((p) => p === route.query.get("panel")) ?? "language";
   const showNeighbours = panel === "neighbours";

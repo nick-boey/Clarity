@@ -7,7 +7,7 @@ if (!directory || !output) throw new Error("Usage: node website/scripts/standalo
 const read = (name) => readFile(join(directory, name), "utf8");
 let html = (await read("index.html")).replace('href="../../"', 'href="https://nick-boey.github.io/Clarity/"');
 const data = [];
-for (const name of ["model", "history", "sources"]) {
+for (const name of ["model", "history", "sources", "modules", "architecture", "documents", "contents"]) {
   const json = await read(name + ".json");
   if (name === "model" && context && !JSON.parse(json).model.contexts.some((c) => c.id === context))
     throw new Error("Unknown context " + context);

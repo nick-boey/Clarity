@@ -28,7 +28,7 @@
       "rules": { "no-undef": "error" }
     },
     {
-      "files": ["**/*.test.ts", "**/*.browser.ts"],
+      "files": ["**/*.test.ts", "**/*.test.mjs", "**/*.browser.ts"],
       "rules": {
         "typescript/no-floating-promises": "off"
       }

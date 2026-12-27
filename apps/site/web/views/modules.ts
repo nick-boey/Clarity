@@ -2,10 +2,11 @@
 // context spread over several Modules, or a Module that holds several contexts, shows at a glance.
 
 import type { DeclaredTerm, SurveyedModule } from "@clarity/architecture/module-map";
-import type { ErrorPayload, ModulesPayload } from "../../payload.ts";
+import type { ModulesPayload } from "../../payload.ts";
 import type { App } from "../app.ts";
 import { moduleDocuments } from "./documents.ts";
 import { fold } from "../changes.ts";
+import { fetchBeside } from "../data.ts";
 import { append, h } from "../dom.ts";
 import type { Child } from "../dom.ts";
 import { contextHref } from "../graphs.ts";
@@ -20,17 +21,11 @@ export function forgetModules(): void {
   kept = null;
 }
 
-async function fetchModules(): Promise<ModulesPayload> {
-  const response = await fetch("/api/modules");
-  const payload: ModulesPayload | ErrorPayload = await response.json();
-  if ("error" in payload) throw new Error(payload.error);
-  return payload;
-}
-
 /** Fill a place from the survey of the code: at once where it has been read, and otherwise when it has. */
 export function withModules(app: App, draw: (survey: ModulesPayload) => Child[]): HTMLDivElement {
   const place = h("div", {});
-  if (kept?.version !== app.data.version) kept = { version: app.data.version, survey: fetchModules() };
+  if (kept?.version !== app.data.version)
+    kept = { version: app.data.version, survey: fetchBeside<ModulesPayload>("modules") };
   const reading = kept;
   if (reading.ready) return append(place, draw(reading.ready));
   place.append(h("p", { class: "loading", role: "status" }, "Reading the code…"));

@@ -194,7 +194,7 @@ The Site makes such a mention a link, unless two files have that number.
 - **Architecture** has the Module Matrix and every Diagram, across all the contexts.
 - **Documents** has every Document and Decision Record, those tied to no context included.
 
-An exported Site has none of these, since it holds only the model.
+An exported Site holds the Module Map, the Diagrams and every Document listed on the Documents page, with their pictures. It names types in the code, and holds none of the code itself. A link to a Markdown file that is not listed is left as plain text.
 
 ## Checking it
 

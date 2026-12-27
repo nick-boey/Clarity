@@ -2,9 +2,10 @@
 // page, all of them on a page of theirs, and what one of them says.
 
 import type { Block, DecisionRecord, DocumentSummary, Inline, Target } from "@clarity/architecture/document";
-import type { DocumentPayload, DocumentsPayload, ErrorPayload } from "../../payload.ts";
+import type { DocumentPayload, DocumentsPayload } from "../../payload.ts";
 import type { App } from "../app.ts";
 import { fold } from "../changes.ts";
+import { canOpen, fetchBeside, fetchDocument, pictureAddress } from "../data.ts";
 import { append, h } from "../dom.ts";
 import type { Child } from "../dom.ts";
 import { contextHref } from "../graphs.ts";
@@ -16,18 +17,11 @@ import { diagramHrefs } from "./architecture.ts";
 let kept: { version: number; survey: Promise<DocumentsPayload>; ready?: DocumentsPayload } | null = null;
 let opened: { version: number; path: string; ready: DocumentPayload } | null = null;
 
-async function answer<T extends object>(url: string): Promise<T> {
-  const response = await fetch(url);
-  const payload: T | ErrorPayload = await response.json();
-  if ("error" in payload) throw new Error(payload.error);
-  return payload;
-}
-
 /** Fill a place from the survey: at once where it has been read, and otherwise when it has. */
 export function withDocuments(app: App, draw: (survey: DocumentsPayload) => Child[]): HTMLDivElement {
   const place = h("div", {});
   if (kept?.version !== app.data.version)
-    kept = { version: app.data.version, survey: answer<DocumentsPayload>("/api/documents") };
+    kept = { version: app.data.version, survey: fetchBeside<DocumentsPayload>("documents") };
   const now = kept;
   if (now.ready) return append(place, draw(now.ready));
   place.append(h("p", { class: "loading", role: "status" }, "Looking for Documents…"));
@@ -265,7 +259,7 @@ function addressOf(to: Target, here: Here): string | null {
   if (context) return contextHref(context);
   if (to.document === "GLOSSARY-MAP.md") return "#/overview";
   if (to.document === "MODULE-MAP.md") return "#/modules";
-  return documentHref(to.document, to.at);
+  return canOpen(to.document) ? documentHref(to.document, to.at) : null;
 }
 
 function inline(content: Inline[], here: Here): Child[] {
@@ -275,12 +269,10 @@ function inline(content: Inline[], here: Here): Child[] {
     if (c.type === "break") return h("br");
     if (c.type === "image") {
       // A picture from elsewhere would tell its server who is reading, so it is only linked to.
-      if ("file" in c.from)
-        return h("img", {
-          src: `/api/document-image?${new URLSearchParams({ path: c.from.file })}`,
-          alt: c.alt,
-          loading: "lazy",
-        });
+      if ("file" in c.from) {
+        const src = pictureAddress(c.from.file);
+        return src ? h("img", { src, alt: c.alt, loading: "lazy" }) : c.alt;
+      }
       const href = addressOf(c.from, here);
       return href ? h("a", { href, target: "_blank", rel: "noreferrer" }, c.alt || href) : c.alt;
     }
@@ -288,7 +280,8 @@ function inline(content: Inline[], here: Here): Child[] {
     if (c.type !== "link") return h(c.type, {}, ...inner);
     const href = addressOf(c.to, here);
     if (href) return h("a", href.startsWith("#") ? { href } : { href, target: "_blank", rel: "noreferrer" }, ...inner);
-    return h("span", { class: "file-link", title: "file" in c.to ? c.to.file : null }, ...inner);
+    const file = "file" in c.to ? c.to.file : "document" in c.to ? c.to.document : null;
+    return h("span", { class: "file-link", title: file }, ...inner);
   });
 }
 
@@ -435,7 +428,7 @@ export function documentView(app: App, path: string): HTMLDivElement {
   withDocuments(app, () => []);
   const surveyed = kept!.survey.catch(() => null);
   void app.wait(
-    Promise.all([answer<DocumentPayload>(`/api/document?${new URLSearchParams({ path })}`), surveyed]).then(
+    Promise.all([fetchDocument(path), surveyed]).then(
       ([document, found]) => {
         opened = { version, path, ready: document };
         show(document, found);

@@ -164,7 +164,7 @@ contextRelationships   17
   "name": "Clarity",
 ```
 
-To publish a browsable copy with history, you need a [checkout of Clarity](/Clarity/install/#install-from-source). Install the [documentation dependencies](https://github.com/nick-boey/Clarity/tree/main/website), then run `node website/scripts/export.mjs PATH_TO_MODEL dist/example` in the checkout. Serve that directory over HTTP. For one offline HTML file, run `node website/scripts/standalone.mjs dist/example model.html`. An optional context ID after the filename opens the map at that context. The files include glossary sources and Git authors, so check the contents before sharing them.
+To publish a browsable copy with history, you need a [checkout of Clarity](/Clarity/install/#install-from-source). Install the [documentation dependencies](https://github.com/nick-boey/Clarity/tree/main/website), then run `node website/scripts/export.mjs PATH_TO_MODEL dist/example` in the checkout. Serve that directory over HTTP. For one offline HTML file, run `node website/scripts/standalone.mjs dist/example model.html`. An optional context ID after the filename opens the map at that context. The copy also holds your module map, architecture diagrams and [documents](/Clarity/spec/architecture-format/), if you have them. The files include glossary sources, the text of those documents, the names of types in your code and Git authors, so check the contents before sharing them.
 
 ## history
 
