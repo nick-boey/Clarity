@@ -285,3 +285,24 @@ test("a Document's links lead to files of the repository, and nothing outside it
   for (const path of ["linked.md", `../${outside.split("/").at(-1)}/x.md`, ".secret/x.md", "notes.txt", "none.md"])
     assert.equal(readDocument(dir, path), null, path);
 });
+
+test("a Document about the whole repository is about no context", async (t) => {
+  const more = {
+    "ARCHITECTURE.md": "# The whole\n",
+    "README.md": "# Read me\n",
+    "docs/guide.md": "# Guide\n",
+    "docs/adr/1-x.md": "# X\n",
+  };
+  const listed = (found: DocumentSurvey): [string, string[]][] => found.documents.map((d) => [d.path, d.contexts]);
+  assert.deepEqual(listed(await survey(files(t, { ...MODEL, ...more }))), [["ARCHITECTURE.md", []]]);
+  const chosen = files(t, {
+    ...MODEL,
+    ...more,
+    "src/booking/WHY.md": "# Why\n",
+    "clarity.toml": '[documents]\nwhole = ["docs/**/*.md", "src/booking/WHY.md", "GLOSSARY-MAP.md"]\n',
+  });
+  assert.deepEqual(listed(await survey(chosen)), [
+    ["src/booking/WHY.md", ["booking"]],
+    ["docs/guide.md", []],
+  ]);
+});

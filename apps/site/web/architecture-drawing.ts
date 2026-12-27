@@ -153,7 +153,7 @@ export async function drawBoxes(diagram: Diagram, { look, lineClasses }: Drawing
   };
   const lines = diagram.lines
     .filter((l) => boxes.has(l.from) && boxes.has(l.to) && !inside(l.from, l.to) && !inside(l.to, l.from))
-    .map((line, i) => ({ id: `line-${i}`, line, label: wrap(said(line), LABEL_FONT, 150, 2) }));
+    .map((line, i) => ({ id: `line-${i}`, line, label: wrap(said(line), LABEL_FONT, 150, 3) }));
   const root: ElkNode = {
     id: "root",
     children: (held.get(null) ?? []).map(node),
@@ -204,21 +204,48 @@ export async function drawBoxes(diagram: Diagram, { look, lineClasses }: Drawing
   const svg = canvas(laid.width ?? 0, laid.height ?? 0, diagram.title);
   // A line may have to cross the heading of a box to reach what lies in it, so headings go on top.
   const headings = s("g", {});
+  const drawn = (laid.edges ?? []).map((edge) =>
+    (edge.sections ?? []).flatMap((x): Point[] => [x.startPoint, ...(x.bendPoints ?? []), x.endPoint]),
+  );
+  /** How far along a box its heading goes: to the first place that no line runs through, if there is one. */
+  const clear = (b: Box, x: number, y: number, width: number): number => {
+    const wide = Math.max(widest(b.name, NAME_FONT), widest(b.small, SMALL_FONT));
+    const [top, bottom] = [y + 6, y + boxHeight(b)];
+    const free = (left: number): boolean =>
+      !drawn.some((points) =>
+        points.some((to, i) => {
+          const from = points[i - 1];
+          if (!from) return false;
+          return (
+            Math.max(from.x, to.x) > left - 5 &&
+            Math.min(from.x, to.x) < left + wide + 5 &&
+            Math.max(from.y, to.y) > top &&
+            Math.min(from.y, to.y) < bottom
+          );
+        }),
+      );
+    for (let along = 0; along + wide + PAD * 2 <= width; along += 6) if (free(x + PAD + along)) return along;
+    return 0;
+  };
   const place = (n: ElkNode): void => {
     const [b, x, y] = [boxes.get(n.id)!, n.x ?? 0, n.y ?? 0];
     svg.append(drawBox(b, x, y, n.width ?? 0, n.height ?? 0));
     if (b.holds)
       headings.append(
-        s("g", { class: ["heading", ...b.look.classes], transform: `translate(${x},${y})` }, wording(b, n.width ?? 0)),
+        s(
+          "g",
+          { class: ["heading", ...b.look.classes], transform: `translate(${x + clear(b, x, y, n.width ?? 0)},${y})` },
+          wording(b, n.width ?? 0),
+        ),
       );
     n.children?.forEach(place);
   };
   laid.children?.forEach(place);
   const labels = s("g", {});
-  for (const edge of laid.edges ?? []) {
+  for (const [i, edge] of (laid.edges ?? []).entries()) {
     const { line, label } = lines.find((l) => l.id === edge.id)!;
     const classes = lineClasses(line);
-    const points = (edge.sections ?? []).flatMap((x): Point[] => [x.startPoint, ...(x.bendPoints ?? []), x.endPoint]);
+    const points = drawn[i];
     if (points.length < 2) continue;
     const title = (): SVGTitleElement => s("title", {}, line.labels.join("\n"));
     svg.append(

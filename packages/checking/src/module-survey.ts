@@ -26,7 +26,7 @@ const SKIPPED_DIRECTORIES = new Set(["node_modules", "obj", "dist"]);
 const NOT_THE_MODULE =
   /(^|\/)(tests?|__tests__|test-?support|fixtures?|generated)\/|\.(tests?|spec|stories|g|d|designer|generated)\.\w+$|\.tests?\.\w+proj$/i;
 const TYPE =
-  /(?<!\bimport\s)\b(?:class|record|struct|interface|enum|type|trait|protocol)\s+(?:(?:class|struct)\s+)?(\p{Lu}[\p{L}\p{N}_]*)/gu;
+  /(?<!\bimport\s)\b(?:class|record|struct|interface|enum|type|trait|protocol)\s+(?:(?:class|struct)\s+)?(\p{Lu}[\p{L}\p{N}_]*)(?![\p{L}\p{N}_]|\s*(?:[,}]|as\b))/gu;
 const MAX_BYTES = 1024 * 1024;
 
 /** Every file below the model's directory that could be code or a project, tests left out. */

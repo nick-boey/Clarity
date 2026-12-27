@@ -94,6 +94,42 @@ test("LikeC4 elements become Elements with a Level, a holder and Modules", () =>
   assert.deepEqual(connections[0], { from: "clerk", to: "shop.api", label: "Books with" });
 });
 
+test("a Step that runs leftwards is a reply only to a Step that has had none", () => {
+  const view = EXPORT.views!.booking;
+  const [a, b, c] = ["a", "b", "c"];
+  const steps: [string, string, boolean][] = [
+    [a, b, false],
+    [b, c, false],
+    [c, b, true], // the answer
+    [c, a, true], // asks the first one, which lies to its left
+    [b, a, true], // the answer to the first Step
+    [b, a, true], // says something nobody asked for
+  ];
+  const edges = steps.map(([source, target, back], i) => ({
+    id: `step-${i + 1}`,
+    source,
+    target,
+    ...(back && { dir: "back" }),
+  }));
+  const [diagram] = translateLikeC4({ views: { booking: { ...view, edges } } }).diagrams;
+  assert.deepEqual(
+    diagram.lines.map((l) => l.reply ?? false),
+    [false, false, true, false, true, false],
+  );
+});
+
+test("Diagrams come from the outside in", () => {
+  const view = { ...EXPORT.views!.booking, _type: "element" as const, edges: [] };
+  const views = {
+    parts: { ...view, id: "parts", viewOf: "shop.api" },
+    containers: { ...view, id: "containers", viewOf: "shop" },
+    all: { ...view, id: "all" },
+    index: { ...view, id: "index" },
+  };
+  const order = translateLikeC4({ views }).diagrams.map((d) => d.id);
+  assert.deepEqual(order, ["index", "all", "containers", "parts"]);
+});
+
 test("each kind of view becomes a Diagram, and Steps stay in order", () => {
   const { diagrams } = translateLikeC4(EXPORT);
   const [structure, sequence, deployment] = diagrams;

@@ -114,14 +114,16 @@ function decisionList(app: App, decisions: DecisionRecord[], withContexts = fals
   return [h("div", { class: "decision-tools" }, box, count), list];
 }
 
-const documentList = (documents: DocumentSummary[]): HTMLElement =>
-  h(
-    "ul",
-    { class: "document-list" },
-    documents.map((d) =>
-      h("li", {}, h("a", { href: documentHref(d.path) }, d.title), h("span", { class: "row-meta" }, d.path)),
-    ),
-  );
+const documentList = (documents: DocumentSummary[]): HTMLElement | null =>
+  documents.length
+    ? h(
+        "ul",
+        { class: "document-list" },
+        documents.map((d) =>
+          h("li", {}, h("a", { href: documentHref(d.path) }, d.title), h("span", { class: "row-meta" }, d.path)),
+        ),
+      )
+    : null;
 
 const section = (title: string, count: number, ...body: Child[]): HTMLElement =>
   h("section", { class: "documents-section" }, h("h2", {}, title, " ", h("span", { class: "tally" }, count)), ...body);
@@ -213,6 +215,7 @@ export function documentsView(app: App): HTMLDivElement {
         ? section(
             "Documents",
             documents.length,
+            documentList(documents.filter((d) => !d.contexts.length)),
             app.model.contexts.map((c) => {
               const own = documents.filter((d) => d.contexts.includes(c.id));
               return own.length
@@ -406,8 +409,15 @@ export function documentView(app: App, path: string): HTMLDivElement {
     );
     void app.wait(drawMermaid(body));
     // A Document beside an Architecture Model names its Diagrams in code, as in `shop-parts`.
-    if (body.querySelector('.file-link[title$=".c4"], .file-link[title$=".likec4"]'))
+    const drawings = body.querySelectorAll('.file-link[title$=".c4"], .file-link[title$=".likec4"]');
+    if (drawings.length)
       void diagramHrefs(app).then((hrefs) => {
+        if (hrefs.size)
+          for (const file of drawings) {
+            const link = h("a", { href: "#/structure", title: "Show the Diagrams" });
+            link.append(...file.childNodes);
+            file.replaceWith(link);
+          }
         for (const code of body.querySelectorAll(":not(pre) > code")) {
           const href = hrefs.get(code.textContent);
           if (!href || code.closest("a")) continue;

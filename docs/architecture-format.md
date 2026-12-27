@@ -35,7 +35,7 @@ The Module Map lies beside `GLOSSARY-MAP.md`.
 A `##` heading sorts the Modules, for example by the application they belong to.
 Each Module is a list item: a link to where its code lies, its Module Role, `for` and the contexts it is built for, and a note after a colon.
 Groups in brackets say it is built for only that part of the context.
-A Module with no `for` is built for no context.
+A Module with no `for` is built for no context. Give one that only builds or publishes the software the role `host`.
 Where one Module lies inside another, the innermost holds the code.
 
 | Module Role | What it does |
@@ -94,6 +94,7 @@ It has no form of its own, and Clarity does not report one that is missing.
 Where it lies says what it is about:
 
 - **Beside a `GLOSSARY.md`**, it is about that Bounded Context and the software built for it.
+- **Beside `GLOSSARY-MAP.md`**, it is about the whole, and so about no one context.
 - **At the path of a Module**, it is about that Module. `clarity.toml` has to include it, unless a glossary lies there too.
 
 Leave the parts and the connections to the Architecture Model, and name the Diagram instead.
@@ -136,6 +137,7 @@ These are the defaults:
 [documents]
 include = ["*.md"]
 exclude = ["AGENTS.md", "CLAUDE.md"]
+whole = ["ARCHITECTURE.md"]
 
 [decisions]
 include = ["docs/adr/*.md", "docs/adrs/*.md", "docs/decisions/*.md", "doc/adr/*.md"]
@@ -158,6 +160,7 @@ include = ["*.md", "docs/**/*.md"]
 ### Patterns
 
 The patterns under `documents` start from the directory of each `GLOSSARY.md`, and those under `decisions` from the root.
+`whole` picks the Documents about the whole repository, and starts from the root too: `whole = ["ARCHITECTURE.md", "docs/*.md"]`.
 
 | Pattern | Picks |
 | --- | --- |

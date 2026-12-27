@@ -8,7 +8,7 @@ export interface DocumentSummary {
   /** From the root, with "/" between its parts. */
   path: string;
   title: string;
-  /** The ids of the contexts it is about. */
+  /** The ids of the contexts it is about. None for one about the whole repository. */
   contexts: string[];
 }
 

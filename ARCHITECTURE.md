@@ -5,7 +5,7 @@ Nothing of it runs on a server that the team does not start.
 `index` shows who uses it and `containers` shows what runs, both in [the Architecture Model](architecture/clarity.c4).
 [`MODULE-MAP.md`](MODULE-MAP.md) says which Module is built for which Bounded Context.
 
-Four contexts have reasons of their own: [History](packages/history/ARCHITECTURE.md), [Architecture](packages/architecture/ARCHITECTURE.md), [Checking](packages/checking/ARCHITECTURE.md) and [Viewing](packages/viewing/ARCHITECTURE.md).
+Four contexts have reasons of their own, beside their Glossaries: [History](packages/history/ARCHITECTURE.md), [Architecture](packages/architecture/ARCHITECTURE.md), [Checking](packages/checking/ARCHITECTURE.md) and [Viewing](packages/viewing/ARCHITECTURE.md).
 
 ## The rules the code keeps to
 
@@ -47,6 +47,6 @@ That is as large as the rest together, so it is fetched only for a Document that
 - The tag is created last, so a tag means that the release is complete.
 
 The documentation holds the same Site as `clarity serve` shows, with files in place of a server.
-It includes only files that the Translator read, and never the rest of a repository.
+A copy holds the model, the Module Map, the Diagrams and the Documents, and none of the code.
 
 [Checks and releases](docs/ci.md) has the steps.

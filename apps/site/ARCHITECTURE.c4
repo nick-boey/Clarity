@@ -51,7 +51,6 @@ views {
     dynamic view open-the-site {
         title "Opening the Site, and seeing a change"
         description "How does a page show the model, and redraw when a file changes?"
-        // LikeC4 takes a Step that runs leftwards for an answer, so the parts are met in the order they ask.
         domainOwner -> clarity.site.pages "Opens the Site that clarity serve has started"
         clarity.site.pages -> clarity.commandLine.siteServer "Asks for the model"
         clarity.site.pages <- clarity.commandLine.siteServer "The model as last read, with its Findings"

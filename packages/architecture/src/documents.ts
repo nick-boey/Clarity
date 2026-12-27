@@ -107,18 +107,23 @@ export function surveyDocuments({ model, dir, scopes, leftOut }: SurveyInput): D
   const decisionPaths = pick(dir, "", settings.decisions, leftOut).filter(isMarkdown);
   const isDecision = new Set(decisionPaths);
 
+  const listed = (path: string): boolean =>
+    isMarkdown(path) && !isDecision.has(path) && !OWN_FILES.has(basename(path)) && path !== MODULE_MAP_FILE;
   const about = new Map<string, Set<string>>();
   for (const scope of scopes) {
     const chosen = { ...settings.documents, ...settings.contexts[scope.context] };
     for (const path of pick(dir, scope.dir, chosen, leftOut)) {
-      const name = basename(path);
-      if (!isMarkdown(path) || isDecision.has(path) || OWN_FILES.has(name) || path === MODULE_MAP_FILE) continue;
+      if (!listed(path)) continue;
       // What lies beside a glossary further in is about that context, not about the one around it.
       const inner = scopeOf(path);
       const further = inner && inner.dir !== scope.dir && (!scope.dir || inner.dir.startsWith(`${scope.dir}/`));
       if (!further) about.set(path, (about.get(path) ?? new Set()).add(scope.context));
     }
   }
+
+  // One about the whole repository is about no context, unless it also lies beside a glossary.
+  for (const path of pick(dir, "", { include: settings.documents.whole, exclude: settings.documents.exclude }, leftOut))
+    if (listed(path) && !about.has(path)) about.set(path, new Set());
 
   const { linkBy } = settings.decisions;
   const linked = new Map<string, Set<string>>();

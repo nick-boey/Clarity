@@ -151,7 +151,8 @@ public sealed record Itinerary(string RoutePlan);
 class ItineraryPrinter {} class Stop {}
 `,
     // An import is not a declaration, and neither is a test.
-    "src/plans/b.ts": 'import type { DueDate } from "x";\nimport type FreightCharge from "x";\n',
+    "src/plans/b.ts":
+      'import type { DueDate } from "x";\nimport type FreightCharge from "x";\nimport { a, type PaymentTerms, type CreditNote as C } from "x";\n',
     "src/plans/test/c.ts": "class PortCall {}",
     "src/plans/inner/d.ts": "export type CreditNotes = string[];",
   });

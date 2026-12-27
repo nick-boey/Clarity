@@ -3325,6 +3325,7 @@ a.order-step:hover,
   vertical-align: bottom;
   font-size: 13px;
   line-height: 1.25;
+  overflow-wrap: normal;
 }
 .matrix thead th:not(:first-child) {
   min-width: 78px;

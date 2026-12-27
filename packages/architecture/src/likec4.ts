@@ -56,6 +56,8 @@ export interface LikeC4Export {
       _type: "element" | "dynamic" | "deployment";
       title?: string | null;
       description?: Text;
+      /** The Element it looks inside. */
+      viewOf?: string;
       nodes: Node[];
       edges: {
         id: string;
@@ -99,7 +101,11 @@ export function translateLikeC4(read: LikeC4Export): Architecture {
   const byId = new Map(elements.map((e) => [e.id, e]));
   const relations = { ...read.relations, ...read.deployments?.relations };
 
-  const diagrams = Object.values(read.views ?? {}).map((view): Diagram => {
+  // From the outside in. LikeC4 gives them by file, which says nothing to a reader.
+  const depth = (view: { id: string; viewOf?: string }): number =>
+    view.id === "index" ? -1 : view.viewOf ? view.viewOf.split(".").length : 0;
+  const views = Object.values(read.views ?? {}).toSorted((a, b) => depth(a) - depth(b));
+  const diagrams = views.map((view): Diagram => {
     // oxlint-disable-next-line no-underscore-dangle -- LikeC4 names it so.
     const kind = KINDS[view._type] ?? "structure";
     const shown = new Set(view.nodes.map((n) => n.id));
@@ -108,6 +114,18 @@ export function translateLikeC4(read: LikeC4Export): Architecture {
       kind === "sequence"
         ? view.edges.toSorted((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }))
         : view.edges;
+    /**
+     * LikeC4 marks every Step that runs leftwards as going back, however it is written. It is a
+     * reply only where it goes back along a Step that has had none.
+     */
+    const waiting = new Map<string, number>();
+    const isReply = ({ source, target, dir }: (typeof edges)[number]): boolean => {
+      const asked = waiting.get(`${target} ${source}`) ?? 0;
+      const reply = dir === "back" && asked > 0;
+      if (reply) waiting.set(`${target} ${source}`, asked - 1);
+      else waiting.set(`${source} ${target}`, (waiting.get(`${source} ${target}`) ?? 0) + 1);
+      return reply;
+    };
     return {
       id: view.id,
       title: view.title || view.id,
@@ -131,7 +149,7 @@ export function translateLikeC4(read: LikeC4Export): Architecture {
           from: e.source,
           to: e.target,
           labels: own.length ? own : [...new Set(told)],
-          ...(kind === "sequence" && e.dir === "back" ? { reply: true } : {}),
+          ...(kind === "sequence" && isReply(e) ? { reply: true } : {}),
         };
       }),
     };

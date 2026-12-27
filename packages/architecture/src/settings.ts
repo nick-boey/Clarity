@@ -20,8 +20,8 @@ export const LINKS = ["front-matter", "documents", "location"] as const;
 export type LinkBy = (typeof LINKS)[number];
 
 export interface Settings {
-  /** Beside each glossary. */
-  documents: Selected;
+  /** Beside each glossary, and for the whole: files from the root that are about no one context. */
+  documents: Selected & { whole: string[] };
   /** By the id of a context: what holds for it in place of the above. */
   contexts: Record<string, Partial<Selected>>;
   /** From the root. */
@@ -37,7 +37,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  documents: { include: ["*.md"], exclude: ["AGENTS.md", "CLAUDE.md"] },
+  documents: { include: ["*.md"], exclude: ["AGENTS.md", "CLAUDE.md"], whole: ["ARCHITECTURE.md"] },
   contexts: {},
   decisions: {
     include: ["docs/adr/*.md", "docs/adrs/*.md", "docs/decisions/*.md", "doc/adr/*.md"],
@@ -128,7 +128,7 @@ export function parseSettings(text: string): SettingsRead {
 
   for (const name of Object.keys(root))
     if (name !== "documents" && name !== "decisions") wrong(name, "is no setting. Use documents, decisions");
-  const documents = table(root, "documents", "documents", ["include", "exclude", "contexts"]);
+  const documents = table(root, "documents", "documents", ["include", "exclude", "whole", "contexts"]);
   const perContext = table(documents, "contexts", "documents.contexts", null);
   const contexts: Settings["contexts"] = {};
   for (const id of Object.keys(perContext)) {
@@ -154,6 +154,7 @@ export function parseSettings(text: string): SettingsRead {
       documents: {
         include: texts(documents, "include", "documents") ?? DEFAULTS.documents.include,
         exclude: texts(documents, "exclude", "documents") ?? DEFAULTS.documents.exclude,
+        whole: texts(documents, "whole", "documents") ?? DEFAULTS.documents.whole,
       },
       contexts,
       decisions: {
