@@ -92,7 +92,6 @@ How people and agents read, explore and question a domain model through its view
 - _shows_: any number of **Finding** (Checking)
 
 **Architecture View**: A **View** that draws one **Diagram** of an **Architecture Model**. It keeps the **Selection**: when a **Bounded Context** is chosen, the **Element**s built for it stand out from the rest.
-- _Status_: proposed
 - _Kind_: concept
 - _Is a_: **View**
 - _shows_: exactly one **Diagram** (Architecture)
