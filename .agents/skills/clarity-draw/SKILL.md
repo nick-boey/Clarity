@@ -139,7 +139,7 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 3. Read every `.c4` file, each `ARCHITECTURE.md` and the Decision Records that are there. If the repository has an Architecture Model, extend it and keep its ids, since links and Documents point at them.
 4. Ask what the Diagrams are for and who will read them, if the request does not say. New developers, a review and an operations handover need different ones.
 
-**LikeC4.** Clarity reads the model through the LikeC4 that the repository has installed: in the root, in a directory just below it, or in one above. If there is none, add it as a development dependency where the repository keeps such tools, and say so in your report. Look at which version of Node it needs. Run it with `CI=1`, or it may stop to ask about an update.
+**LikeC4.** Clarity reads the model through the LikeC4 that the repository has installed: in the root, in a directory just below it, or in one above. If there is none, add it as a development dependency where the repository keeps such tools, and say so in your report. Look at which version of Node it needs: it can be newer than the one the repository supports, and then belongs beside a part that already uses a newer one, such as a documentation site. Run it with `CI=1`, or it may stop to ask about an update.
 
 ## 2. Find out how the software works
 
@@ -165,11 +165,11 @@ Keep a list as you go: the part or the line, and the file that shows it. What no
   "$schema": "https://likec4.dev/schemas/config.json",
   "name": "shipping",
   "title": "Cargo shipping",
-  "exclude": ["**/node_modules/**"]
+  "exclude": ["**/node_modules/**", "archive/**"]
 }
 ```
 
-LikeC4 puts every `.c4` file below it together as one model.
+LikeC4 puts every `.c4` file below it together as one model. Exclude whatever the glossary map leaves out, such as `archive` here.
 
 - `architecture/specification.c4` holds the kinds.
 - `architecture/<system>.c4` holds the people, the systems, the containers, where they run and the Diagrams of the whole.
@@ -248,7 +248,9 @@ model {
 - **Container**: something that runs or keeps data on its own, such as a web server, a page in a browser, a command, a job or a database. A library is not a container.
 - **Component**: a part inside a container. Write one for each Module that goes into it, and name the Module's path as `module`. Where several Modules are one idea to a person who reads the Diagram, name them all on one Element: `module ["src/orders", "src/prices"]`.
 - **Stop there.** No classes, no functions, no folders within a Module.
-- A Module that runs in several containers is a component of each that matters to someone. Leave it out of the others and say so in their description.
+- A Module that runs in several containers is a component of each that matters to someone, each naming the same path. Leave it out of the others and say so in their description.
+- What runs inside another process, such as a server that a command starts, is a component of that container and not a container.
+- A dependency on nothing but types is not a Connection. Leave the `undrawn-dependency` it causes, and report it.
 - Every Element has a description of one sentence that says what it does, in the model's words. Give a `technology` to what runs.
 - Never write which context an Element is for. Clarity works that out from the Modules.
 
@@ -309,15 +311,16 @@ views {
 }
 ```
 
-- **Size.** Aim for five to twelve boxes, and never more than about twenty. Split a larger one by the question it answers.
-- **Sequences.** Pick flows that cross contexts or containers, or that people get wrong. Between four and twelve Steps. Write `<-` for what comes back, and leave out replies that say nothing.
+- **Size.** Aim for five to twelve boxes, and never more than about twenty. Split a larger one by the question it answers: one Diagram for which part asks which, another for what is read and written. Leave out a part that everything uses, and say so in the description. `exclude shop.web.log` takes out a box, and `exclude shop.web.* -> shop.db` takes out lines.
+- **Lines that gather.** Where a line stands for several Connections it says only how many. Give it a sentence of its own: `include clerk -> shipping with { title "Books and changes cargo with" }`.
+- **Sequences.** Pick flows that cross contexts or containers, or that people get wrong. Between four and twelve Steps. Write `<-` for what comes back, and leave out replies that say nothing. The parts stand in the order they first take part, so begin with the one that starts the flow.
 - **Deployment.** Software that people install runs on their machine: that is a Deployment Node too, and so are the registry and the build service it passes through when someone needs to know.
 - **Ids** are short, in lower case with hyphens, and say what is shown. They end up in links, so do not change one without a reason.
 - Do not write colours or positions. Clarity lays out every Diagram and lights up the context that is chosen.
 
 ## 6. Say why
 
-A drawing shows what there is and cannot show why. Write the reasons in `ARCHITECTURE.md`: beside a context's `GLOSSARY.md` for that context, or in a Document at the root for the whole.
+A drawing shows what there is and cannot show why. Write the reasons in `ARCHITECTURE.md`: beside a context's `GLOSSARY.md` for that context, or beside `GLOSSARY-MAP.md` for the whole.
 
 - Give the shape in a few sentences, and name the Diagram that shows it by its id in code, with a link to the `.c4` file it is in. Clarity turns the id into a link.
 - Then the rules the code keeps to, what was given up for them, and what surprises people.
@@ -327,8 +330,8 @@ A drawing shows what there is and cannot show why. Write the reasons in `ARCHITE
 
 ## 7. Check it
 
-1. `npx likec4 validate` reads every file without an error. LikeC4 leaves out a file it cannot read and still draws the rest, so do not skip this.
-2. If the model asks for the Checks `architecture` and `documents`, run `clarity check`. If it does not, ask whether to turn them on in the front matter of `GLOSSARY-MAP.md`. If the request already asks for the architecture to be checked, that is the answer. With nobody to ask, leave the front matter as it is and say so.
+1. `npx likec4 validate` reads every file without an error. Where LikeC4 is installed in a directory below, run it from the root as `node <directory>/node_modules/likec4/bin/likec4.mjs validate`. LikeC4 leaves out a file it cannot read and still draws the rest, so do not skip this.
+2. If the model asks for the Checks `architecture` and `documents`, run `clarity check`. A Document that lies anywhere else than beside a glossary or the glossary map is listed only if `clarity.toml` includes it. If it does not, ask whether to turn them on in the front matter of `GLOSSARY-MAP.md`. If the request already asks for the architecture to be checked, that is the answer. With nobody to ask, leave the front matter as it is and say so.
 3. Take each finding in turn. `undrawn-dependency` is a line you missed, or a dependency the code should not have: find out which. `module-without-element` is a Module that goes into nothing you drew. Never add a line only to clear a finding.
 4. Look at every Diagram, with `clarity serve`, under **Architecture**. Is each label readable, and does each picture answer its question? If you cannot see pages, say in your report that nobody has looked.
 5. Go back to your list. Every Element and Connection has a file that shows it.

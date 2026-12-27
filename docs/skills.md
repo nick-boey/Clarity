@@ -7,7 +7,7 @@ The words used here are defined in [`packages/stewardship/GLOSSARY.md`](../packa
 | Skill | The job | Changes |
 | --- | --- | --- |
 | [`clarity-setup`](../skills/clarity-setup/SKILL.md) | Make a repository ready: the command runs, the standing instructions are in, the model has a place to start. | The standing instructions, an empty model if there is none, and a `clarity.toml` if the Documents lie somewhere unusual. No terms. |
-| [`clarity-migrate`](../skills/clarity-migrate/SKILL.md) | Bring a Legacy Glossary into the Glossary Format, one step each time it is asked: first the map and the split into Bounded Contexts, then one context at a time. | The model. Every term comes in Proposed. |
+| [`clarity-migrate`](../skills/clarity-migrate/SKILL.md) | Bring every Legacy Glossary into the Glossary Format in one pass, deciding nothing about what the words mean. | The model. Every term comes in Unreviewed, and every context is listed under Review. |
 | [`clarity-maintain`](../skills/clarity-maintain/SKILL.md) | Change the model when the people who own the domain change their language. | The model. The code follows. |
 | [`clarity-synchronise`](../skills/clarity-synchronise/SKILL.md) | Bring the code into line with the model. | The code, never the model. |
 | [`clarity-review`](../skills/clarity-review/SKILL.md) | Take a Domain Owner through one context, and record each decision. | The model, on the owner's word. |
@@ -89,9 +89,9 @@ After changing the ground rules, `npm run skills:sync` writes them into every Sk
 
 **Clarity has its own Skills installed**, in `.agents/skills/` and `.claude/skills/` of this repository, so that an agent working on Clarity follows them. After changing a Skill, `npm run clarity -- skills install` brings those copies up to date, and a test fails until it has been run.
 
-**Migrate is a ratchet.**
-Each time it is asked, it does one step and stops: first the map and the split of the Legacy Glossary into Bounded Contexts, then any change to the split a person asks for, then one context at a time.
-Where the migration stands is written in the repository: each glossary keeps the entries that are not yet terms in a `## To migrate` section, which Clarity does not read and which only shrinks. A person can therefore combine, rename or delete glossaries between steps, and any agent can take the next step.
+**Migrate decides nothing.**
+It brings every Legacy Glossary over in one pass, in its owners' words, and marks every term Unreviewed.
+Where the work stands is written in the repository: a context stays under `## To review` in the map until a Domain Owner has settled each of its terms, so any agent can take the next Review.
 
 The text is [`standing-instructions.md`](../packages/stewardship/standing-instructions.md): under thirty lines that say where the model is, how to read it, to use its words, the two rules, and which Skill to reach for.
 

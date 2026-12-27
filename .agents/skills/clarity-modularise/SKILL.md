@@ -134,7 +134,7 @@ After each edit run `clarity lint`. It gives the file and line of anything it co
 
 ## 1. Read what is settled
 
-1. Take the baseline: `clarity lint`, and `clarity check` if the model asks for any Check.
+1. Take the baseline: `clarity lint`, and `clarity check` if the model asks for any Check. An Error you cause has to go. A Warning that tells the truth about the code may stay, as section 5 says.
 2. Read `clarity contexts` and `clarity map`: the contexts, how they are nested and which needs which. Read `clarity terms <context>` for each context you will give a Module to.
 3. Run `clarity format architecture` for how a Module Map is written.
 4. Find out who decides how the code is split. It is often not the Domain Owner. If nobody can answer, write the map as the code stands, mark nothing as wrong yourself, and put every doubt in your report.
@@ -150,7 +150,7 @@ List what the team already builds and changes as one unit: each project file, pa
 - **whose words it speaks**: which contexts' terms name its types;
 - **what it depends on**, from its manifest or project file.
 
-Leave out tests, fixtures, examples, generated code and anything the map leaves out. A folder that nobody would call a unit of its own is part of the Module that holds it.
+Look at the top-level folders that have no manifest too, such as `scripts`: no finding names one that was missed. Leave out tests, fixtures, examples, generated code and anything the map leaves out. A folder that nobody would call a unit of its own is part of the Module that holds it.
 
 ## 3. Decide the Modules
 
@@ -159,7 +159,7 @@ Work from the contexts to the code, one context at a time, with these questions 
 1. **Where is this context decided?** One Module in the `domain` role should hold it. If several do, each should be built for Groups of its own, written in brackets.
 2. **What else is built for it?** Storage and services are `adapter`, screens and callers are `client`, and what is passed between Modules or applications is `contract`.
 3. **What puts it together?** The programs that start are `host`. A host is built for no context unless it does something for one.
-4. **What is left over?** A Module that only supports others is built for none. Leave out `for`, and say in its note what it supports.
+4. **What is left over?** A Module that only supports others is built for none. Leave out `for`, and say in its note what it supports. What only builds or publishes the software is a `host`. Always write the role of such a Module: one with none written counts as `domain`.
 
 A context and a Module do not have to match one to one. These are signs that something is wrong, and each is a question for the people who decide:
 
@@ -169,6 +169,8 @@ A context and a Module do not have to match one to one. These are signs that som
 | One context is decided in several Modules | A copy, or a context that holds more than one idea |
 | A Module needs another, and their contexts are not related that way round | A dependency to turn round, or a relationship the Context Map lacks |
 | A context with no Module | Not built yet, or built inside a Module that says nothing of it |
+
+A Module is one directory. Where one idea lies in two, write two Modules and report it. Where one manifest covers two things that run in different places, such as a server and its pages, write each as a Module of its own: the innermost directory holds the code.
 
 Do not settle one of these by writing a map that hides it. Never give a Module a role or a context only to clear a finding.
 
@@ -196,7 +198,7 @@ When a Module moves or is renamed, change its line, and then what names its path
 
 ## 5. Check it
 
-If the model asks for the Check `module-map`, run `clarity check`. If it does not, ask whether to turn it on, by adding `module-map` to `checks` in the front matter of `GLOSSARY-MAP.md`. If the request already asks for the architecture to be checked, that is the answer. With nobody to ask, leave the front matter as it is and say so in your report.
+If the model asks for the Check `module-map`, run `clarity check`. If it does not, ask whether to turn it on, by adding `module-map` to `checks` in the front matter of `GLOSSARY-MAP.md`. If the request already asks for the architecture to be checked, that is the answer. With nobody to ask, leave the front matter as it is and say so in your report. Leave the Checks `architecture` and `documents` to `clarity-draw`: until there is an Architecture Model, the first of them is an Error.
 
 Take each finding in turn:
 
