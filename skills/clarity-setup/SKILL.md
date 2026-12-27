@@ -215,7 +215,7 @@ To write them:
 
 `clarity serve` shows the Markdown files beside each `GLOSSARY.md`, and the Decision Records in `docs/adr`. If section 2 found them there, or found none, write nothing. If they lie elsewhere, or the front matter of the Decision Records uses other keys, show the person a `clarity.toml` that finds them, and write it beside `GLOSSARY-MAP.md` if they agree. `clarity format architecture` lists every setting. Write only what differs from the defaults.
 
-Do not start a Module Map or an Architecture Model here. Say in your report that they can follow once the contexts are settled.
+Do not start a Module Map or an Architecture Model here. Say in your report that `clarity-modularise` and `clarity-draw` can follow once the contexts are settled.
 
 ## 6. Check, commit and report
 

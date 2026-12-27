@@ -206,7 +206,7 @@ For each step:
 1. Make the change, with the tools the language gives for a safe rename where it has them.
 2. Run the build and the tests. If one fails, fix the step or undo it. Never weaken a test to get past it.
 3. Search again for the old word. The step is done when nothing is left but the matches you decided to leave.
-4. If the step moved or renamed a Module, bring what names it into line in the same step: its line in `MODULE-MAP.md`, `module` in the metadata of its Element, `modules` in the front matter of a Decision Record, and the Document that explains it. Leave the text of a Decision Record as it is: it records what was decided at the time.
+4. If the step moved or renamed a Module, bring what names it into line in the same step: its line in `MODULE-MAP.md`, `module` in the metadata of its Element, `modules` in the front matter of a Decision Record, and the Document that explains it. Leave the text of a Decision Record as it is: it records what was decided at the time. Where the step changed how the software is put together, and not only its names, `clarity-draw` brings the Diagrams into line.
 5. Commit the step on its own, with a message in the model's words: "Rename Stop to Port Call in Voyage Scheduling".
 
 ## 6. Stop and report when the code shows the model is wrong

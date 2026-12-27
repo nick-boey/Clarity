@@ -13,6 +13,8 @@ Each Skill has its own, in `<skill>/evals.json`. Run a Skill's evals after chang
 | [`clarity-maintain`](clarity-maintain/evals.json) | Rename one term, deprecate one, add one. | `shipping` |
 | [`clarity-synchronise`](clarity-synchronise/evals.json) | Code that is behind a rename and a deprecation. | `shipping-behind` |
 | [`clarity-review`](clarity-review/evals.json) | A short sitting on one context, with the Domain Owner's answers. | `shipping` |
+| [`clarity-modularise`](clarity-modularise/evals.json) | Code with no Module Map; a Module Map that no longer matches the code. | `shipping` |
+| [`clarity-draw`](clarity-draw/evals.json) | A first Architecture Model, where the repository does not say where the software runs. | `shipping` |
 | [`standing-instructions`](standing-instructions/evals.json) | A small piece of coding, with the standing instructions and no Skill. | `shipping` |
 
 ## An eval

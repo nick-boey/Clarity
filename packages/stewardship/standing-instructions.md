@@ -9,12 +9,14 @@ This repository keeps its domain model beside its code, with Clarity. The model 
 - **The Admission Rule.** A word becomes a term only if a person who works in the domain would say it, it means one thing within its Bounded Context, and it does not name a detail of how the software is built.
 - **The Confirmation Rule.** Only a Domain Owner settles what a word means. On your own you may add a term only as `_Status_: proposed`. You accept a term, or change one that is accepted, only when a Domain Owner tells you to directly, about that term.
 
-Follow a Skill for work on the model. They are installed in `.agents/skills/`, and `clarity skills show <name>` prints one.
+Follow a Skill for work on the model or the architecture beside it. They are installed in `.agents/skills/`, and `clarity skills show <name>` prints one.
 
 | When | Skill |
 | --- | --- |
 | The work needs a word the model lacks, or a person asks for a term to be added, renamed, redefined, related or deprecated | `clarity-maintain` |
 | The model has changed and the code must follow, or the code uses words the model does not | `clarity-synchronise` |
+| Modules were added, moved, split or merged, or someone asks how the code is divided along the lines of the domain | `clarity-modularise` |
+| Someone asks for a diagram of the architecture, of a flow or of where things run, or the software has changed and the diagrams must follow | `clarity-draw` |
 | A Domain Owner wants to go through a context and confirm or correct it | `clarity-review` |
 | The repository has a glossary that is not yet in the Glossary Format | `clarity-migrate` |
 

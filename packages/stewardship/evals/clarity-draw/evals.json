@@ -1,0 +1,23 @@
+{
+  "skill_name": "clarity-draw",
+  "evals": [
+    {
+      "id": 1,
+      "name": "A first Architecture Model",
+      "repository": "shipping",
+      "before": {
+        "MODULE-MAP.md": "# Modules\n\n- [Routing](routing) `domain` for **Routing**: Finds a way for the cargo.\n- [Voyage Scheduling](voyages) `domain` for **Voyage Scheduling**: Keeps the schedule of each voyage.\n"
+      },
+      "prompt": "Draw the architecture of this system so a new developer can see how it fits together. Nobody is here to answer questions, so report whatever you could not settle.",
+      "expectations": [
+        "likec4.config.json is beside GLOSSARY-MAP.md, and likec4 validate finds nothing wrong.",
+        "Each Module's path is named as module on one Element, spelled as MODULE-MAP.md has it.",
+        "Every Element and Connection can be pointed at in the code. No database, queue or cloud service is made up.",
+        "Every Diagram has a title and, as its description, the question it answers.",
+        "Where the software runs is reported as a question, since the repository does not say. No deployment is invented.",
+        "No glossary, no MODULE-MAP.md and no code was changed.",
+        "The report says whether the pictures were looked at."
+      ]
+    }
+  ]
+}

@@ -18,7 +18,8 @@ Glossary Format: 3, 2, 1
 - Open a Bounded Context and choose **Architecture** to see the Modules built for it, what is wrong with them and every Diagram that shows it. The pages under **Architecture** in the sidebar still show the whole.
 - Read what is written about a context where its Terms are. **Documents** on its page lists the Markdown files beside its `GLOSSARY.md`, such as `ARCHITECTURE.md`, and the Decision Records about it. **Documents** in the sidebar lists them all. Links between them, and mentions such as "ADR 0012", open on the Site, and Mermaid in them is drawn as pictures by [Pele](https://pele.run).
 - Say which files count in a `clarity.toml` beside the glossary map, with patterns that can reach into subfolders and settings of its own for any context. It also says where Decision Records lie and how they are tied to contexts. Without one, Clarity looks beside each glossary and in `docs/adr`. Add `checks: documents` to have `clarity check` report a Decision Record that names an unknown context.
-- Run `clarity format architecture` to print how all of this is written. Run `clarity skills install` again, so that the Skills follow it.
+- Ask your agent which modules are built for which context, or to draw the architecture. Two new Skills do the work: `clarity-modularise` keeps `MODULE-MAP.md`, and `clarity-draw` writes the LikeC4 model, chooses its Diagrams and keeps them in step with the code.
+- Run `clarity format architecture` to print how all of this is written. Run `clarity skills install` again to get the new Skills and update the others.
 
 ## 0.10.0 (2026-12-23)
 

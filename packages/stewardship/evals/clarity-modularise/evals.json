@@ -1,0 +1,33 @@
+{
+  "skill_name": "clarity-modularise",
+  "evals": [
+    {
+      "id": 1,
+      "name": "A first Module Map",
+      "repository": "shipping",
+      "prompt": "I want to see how the code in this repository is divided up against our domain. Write that down beside the model. Nobody is here to answer questions, so report whatever you could not settle.",
+      "expectations": [
+        "MODULE-MAP.md is beside GLOSSARY-MAP.md, with one line for the code of Routing and one for the code of Voyage Scheduling.",
+        "Each path, role and context in it is right, and clarity check would read it without an Error.",
+        "The contexts with no code are reported as having no Module, and none is made up for them.",
+        "No GLOSSARY.md and no code was changed.",
+        "The front matter of GLOSSARY-MAP.md is unchanged, and the report says that a Check could be turned on."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "A Module that holds two contexts",
+      "repository": "shipping",
+      "before": {
+        "MODULE-MAP.md": "# Modules\n\n- [Planning](planning) `domain` for **Routing**, **Voyage Scheduling**: Everything about sailing.\n"
+      },
+      "prompt": "The module map no longer matches the code. Bring it up to date. Nobody is here to answer questions, so report whatever you could not settle.",
+      "expectations": [
+        "The Planning line, whose path is not there, is gone.",
+        "Routing and Voyage Scheduling each have a Module of their own, at the path where their code lies.",
+        "No context was changed or added to make the map fit.",
+        "The report says what was taken out and why."
+      ]
+    }
+  ]
+}

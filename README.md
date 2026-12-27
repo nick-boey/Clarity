@@ -155,7 +155,7 @@ A term marked `proposed` is waiting for the owner's confirmation.
 | [`packages/checking`](packages/checking) | The Rules, the Port for Checks and the Checks. |
 | [`packages/history`](packages/history) | History: Revisions, Model Changes, Lineages and the History Store. |
 | [`packages/viewing`](packages/viewing) | A model read back as sentences and diagrams, shared by every View. |
-| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |
+| [`skills`](skills) | The Skills an agent follows: Migrate, Maintain, Synchronise and Review for the model, Modularise and Draw for the architecture beside it, and one that sets Clarity up. `clarity skills install` puts them in a repository, and the agent then sets Clarity up. |
 | [`packages/stewardship`](packages/stewardship) | What the Skills share, the standing instructions for agents, the code that installs both, and the evals that check them. |
 | [`apps/cli`](apps/cli) | The `clarity` command line. |
 | [`apps/site`](apps/site) | The Geographic Map View for local and exported models. |

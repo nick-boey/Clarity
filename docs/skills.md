@@ -1,7 +1,7 @@
 # Skills
 
 A Skill is a written procedure that an Agent follows to do one job on a Domain Model.
-Clarity comes with four, with one more that sets Clarity up in a repository, and with the standing instructions that tell an agent the model is there.
+Clarity comes with four for the model, two for the architecture beside it, one more that sets Clarity up in a repository, and the standing instructions that tell an agent the model is there.
 The words used here are defined in [`packages/stewardship/GLOSSARY.md`](../packages/stewardship/GLOSSARY.md).
 
 | Skill | The job | Changes |
@@ -11,6 +11,11 @@ The words used here are defined in [`packages/stewardship/GLOSSARY.md`](../packa
 | [`clarity-maintain`](../skills/clarity-maintain/SKILL.md) | Change the model when the people who own the domain change their language. | The model. The code follows. |
 | [`clarity-synchronise`](../skills/clarity-synchronise/SKILL.md) | Bring the code into line with the model. | The code, never the model. |
 | [`clarity-review`](../skills/clarity-review/SKILL.md) | Take a Domain Owner through one context, and record each decision. | The model, on the owner's word. |
+| [`clarity-modularise`](../skills/clarity-modularise/SKILL.md) | Settle which Modules the code is split into, and which contexts each is built for. | `MODULE-MAP.md`. |
+| [`clarity-draw`](../skills/clarity-draw/SKILL.md) | Describe the software and draw its Structure, Sequence and Deployment Diagrams, each part tied to its Module. | The Architecture Model, and `ARCHITECTURE.md`. Neither the model nor the code. |
+
+The order is one way: the domain model, then the Module Map, then the Architecture Model.
+[`docs/architecture-format.md`](architecture-format.md) has the format of the last two.
 
 ## Installing them
 
