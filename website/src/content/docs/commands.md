@@ -37,7 +37,7 @@ Wrote routing/GLOSSARY.md
 
 ## check
 
-`clarity check` runs the Checks the model asks for against the code. A model asks for one in the front matter of its map, as in `checks: avoided-words`; with none asked for, nothing runs. Each finding has the file and line of the name it is about. Exit status 1 means there were errors. Use `--json` for an array of findings. See [Checks](/Clarity/spec/checks/).
+`clarity check` runs the Checks the model asks for against the code. A model asks for one in the front matter of its map, as in `checks: avoided-words`; with none asked for, nothing runs. `checks: module-map` compares the code with `MODULE-MAP.md`, and `checks: architecture` compares a LikeC4 model with that map. `checks: documents` checks `clarity.toml` and the Decision Records it finds. Each finding has the file and line of what it is about. Exit status 1 means there were errors. Use `--json` for an array of findings. See [Checks](/Clarity/spec/checks/).
 
 ```text
 The model asks for no Check, so none was run.
@@ -164,7 +164,7 @@ contextRelationships   17
   "name": "Clarity",
 ```
 
-To publish a browsable copy with history, you need a [checkout of Clarity](/Clarity/install/#install-from-source). Install the [documentation dependencies](https://github.com/nick-boey/Clarity/tree/main/website), then run `node website/scripts/export.mjs PATH_TO_MODEL dist/example` in the checkout. Serve that directory over HTTP. For one offline HTML file, run `node website/scripts/standalone.mjs dist/example model.html`. An optional context ID after the filename opens the map at that context. The files include glossary sources and Git authors, so check the contents before sharing them.
+To publish a browsable copy with history, you need a [checkout of Clarity](/Clarity/install/#install-from-source). Install the [documentation dependencies](https://github.com/nick-boey/Clarity/tree/main/website), then run `node website/scripts/export.mjs PATH_TO_MODEL dist/example` in the checkout. Serve that directory over HTTP. For one offline HTML file, run `node website/scripts/standalone.mjs dist/example model.html`. An optional context ID after the filename opens the map at that context. The copy also holds your module map, architecture diagrams and [documents](/Clarity/spec/architecture-format/), if you have them. The files include glossary sources, the text of those documents, the names of types in your code and Git authors, so check the contents before sharing them.
 
 ## history
 
@@ -234,7 +234,7 @@ added     .agents/skills/clarity-maintain/SKILL.md
 
 ## format
 
-`clarity format` prints the Glossary Format in full: how a glossary and a map are written, and what the Translator reports. It is what an agent reads before it writes a model.
+`clarity format` prints the Glossary Format in full: how a glossary and a map are written, and what the Translator reports. It is what an agent reads before it writes a model. `clarity format architecture` prints how the architecture beside it is written: `MODULE-MAP.md`, the LikeC4 link, `ARCHITECTURE.md`, Decision Records and `clarity.toml`.
 
 ```text
 # The Glossary Format

@@ -29,10 +29,12 @@ await build({
 });
 
 // The front end. The two packages it imports go into the bundle, so the page needs no import map.
+// Pele stays outside: it is as large as the rest together, and fetched only for a Document with Mermaid.
 await build({
   input: at("apps/site/web/app.ts"),
   platform: "browser",
-  output: { file: at("dist/web/app.js"), format: "esm", codeSplitting: false },
+  external: ["pele"],
+  output: { file: at("dist/web/app.js"), format: "esm", codeSplitting: false, paths: { pele: "/vendor/pele.js" } },
   logLevel: "warn",
 });
 
@@ -52,8 +54,9 @@ page = replaceOnce(page, /src="\/app\.ts"/, 'src="/app.js"');
 writeFileSync(at("dist/web/index.html"), page);
 
 // What the command line reads as it runs and cannot be bundled: the Skills it installs, what they
-// share, the standing instructions, and the description of the format that `clarity format` prints.
+// share, the standing instructions, and the two descriptions that `clarity format` prints.
 cpSync(at("skills"), at("dist/skills"), { recursive: true });
 copyFileSync(at("packages/stewardship/ground-rules.md"), at("dist/ground-rules.md"));
 copyFileSync(at("packages/stewardship/standing-instructions.md"), at("dist/standing-instructions.md"));
-copyFileSync(at("docs/glossary-format.md"), at("dist/glossary-format.md"));
+for (const name of ["glossary-format.md", "architecture-format.md"])
+  copyFileSync(at(`docs/${name}`), at(`dist/${name}`));

@@ -4,7 +4,8 @@
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { CHECK_ADAPTERS, check, runChecks } from "@clarity/checking";
+import { readDocument, surveyDocuments } from "@clarity/architecture/documents";
+import { CHECK_ADAPTERS, MODULE_MAP, check, runChecks, surveyArchitecture, surveyModules } from "@clarity/checking";
 import type { CheckAdapter } from "@clarity/checking";
 import {
   ORDERS,
@@ -71,6 +72,7 @@ export const HELP = `Usage: clarity <command> [options]
   skills install             Put the Skills into a repository, for its agents to find.
   skills instructions        The standing instructions, for an agent to put in a repository's own file.
   format                     How GLOSSARY.md and GLOSSARY-MAP.md are written: the Glossary Format in full.
+                             "format architecture" prints how the architecture beside it is written.
 
   Options go before or after the command.
 
@@ -196,9 +198,12 @@ export async function runCli({
   // So is the description of the format, which an agent reads before it writes a model.
   if (command === "format") {
     // Beside the built command where Clarity is installed, and in docs/ inside this repository.
-    const built = new URL("./glossary-format.md", import.meta.url);
+    const about = args[0] ?? "glossary";
+    if (about !== "glossary" && about !== "architecture")
+      return fail(`There is no format named "${about}". Use "format" or "format architecture".`);
+    const built = new URL(`./${about}-format.md`, import.meta.url);
     const whole = readFileSync(
-      existsSync(built) ? built : new URL("../../../docs/glossary-format.md", import.meta.url),
+      existsSync(built) ? built : new URL(`../../../docs/${about}-format.md`, import.meta.url),
       "utf8",
     );
     print(whole.split("\n## Changes from the prototype")[0].trimEnd());
@@ -239,11 +244,26 @@ export async function runCli({
 
   if (command === "serve") {
     const { serve } = await import("@clarity/site");
+    /** The model as it now stands, and what a survey of the code needs besides. */
+    const surveyed = async () => {
+      const read = await load(modelDir);
+      return {
+        model: check(read).model,
+        dir: modelDir,
+        scopes: read.scopes ?? [],
+        leftOut: read.leftOut ?? [],
+        options: read.checks?.find((c) => c.check === MODULE_MAP)?.options ?? {},
+      };
+    };
     await serve({
       format,
       modelDir,
       loadModel: loadChecked,
       loadHistory: () => historyPayload({ translator, modelDir, branch: option("branch") }),
+      loadModules: async () => surveyModules(await surveyed()),
+      loadArchitecture: async () => surveyArchitecture(await surveyed()),
+      loadDocuments: async () => surveyDocuments(await surveyed()),
+      loadDocument: async (path) => readDocument(modelDir, path, (await load(modelDir)).leftOut),
       port: Number(option("port") ?? process.env.PORT ?? 4600),
     });
     return undefined; // keeps running

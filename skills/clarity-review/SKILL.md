@@ -36,8 +36,13 @@ Read the model with `clarity`, not from memory and not by parsing the files your
 | The findings about the code, where the model asks for a Check | `clarity check` |
 | What has changed | `clarity comparison`, `clarity history --changes`, `clarity timeline <name>` |
 | The whole model as JSON | `clarity export` |
+| How the architecture beside the model is written | `clarity format architecture` |
 
 `clarity help` lists every command. Where Clarity is installed in the repository and not on the `PATH`, the command is `npx --no -- clarity`: use that wherever these Skills write `clarity`. Keep `--no` and `--`: where Clarity is not installed, `npx clarity` fetches an unrelated package of that name, and `--no` stops it; `--` keeps npx from taking Clarity's options, such as `--model`, as its own. If neither runs, stop and tell the person. Do not carry on without it.
+
+### The domain leads the architecture
+
+A repository can keep its architecture beside the model: Modules in `MODULE-MAP.md`, an Architecture Model in LikeC4, Documents such as `ARCHITECTURE.md`, and Decision Records. Run `clarity format architecture` before you write any of them. The order is one way: the domain is settled first, then the Modules, then the architecture. Never change what a word means, or where a Bounded Context ends, to suit how the code is split. Put that to a Domain Owner as a question. How the software is built stays out of the glossaries: it goes in the Module Map or a Document.
 
 ### Take a baseline first
 

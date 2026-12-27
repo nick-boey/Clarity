@@ -1,0 +1,6 @@
+# Which Markdown files the Site lists under Documents. `clarity format architecture` explains it.
+
+[documents]
+# The Skills are read where agents find them, and the walkthrough is mostly large pictures.
+exclude = ["AGENTS.md", "CLAUDE.md", "site-walkthrough.md"]
+whole = ["ARCHITECTURE.md", "docs/*.md"]

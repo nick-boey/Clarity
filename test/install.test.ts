@@ -96,6 +96,8 @@ test("the installed command serves the Site, with the browser's code built ahead
     assert.match((await get("/app.css")).type ?? "", /css/);
     assert.match((await get("/explore.css")).type ?? "", /css/);
     assert.match((await get("/vendor/elk.js")).text, /ELK/);
+    assert.match((await get("/vendor/pele.js")).text, /export\s*\{[^}]*\bmount\b/);
+    assert.match((await get("/app.js")).text, /import\(["`]\/vendor\/pele\.js["`]\)/);
 
     const model: unknown = JSON.parse((await get("/api/model")).text);
     assert.ok(typeof model === "object" && model !== null && "model" in model && "error" in model);

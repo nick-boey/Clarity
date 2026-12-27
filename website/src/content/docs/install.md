@@ -58,7 +58,7 @@ Install the Skills once in each repository.
 npx clarity skills install
 ```
 
-This copies five Skills into `.agents/skills/` and `.claude/skills/` and writes nothing else. Commit them. Then ask your agent to set Clarity up.
+This copies seven Skills into `.agents/skills/` and `.claude/skills/` and writes nothing else. Commit them. Then ask your agent to set Clarity up.
 
 | Agent | Where it finds the Skills | What to say |
 | --- | --- | --- |

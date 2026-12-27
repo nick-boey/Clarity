@@ -44,6 +44,14 @@ test("the help text shows init, --version and that options go either side of the
   assert.match(out, /Options go before or after the command\./);
 });
 
+test("format prints the Glossary Format, or how architecture is written", () => {
+  assert.match(clarity(tmpdir(), "format").out, /^# The Glossary Format\n/);
+  assert.match(clarity(tmpdir(), "format", "architecture").out, /^# How architecture is written down\n/);
+  const { err, code } = clarity(tmpdir(), "format", "music");
+  assert.notEqual(code, 0);
+  assert.match(err, /There is no format named "music"/);
+});
+
 test("an option is read before the command as well as after it", () => {
   const after = clarity(tmpdir(), "contexts", "--model", EXAMPLE);
   const before = clarity(tmpdir(), "--model", EXAMPLE, "contexts");

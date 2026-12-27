@@ -3,7 +3,7 @@ title: Working with an agent
 description: Install the Skills, ask your agent for each job and decide who may change an accepted term.
 ---
 
-Clarity comes with five Skills. A Skill is a written procedure that a coding agent follows to do one job on the model. You ask in your own words, and the agent picks the Skill that fits.
+Clarity comes with seven Skills. A Skill is a written procedure that a coding agent follows to do one job on the model. You ask in your own words, and the agent picks the Skill that fits.
 
 ## Install the Skills
 
@@ -22,6 +22,8 @@ That copies them into `.agents/skills/` and `.claude/skills/`. Commit them. Then
 | “We call a Stop a Port Call now.” | Maintain | The model first. The code follows. |
 | “Bring the code into line with the glossary.” | Synchronise | The code, never the model. |
 | “Take me through the Routing context.” | Review | The model, on the owner’s word. |
+| “Which modules are built for which context?” | Modularise | `MODULE-MAP.md`. |
+| “Draw the architecture.” “Draw what happens when a clerk books cargo.” | Draw | The architecture model and `ARCHITECTURE.md`. |
 
 Where your agent has short commands, each Skill has one, such as `/clarity-review` in Claude Code. `clarity skills show maintain` prints a Skill in full.
 
@@ -56,5 +58,15 @@ Look up the accepted term with `clarity term "Port Call"`. Find uses of Stop in 
 ## Review
 
 Run `clarity review routing` and `clarity sentences routing`. Take one unreviewed or proposed term, held-back warning or doubtful sentence at a time. Read the terms the context takes from outside, and [what crosses each boundary](/Clarity/boundaries/), with `clarity terms routing` and `clarity crossing routing voyages`. For example, “Can an itinerary have no legs?” Record the answer in the glossary. An owner can reword a proposal, accept it or remove it.
+
+## Modularise
+
+Modularise writes `MODULE-MAP.md`, which says which modules your code is split into and which contexts each is built for. It follows the contexts and never changes them. Where the code and the domain disagree, such as one module that speaks for two contexts, it reports that and asks.
+
+## Draw
+
+Draw describes your software in [LikeC4](https://likec4.dev) and chooses the diagrams worth having: who uses the system, what runs, what it is made of, what happens in a few important flows, and where it is deployed. It draws only what it can point at in the repository. Each part names its module, so Clarity can light up everything built for the context you choose. The reasons go in `ARCHITECTURE.md`. Ask again when the software changes.
+
+LikeC4 needs to be installed in your repository. The agent adds it if it is missing, and tells you.
 
 Finish each task with `clarity lint`. Resolve the errors and warnings introduced by the change. Check `clarity comparison` before committing and use [History](/Clarity/history/) to see who recorded a decision.

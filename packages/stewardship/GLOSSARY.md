@@ -73,6 +73,22 @@ Who decides what the words of a domain model mean, and how people and agents cha
 - _Is a_: **Skill**
 - _works on_: exactly one **Review Queue** (Viewing)
 
+**Modularise**: The **Skill** of settling which Modules a team's code is split into and which **Bounded Context**s each is built for, and keeping that in the Module Map. It follows the **Domain Model** and changes neither the model nor the code.
+- _Status_: proposed
+- _Kind_: action
+- _Is a_: **Skill**
+- _works on_: any number of **Bounded Context** (Domain Modelling)
+
+**Draw**: The **Skill** of describing what a team's software is made of, how it works and where it runs, and of choosing the Diagrams that show it. It follows **Modularise**, so that every part drawn can be traced to the **Bounded Context**s it is built for.
+- _Status_: proposed
+- _Kind_: action
+- _Is a_: **Skill**
+- _works on_: exactly one **Repository** (Authoring)
+
+## Open questions
+
+- Skills for the architecture: whether the definition of **Skill** should count **Modularise** and **Draw** among those Clarity comes with, and whether Stewardship then needs the words of Architecture, such as Module Map and Diagram, in the Context Map.
+
 ## From other contexts
 
 ### Domain Modelling

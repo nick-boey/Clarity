@@ -1,8 +1,14 @@
 // A published example has no server. Its assets are relative to the example's URL,
 // so a model also works beneath a GitHub Pages project path.
-import type { SourcePayload } from "../payload.ts";
+import type { DocumentPayload, ErrorPayload, SourcePayload } from "../payload.ts";
 
 export const published = document.documentElement.hasAttribute("data-static");
+
+/** What an exported copy holds besides its model, as the exporter wrote it. */
+const held = new Set((document.documentElement.getAttribute("data-static") ?? "").split(" "));
+
+/** Whether there can be any architecture, or any Documents, to show here. A server always can have some. */
+export const holds = (part: "architecture" | "documents"): boolean => !published || held.has(part);
 
 function snapshot(name: string): Promise<Response> {
   const data = document.getElementById("snapshot-" + name);
@@ -11,6 +17,41 @@ function snapshot(name: string): Promise<Response> {
 
 export function fetchPayload(name: "history" | "model"): Promise<Response> {
   return published ? snapshot(name) : fetch(`/api/${name}`);
+}
+
+async function answer<T extends object>(response: Response): Promise<T> {
+  const payload: T | ErrorPayload = await response.json();
+  if ("error" in payload) throw new Error(payload.error);
+  return payload;
+}
+
+/** What lies beside the model: the Module Map, the Architecture Model, or the Documents. */
+export async function fetchBeside<T extends object>(name: "modules" | "architecture" | "documents"): Promise<T> {
+  return answer<T>(published ? await snapshot(name) : await fetch(`/api/${name}`));
+}
+
+/** Every Document an exported copy holds, by its path, and the pictures in them as `data:` addresses. */
+interface Contents {
+  documents: Record<string, DocumentPayload>;
+  pictures: Record<string, string>;
+}
+
+let contents: Contents | null = null;
+
+export async function fetchDocument(path: string): Promise<DocumentPayload> {
+  if (!published) return answer<DocumentPayload>(await fetch(`/api/document?${new URLSearchParams({ path })}`));
+  contents ??= await answer<Contents>(await snapshot("contents"));
+  if (!Object.hasOwn(contents.documents, path)) throw new Error(`This copy does not hold ${path}.`);
+  return contents.documents[path];
+}
+
+/** Whether a link to a Document leads anywhere. Asked only while one is open, so the contents are there. */
+export const canOpen = (path: string): boolean => !published || Object.hasOwn(contents?.documents ?? {}, path);
+
+/** Where the picture in a file is found. Null when an exported copy does not hold it. */
+export function pictureAddress(file: string): string | null {
+  if (!published) return `/api/document-image?${new URLSearchParams({ path: file })}`;
+  return contents?.pictures[file] ?? null;
 }
 
 let sources: Promise<Record<string, string[]>> | undefined;

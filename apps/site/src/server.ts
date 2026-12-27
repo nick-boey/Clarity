@@ -5,6 +5,8 @@
 // makes it from the source on each request, and built.ts serves what the build made ahead of time.
 
 import { FORMAT, GLOSSARY_FILE, MAP_FILE } from "@clarity/authoring";
+import { LIKEC4_FILE } from "@clarity/architecture/likec4";
+import { SETTINGS_FILE } from "@clarity/architecture/settings";
 import { Commands, snapshot, editableRevision, MAX_SOURCE_BYTES } from "./commands.ts";
 import { createReadStream, readFileSync, readdirSync, realpathSync, statSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
@@ -13,7 +15,17 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { basename, extname, join, resolve, sep } from "node:path";
 import type { Finding, Model } from "@clarity/model";
-import type { ErrorPayload, HistoryPayload, ModelPayload, ReloadEvent, SourcePayload } from "../payload.ts";
+import type {
+  ArchitecturePayload,
+  DocumentPayload,
+  DocumentsPayload,
+  ErrorPayload,
+  HistoryPayload,
+  ModelPayload,
+  ModulesPayload,
+  ReloadEvent,
+  SourcePayload,
+} from "../payload.ts";
 
 export type { HistoryPayload } from "../payload.ts";
 
@@ -28,7 +40,10 @@ export interface BrowserFiles {
 }
 
 /** The layout engine for the diagrams. It is a dependency, served from wherever it is installed. */
-const ELK = createRequire(import.meta.url).resolve("elkjs/lib/elk.bundled.js");
+const installed = createRequire(import.meta.url);
+const ELK = installed.resolve("elkjs/lib/elk.bundled.js");
+/** Draws the Mermaid in a Document, and is served in the same way. */
+const PELE = installed.resolve("pele");
 
 const SCRIPT_TYPE = "text/javascript; charset=utf-8";
 
@@ -40,8 +55,15 @@ const TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
 };
+
+/** The pictures a Document may show. */
+const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
 
 const DEBOUNCE_MS = 100;
 const MAX_SOURCE_LINES = 400;
@@ -150,6 +172,14 @@ export interface ServeOptions {
   loadModel: () => Promise<{ model: Model; diagnostics: Finding[] }>;
   /** Reads the History of the model and what the Working Copy changes. Without it the Site has no History to show. */
   loadHistory?: () => Promise<HistoryPayload>;
+  /** Reads the Module Map and sets it beside the code. Without it the Site has no Module Matrix to show. */
+  loadModules?: () => Promise<ModulesPayload>;
+  /** Reads the Architecture Model and the Module Map. Without it the Site has no Diagrams to show. */
+  loadArchitecture?: () => Promise<ArchitecturePayload>;
+  /** Finds the Documents and Decision Records. Without it the Site has none to show. */
+  loadDocuments?: () => Promise<DocumentsPayload>;
+  /** Reads one Markdown file, by its path from the root. Null when there is none. */
+  loadDocument?: (path: string) => Promise<DocumentPayload | null>;
   port?: number;
   /** Defaults to the loopback address: the site is for the person at this machine. */
   host?: string;
@@ -163,11 +193,22 @@ export interface Site {
 
 /** Start a Site that sends the browser the files it is given. */
 export async function startSite(
-  { format, modelDir, loadModel, loadHistory, port = 4600, host = process.env.HOST ?? "127.0.0.1" }: ServeOptions,
+  {
+    format,
+    modelDir,
+    loadModel,
+    loadHistory,
+    loadModules,
+    loadArchitecture,
+    loadDocuments,
+    loadDocument,
+    port = 4600,
+    host = process.env.HOST ?? "127.0.0.1",
+  }: ServeOptions,
   browser: BrowserFiles,
 ): Promise<Site> {
   const root = resolve(modelDir);
-  const shared: Record<string, string> = { ...browser.shared, "/vendor/elk.js": ELK };
+  const shared: Record<string, string> = { ...browser.shared, "/vendor/elk.js": ELK, "/vendor/pele.js": PELE };
 
   /** What /api/model answers with. `model` is always the last one that loaded. */
   const state: ModelPayload = {
@@ -223,13 +264,25 @@ export async function startSite(
   await reload();
 
   let timer: NodeJS.Timeout | undefined;
+  // What lies outside the glossaries. A change to one of these has to redraw the page all the same.
+  let surroundingsChanged = false;
+  const surrounds = (path: string): boolean =>
+    path === SETTINGS_FILE ||
+    LIKEC4_FILE.test(path) ||
+    (/\.(md|markdown)$/i.test(path) && basename(path) !== GLOSSARY_FILE && basename(path) !== MAP_FILE);
+  /** Reading an Architecture Model takes seconds, so pages that ask at the same time share one answer. */
+  let asked: Promise<ArchitecturePayload> | null = null;
   const changed = (filename: string | null): void => {
     if (ignored(filename)) return;
+    asked = null;
+    if (filename && surrounds(filename.replaceAll("\\", "/"))) surroundingsChanged = true;
     clearTimeout(timer);
     timer = setTimeout(() => {
+      const redraw = surroundingsChanged;
+      surroundingsChanged = false;
       // The watcher also sees our own atomic replacements and unrelated source changes.
       // Repainting twice would discard the next field the author has already focused.
-      if (commands && state.revision) {
+      if (commands && state.revision && !redraw) {
         try {
           if (snapshot(root).revision === state.revision) return;
         } catch {
@@ -253,7 +306,17 @@ export async function startSite(
   const send = (
     res: ServerResponse,
     status: number,
-    body: string | Buffer | ModelPayload | HistoryPayload | SourcePayload | ErrorPayload,
+    body:
+      | string
+      | Buffer
+      | ModelPayload
+      | HistoryPayload
+      | ModulesPayload
+      | ArchitecturePayload
+      | DocumentsPayload
+      | DocumentPayload
+      | SourcePayload
+      | ErrorPayload,
     type = "application/json; charset=utf-8",
   ): void => {
     const payload = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -279,11 +342,17 @@ export async function startSite(
     res.end(req.method === "HEAD" ? undefined : code);
   };
 
-  const sendFile = (req: IncomingMessage, res: ServerResponse, path: string): void => {
+  const sendFile = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    path: string,
+    headers: Record<string, string> = {},
+  ): void => {
     if (extname(path) === ".ts" && browser.script) return sendScript(req, res, path, browser.script);
     res.writeHead(200, {
-      "content-type": TYPES[extname(path)] ?? "application/octet-stream",
+      "content-type": TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
       "cache-control": "no-cache",
+      ...headers,
     });
     if (req.method === "HEAD") {
       res.end();
@@ -401,6 +470,54 @@ export async function startSite(
         (error: unknown) => send(res, 500, { error: thrown(error).message }),
       );
       return undefined;
+    }
+    if (path === "/api/modules") {
+      if (!loadModules) return send(res, 404, { error: "This site was started without a Module Map to show." });
+      loadModules().then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/architecture") {
+      if (!loadArchitecture) return send(res, 404, { error: "This site was started without an Architecture Model." });
+      const mine = (asked ??= loadArchitecture());
+      const done = (): void => {
+        if (asked === mine) asked = null;
+      };
+      mine.then(done, done);
+      mine.then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/documents") {
+      if (!loadDocuments) return send(res, 404, { error: "This site was started without Documents to show." });
+      loadDocuments().then(
+        (payload) => send(res, 200, payload),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/document") {
+      const file = url.searchParams.get("path") ?? "";
+      if (!loadDocument) return send(res, 404, { error: "This site was started without Documents to show." });
+      loadDocument(file).then(
+        (payload) =>
+          payload
+            ? send(res, 200, payload)
+            : send(res, 404, { error: `There is no Markdown file at ${file || "that path"}.` }),
+        (error: unknown) => send(res, 500, { error: thrown(error).message }),
+      );
+      return undefined;
+    }
+    if (path === "/api/document-image") {
+      const file = url.searchParams.get("path");
+      const image = file && !ignored(file) && IMAGES.has(extname(file).toLowerCase()) ? fileInside(root, file) : null;
+      if (!image) return send(res, 404, { error: "There is no such picture." });
+      // An SVG can hold a script. Opened by its own address it is to run none.
+      return sendFile(req, res, image, { "content-security-policy": "sandbox" });
     }
     if (path === "/api/events") {
       res.writeHead(200, {

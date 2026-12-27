@@ -19,10 +19,18 @@ import {
 const scratch = (): string => mkdtempSync(join(tmpdir(), "clarity-skills-"));
 const read = (...path: string[]): string => readFileSync(join(...path), "utf8");
 
-test("Clarity comes with the four Skills, and one that sets it up", () => {
+test("Clarity comes with a Skill for each job on the model and the architecture beside it, and one that sets it up", () => {
   assert.deepEqual(
     skills().map((s) => s.name),
-    ["clarity-maintain", "clarity-migrate", "clarity-review", "clarity-setup", "clarity-synchronise"],
+    [
+      "clarity-draw",
+      "clarity-maintain",
+      "clarity-migrate",
+      "clarity-modularise",
+      "clarity-review",
+      "clarity-setup",
+      "clarity-synchronise",
+    ],
   );
 });
 

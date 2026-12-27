@@ -12,7 +12,13 @@
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/explore.css" />
     <script type="importmap">
-      { "imports": { "@clarity/model": "/packages/model.ts", "@clarity/viewing": "/packages/viewing.ts" } }
+      {
+        "imports": {
+          "@clarity/model": "/packages/model.ts",
+          "@clarity/viewing": "/packages/viewing.ts",
+          "pele": "/vendor/pele.js"
+        }
+      }
     </script>
     <script src="/vendor/elk.js" defer></script>
     <script type="module" src="/app.ts"></script>

@@ -1,0 +1,82 @@
+// What is inside the Site as the browser runs it, and what passes between it and the Site server.
+// The Site server is part of the command line, in apps/cli/ARCHITECTURE.c4.
+
+model {
+    extend clarity.site {
+        pages = component "Site pages" {
+            description "Draws the Page View, the Diagrams, the Review Queue and the rest, and holds Edit Mode."
+            metadata {
+                module "apps/site/web"
+            }
+        }
+        geographicMap = component "Geographic map" {
+            description "Lays out the Geographic Map View, and settles what is visible at each Level of Detail."
+            metadata {
+                module "apps/site/web/geographic"
+            }
+        }
+        viewingInBrowser = component "Viewing" {
+            description "Writes the same Sentences here as it does in the command line."
+            metadata {
+                module "packages/viewing"
+            }
+        }
+        domainModellingInBrowser = component "Domain Modelling" {
+            description "Finds Terms, Orders and Crossing Relationships here with the same code as in the command line."
+            metadata {
+                module "packages/model"
+            }
+        }
+    }
+
+    domainOwner -> clarity.site.pages "Reads and corrects the model in"
+    domainOwner -> clarity.site.geographicMap "Explores the model on"
+
+    clarity.site.pages -> clarity.commandLine.siteServer "Asks for the model, and sends each edit to"
+    clarity.site.pages -> clarity.site.geographicMap "Opens, and takes icons and controls from"
+    clarity.site.geographicMap -> clarity.site.pages "Takes details, drawing and editing from"
+    clarity.site.pages -> clarity.site.viewingInBrowser "Has Sentences written by"
+    clarity.site.pages -> clarity.site.domainModellingInBrowser "Looks Terms up with"
+    clarity.site.geographicMap -> clarity.site.domainModellingInBrowser "Counts what crosses with"
+    clarity.site.geographicMap -> clarity.site.viewingInBrowser "Has Model Changes put into words by"
+}
+
+views {
+    view site of clarity.site {
+        title "Inside the Site"
+        description "Which part of the Site draws what, and for which context?"
+        include *
+    }
+
+    dynamic view open-the-site {
+        title "Opening the Site, and seeing a change"
+        description "How does a page show the model, and redraw when a file changes?"
+        domainOwner -> clarity.site.pages "Opens the Site that clarity serve has started"
+        clarity.site.pages -> clarity.commandLine.siteServer "Asks for the model"
+        clarity.site.pages <- clarity.commandLine.siteServer "The model as last read, with its Findings"
+        clarity.site.pages -> clarity.commandLine.siteServer "Asks for the History"
+        clarity.commandLine.siteServer -> clarity.commandLine.commands "Has the History read"
+        clarity.site.pages <- clarity.commandLine.siteServer "The History"
+        agent -> repository.glossaries "Changes a Glossary"
+        clarity.commandLine.siteServer -> repository.glossaries "Notices the change"
+        clarity.commandLine.siteServer -> clarity.commandLine.commands "Has the model read and checked again"
+        clarity.site.pages <- clarity.commandLine.siteServer "Says that the model has changed"
+        clarity.site.pages -> clarity.commandLine.siteServer "Asks for the model again"
+        clarity.site.pages -> clarity.site.pages "Redraws, and keeps the Selection"
+    }
+
+    dynamic view edit-a-term {
+        title "Editing a Term on the Site"
+        description "How does an edit reach the Glossaries without losing someone else's change?"
+        domainOwner -> clarity.site.pages "Rewords a Definition in Edit Mode"
+        clarity.site.pages -> clarity.commandLine.siteServer "Sends the edit, and the state of the files it was made on"
+        clarity.commandLine.siteServer -> repository.glossaries "Reads them, and refuses the edit if they have changed"
+        clarity.commandLine.siteServer -> clarity.commandLine.authoring "Asks what each file should now say"
+        clarity.commandLine.siteServer <- clarity.commandLine.authoring "The new text of each file"
+        clarity.commandLine.siteServer -> clarity.commandLine.checking "Has the model checked as it would be"
+        clarity.commandLine.siteServer <- clarity.commandLine.checking "Its Findings. A new Error refuses the edit"
+        clarity.commandLine.siteServer -> repository.glossaries "Saves every file, or none"
+        clarity.commandLine.siteServer -> clarity.commandLine.commands "Has the model read and checked again"
+        clarity.site.pages <- clarity.commandLine.siteServer "Says that it is saved"
+    }
+}

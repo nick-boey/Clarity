@@ -11,6 +11,7 @@
     ".": "./src/cli.ts"
   },
   "dependencies": {
+    "@clarity/architecture": "*",
     "@clarity/authoring": "*",
     "@clarity/checking": "*",
     "@clarity/history": "*",

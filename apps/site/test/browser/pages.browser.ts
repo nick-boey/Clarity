@@ -1573,7 +1573,8 @@ for (const [name, dir] of [
       test("context tabs remember Sentences and Group links return to Language", () =>
         withPage({ viewport: { width: 375, height: 812 } }, async (watched) => {
           const { page } = watched;
-          await watched.show(contextHash("tracking"), "#language-panel .entries");
+          // The History redraws the page when it arrives, so what is measured has to come after it.
+          await watched.show(contextHash("tracking"), "#language-panel .entries .entry-changes");
           const language = page.getByRole("tab", { name: "Language" });
           const neighbours = page.getByRole("tab", { name: "Neighbours" });
           assert.equal(await language.getAttribute("aria-selected"), "true");

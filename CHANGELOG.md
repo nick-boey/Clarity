@@ -11,6 +11,17 @@ How a release is cut is in [`docs/ci.md`](docs/ci.md#cutting-a-release).
 
 Glossary Format: 3, 2, 1
 
+- Say which Modules of your code are built for which Bounded Contexts, in a `MODULE-MAP.md` beside the glossary map. Add `checks: module-map` to the front matter of the map, and `clarity check` reports a Module that holds two contexts, a context decided in several Modules, a term declared twice and a dependency the Context Map does not have. This is a trial, and its format may change.
+- Open **Architecture** on the Site to see every Module against every Bounded Context. Choose a context or a number to see which types are named for its Terms. The selected context stays selected when you switch to the Geographic Map.
+- See your architecture beside your domain. If the repository has a LikeC4 model, **Architecture** also draws its views as Structure, Sequence and Deployment Diagrams, laid out by Clarity. Choose a Bounded Context to light up the parts built for it, and it stays chosen from one Diagram to the next. Choose a part to see its Modules, contexts and connections.
+- Tie the two together with `metadata { module "src/routing" }` on a LikeC4 element, and add `checks: architecture` to the front matter of the map. `clarity check` then reports an element at the wrong C4 level, a part that names no known Module, a dependency the drawing leaves out and any file LikeC4 could not read. LikeC4 stays your own dependency, and Clarity works without it. This is a trial too.
+- Open a Bounded Context and choose **Architecture** to see the Modules built for it, what is wrong with them and every Diagram that shows it. The pages under **Architecture** in the sidebar still show the whole.
+- Read what is written about a context where its Terms are. **Documents** on its page lists the Markdown files beside its `GLOSSARY.md`, such as `ARCHITECTURE.md`, and the Decision Records about it. **Documents** in the sidebar lists them all. Links between them, and mentions such as "ADR 0012", open on the Site, and Mermaid in them is drawn as pictures by [Pele](https://pele.run).
+- Say which files count in a `clarity.toml` beside the glossary map, with patterns that can reach into subfolders and settings of its own for any context. It also says where Decision Records lie and how they are tied to contexts, and which Documents are about the whole. Without one, Clarity looks beside each glossary, in `docs/adr`, and for an `ARCHITECTURE.md` beside the glossary map. Add `checks: documents` to have `clarity check` report a Decision Record that names an unknown context.
+- Share all of it in one file. A published copy of the Site, and the single offline HTML file made from it, now hold the Module Map, the Diagrams and the Documents as well as the model. They still hold none of your code.
+- Ask your agent which modules are built for which context, or to draw the architecture. Two new Skills do the work: `clarity-modularise` keeps `MODULE-MAP.md`, and `clarity-draw` writes the LikeC4 model, chooses its Diagrams and keeps them in step with the code.
+- Run `clarity format architecture` to print how all of this is written. Run `clarity skills install` again to get the new Skills and update the others.
+
 ## 0.10.0 (2026-12-23)
 
 Glossary Format: 3, 2, 1

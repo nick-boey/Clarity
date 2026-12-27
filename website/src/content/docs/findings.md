@@ -243,6 +243,130 @@ Stop is deprecated but readers have no alternative. When Port Call takes its pla
 
 A current definition or term relationship still points at a deprecated term. If Schedule mentions the old `**Stop**`, update the wording to use `**Port Call**` and run the check again.
 
+## Modules
+
+`clarity check` reports these, not `clarity lint`, and only where the model asks for the `module-map` Check. See [Checks](/Clarity/spec/checks/).
+
+### module-map-missing
+
+The model asks for the Check and there is no `MODULE-MAP.md` beside `GLOSSARY-MAP.md`. Write one, or take `module-map` out of `checks:`.
+
+### module-syntax
+
+A line of the Module Map starts as a Module and does not go on as one. After the link come the role, `for` and the contexts in bold, and then a colon and a note. See [the format](/Clarity/spec/checks/).
+
+### unknown-module-role
+
+A Module has a role such as `service`. Use `domain`, `contract`, `adapter`, `client` or `host`.
+
+### unknown-module-context
+
+A Module is built for a context the model does not have. Correct the name, or add the context to `GLOSSARY-MAP.md` first: the domain leads.
+
+### unknown-module-group
+
+A Module is built for a Group its context does not have. Use the heading as the glossary writes it.
+
+### duplicate-module
+
+Two Modules lie in the same directory. List it once.
+
+### missing-module-path
+
+A Module is said to lie in a directory that is not there. Correct the path after a move.
+
+### mixed-module
+
+One Module in the domain role is built for two contexts, for example Routing and Billing. Split it along the contexts, or ask the owner whether the two are one context. A context and one nested in it count as one.
+
+### unmapped-context
+
+Types of a Module are named for several terms of a context it is not said to be built for. Move them to a Module of that context, or say in the Module Map that this one is built for it too.
+
+### split-context
+
+Several Modules in the domain role are built for the same context. Say which Groups each is built for, or bring them together. A Module that only stores, shows or passes on what another decides has another role.
+
+### shared-group
+
+Several Modules in the domain role are built for the same Group. This is often right. Check that each decides something different.
+
+### term-in-several-modules
+
+Several Modules in the domain role each declare a type named exactly for one term, such as `Voyage`. Keep one, or use another word where the meaning is different.
+
+### undeclared-dependency
+
+A project or package of one Module refers to one of another, and the Context Map does not say that its context needs the other's. Add the relationship if the owner agrees it is meant, or take the reference out.
+
+### code-outside-modules
+
+Projects that lie in no Module. Add the ones that matter to the Module Map.
+
+### context-without-module
+
+Contexts that no Module is built for. The domain may be ahead of the code, or the map may not be finished.
+
+## Architecture
+
+These come from the Check `architecture`, which sets an Architecture Model written in LikeC4 beside the Module Map.
+
+### architecture-missing
+
+There is no LikeC4 configuration beside `GLOSSARY-MAP.md`. Add a `likec4.config.json` there, or stop asking for the Check.
+
+### architecture-unreadable
+
+LikeC4 is not installed in the repository, or it could not read a file. A file it cannot read is missing from every Diagram. Run `npx likec4 validate` to see everything LikeC4 says about it.
+
+### architecture-unchecked
+
+LikeC4 handed over the Architecture Model and did not say whether it could read every file, so parts may be missing. Run `npx likec4 validate`.
+
+### several-architectures
+
+There are several LikeC4 projects, and only the one with most Elements is read.
+
+### unknown-element-module
+
+An Element names a Module that the Module Map does not have. Write the path as `MODULE-MAP.md` has it.
+
+### misplaced-element
+
+An Element lies in one that cannot hold it. A system holds containers and components, a container holds components, and nothing but a system holds a container. Move the Element, or correct the tag that gives its Level.
+
+### component-without-container
+
+Components that lie straight in a system, so nothing says what runs them. Put each in the container that does.
+
+### module-without-element
+
+Modules that no Element is built from. Name each in the metadata of the Element that its code goes into.
+
+### undrawn-dependency
+
+The code of one Module depends on another, and the Architecture Model has no Connection between their Elements. Add the Connection, or take the dependency out of the code.
+
+## Documents and Decision Records
+
+These come from the [`documents` Check](/Clarity/spec/checks/), and the Site lists them under **Documents**.
+
+### settings-unreadable
+
+`clarity.toml` is not valid TOML. Clarity uses the defaults until you correct the line it names.
+
+### unknown-setting
+
+`clarity.toml` has a setting that Clarity does not know, or one with the wrong kind of value. That setting keeps its default. [Architecture format](/Clarity/spec/architecture-format/#claritytoml) lists them all. Patterns for a context the model does not have are reported here too. Use the context's id, as `clarity contexts` shows it.
+
+### unknown-decision-context
+
+The front matter of a Decision Record names a context the model does not have. Write the id or the name of one it has.
+
+### decision-without-context
+
+Decision Records that are tied to no context, so no context's page shows them. Add `contexts` to their front matter, or link to them from a Document beside the glossary. One that is about the whole repository can stay as it is.
+
 ## Review
 
 ### under-review

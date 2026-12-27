@@ -1,0 +1,195 @@
+// What is inside the command line, and what happens when one of its commands runs.
+// The rest of the Architecture Model is in architecture/clarity.c4.
+
+model {
+    extend clarity.commandLine {
+        commands = component "Commands" {
+            description "Reads what was typed, puts the others to work, and prints Findings, Terms, Sentences or the JSON View."
+            metadata {
+                module "apps/cli"
+            }
+        }
+        siteServer = component "Site server" {
+            description "Sends the Site what it asks for, tells it when a file changes, and saves what is edited."
+            metadata {
+                module "apps/site"
+            }
+        }
+        authoring = component "Authoring" {
+            description "Holds the Translator for the Glossary Format, and the Writer that changes the Glossaries."
+            metadata {
+                module "packages/authoring"
+            }
+        }
+        checking = component "Checking" {
+            description "Applies the Rules to the model, and runs the Checks on the code and the architecture."
+            metadata {
+                module "packages/checking"
+            }
+        }
+        history = component "History" {
+            description "Reads each Revision, and works out the Model Changes and the Lineages."
+            metadata {
+                module "packages/history"
+            }
+        }
+        architecture = component "Architecture" {
+            description "Reads the Module Map, the Architecture Model, the Documents and the Decision Records."
+            metadata {
+                module "packages/architecture"
+            }
+        }
+        viewing = component "Viewing" {
+            description "Reads Term Relationships and Model Changes back as Sentences, and draws Mermaid."
+            metadata {
+                module "packages/viewing"
+            }
+        }
+        stewardship = component "Stewardship" {
+            description "Holds the Skills and the Standing Instructions, and puts the Skills into a Repository."
+            metadata {
+                module ["packages/stewardship", "skills"]
+            }
+        }
+        domainModelling = component "Domain Modelling" {
+            description "Holds the form that every Domain Model is read into, and puts one in order. It leans on nothing."
+            metadata {
+                module "packages/model"
+            }
+        }
+    }
+
+    developer -> clarity.commandLine.commands "Checks and reads the model with"
+    agent -> clarity.commandLine.commands "Reads the model and its Findings through"
+
+    clarity.commandLine.commands -> clarity.commandLine.authoring "Has the model read by"
+    clarity.commandLine.commands -> clarity.commandLine.checking "Has the Rules and the Checks run by"
+    clarity.commandLine.commands -> clarity.commandLine.history "Asks about the past"
+    clarity.commandLine.commands -> clarity.commandLine.architecture "Asks for the Documents"
+    clarity.commandLine.commands -> clarity.commandLine.viewing "Has Sentences written by"
+    clarity.commandLine.commands -> clarity.commandLine.stewardship "Has the Skills installed by"
+    clarity.commandLine.commands -> clarity.commandLine.domainModelling "Looks Terms up with"
+    clarity.commandLine.commands -> clarity.commandLine.siteServer "Starts"
+    clarity.commandLine.commands -> repository.glossaries "Saves a rename in"
+
+    clarity.commandLine.siteServer -> clarity.commandLine.commands "Has the model and the History read by"
+    clarity.commandLine.siteServer -> clarity.commandLine.authoring "Has an edit worked out by"
+    clarity.commandLine.siteServer -> clarity.commandLine.checking "Has an edit checked by"
+    clarity.commandLine.siteServer -> clarity.commandLine.architecture "Learns which other files to watch from"
+    clarity.commandLine.siteServer -> repository.glossaries "Watches, and saves an edit in"
+
+    clarity.commandLine.authoring -> clarity.commandLine.domainModelling "Puts what it read into the form of"
+    clarity.commandLine.authoring -> repository.glossaries "Reads"
+
+    clarity.commandLine.checking -> clarity.commandLine.domainModelling "Has the model put in order by"
+    clarity.commandLine.checking -> clarity.commandLine.architecture "Has the architecture files read by"
+    clarity.commandLine.checking -> repository.codebase "Finds names and types in"
+
+    clarity.commandLine.history -> clarity.commandLine.authoring "Has the files of each Commit read by"
+    clarity.commandLine.history -> clarity.commandLine.domainModelling "Has each Revision put in order by"
+    clarity.commandLine.history -> git "Asks for Commits and the files in them"
+    clarity.commandLine.history -> clarity.historyStore "Keeps Model Changes in"
+
+    clarity.commandLine.architecture -> clarity.commandLine.domainModelling "Finds the contexts of a Module in"
+    clarity.commandLine.architecture -> repository.architectureFiles "Reads"
+    clarity.commandLine.architecture -> likec4 "Has the Architecture Model read by"
+
+    clarity.commandLine.viewing -> clarity.commandLine.domainModelling "Looks Terms up with"
+    clarity.commandLine.viewing -> clarity.commandLine.history "Puts into words the Model Changes of"
+
+    clarity.commandLine.stewardship -> repository.installedSkills "Puts the Skills into"
+}
+
+views {
+    view command-line of clarity.commandLine {
+        title "Inside the command line"
+        description "Which part does what for a command or for the Site, and for which context? Domain Modelling, which most of them use, is left out."
+        include clarity.commandLine, clarity.commandLine.*, clarity.site, developer, agent
+        // How the parts lean on one another, and what they read and write, have Diagrams of their own.
+        exclude
+            clarity.commandLine.authoring -> *,
+            clarity.commandLine.checking -> *,
+            clarity.commandLine.history -> *,
+            clarity.commandLine.architecture -> *,
+            clarity.commandLine.viewing -> *
+        exclude clarity.commandLine.domainModelling
+    }
+
+    view domain-parts of clarity.commandLine {
+        title "How the parts for each context lean on one another"
+        description "Which part cannot work without which other, below the commands and the Site server?"
+        include
+            clarity.commandLine.authoring,
+            clarity.commandLine.checking,
+            clarity.commandLine.history,
+            clarity.commandLine.architecture,
+            clarity.commandLine.viewing,
+            clarity.commandLine.stewardship,
+            clarity.commandLine.domainModelling
+    }
+
+    view reads-and-writes of clarity.commandLine {
+        title "What the command line reads and writes"
+        description "Which part touches which files, and which programs that are not Clarity's?"
+        include
+            clarity.commandLine.commands,
+            clarity.commandLine.siteServer,
+            clarity.commandLine.authoring,
+            clarity.commandLine.checking,
+            clarity.commandLine.history,
+            clarity.commandLine.architecture,
+            clarity.commandLine.stewardship,
+            clarity.historyStore,
+            repository.*,
+            git,
+            likec4
+        exclude clarity.commandLine.* -> clarity.commandLine.*
+        exclude git -> *, likec4 -> *
+    }
+
+    dynamic view check-the-model {
+        title "Checking the model"
+        description "What happens when an Agent runs clarity lint?"
+        agent -> clarity.commandLine.commands "Runs clarity lint"
+        clarity.commandLine.commands -> clarity.commandLine.authoring "Asks for the model"
+        clarity.commandLine.authoring -> repository.glossaries "Reads the Glossary Map and each Glossary"
+        clarity.commandLine.commands <- clarity.commandLine.authoring "The model as written, and Findings about its form"
+        clarity.commandLine.commands -> clarity.commandLine.checking "Asks for it to be checked"
+        clarity.commandLine.checking -> clarity.commandLine.domainModelling "Has every Term given an id, and every name resolved"
+        clarity.commandLine.checking -> clarity.commandLine.checking "Applies every Rule"
+        clarity.commandLine.commands <- clarity.commandLine.checking "The Findings, the worst first"
+        agent <- clarity.commandLine.commands "Each Finding, with its file and line"
+    }
+
+    dynamic view check-the-code {
+        title "Checking the code and the architecture"
+        description "What happens when a developer runs clarity check?"
+        developer -> clarity.commandLine.commands "Runs clarity check"
+        clarity.commandLine.commands -> clarity.commandLine.authoring "Asks for the model"
+        clarity.commandLine.commands <- clarity.commandLine.authoring "The model, and the Checks it asks for"
+        clarity.commandLine.commands -> clarity.commandLine.checking "Runs those Checks"
+        clarity.commandLine.checking -> clarity.commandLine.architecture "Has the Module Map read"
+        clarity.commandLine.checking -> repository.codebase "Finds the types declared and what each project refers to"
+        clarity.commandLine.checking -> clarity.commandLine.architecture "Asks for the Architecture Model"
+        clarity.commandLine.architecture -> likec4 "Has it read, and asks what could not be"
+        clarity.commandLine.checking <- clarity.commandLine.architecture "Its Elements, Connections and Diagrams"
+        clarity.commandLine.commands <- clarity.commandLine.checking "Findings where the three disagree"
+        developer <- clarity.commandLine.commands "Each Finding, with its file and line"
+    }
+
+    dynamic view read-the-history {
+        title "Reading the History"
+        description "How is the past told without reading every Commit each time?"
+        developer -> clarity.commandLine.commands "Runs clarity history"
+        clarity.commandLine.commands -> clarity.commandLine.history "Asks for the History of the branch"
+        clarity.commandLine.history -> clarity.historyStore "Reads what was kept, and its Checkpoint"
+        clarity.commandLine.history -> git "Asks for the Commits since the Checkpoint, and the model's files in each"
+        clarity.commandLine.history -> clarity.commandLine.authoring "Has the files of each Commit read"
+        clarity.commandLine.history <- clarity.commandLine.authoring "A Revision for each"
+        clarity.commandLine.history -> clarity.commandLine.history "Compares each Revision with the one before"
+        clarity.commandLine.history -> clarity.historyStore "Adds the Model Changes, and moves the Checkpoint"
+        clarity.commandLine.commands <- clarity.commandLine.history "Every Revision, with its Model Changes"
+        clarity.commandLine.commands -> clarity.commandLine.viewing "Has the changes put into words"
+        developer <- clarity.commandLine.commands "The History, newest first"
+    }
+}
