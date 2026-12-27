@@ -1,0 +1,252 @@
+// Clarity as a whole: who uses it, what it leans on, what runs and where.
+// What is inside the command line is in apps/cli/ARCHITECTURE.c4,
+// and what is inside the Site is in apps/site/ARCHITECTURE.c4.
+
+model {
+    developer = person "Developer" {
+        description "Builds software with a Domain Model beside its code, and runs Clarity on it."
+    }
+    domainOwner = person "Domain Owner" {
+        description "Decides what the words of a Bounded Context mean, and reads the model to confirm or correct it."
+    }
+    owner = person "Clarity's owner" {
+        description "Decides when a version of Clarity is released."
+    }
+
+    agent = system "Agent" {
+        description "An AI coding assistant that follows a Skill to work on the model or the code."
+    }
+
+    repository = system "Repository" {
+        description "The team's own Repository, where the Domain Model is kept beside the code that speaks its language."
+
+        glossaries = store "Glossaries" {
+            #container
+            technology "Markdown"
+            description "The Glossary Map and every Glossary of the Domain Model. They are the source of truth."
+        }
+        codebase = store "Codebase" {
+            #container
+            technology "Any language"
+            description "The source code that is supposed to speak the model's language."
+        }
+        architectureFiles = store "Architecture files" {
+            #container
+            technology "Markdown, LikeC4"
+            description "The Module Map, the Architecture Model, the Documents and the Decision Records."
+        }
+        installedSkills = store "Installed Skills" {
+            #container
+            technology "Markdown"
+            description "A copy of each Skill, in the directories where an Agent looks for them."
+        }
+    }
+
+    git = system "Git" {
+        description "Holds the Commits of the Repository, which are the only record of how the model has changed."
+    }
+    likec4 = system "LikeC4" {
+        description "Reads an Architecture Model written in its own language. The team installs it in its Repository."
+    }
+    npm = system "npm registry" {
+        description "Holds each version of Clarity that can be installed, as the package clarity-ddd."
+    }
+    github = system "GitHub" {
+        description "Holds Clarity's own code, runs its workflows and serves its documentation."
+    }
+
+    clarity = system "Clarity" {
+        description "Reads a team's Domain Model from its files, checks it, and shows it to people and Agents."
+
+        commandLine = container "Command line" {
+            technology "Node.js"
+            description "Runs one command and ends, or stays open and serves the Site."
+        }
+        site = container "Site in the browser" {
+            technology "TypeScript, SVG and WebGL"
+            description "Shows the model as pages and as a map, and lets a person edit it. Published for reading only, it needs no server."
+        }
+        historyStore = store "History Store" {
+            #container
+            technology "A file of JSON lines"
+            description "Keeps the Model Changes already read from Git. It can be thrown away and rebuilt at any time."
+        }
+        releaseBuild = container "Release build" {
+            technology "Node.js, rolldown"
+            description "Builds the package that people install, and says whether a version is ready to be released."
+            metadata {
+                module "scripts"
+            }
+        }
+        documentation = container "Documentation website" {
+            technology "Astro, Starlight"
+            description "Explains Clarity, and holds a copy of the Site for Clarity's own model and for the example model."
+            metadata {
+                module "website"
+            }
+        }
+
+        releaseBuild -> commandLine "Bundles"
+        releaseBuild -> site "Bundles"
+        documentation -> commandLine "Is built with the model and the History read by"
+        documentation -> site "Holds a read-only copy of"
+    }
+
+    domainOwner -> agent "Confirms and corrects words with"
+    agent -> repository.installedSkills "Follows the Skills in"
+    agent -> repository.glossaries "Changes the model in"
+    agent -> repository.codebase "Brings into line with the model"
+    developer -> clarity.documentation "Learns Clarity from"
+    developer -> npm "Installs Clarity from"
+    likec4 -> repository.architectureFiles "Reads the Architecture Model in"
+    git -> repository.glossaries "Records each change to"
+
+    owner -> github "Starts a release on"
+    owner -> npm "Approves a version on"
+    github -> clarity.releaseBuild "Runs"
+    github -> clarity.documentation "Builds and serves"
+    github -> npm "Stages a version on"
+}
+
+deployment {
+    machine = environment "A developer's machine" {
+        node = node "Node.js process" {
+            technology "Node.js 22.18 or later"
+            description "Started by npx clarity, from the package installed in the Repository."
+            commandLine = instanceOf clarity.commandLine
+        }
+        browser = node "Browser" {
+            technology "On the same machine"
+            description "Opened on the address that clarity serve prints, which only this machine can reach unless it is told otherwise."
+            site = instanceOf clarity.site
+        }
+        checkout = node "Working tree" {
+            technology "Git"
+            description "The team's Repository as it is checked out."
+            glossaries = instanceOf repository.glossaries
+            codebase = instanceOf repository.codebase
+            architectureFiles = instanceOf repository.architectureFiles
+
+            gitDirectory = node "Git's own directory" {
+                technology ".git"
+                description "Never committed, so what lies here stays on this machine."
+                historyStore = instanceOf clarity.historyStore
+            }
+        }
+        gitProcess = node "Git process" {
+            technology "Git"
+            description "Started to read Commits, and ended soon after the last one is asked for."
+            git = instanceOf git
+        }
+        likec4Process = node "LikeC4 process" {
+            technology "Node.js"
+            description "Started only to read an Architecture Model, and ended when it has."
+            likec4 = instanceOf likec4
+        }
+    }
+
+    published = environment "Publishing" {
+        github = node "GitHub" {
+            release = node "Release workflow" {
+                technology "GitHub Actions"
+                description "Started by a person, on main. It checks, builds and packs, and publishes only when asked to."
+                releaseBuild = instanceOf clarity.releaseBuild
+            }
+            documentationWorkflow = node "Documentation workflow" {
+                technology "GitHub Actions"
+                description "Runs on each push to main. It reads both example models with Clarity and builds the website."
+            }
+            releases = node "GitHub release" {
+                description "The tag, the notes and the packed file of each version."
+            }
+            pages = node "GitHub Pages" {
+                description "Static files only. Nothing of Clarity runs on a server here."
+                documentation = instanceOf clarity.documentation
+                examples = instanceOf clarity.site {
+                    title "Site, read-only"
+                    description "One copy for Clarity's own model and one for the example model, each beside the files it reads."
+                }
+            }
+        }
+        registry = node "npm registry" {
+            package = node "clarity-ddd" {
+                technology "npm package"
+                description "The command line and the Site as plain JavaScript, the Skills, and how the files are written."
+            }
+        }
+
+        release -> registry.package "Stages a version on"
+        release -> releases "Creates"
+        documentationWorkflow -> pages "Publishes to"
+    }
+}
+
+views {
+    view index {
+        title "Clarity and who uses it"
+        description "Who uses Clarity, and what does it lean on?"
+        include developer, domainOwner, agent, clarity, repository, git, likec4
+        include
+            domainOwner -> clarity with {
+                title "Reads, explores and corrects the model in"
+            },
+            developer -> clarity with {
+                title "Checks and reads the model with"
+            },
+            agent -> repository with {
+                title "Reads Skills and changes files in"
+            },
+            clarity -> repository with {
+                title "Reads the model, the code and the architecture in"
+            }
+    }
+
+    view containers of clarity {
+        title "What runs in Clarity"
+        description "What runs, and what does each part keep or ask for?"
+        include *, repository
+        exclude github
+        // Who changes the Repository is in the first Diagram.
+        exclude agent -> repository, git -> repository, likec4 -> repository
+        include
+            clarity.commandLine -> repository with {
+                title "Reads the model, the code and the architecture in"
+            },
+            domainOwner -> clarity.site with {
+                title "Reads, explores and corrects the model in"
+            }
+    }
+
+    dynamic view release-a-version {
+        title "Releasing a version"
+        description "What happens between deciding on a release and a team being able to install it?"
+        owner -> github "Starts the Release workflow with a version, and asks it to publish"
+        github -> github "Runs the checks that every pull request passes"
+        github -> clarity.releaseBuild "Asks whether the version is ready"
+        github -> clarity.releaseBuild "Has the package built"
+        github -> npm "Stages the package, which nobody can install yet"
+        github -> github "Creates the tag and the GitHub release"
+        owner -> npm "Approves the version"
+        developer -> npm "Installs Clarity"
+    }
+
+    deployment view on-a-machine {
+        title "On a developer's machine"
+        description "Where does each part run when a team uses Clarity?"
+        include machine.**
+        include machine.node.commandLine -> machine.checkout.glossaries with {
+            title "Reads, watches and changes"
+        }
+        // What LikeC4 and Git do with the files is in the first Diagram.
+        exclude machine.likec4Process.likec4 -> machine.checkout.architectureFiles
+        exclude machine.gitProcess.git -> machine.checkout.**
+    }
+
+    deployment view publishing {
+        title "How Clarity is published"
+        description "Where do the package and the documentation come from, and where are they served?"
+        include published.**
+        // The copy that is published is made by the documentation's own build.
+        exclude published.github.release.releaseBuild -> published.github.pages.examples
+    }
+}
