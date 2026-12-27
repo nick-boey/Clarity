@@ -1,5 +1,6 @@
 ---
 glossary-format: 3
+checks: module-map, architecture, documents
 ---
 
 # Clarity
